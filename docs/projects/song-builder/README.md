@@ -105,6 +105,32 @@ One tap adds a track (`TrackTemplate`). Reference check:
 - **FX:** up to 3 presets stacked per track, run in order.
 - **Mic sensitivity:** one slider with a live meter sets every loudness gate.
 
+## Second device test (2026-11-19) and fixes
+
+Reference check: [REFERENCE_CHECK_EDITOR_LOOPS.md](REFERENCE_CHECK_EDITOR_LOOPS.md).
+
+| Report | Cause | Fix |
+| --- | --- | --- |
+| No sound after locking and unlocking | Lock interrupts the audio session; iOS often never says "resume", so the engine stayed stopped | The app releases audio on background and restarts it on active (`appWentBackground` / `appBecameActive`). Background audio stays PENDING |
+| "permissionOrUnavailable" error shown as JSON | Mic start refused while inactive; raw event JSON shown | Error banner shows the message; audio restarts on active |
+| Piano long-press starts late | SwiftUI drag gesture fires after deciding it's a drag | UIKit touch-down surface per key; engine calls on an ordered background queue |
+| Held piano note stops when the loop restarts | SwiftUI gesture cancelled by the redraw at the wrap (engine verified: held notes survive wraps and edits) | Same UIKit touch surface |
+| Ba and Da mixed up | Both voiced; the 40 ms descriptor mostly hears the vowel | New `attackHz` (first 8 ms burst pitch); trained matching uses per-sound spread. Retrain needed once |
+| Piano sounds plain | Single envelope, few harmonics | New piano model and an Electric piano (see SETTINGS_INDEX `songBuilder.melodyVoices`) |
+| More filters | — | 7 new presets (14 total) |
+| Different loop lengths | One global loop | Per-track length (1–8 bars); the song loops over the full phrase (LCM, capped at 32 bars) |
+| Chords, note editor, long-press menus, Clear song | — | Built (snapshot-verified, not yet on a device): hold a track for Track options (loop length, Edit notes, Duplicate, Clear, Delete); hold a measure for the piano-roll editor; Notes / Chords switch with seven key-aware strips; Clear song at the top of Song settings; retrain prompt in the drum dock. See "Editor, chords and track lengths" below |
+
+## Editor, chords and track lengths (2026-11-19)
+
+Reference check: [REFERENCE_CHECK_EDITOR_LOOPS.md](REFERENCE_CHECK_EDITOR_LOOPS.md) §A–C. Settings rows: SETTINGS_INDEX `songBuilder.editor.*`, `songBuilder.chords.*`, `songBuilder.phraseLengthMode`, `trackLengths`, `maxPhraseBars`, `key`.
+
+- **Track loop length:** each card shows a "1 bar" badge; the step grid and note strip show the track's own length with the playhead wrapped; the collapsed preview spans the full phrase with repeats faded. The transport says "4-bar phrase" when lengths differ.
+- **Note editor** (`Views/NoteEditor.swift`): UIKit recognizers with explicit priority. A long-press has to fail before a tap or pan begins. One finger scrolls, or moves a *selected* note. Two fingers pan and zoom per axis. Handles have 44 pt hit areas, with edge autoscroll at a capped speed. Holding empty space adds a snapped note; holding a note opens Add note / Remove / Shorten to nearest beat / Taper…. There's an inspector bar for the selected note (pitch ±, remove, options), and VoiceOver lists the notes. Each edit is one undo step and writes the raw beat.
+- **Chords** (`Views/ChordStrips.swift`, `SongBuilder/Chords.swift`): triads/7th/sus2/sus4, Smooth or Root-position voicing, a lower "+ bass" zone, played and recorded via `keyDown`/`keyUp` from `TouchDownSurface`.
+
+PENDING from the reference check: multi-select/lasso and bulk quantize; per-note velocity slider; triplet snaps beyond 1/8T; a "Draw" mode; swipe-for-inversion on strips; per-strip custom chords and the Fixed/custom (non-key-aware) strip mode (would roughly triple the chord work); auto voice leading from the previous chord (Smooth voicing approximates it); hidden non-destructive source span when a track is shortened (currently dropped, Undo restores); explicit phrase length when the LCM exceeds 32 (falls back to longest track); arpeggiator. Two strips sharing a note pressed together release that note when the first lifts (store `heldKeys` is per MIDI note).
+
 ## First device test (2026-11-19, iPhone speaker, no headphones)
 
 Findings: timid kick; everything quiet; had to be loud and hits were missed;
@@ -126,6 +152,21 @@ Fixed the same day (not yet re-tested on the device):
   competes with its menus.
 
 ## PENDING
+
+- **Looper track** (record audio layers and overdub over a track's loop): build
+  on the desktop looper engine (`crates/voiceloop-engine/src/looper`: per-track
+  clocks, immutable takes, overdub layers, undo) driven by the Song transport,
+  not a second clip engine in `song.rs`. Shares the work with Voice (raw) and
+  Voice + tune. Reference: REFERENCE_CHECK_EDITOR_LOOPS.md §D.
+- **Sections** (owner idea): start a new section, play through all sections
+  in order (a bar or more each) for dynamics, then return to an earlier one.
+- **Sampled piano:** a reduced Salamander Grand V3 set (CC BY 3.0, ~10–20 MB,
+  2 velocity layers, ~25–30 zones) with attribution; the synth piano stays as
+  the fallback.
+- **Background audio** setting (`whilePlaying` / `always` / `off`) with the
+  Audio background mode; one lifecycle state machine owned by the engine;
+  pause (not switch to speaker) when headphones are unplugged; stay stopped
+  after a media-services reset.
 
 - Voice (raw) and Voice + tune tracks (see Track types).
 - Voice → piano: a faster provisional pitch path (YIN window ≈ 35 ms today),
