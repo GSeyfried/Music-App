@@ -43,11 +43,13 @@ pub struct HitConfig {
     pub low_hz: f32,
     /// Lower edge of the high band (Hz).
     pub high_hz: f32,
+    /// Length of the attack measured on its own for `attack_hz`.
+    pub attack_seconds: f32,
 }
 
 impl Default for HitConfig {
     fn default() -> Self {
-        Self { enabled: true, window_seconds: 0.04, low_hz: 250.0, high_hz: 3_000.0 }
+        Self { enabled: true, window_seconds: 0.04, low_hz: 250.0, high_hz: 3_000.0, attack_seconds: 0.008 }
     }
 }
 
@@ -58,6 +60,9 @@ impl HitConfig {
         }
         if !(self.low_hz.is_finite() && self.high_hz.is_finite() && self.low_hz > 0.0 && self.high_hz > self.low_hz) {
             return Err("hits.lowHz must be > 0 and below hits.highHz");
+        }
+        if !(self.attack_seconds.is_finite() && self.attack_seconds > 0.0 && self.attack_seconds <= self.window_seconds) {
+            return Err("hits.attackSeconds must be in (0, windowSeconds]");
         }
         Ok(())
     }
@@ -85,6 +90,11 @@ pub struct HitTimbre {
     /// Energy of the window's second half over its first, in dB (≤ 0 for a
     /// sound that dies away; short "t"/"ts" sounds are strongly negative).
     pub decay_db: f32,
+    /// RMS frequency of just the attack (the first `attack_seconds`), Hz:
+    /// the burst before the vowel. A lip "B" pops low, a tongue "D" clicks
+    /// higher, though both continue into the same vowel.
+    #[serde(default)]
+    pub attack_hz: f32,
 }
 
 /// Collects the window after each onset and describes it.
@@ -191,8 +201,17 @@ impl HitDescriber {
         let mut crossings = 0usize;
         let mut prev = 0.0f32;
         let (mut first, mut second) = (0.0f64, 0.0f64);
+        let attack = ((self.config.attack_seconds * self.sample_rate as f32) as usize).clamp(2, n);
+        let (mut attack_e, mut attack_d) = (0.0f64, 0.0f64);
         for i in 0..n {
             let s = self.history[((onset.frame + i as u64) % len) as usize];
+            if i < attack {
+                attack_e += f64::from(s) * f64::from(s);
+                if i > 0 {
+                    let d = f64::from(s - prev);
+                    attack_d += d * d;
+                }
+            }
             if i > 0 && (s >= 0.0) != (prev >= 0.0) {
                 crossings += 1;
             }
@@ -234,6 +253,13 @@ impl HitDescriber {
             (0.0, 0.0, 0.0, 0.0)
         };
         let decay_db = if first > 1e-18 { (10.0 * ((second + 1e-18) / first).log10()) as f32 } else { 0.0 };
+        // RMS frequency from the first difference: rms(x[n]-x[n-1]) / rms(x) = 2·sin(π f / sr).
+        let attack_hz = if attack_e > 1e-18 {
+            let ratio = ((attack_d / attack_e).sqrt() / 2.0).min(1.0);
+            (ratio.asin() * f64::from(self.sample_rate) / std::f64::consts::PI) as f32
+        } else {
+            0.0
+        };
         HitTimbre {
             frame: onset.frame,
             sample_rate: self.sample_rate,
@@ -245,6 +271,7 @@ impl HitDescriber {
             centroid_hz: centroid,
             zero_crossing_rate: crossings as f32 / (n.max(2) - 1) as f32,
             decay_db: decay_db.clamp(-60.0, 20.0),
+            attack_hz,
         }
     }
 }
@@ -309,6 +336,33 @@ mod tests {
 
     fn gap() -> Vec<f32> {
         signal::silence((0.25 * SR as f32) as usize)
+    }
+
+    /// A voiced syllable: a short burst (low for "B", high for "D") into the same vowel.
+    fn syllable(burst_hz: f32) -> Vec<f32> {
+        let n = (0.12 * SR as f32) as usize;
+        (0..n)
+            .map(|i| {
+                let t = i as f32 / SR as f32;
+                let burst = 0.7 * (std::f32::consts::TAU * burst_hz * t).sin() * (-t * 900.0).exp();
+                let vowel = 0.5 * (std::f32::consts::TAU * 140.0 * t).sin() * (1.0 - (-t * 200.0).exp()) * (-t * 10.0).exp();
+                burst + vowel
+            })
+            .collect()
+    }
+
+    #[test]
+    fn attack_frequency_separates_a_low_and_a_high_burst_before_the_same_vowel() {
+        let s = signal::concat(&[&gap(), &syllable(500.0), &gap(), &syllable(3_500.0), &gap()]);
+        let hits = describe_all(&s, 512);
+        assert_eq!(hits.len(), 2);
+        assert!(hits[1].attack_hz > hits[0].attack_hz * 2.0, "{} vs {}", hits[0].attack_hz, hits[1].attack_hz);
+        let tone: Vec<f32> = (0..2_000).map(|i| (std::f32::consts::TAU * 1_000.0 * i as f32 / SR as f32).sin()).collect();
+        let mut d = HitDescriber::new(HitConfig::default(), SR, 4_096).unwrap();
+        d.onset(crate::onset::Onset { frame: 0, level_db: -6.0, rise_db: 20.0 });
+        let mut out = Vec::new();
+        d.push(&tone, |h| out.push(h));
+        assert!((out[0].attack_hz - 1_000.0).abs() < 30.0, "a 1 kHz tone reads {}", out[0].attack_hz);
     }
 
     #[test]

@@ -713,6 +713,8 @@ export interface HitTimbre {
   zeroCrossingRate: number;
   /** Second-half energy over first-half energy of the window, dB. */
   decayDb: number;
+  /** RMS frequency of the first ~8 ms (the burst before the vowel), Hz. */
+  attackHz?: number;
 }
 
 /** Mirrors voiceloop-analysis `theory::ChordQuality`. */
@@ -820,7 +822,7 @@ export interface AnalysisConfig {
     lookbackSeconds?: number;
     minIntervalSeconds?: number;
   };
-  hits?: { enabled?: boolean; windowSeconds?: number; lowHz?: number; highHz?: number };
+  hits?: { enabled?: boolean; windowSeconds?: number; lowHz?: number; highHz?: number; attackSeconds?: number };
   chords?: ChordStreamConfig;
 }
 

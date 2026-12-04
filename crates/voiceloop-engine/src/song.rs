@@ -85,6 +85,9 @@ pub struct SongEvent {
     /// Do not play in this loop pass (it was just heard live while being recorded).
     #[serde(default)]
     pub skip_pass: Option<i64>,
+    /// Melody: fade the note out over its last `taperMs` milliseconds (0 = none).
+    #[serde(default)]
+    pub taper_ms: f32,
 }
 
 fn one() -> f32 {
@@ -321,20 +324,89 @@ pub struct MelodyVoice {
     pub brightness: f32,
     pub transpose: i8,
     pub gain: f32,
+    /// Extra decay per harmonic above the first (1/s): higher harmonics fade
+    /// faster, so a struck string darkens as it rings.
+    pub partial_decay: f32,
+    /// String stiffness B: harmonic h sounds at h·f·√(1 + B·h²).
+    pub inharmonicity: f32,
+    /// Hammer/tine noise at the attack (0 = none).
+    pub hammer: f32,
+    /// How much a harder note opens the tone (0 = brightness fixed).
+    pub velocity_brightness: f32,
+    /// FM (electric piano tine): modulator ratio and starting index (0 = off); the index decays.
+    pub fm_ratio: f32,
+    pub fm_index: f32,
+    pub fm_decay_seconds: f32,
 }
 
-pub const MELODY_VOICES: [MelodyVoice; 3] = [
+/// Harmonics per melody voice.
+const MAX_PARTIALS: usize = 8;
+
+const PLAIN: MelodyVoice = MelodyVoice {
+    id: "",
+    label: "",
+    partials: &[],
+    attack_seconds: 0.005,
+    decay_seconds: 0.4,
+    sustain: 0.5,
+    release_seconds: 0.2,
+    brightness: 6.0,
+    transpose: 0,
+    gain: 0.5,
+    partial_decay: 0.0,
+    inharmonicity: 0.0,
+    hammer: 0.0,
+    velocity_brightness: 0.0,
+    fm_ratio: 0.0,
+    fm_index: 0.0,
+    fm_decay_seconds: 0.3,
+};
+
+pub const MELODY_VOICES: [MelodyVoice; 4] = [
+    // Two slightly detuned strings, stretched harmonics that die away faster the
+    // higher they are, a felt-hammer thump, and a tone that opens with velocity.
     MelodyVoice {
         id: "piano",
         label: "Piano",
-        partials: &[(1.0, 1.0, Wave::Sine), (2.0, 0.55, Wave::Sine), (3.0, 0.3, Wave::Sine), (4.0, 0.16, Wave::Sine), (5.0, 0.08, Wave::Sine)],
-        attack_seconds: 0.004,
-        decay_seconds: 0.9,
-        sustain: 0.15,
+        partials: &[
+            (1.0, 1.0, Wave::Sine),
+            (1.0012, 0.55, Wave::Sine),
+            (2.0, 0.5, Wave::Sine),
+            (3.0, 0.28, Wave::Sine),
+            (4.0, 0.2, Wave::Sine),
+            (5.0, 0.11, Wave::Sine),
+            (6.0, 0.07, Wave::Sine),
+            (8.0, 0.04, Wave::Sine),
+        ],
+        attack_seconds: 0.002,
+        decay_seconds: 2.6,
+        sustain: 0.0,
+        release_seconds: 0.18,
+        brightness: 14.0,
+        gain: 0.55,
+        partial_decay: 1.1,
+        inharmonicity: 0.0004,
+        hammer: 0.35,
+        velocity_brightness: 1.0,
+        ..PLAIN
+    },
+    MelodyVoice {
+        id: "epiano",
+        label: "Electric piano",
+        partials: &[(1.0, 1.0, Wave::Sine), (1.002, 0.35, Wave::Sine), (2.0, 0.12, Wave::Sine)],
+        attack_seconds: 0.002,
+        decay_seconds: 3.0,
+        sustain: 0.0,
         release_seconds: 0.25,
-        brightness: 9.0,
-        transpose: 0,
-        gain: 0.5,
+        brightness: 16.0,
+        gain: 0.55,
+        partial_decay: 0.6,
+        hammer: 0.08,
+        velocity_brightness: 0.6,
+        fm_ratio: 1.0,
+        fm_index: 1.4,
+        fm_decay_seconds: 0.35,
+        ..PLAIN
     },
     MelodyVoice {
         id: "softSynth",
@@ -345,8 +417,8 @@ pub const MELODY_VOICES: [MelodyVoice; 3] = [
         sustain: 0.6,
         release_seconds: 0.35,
         brightness: 4.0,
-        transpose: 0,
         gain: 0.22,
+        ..PLAIN
     },
     MelodyVoice {
         id: "bass",
@@ -359,6 +431,7 @@ pub const MELODY_VOICES: [MelodyVoice; 3] = [
         brightness: 6.0,
         transpose: -12,
         gain: 0.55,
+        ..PLAIN
     },
 ];
 
@@ -367,7 +440,7 @@ fn voice_index(id: &str) -> u8 {
 }
 
 /// FX preset ids, labels and one-line help (the chains are in [`fx_preset`]).
-pub const FX_PRESETS: [(&str, &str, &str); 7] = [
+pub const FX_PRESETS: [(&str, &str, &str); 14] = [
     ("clean", "Clean", "No processing."),
     ("room", "Room", "A small room around the sound."),
     ("hall", "Big hall", "Long, wide reverb."),
@@ -375,6 +448,13 @@ pub const FX_PRESETS: [(&str, &str, &str); 7] = [
     ("punch", "Punch", "Compressed and a little driven: louder, tighter hits."),
     ("lofi", "Lo-fi", "Crunchy, dull and narrow, like an old sampler."),
     ("radio", "Radio", "Thin telephone/radio band."),
+    ("warm", "Warm", "Softer top and a fuller low end, lightly saturated."),
+    ("bright", "Bright", "More air and presence; cuts through the mix."),
+    ("chorus", "Chorus", "Gentle doubling and width."),
+    ("phaser", "Phaser", "Slow swirling sweep."),
+    ("wah", "Wah sweep", "A filter that opens and closes with the beat (half notes)."),
+    ("tremolo", "Tremolo", "Volume pulses on eighth notes."),
+    ("space", "Space", "Echo into a big reverb, for pads and voice."),
 ];
 
 /// Presets that can be stacked on one part (`songBuilder.fxPerPart`).
@@ -431,6 +511,31 @@ pub fn fx_preset(id: &str) -> ChainSpec {
             fx("bp", EffectKind::Filter, 1.0, &[("cutoffHz", 1_400.0), ("q", 0.9)], &[("type", "bandpass")]),
             fx("st", EffectKind::Saturation, 1.0, &[("driveDb", 14.0), ("outputDb", -6.0)], &[("mode", "hard")]),
         ]),
+        "warm" => ChainSpec::with(&[
+            fx("eq", EffectKind::Eq3, 1.0, &[("lowDb", 3.0), ("lowHz", 180.0), ("highDb", -5.0), ("highHz", 5_000.0)], &[]),
+            fx("st", EffectKind::Saturation, 0.3, &[("driveDb", 6.0), ("outputDb", -2.0)], &[("mode", "soft")]),
+        ]),
+        "bright" => ChainSpec::with(&[fx(
+            "eq",
+            EffectKind::Eq3,
+            1.0,
+            &[("lowDb", -2.0), ("lowHz", 150.0), ("midDb", 2.0), ("midHz", 3_000.0), ("highDb", 5.0), ("highHz", 8_000.0)],
+            &[],
+        )]),
+        "chorus" => ChainSpec::with(&[fx("ch", EffectKind::Chorus, 0.45, &[("rateHz", 0.6), ("depthMs", 5.0), ("delayMs", 18.0)], &[])]),
+        "phaser" => ChainSpec::with(&[fx("ph", EffectKind::Phaser, 0.5, &[("rateHz", 0.35), ("depth", 0.8), ("feedback", 0.55)], &[])]),
+        "wah" => ChainSpec::with(&[fx(
+            "af",
+            EffectKind::AutoFilter,
+            1.0,
+            &[("baseHz", 350.0), ("depthOct", 3.2), ("q", 5.0)],
+            &[("type", "bandpass"), ("sync", "1/2")],
+        )]),
+        "tremolo" => ChainSpec::with(&[fx("tr", EffectKind::Tremolo, 1.0, &[("depth", 0.55)], &[("shape", "sine"), ("sync", "1/8")])]),
+        "space" => ChainSpec::with(&[
+            fx("dl", EffectKind::Delay, 0.25, &[("feedback", 0.45), ("toneHz", 2_800.0)], &[("sync", "1/4")]),
+            fx("rv", EffectKind::Reverb, 0.4, &[("size", 0.95), ("decaySec", 4.0), ("damping", 0.45), ("preDelayMs", 30.0)], &[]),
+        ]),
         _ => ChainSpec::EMPTY,
     }
 }
@@ -440,7 +545,8 @@ pub fn fx_preset(id: &str) -> ChainSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum VoiceStart {
     Drum { kit: u8, lane: DrumLane, velocity: f32 },
-    Note { voice: u8, midi: u8, velocity: f32, frames: u32 },
+    /// `taper`: frames at the end of the note over which it fades out (0 = none).
+    Note { voice: u8, midi: u8, velocity: f32, frames: u32, taper: u32 },
     Click { downbeat: bool, gain: f32 },
 }
 
@@ -504,7 +610,13 @@ struct Voice {
     freq: f32,
     freq_end: f32,
     freq_coef: f32,
-    phases: [f32; 6],
+    phases: [f32; MAX_PARTIALS],
+    /// Per-harmonic gain and its per-sample decay (melody notes).
+    pg: [f32; MAX_PARTIALS],
+    pc: [f32; MAX_PARTIALS],
+    fm_phase: f32,
+    fm_env: f32,
+    fm_coef: f32,
     f1: Biquad,
     f2: Biquad,
     lp: f32,
@@ -527,7 +639,12 @@ impl Voice {
         freq: 0.0,
         freq_end: 0.0,
         freq_coef: 0.0,
-        phases: [0.0; 6],
+        phases: [0.0; MAX_PARTIALS],
+        pg: [0.0; MAX_PARTIALS],
+        pc: [0.0; MAX_PARTIALS],
+        fm_phase: 0.0,
+        fm_env: 0.0,
+        fm_coef: 0.0,
         f1: Biquad { b0: 0.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 },
         f2: Biquad { b0: 0.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 },
         lp: 0.0,
@@ -587,10 +704,27 @@ impl Voice {
             VoiceStart::Note { voice, midi, velocity, .. } => {
                 let m = &MELODY_VOICES[voice as usize % MELODY_VOICES.len()];
                 let hz = 440.0 * 2f32.powf((midi as f32 + m.transpose as f32 - 69.0) / 12.0);
+                let vel = velocity.clamp(0.05, 1.0);
                 self.freq = hz;
-                self.peak = velocity.clamp(0.05, 1.0) * m.gain;
+                self.peak = vel * m.gain;
                 self.env = 0.0;
-                self.lp_coef = 1.0 - (-std::f32::consts::TAU * (hz * m.brightness).min(12_000.0) / sr).exp();
+                // Harder notes are brighter: the cutoff moves from ~0.5× to ~1.5× its base.
+                let bright = m.brightness * (1.0 + m.velocity_brightness * (vel - 0.5));
+                self.lp_coef = 1.0 - (-std::f32::consts::TAU * (hz * bright.max(1.0)).min(14_000.0) / sr).exp();
+                // Low notes keep their harmonics longer than high ones (as on a real piano).
+                let register = (hz / 261.6).clamp(0.25, 4.0).sqrt();
+                for (k, &(h, _, _)) in m.partials.iter().take(MAX_PARTIALS).enumerate() {
+                    self.phases[k] = 0.0;
+                    self.pg[k] = 1.0;
+                    let rate = m.partial_decay * (h - 1.0).max(0.0) * register;
+                    self.pc[k] = (-rate / sr).exp();
+                }
+                self.fm_phase = 0.0;
+                self.fm_env = m.fm_index * (0.5 + vel);
+                self.fm_coef = decay_coef(m.fm_decay_seconds, sr);
+                self.env2 = vel * m.hammer;
+                self.env2_coef = decay_coef(0.006, sr);
+                self.f1 = Biquad::new(1, (hz * 6.0).clamp(800.0, 6_000.0), 0.7, sr);
             }
             VoiceStart::Click { gain, .. } => {
                 self.env = gain;
@@ -689,10 +823,10 @@ impl Voice {
                 self.lp += self.lp_coef * (raw - self.lp);
                 self.lp
             }
-            VoiceStart::Note { voice, frames, .. } => {
+            VoiceStart::Note { voice, frames, taper, .. } => {
                 let m = &MELODY_VOICES[voice as usize % MELODY_VOICES.len()];
                 let attack = (m.attack_seconds * sr).max(1.0) as u32;
-                let target = if t < attack {
+                let mut target = if t < attack {
                     self.peak * (t as f32 / attack as f32)
                 } else if t < frames {
                     let d = (t - attack) as f32 / (m.decay_seconds.max(0.01) * sr / 3.0);
@@ -701,6 +835,13 @@ impl Voice {
                 } else {
                     -1.0
                 };
+                // Taper: a linear fade over the note's last `taper` frames.
+                if target > 0.0 && taper > 0 && frames != HELD && t < frames {
+                    let left = frames - t;
+                    if left < taper {
+                        target *= left as f32 / taper as f32;
+                    }
+                }
                 if target >= 0.0 {
                     self.env = target;
                 } else {
@@ -709,30 +850,47 @@ impl Voice {
                         self.active = false;
                     }
                 }
-                self.phase += self.freq * inv_sr;
-                if self.phase > 4096.0 {
-                    self.phase -= 4096.0;
-                }
+                let fm = if m.fm_index > 0.0 {
+                    self.fm_phase = (self.fm_phase + self.freq * m.fm_ratio * inv_sr).fract();
+                    let v = (std::f32::consts::TAU * self.fm_phase).sin() * self.fm_env;
+                    self.fm_env *= self.fm_coef;
+                    v / std::f32::consts::TAU
+                } else {
+                    0.0
+                };
                 let mut s = 0.0;
-                let n = m.partials.len().max(1) as f32;
-                for &(h, amp, wave) in m.partials.iter().take(5) {
-                    if self.freq * h > sr * 0.45 {
+                let mut norm = 0.0;
+                for (k, &(h, amp, wave)) in m.partials.iter().take(MAX_PARTIALS).enumerate() {
+                    let f = self.freq * h * (1.0 + m.inharmonicity * h * h).sqrt();
+                    if f > sr * 0.45 {
                         continue;
                     }
-                    let p = (self.phase * h).fract();
+                    norm += amp;
+                    let p = (self.phases[k] + f * inv_sr).fract();
+                    self.phases[k] = p;
+                    let q = (p + fm).rem_euclid(1.0);
                     let w = match wave {
-                        Wave::Sine => (std::f32::consts::TAU * p).sin(),
-                        Wave::Saw => 2.0 * p - 1.0,
-                        Wave::Triangle => 1.0 - 4.0 * (p - 0.5).abs(),
+                        Wave::Sine => (std::f32::consts::TAU * q).sin(),
+                        Wave::Saw => 2.0 * q - 1.0,
+                        Wave::Triangle => 1.0 - 4.0 * (q - 0.5).abs(),
                         Wave::Square => {
-                            if p < 0.5 {
+                            if q < 0.5 {
                                 1.0
                             } else {
                                 -1.0
                             }
                         }
                     };
-                    s += w * amp / n;
+                    s += w * amp * self.pg[k];
+                    self.pg[k] *= self.pc[k];
+                }
+                if norm > 0.0 {
+                    s /= norm.max(1.0);
+                }
+                if self.env2 > 1e-5 {
+                    let n = self.noise();
+                    s += self.f1.run(n) * self.env2;
+                    self.env2 *= self.env2_coef;
                 }
                 self.lp += self.lp_coef * (s - self.lp);
                 self.lp * self.env
@@ -1096,7 +1254,8 @@ impl SongControl {
                         voice: voice_index(instrument),
                         midi: midi.min(127),
                         velocity,
-                        frames: ((e.length_beats.max(0.05)) * fpb).round().min(u32::MAX as f64) as u32,
+                        frames: ((e.length_beats.max(0.05)) * fpb).round().min((HELD - 1) as f64) as u32,
+                        taper: if e.taper_ms.is_finite() { (e.taper_ms.clamp(0.0, 10_000.0) * 0.001 * self.sample_rate as f32) as u32 } else { 0 },
                     },
                     _ => continue,
                 };
@@ -1154,6 +1313,7 @@ impl SongControl {
                 midi: midi.min(127),
                 velocity,
                 frames: if t.hold { HELD } else { ((t.length_beats.max(0.05) * fpb).round() as u32).min(HELD - 1) },
+                taper: 0,
             },
             _ => return Err(EngineError::Invalid("song: a drum part needs `lane`, a melody part `midi`".into())),
         };
@@ -1298,7 +1458,7 @@ mod tests {
     }
 
     fn hit(beat: f64, lane: DrumLane) -> SongEvent {
-        SongEvent { beat, velocity: 1.0, lane: Some(lane), midi: None, length_beats: 0.0, skip_pass: None }
+        SongEvent { beat, velocity: 1.0, lane: Some(lane), midi: None, length_beats: 0.0, skip_pass: None, taper_ms: 0.0 }
     }
 
     /// Render `frames` in blocks; returns the output.
@@ -1420,12 +1580,72 @@ mod tests {
     }
 
     #[test]
+    fn held_note_keeps_sounding_across_the_loop_wrap_and_song_edits() {
+        let (mut c, mut p) = song_pair(SR);
+        let mut s = spec(vec![]);
+        s.parts[0].sound = PartSound::Melody { instrument: "piano".into() };
+        c.set(&s).unwrap();
+        c.play(0.0).unwrap();
+        render(&mut p, SR as usize); // 1 s into a 2 s loop
+        c.trigger(&SongTrigger { part_id: 7, lane: None, midi: Some(60), velocity: 0.8, length_beats: 0.0, hold: true }).unwrap();
+        render(&mut p, SR as usize / 2);
+        c.set(&s).unwrap(); // an edit while the key is held (recording another note)
+        let out = render(&mut p, SR as usize * 2); // through the wrap at 2 s
+        let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        assert!(rms(&out[out.len() - 4_800..]) > 1e-3, "the held note still sounds after the loop wrapped");
+        c.collect();
+    }
+
+    #[test]
+    fn piano_darkens_as_it_rings_and_taper_fades_the_end() {
+        let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        // Brightness proxy: energy of the first difference relative to the signal.
+        let bright = |x: &[f32]| rms(&x.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>()) / rms(x).max(1e-9);
+        let (mut c, mut p) = song_pair(SR);
+        let mut s = spec(vec![]);
+        s.parts[0].sound = PartSound::Melody { instrument: "piano".into() };
+        c.set(&s).unwrap();
+        c.trigger(&SongTrigger { part_id: 7, lane: None, midi: Some(60), velocity: 1.0, length_beats: 0.0, hold: true }).unwrap();
+        let out = render(&mut p, SR as usize);
+        let early = &out[2_400..7_200];
+        let late = &out[SR as usize - 4_800..];
+        assert!(rms(late) > 1e-4, "still ringing after 1 s");
+        assert!(bright(late) < bright(early), "high harmonics die first");
+        assert!(out.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+
+        // A 1-beat (0.5 s) note with a 250 ms taper is much quieter just before its end.
+        let (mut c, mut p) = song_pair(SR);
+        let mut s = spec(vec![]);
+        s.parts[0].sound = PartSound::Melody { instrument: "softSynth".into() };
+        let mut e = hit(0.0, DrumLane::Kick);
+        e.lane = None;
+        e.midi = Some(60);
+        e.length_beats = 1.0;
+        let plain = e;
+        e.taper_ms = 250.0;
+        let level_before_end = |ev: SongEvent| {
+            let (mut c, mut p) = song_pair(SR);
+            let mut s = s.clone();
+            s.parts[0].events = vec![ev];
+            c.set(&s).unwrap();
+            c.play(0.0).unwrap();
+            let out = render(&mut p, SR as usize / 2);
+            rms(&out[out.len() - 2_400..])
+        };
+        assert!(level_before_end(e) < level_before_end(plain) * 0.4);
+        let _ = (&mut c, &mut p, &mut s);
+    }
+
+    #[test]
     fn fx_stack_chains_presets_in_order_with_unique_ids() {
         let chain = fx_stack("room+punch");
         let ids: Vec<&str> = chain.effects().iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, ["0rv", "1cp", "1st"]);
         assert_eq!(fx_stack("room+room+room+room").effects().len(), MAX_FX_PER_PART);
         assert!(fx_stack("").effects().is_empty());
+        for (id, _, _) in FX_PRESETS.iter().filter(|p| p.0 != "clean") {
+            assert!(!fx_preset(id).effects().is_empty(), "{id} has no effects");
+        }
         assert_eq!(fx_stack("punch").effects().len(), fx_preset("punch").effects().len());
     }
 
