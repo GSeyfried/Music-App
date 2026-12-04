@@ -27,6 +27,7 @@ struct DrumDock: View {
                     TrainingBanner(lane: t.lane, count: t.count)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 } else {
+                    if VoiceDrums.needsRetraining(store.profile) { RetrainPrompt() }
                     voiceStatus
                     MicSensitivityControl()
                     SpeakerMonitorHint()
@@ -90,6 +91,12 @@ struct DrumDock: View {
 
             Spacer(minLength: 0)
 
+            if !VoiceDrums.needsRetraining(store.profile) { trainButton }
+        }
+    }
+
+    private var trainButton: some View {
+        Group {
             Button { showTrain = true } label: {
                 ChipLabel(systemImage: "waveform.badge.plus", text: "Train", tint: .primary)
             }
@@ -228,5 +235,31 @@ struct TrainingBanner: View {
     private var stepText: String {
         let i = (DrumLane.voiceLanes.firstIndex(of: lane) ?? 0) + 1
         return "Sound \(i)/\(DrumLane.voiceLanes.count)"
+    }
+}
+
+/// The saved voice training predates the current recognition (Ba/Da attack pitch).
+struct RetrainPrompt: View {
+    @EnvironmentObject private var store: SongStore
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 16, weight: .bold)).foregroundStyle(.orange)
+            Text("Retrain your sounds (Ba, Da, K, Ts) to use the improved recognition")
+                .font(.footnote.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { store.startTraining() } label: {
+                ChipLabel(systemImage: "waveform.badge.plus", text: "Train", tint: .orange, active: true)
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Train my sounds again")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 2)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.orange.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.orange.opacity(0.45), lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }

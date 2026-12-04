@@ -66,14 +66,36 @@ struct MelodyNote: Codable, Identifiable, Equatable {
     var beat: Double
     var length: Double
     var velocity: Double
+    /// Fade-out over the note's last milliseconds (0 = none). Engine `SongEvent.taperMs`.
+    var taperMs: Double = 0
+
+    init(id: Int, midi: Int, beat: Double, length: Double, velocity: Double, taperMs: Double = 0) {
+        self.id = id
+        self.midi = midi
+        self.beat = beat
+        self.length = length
+        self.velocity = velocity
+        self.taperMs = taperMs
+    }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        midi = try c.decode(Int.self, forKey: .midi)
+        beat = try c.decode(Double.self, forKey: .beat)
+        length = try c.decode(Double.self, forKey: .length)
+        velocity = try c.decode(Double.self, forKey: .velocity)
+        taperMs = try c.decodeIfPresent(Double.self, forKey: .taperMs) ?? 0
+    }
 }
 
 enum MelodyInstrument: String, Codable, CaseIterable, Identifiable {
-    case piano, softSynth, bass
+    case piano, epiano, softSynth, bass
     var id: String { rawValue }
     var label: String {
         switch self {
         case .piano: "Piano"
+        case .epiano: "Electric piano"
         case .softSynth: "Soft synth"
         case .bass: "Bass"
         }
@@ -85,6 +107,14 @@ enum PartKind: String, Codable { case drums, melody }
 /// Where a part's events come from. Touch parts keep the song playing while
 /// you add to them; voice parts use the microphone (the others can auto-mute).
 enum PartInput: String, Codable { case touch, voice }
+
+/// How the song's full phrase follows the track lengths.
+enum PhraseMode: String, Codable, CaseIterable {
+    /// Until every track lines up again (least common multiple): 3 + 4 bars → 12.
+    case fullCycle
+    /// The longest track; shorter ones restart with it.
+    case longest
+}
 
 /// One-tap "add a track" templates (docs/projects/track-system/README.md).
 enum TrackTemplate: String, CaseIterable, Identifiable {
@@ -175,6 +205,8 @@ struct Part: Codable, Identifiable, Equatable {
     var enabledKeys: [Bool] = Array(repeating: true, count: 12)
     /// Voice → piano: semitones added to the sung note (e.g. -12 = an octave down).
     var transpose = 0
+    /// This track's own loop length in bars; nil = the song's bar count. Shorter tracks repeat.
+    var loopBars: Int?
 
     var eventCount: Int { kind == .drums ? hits.count : notes.count }
     var fxList: [String] { fx.split(separator: "+").map(String.init).filter { $0 != "clean" } }
@@ -189,7 +221,7 @@ struct Part: Codable, Identifiable, Equatable {
 
     // Lenient decoding: songs saved before a field existed still load.
     private enum CodingKeys: String, CodingKey {
-        case id, kind, name, level, muted, solo, fx, kit, instrument, hits, notes, input, enabledKeys, transpose
+        case id, kind, name, level, muted, solo, fx, kit, instrument, hits, notes, input, enabledKeys, transpose, loopBars
     }
 
     init(from d: Decoder) throws {
@@ -210,6 +242,7 @@ struct Part: Codable, Identifiable, Equatable {
         let keys = try c.decodeIfPresent([Bool].self, forKey: .enabledKeys) ?? []
         enabledKeys = keys.count == 12 ? keys : Array(repeating: true, count: 12)
         transpose = try c.decodeIfPresent(Int.self, forKey: .transpose) ?? 0
+        loopBars = try c.decodeIfPresent(Int.self, forKey: .loopBars)
     }
 }
 
@@ -224,8 +257,63 @@ struct Song: Codable, Equatable {
     var tightness: Double
     var parts: [Part] = []
     var nextId = 1
+    /// Song key for chord strips: root pitch class (0 = C) and major/minor.
+    var keyRoot = 0
+    var keyMinor = false
+    /// How the full phrase is derived from track lengths (`songBuilder.phraseLengthMode`).
+    var phraseMode: PhraseMode = .fullCycle
 
-    var loopBeats: Double { Double(bars * beatsPerBar) }
+    /// Track lengths offered (`songBuilder.trackLengths`).
+    static let trackLengths = [1, 2, 3, 4, 6, 8]
+    /// Longest automatic phrase (`songBuilder.maxPhraseBars`); beyond it the longest track sets the phrase.
+    static let maxPhraseBars = 32
+
+    init(bpm: Double, beatsPerBar: Int, bars: Int, grid: Grid, tightness: Double) {
+        self.bpm = bpm
+        self.beatsPerBar = beatsPerBar
+        self.bars = bars
+        self.grid = grid
+        self.tightness = tightness
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, name, bpm, beatsPerBar, bars, grid, tightness, parts, nextId, keyRoot, keyMinor, phraseMode
+    }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "New song"
+        bpm = try c.decode(Double.self, forKey: .bpm)
+        beatsPerBar = try c.decode(Int.self, forKey: .beatsPerBar)
+        bars = try c.decode(Int.self, forKey: .bars)
+        grid = try c.decode(Grid.self, forKey: .grid)
+        tightness = try c.decode(Double.self, forKey: .tightness)
+        parts = try c.decodeIfPresent([Part].self, forKey: .parts) ?? []
+        nextId = try c.decodeIfPresent(Int.self, forKey: .nextId) ?? 1
+        keyRoot = try c.decodeIfPresent(Int.self, forKey: .keyRoot) ?? 0
+        keyMinor = try c.decodeIfPresent(Bool.self, forKey: .keyMinor) ?? false
+        phraseMode = try c.decodeIfPresent(PhraseMode.self, forKey: .phraseMode) ?? .fullCycle
+    }
+
+    /// A track's loop length in bars / beats.
+    func barsOf(_ part: Part) -> Int { max(1, part.loopBars ?? bars) }
+    func beatsOf(_ part: Part) -> Double { Double(barsOf(part) * beatsPerBar) }
+    func beatsOf(partId: Int) -> Double { parts.first { $0.id == partId }.map(beatsOf) ?? Double(bars * beatsPerBar) }
+
+    /// Bars until every track lines up again: the least common multiple of the track lengths
+    /// (or the longest, by `phraseMode`), capped at `maxPhraseBars`.
+    var phraseBars: Int {
+        let lengths = parts.isEmpty ? [bars] : parts.map(barsOf)
+        let longest = lengths.max() ?? bars
+        guard phraseMode == .fullCycle else { return longest }
+        func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+        let lcm = lengths.reduce(1) { $0 / gcd($0, $1) * $1 }
+        return lcm <= Song.maxPhraseBars ? lcm : longest
+    }
+
+    /// The engine's loop: the full phrase.
+    var loopBeats: Double { Double(phraseBars * beatsPerBar) }
     var secondsPerBeat: Double { 60 / max(1, bpm) }
 
     static func new(settings: PocketSettings) -> Song {
@@ -242,18 +330,19 @@ struct Song: Codable, Equatable {
         return w < 0 ? w + length : w
     }
 
-    /// Where a raw beat plays after Tightness: blended toward the nearest grid line, wrapped into the loop.
-    func tightened(_ raw: Double) -> Double {
+    /// Where a raw beat plays after Tightness: blended toward the nearest grid line, wrapped into
+    /// `length` (a track's loop; the full phrase when omitted).
+    func tightened(_ raw: Double, in length: Double? = nil) -> Double {
         let step = 1 / Double(grid.stepsPerBeat)
         let snapped = (raw / step).rounded() * step
         let amount = min(1, max(0, tightness))
-        return Song.wrap(raw + (snapped - raw) * amount, loopBeats)
+        return Song.wrap(raw + (snapped - raw) * amount, length ?? loopBeats)
     }
 
     /// The tightened position of a raw beat as an absolute beat near `raw` (for loop-pass bookkeeping).
-    func tightenedAbsolute(_ raw: Double) -> Double {
-        let length = loopBeats
-        var d = tightened(raw) - Song.wrap(raw, length)
+    func tightenedAbsolute(_ raw: Double, in length: Double? = nil) -> Double {
+        let length = length ?? loopBeats
+        var d = tightened(raw, in: length) - Song.wrap(raw, length)
         if d > length / 2 { d -= length }
         if d < -length / 2 { d += length }
         return raw + d
@@ -287,7 +376,7 @@ struct Song: Codable, Equatable {
     mutating func addHit(_ partId: Int, lane: DrumLane, beat: Double, velocity: Double, source: HitSource) -> Int {
         let id = nextId
         nextId += 1
-        let b = Song.wrap(beat, loopBeats)
+        let b = Song.wrap(beat, beatsOf(partId: partId))
         update(partId) { $0.hits.append(DrumHit(id: id, lane: lane, beat: b, velocity: velocity, source: source)) }
         return id
     }
@@ -296,7 +385,7 @@ struct Song: Codable, Equatable {
     mutating func addNote(_ partId: Int, midi: Int, beat: Double, length: Double, velocity: Double) -> Int {
         let id = nextId
         nextId += 1
-        let b = Song.wrap(beat, loopBeats)
+        let b = Song.wrap(beat, beatsOf(partId: partId))
         update(partId) { $0.notes.append(MelodyNote(id: id, midi: midi, beat: b, length: length, velocity: velocity)) }
         return id
     }
@@ -313,13 +402,28 @@ struct Song: Codable, Equatable {
         parts.insert(copy, at: i + 1)
     }
 
-    /// Change the loop length. Growing repeats the existing material; shrinking drops what falls outside.
+    /// Change the song's bar count (tracks without their own length follow it).
+    /// Growing repeats the existing material; shrinking drops what falls outside.
     mutating func setBars(_ newBars: Int) {
-        let oldLength = loopBeats
+        let followers = parts.filter { $0.loopBars == nil }.map(\.id)
+        let old = bars
         bars = newBars
-        let newLength = loopBeats
-        guard newLength != oldLength else { return }
-        for i in parts.indices {
+        for id in followers { resize(id, from: old, to: newBars) }
+    }
+
+    /// Give one track its own loop length (nil = follow the song).
+    mutating func setTrackBars(_ partId: Int, _ newBars: Int?) {
+        guard let part = parts.first(where: { $0.id == partId }) else { return }
+        let old = barsOf(part)
+        update(partId) { $0.loopBars = newBars }
+        resize(partId, from: old, to: newBars ?? bars)
+    }
+
+    /// Repeat a track's material to fill a longer loop, or drop what falls outside a shorter one.
+    private mutating func resize(_ partId: Int, from oldBars: Int, to newBars: Int) {
+        let oldLength = Double(oldBars * beatsPerBar), newLength = Double(newBars * beatsPerBar)
+        guard newLength != oldLength, let i = parts.firstIndex(where: { $0.id == partId }) else { return }
+        do {
             if newLength < oldLength {
                 parts[i].hits.removeAll { $0.beat >= newLength }
                 parts[i].notes.removeAll { $0.beat >= newLength }
@@ -341,7 +445,8 @@ struct Song: Codable, Equatable {
 
     mutating func applyStarter(_ beat: StarterBeat, to partId: Int) {
         var hits: [DrumHit] = []
-        for bar in 0..<bars {
+        let trackBars = parts.first { $0.id == partId }.map(barsOf) ?? bars
+        for bar in 0..<trackBars {
             for (lane, steps) in beat.steps {
                 for step in steps {
                     let inBar = Double(step) / 4
@@ -384,5 +489,12 @@ enum Catalog {
         ("punch", "Punch", "Compressed and a little driven: louder, tighter hits."),
         ("lofi", "Lo-fi", "Crunchy, dull and narrow, like an old sampler."),
         ("radio", "Radio", "Thin telephone/radio band."),
+        ("warm", "Warm", "Softer top and a fuller low end, lightly saturated."),
+        ("bright", "Bright", "More air and presence; cuts through the mix."),
+        ("chorus", "Chorus", "Gentle doubling and width."),
+        ("phaser", "Phaser", "Slow swirling sweep."),
+        ("wah", "Wah sweep", "A filter that opens and closes with the beat."),
+        ("tremolo", "Tremolo", "Volume pulses on eighth notes."),
+        ("space", "Space", "Echo into a big reverb, for pads and voice."),
     ]
 }

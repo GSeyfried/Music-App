@@ -14,7 +14,11 @@ struct PartCard: View {
     let playhead: Double?
     @State private var showFx = false
     @State private var showStarter = false
-    @State private var showMore = false
+    @State private var showOptions = false
+    /// The note editor, open at this bar.
+    @State private var editorBar: EditorTarget?
+    /// "Edit notes" chosen in the options sheet: open the editor once the sheet has gone.
+    @State private var editAfterOptions = false
 
     private var tint: Color { settings.partColor(part.kind) }
     private var anySolo: Bool { song.parts.contains { $0.solo } }
@@ -34,7 +38,7 @@ struct PartCard: View {
                                                   : "Tap the pads or the grid, then press Record. Or start from a beat below.")
                     }
                 } else {
-                    MelodyStrip(song: song, part: part, playhead: playhead)
+                    MelodyStrip(song: song, part: part, playhead: playhead) { bar in editorBar = EditorTarget(bar: bar) }
                     if part.notes.isEmpty {
                         hint(part.input == .voice ? "Sing a note to hear it on the nearest enabled key. Press Record to keep it."
                                                   : "Hold a key to play it. Press Record to keep what you play.")
@@ -54,7 +58,37 @@ struct PartCard: View {
             Haptics.tick(settings)
             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.select(part.id) }
         }, including: selected ? .subviews : .all)
+        // Long-press anywhere on the card that isn't a control: track options. Controls and the
+        // note strip's measures have their own gestures, which take precedence over this one.
+        .onLongPressGesture(minimumDuration: settings.longPressMs / 1000, maximumDistance: settings.longPressSlopPt) {
+            Haptics.tick(settings)
+            showOptions = true
+        }
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: "Track options") { showOptions = true }
+        .sheet(isPresented: $showOptions, onDismiss: {
+            if editAfterOptions {
+                editAfterOptions = false
+                editorBar = EditorTarget(bar: 0)
+            }
+        }) {
+            TrackOptionsSheet(partId: part.id) {
+                editAfterOptions = true
+                showOptions = false
+            }
+            .preferredColorScheme(settings.appearance.colorScheme)
+        }
+        .fullScreenCover(item: $editorBar) { target in
+            NoteEditorView(partId: part.id, focusBar: target.bar, song: store.song, settings: settings)
+                .environmentObject(store)
+                .environmentObject(settings)
+                .preferredColorScheme(settings.appearance.colorScheme)
+        }
+    }
+
+    struct EditorTarget: Identifiable {
+        let bar: Int
+        var id: Int { bar }
     }
 
     // MARK: Header
@@ -71,9 +105,12 @@ struct PartCard: View {
             .frame(width: 42, height: 42)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(part.name)
-                    .font(.system(.headline, design: .rounded))
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(part.name)
+                        .font(.system(.headline, design: .rounded))
+                        .lineLimit(1)
+                    LoopLengthBadge(bars: song.barsOf(part), own: part.loopBars != nil, tint: tint)
+                }
                 Text(subtitle)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -115,7 +152,7 @@ struct PartCard: View {
             soundPicker
             FlowRow {
                 fxButton
-                if part.kind == .drums { starterButton }
+                if part.kind == .drums { starterButton } else { editNotesButton }
                 moreButton
             }
             if let fx = part.fxLabel {
@@ -191,24 +228,20 @@ struct PartCard: View {
     }
 
     private var moreButton: some View {
-        Button { showMore = true } label: {
+        Button { showOptions = true } label: {
             ChipLabel(systemImage: "ellipsis", text: "More")
         }
         .buttonStyle(PressScale())
         .accessibilityLabel("More actions for \(part.name)")
-        .confirmationDialog(part.name, isPresented: $showMore, titleVisibility: .visible) {
-            if part.eventCount > 0 {
-                Button("Clear \(part.kind == .drums ? "hits" : "notes")") {
-                    store.edit { $0.update(part.id) { $0.hits.removeAll(); $0.notes.removeAll() } }
-                }
-            }
-            Button("Duplicate") { store.edit { $0.duplicatePart(part.id) } }
-            Button("Delete part", role: .destructive) {
-                withAnimation(.spring(response: 0.4)) { store.deletePart(part.id) }
-            }
-        } message: {
-            Text("Undo brings back a cleared or deleted part.")
+        .accessibilityHint("Track loop length, edit notes, duplicate, clear, delete. Or hold the card.")
+    }
+
+    private var editNotesButton: some View {
+        Button { editorBar = EditorTarget(bar: 0) } label: {
+            ChipLabel(systemImage: "pianokeys.inverse", text: "Edit notes")
         }
+        .buttonStyle(PressScale())
+        .accessibilityHint("Opens the note editor")
     }
 
     private func binding<T>(_ key: WritableKeyPath<Part, T>) -> Binding<T> {
@@ -244,5 +277,28 @@ struct MSButton: View {
         .buttonStyle(PressScale())
         .accessibilityLabel(label)
         .accessibilityValue(on ? "On" : "Off")
+    }
+}
+
+/// "1 bar" / "4 bars" on every card: how often this track repeats. A track with its own
+/// length shows the repeat icon filled (never colour alone).
+struct LoopLengthBadge: View {
+    let bars: Int
+    /// The track has its own length (else it follows the song).
+    let own: Bool
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: own ? "repeat.circle.fill" : "repeat").font(.system(size: 10, weight: .bold))
+            Text("\(bars) \(bars == 1 ? "bar" : "bars")").font(.caption2.weight(.bold)).monospacedDigit()
+        }
+        .foregroundStyle(own ? tint : .secondary)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(own ? tint.opacity(0.16) : Color.pocketRaised))
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Track loop \(bars) \(bars == 1 ? "bar" : "bars")\(own ? "" : ", follows the song")")
     }
 }

@@ -28,7 +28,22 @@ enum SnapshotMode {
         let pose: @MainActor (SongStore) -> Void
     }
 
-    private enum Sheet { case settings, fx }
+    private enum Sheet { case settings, fx, trackOptions, noteEditor }
+
+    /// Drums repeat every bar under a 4-bar melody (full phrase 4 bars).
+    private static func mixedLengths(_ st: SongStore) {
+        let d = st.song.parts[0].id, m = st.song.parts[1].id
+        st.edit { s in
+            s.setTrackBars(d, 1)
+            s.setTrackBars(m, 4)
+        }
+    }
+
+    /// Melody first and selected (the note editor and chord shots use it).
+    private static func melodyFirst(_ st: SongStore) {
+        st.edit { $0.parts.swapAt(0, 1) }
+        st.select(st.song.parts[0].id)
+    }
 
     /// Adds a voice → piano part (C major, an octave down) and selects it.
     private static func addVoicePiano(_ st: SongStore) {
@@ -120,6 +135,50 @@ enum SnapshotMode {
             st.posePreview(playing: true, recording: true, beat: 1.6, pass: 2, micState: "on", lastHeard: (.clap, 1400),
                            listening: true, inputLevelDb: -35)
         },
+        Shot(name: "14-track-lengths") { st in
+            // 1-bar drums selected (its grid shows 1 bar, playhead wrapped) under a 4-bar melody.
+            mixedLengths(st)
+            st.posePreview(playing: true, beat: 9.3, pass: 0)
+        },
+        Shot(name: "14b-track-lengths-melody", schemes: [.dark]) { st in
+            mixedLengths(st)
+            st.select(st.song.parts[1].id)
+            st.posePreview(playing: true, beat: 9.3, pass: 0)
+        },
+        Shot(name: "15-track-options", sheet: .trackOptions) { st in
+            mixedLengths(st)
+            st.posePreview()
+        },
+        Shot(name: "16-note-editor", sheet: .noteEditor, viewPose: "selected") { st in
+            melodyFirst(st)
+            st.edit { s in s.updateNote(s.parts[0].id, s.parts[0].notes[2].id) { $0.taperMs = 100 } }
+            st.posePreview(playing: true, beat: 1.4, pass: 0)
+        },
+        Shot(name: "16b-note-editor-menu", schemes: [.dark], sheet: .noteEditor, viewPose: "menu") { st in
+            melodyFirst(st)
+            st.posePreview()
+        },
+        Shot(name: "16c-note-editor-taper", schemes: [.dark], sheet: .noteEditor, viewPose: "taper") { st in
+            melodyFirst(st)
+            st.posePreview()
+        },
+        Shot(name: "17-chords") { st in
+            melodyFirst(st)
+            st.settings.chordsMode = "chords"
+            st.posePreview()
+        },
+        Shot(name: "17b-chords-minor-7ths", schemes: [.dark]) { st in
+            melodyFirst(st)
+            st.settings.chordsMode = "chords"
+            st.settings.chordVariant = .seventh
+            st.edit { $0.keyRoot = 0; $0.keyMinor = true } // C minor: E♭, A♭, B♭ spelling
+            st.posePreview()
+        },
+        Shot(name: "18-retrain-prompt", schemes: [.dark, .light]) { st in
+            // A profile saved before the attack-pitch feature (6 dimensions).
+            let old = LaneProfile(count: 5, mean: Array(repeating: 0.3, count: 6))
+            st.posePreview(micState: "on", profile: [.kick: old, .clap: old, .snare: old, .hat: old], listening: true, inputLevelDb: -50)
+        },
     ]
 
     @MainActor
@@ -138,6 +197,16 @@ enum SnapshotMode {
                         switch shot.sheet {
                         case .settings: SongSettingsSheet()
                         case .fx: FxSheet(partId: store.song.parts[0].id)
+                        case .trackOptions: TrackOptionsSheet(partId: store.song.parts[0].id)
+                        case .noteEditor:
+                            let part = store.song.parts[0]
+                            let note = part.notes.count > 2 ? part.notes[2].id : nil
+                            NoteEditorView(partId: part.id, focusBar: 0, song: store.song, settings: settings,
+                                           selected: shot.viewPose == nil ? nil : note,
+                                           menu: note.flatMap { id in
+                                               shot.viewPose == "menu" ? NoteEditorView.NoteMenu(noteId: id)
+                                                   : shot.viewPose == "taper" ? NoteEditorView.NoteMenu(noteId: id, taper: true) : nil
+                                           })
                         case nil: SongBuilderView()
                         }
                     }

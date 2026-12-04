@@ -121,6 +121,46 @@ final class PocketSettings: ObservableObject {
     var voiceLatencyMs: Double { get { value("songBuilder.voiceDrums.latencyMs", 0.0) } set { set("songBuilder.voiceDrums.latencyMs", newValue) } }
     var trainingHits: Int { get { value("songBuilder.voiceDrums.trainingHits", 5) } set { set("songBuilder.voiceDrums.trainingHits", newValue) } }
 
+    // Long-press (track options, open the note editor from a measure, add/menu inside it).
+    /// Hold time before a long-press counts (`songBuilder.editor.longPressMs`); movement beyond
+    /// `longPressSlopPt` cancels it so scrolling never opens anything.
+    var longPressMs: Double { get { value("songBuilder.editor.longPressMs", 400.0) } set { set("songBuilder.editor.longPressMs", newValue) } }
+    var longPressSlopPt: Double { get { value("songBuilder.editor.longPressSlopPt", 10.0) } set { set("songBuilder.editor.longPressSlopPt", newValue) } }
+
+    // Note editor (piano roll).
+    /// Snap the editor starts with: "song" follows the song grid, else off / 1/16 / 1/8 / 1/4.
+    var editorSnap: String { get { value("songBuilder.editor.snap", "song") } set { set("songBuilder.editor.snap", newValue) } }
+    var editorDefaultTaperMs: Double { get { value("songBuilder.editor.defaultTaperMs", 100.0) } set { set("songBuilder.editor.defaultTaperMs", newValue) } }
+    /// Taper choices offered (`songBuilder.editor.taperChoicesMs`).
+    static let editorTaperChoicesMs: [Double] = [25, 50, 100, 250, 500]
+    /// Shortest note with snap on (beats); with snap off, `editorMinNoteMsSnapOff`.
+    var editorMinNoteBeats: Double { get { value("songBuilder.editor.minNoteBeats", 0.25) } set { set("songBuilder.editor.minNoteBeats", newValue) } }
+    var editorMinNoteMsSnapOff: Double { get { value("songBuilder.editor.minNoteMsSnapOff", 20.0) } set { set("songBuilder.editor.minNoteMsSnapOff", newValue) } }
+    /// Only a selected note can be dragged (true: dragging an unselected note scrolls instead).
+    var editorDragNeedsSelection: Bool { get { value("songBuilder.editor.dragNeedsSelection", true) } set { set("songBuilder.editor.dragNeedsSelection", newValue) } }
+    /// Start/end handle touch area (pt), however small the handle looks.
+    var editorHandleHitPt: Double { get { value("songBuilder.editor.handleHitPt", 44.0) } set { set("songBuilder.editor.handleHitPt", newValue) } }
+    /// Bars across the screen when the editor opens.
+    var editorVisibleBars: Double { get { value("songBuilder.editor.visibleBars", 1.0) } set { set("songBuilder.editor.visibleBars", newValue) } }
+    var editorRowPt: Double { get { value("songBuilder.editor.rowPt", 30.0) } set { set("songBuilder.editor.rowPt", newValue) } }
+    /// Pitch rows shown (scrollable) around the notes: at least this many semitones.
+    var editorPitchSpan: Int { get { value("songBuilder.editor.pitchSpan", 36) } set { set("songBuilder.editor.pitchSpan", newValue) } }
+    var editorMaxBeatPt: Double { get { value("songBuilder.editor.maxBeatPt", 360.0) } set { set("songBuilder.editor.maxBeatPt", newValue) } }
+    /// Fastest edge autoscroll while dragging a note or handle (pt per second).
+    var editorAutoscrollPtPerSec: Double { get { value("songBuilder.editor.autoscrollPtPerSec", 260.0) } set { set("songBuilder.editor.autoscrollPtPerSec", newValue) } }
+    /// Audition length (beats) when a note is tapped in the editor.
+    var editorAuditionBeats: Double { get { value("songBuilder.editor.auditionBeats", 0.5) } set { set("songBuilder.editor.auditionBeats", newValue) } }
+
+    // Chord strips (touch piano dock).
+    /// "notes" (the one-octave keyboard) or "chords" (seven diatonic strips).
+    var chordsMode: String { get { value("songBuilder.chords.mode", "notes") } set { set("songBuilder.chords.mode", newValue) } }
+    /// Chord type for every strip: triad, seventh, sus2, sus4.
+    var chordVariant: ChordVariant { get { ChordVariant(rawValue: value("songBuilder.chords.variant", "triad")) ?? .triad } set { set("songBuilder.chords.variant", newValue.rawValue) } }
+    /// "close": the inversion nearest the middle of the keyboard octave (smooth changes); "root": root position.
+    var chordVoicing: String { get { value("songBuilder.chords.voicing", "close") } set { set("songBuilder.chords.voicing", newValue) } }
+    /// The lower part of each strip adds the root an octave down.
+    var chordBassZone: Bool { get { value("songBuilder.chords.bassZone", true) } set { set("songBuilder.chords.bassZone", newValue) } }
+
     // Look and feel (Song Builder screen).
     var appearance: AppearanceMode { get { AppearanceMode(rawValue: value("songBuilder.appearance", "dark")) ?? .dark } set { set("songBuilder.appearance", newValue.rawValue) } }
     var haptics: Bool { get { value("songBuilder.haptics", true) } set { set("songBuilder.haptics", newValue) } }

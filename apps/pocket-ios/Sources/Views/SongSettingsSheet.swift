@@ -10,6 +10,7 @@ struct SongSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draftTightness: Double?
     @State private var confirmForget = false
+    @State private var confirmClear = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +26,8 @@ struct SongSettingsSheet: View {
 
             LiveScroll {
                 VStack(spacing: 14) {
+                    clearSongButton
+
                     section("Song", "music.quarternote.3") {
                         row("Tempo") {
                             Stepperish(value: "\(Int(store.song.bpm)) BPM",
@@ -33,13 +36,47 @@ struct SongSettingsSheet: View {
                         }
                         PocketSlider(value: store.song.bpm, range: 40...240, tint: .indigo, step: 1) { v in store.edit { $0.bpm = v } }
                             .accessibilityLabel("Tempo")
-                        row("Loop length") {
-                            Segments(options: [1, 2, 4, 8], selection: store.song.bars, label: { "\($0)" }) { n in store.edit { $0.setBars(n) } }
+                        row("Song bars") {
+                            Segments(options: Song.trackLengths, selection: store.song.bars, label: { "\($0)" }) { n in store.edit { $0.setBars(n) } }
                         }
+                        Text("Tracks that follow the song use this length. A track can have its own (hold the track › Track loop).")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        row("Full phrase") {
+                            Segments(options: PhraseMode.allCases, selection: store.song.phraseMode,
+                                     label: { $0 == .fullCycle ? "Full cycle" : "Longest track" }) { m in store.edit { $0.phraseMode = m } }
+                        }
+                        Text(phraseHelp)
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         row("Grid") {
                             Segments(options: Grid.allCases, selection: store.song.grid, label: { $0 == .triplet ? "1/8T" : $0.rawValue }) { g in store.edit { $0.grid = g } }
                         }
                         TightnessRow(draft: $draftTightness)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Key").font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(Chords.keyName(root: store.song.keyRoot, minor: store.song.keyMinor))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                            KeyPicker()
+                            Text("Sets the chord strips on the piano (Chords).")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+
+                    section("Chord strips", "pianokeys") {
+                        row("Chord type") {
+                            Segments(options: ChordVariant.allCases, selection: settings.chordVariant, label: { $0.label }) { settings.chordVariant = $0 }
+                        }
+                        row("Voicing") {
+                            Segments(options: ["close", "root"], selection: settings.chordVoicing, label: { $0 == "close" ? "Smooth" : "Root position" }) { settings.chordVoicing = $0 }
+                        }
+                        toggleRow("Bass zone", "The lower part of each strip adds the root an octave down.",
+                                  Binding(get: { settings.chordBassZone }, set: { settings.chordBassZone = $0 }))
                     }
 
                     section("Click & count-in", "metronome") {
@@ -137,6 +174,50 @@ struct SongSettingsSheet: View {
         .confirmationDialog("Forget your trained sounds?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Forget my sounds", role: .destructive) { store.forgetTraining() }
         }
+        .confirmationDialog("Clear the whole song?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear song", role: .destructive) {
+                store.clearSong()
+                dismiss()
+            }
+        } message: {
+            Text("Every track and note goes; a fresh song with one voice-drum track starts. Undo brings it all back.")
+        }
+    }
+
+    /// At the very top (owner request): destructive, confirmed, undoable.
+    private var clearSongButton: some View {
+        Button { confirmClear = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "trash.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.red))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Clear song").font(.headline).foregroundStyle(Color.red)
+                    Text("Start over with an empty song. Undo brings it back.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(minHeight: 56)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.red.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.red.opacity(0.45), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale(scale: 0.97))
+        .accessibilityHint("Asks first. Undo brings the song back.")
+    }
+
+    private var phraseHelp: String {
+        let n = store.song.phraseBars
+        let base = store.song.phraseMode == .fullCycle
+            ? "Until every track lines up again (3 + 4 bars → 12), up to \(Song.maxPhraseBars) bars."
+            : "The longest track; shorter ones restart with it."
+        return "\(base) Now: \(n) \(n == 1 ? "bar" : "bars")."
     }
 
     private func muteLabel(_ m: String) -> String {

@@ -10,6 +10,12 @@ struct TransportCard: View {
 
     private var song: Song { store.song }
     private var countingIn: Bool { store.playing && store.pass < 0 }
+    /// "2 bars" when every track has the song's length; "4-bar phrase" when lengths differ.
+    private var lengthText: String {
+        let n = song.phraseBars
+        let mixed = Set(song.parts.map(song.barsOf)).count > 1
+        return mixed ? "\(n)-bar phrase" : "\(n) \(n == 1 ? "bar" : "bars")"
+    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -18,7 +24,7 @@ struct TransportCard: View {
                     Text(song.name)
                         .font(.system(.title3, design: .rounded).weight(.bold))
                         .lineLimit(1)
-                    Text("\(Int(song.bpm)) BPM · \(song.bars) \(song.bars == 1 ? "bar" : "bars") · \(song.parts.count) \(song.parts.count == 1 ? "part" : "parts")")
+                    Text("\(Int(song.bpm)) BPM · \(lengthText) · \(song.parts.count) \(song.parts.count == 1 ? "part" : "parts")")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()

@@ -115,9 +115,54 @@ final class SongStore: ObservableObject {
                 }
             } catch {
                 NSLog("[pocket] engine start failed: %@", "\(error)")
-                await MainActor.run { self?.lastError = "\(error)" }
+                await MainActor.run { self?.lastError = SongStore.describe(error) }
             }
         }
+    }
+
+    // MARK: App lifecycle
+
+    private var suspended = false
+
+    /// The app left the screen (lock, home): stop, release the mic and the audio session.
+    /// iOS interrupts the session on lock and often never says "resume", which left the
+    /// output dead after unlocking; we always restart ourselves in `appBecameActive`.
+    func appWentBackground() {
+        guard let engine, engineReady, !suspended else { return }
+        stop()
+        releaseHeldKeys()
+        endVoiceNote(at: nil)
+        suspended = true
+        engineReady = false
+        listening = false
+        inputLevelDb = nil
+        Task.detached { _ = try? engine.call("stop_input") }
+    }
+
+    /// Back on screen: start audio again and re-apply the song and the mic needs.
+    func appBecameActive() {
+        guard let engine, suspended else { return }
+        suspended = false
+        let sessionMode = settings.sessionMode
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                _ = try engine.call("start_audio", ["config": ["sessionMode": sessionMode]])
+                await MainActor.run {
+                    guard let self else { return }
+                    self.engineReady = true
+                    self.syncEngine()
+                    self.updateListening()
+                }
+            } catch {
+                await MainActor.run { self?.lastError = SongStore.describe(error) }
+            }
+        }
+    }
+
+    /// Readable error text (engine errors carry a kind and a message).
+    static func describe(_ error: Error) -> String {
+        if let e = error as? EngineError { return e.description }
+        return "\(error)"
     }
 
     private func handle(_ event: EngineEvent, arrival: Double) {
@@ -192,6 +237,12 @@ final class SongStore: ObservableObject {
         updateListening()
     }
 
+    /// Clear the whole song: a fresh song with one voice-drum track (Undo brings it back).
+    func clearSong() {
+        stop()
+        edit { $0 = Song.new(settings: settings) }
+    }
+
     func addPart(_ template: TrackTemplate) {
         guard template.available else { return }
         var id = 0
@@ -208,8 +259,9 @@ final class SongStore: ObservableObject {
 
     // MARK: Engine sync
 
-    /// Skip-pass marks for events just heard live while recording (not played again this pass).
-    private var heardPass: [Int: Int64] = [:]
+    /// Skip-pass marks for events just heard live while recording: the phrase pass, and which
+    /// repeat of the track's loop within that phrase (a 1-bar track repeats 4× in a 4-bar phrase).
+    private var heardPass: [Int: (pass: Int64, copy: Int)] = [:]
 
     private func syncEngine() {
         guard let engine, engineReady else { return }
@@ -222,19 +274,30 @@ final class SongStore: ObservableObject {
             default: break
             }
         }
+        let phrase = s.loopBeats
         let parts: [[String: Any]] = audible.map { part in
             let sound: [String: Any] = part.kind == .drums ? ["kind": "drums", "kit": part.kit] : ["kind": "melody", "instrument": part.instrument.rawValue]
-            let events: [[String: Any]] = part.kind == .drums
-                ? part.hits.map { h in
-                    var e: [String: Any] = ["beat": s.tightened(h.beat), "velocity": h.velocity, "lane": h.lane.rawValue]
-                    if let p = heardPass[h.id] { e["skipPass"] = p }
-                    return e
+            // A track shorter than the phrase repeats: one engine event per repeat.
+            let length = s.beatsOf(part)
+            let copies = max(1, Int((phrase / length).rounded()))
+            var events: [[String: Any]] = []
+            for k in 0..<copies {
+                let offset = Double(k) * length
+                if part.kind == .drums {
+                    for h in part.hits {
+                        var e: [String: Any] = ["beat": s.tightened(h.beat, in: length) + offset, "velocity": h.velocity, "lane": h.lane.rawValue]
+                        if let p = heardPass[h.id], p.copy == k { e["skipPass"] = p.pass }
+                        events.append(e)
+                    }
+                } else {
+                    for n in part.notes {
+                        var e: [String: Any] = ["beat": s.tightened(n.beat, in: length) + offset, "velocity": n.velocity, "midi": n.midi,
+                                                "lengthBeats": n.length, "taperMs": n.taperMs]
+                        if let p = heardPass[n.id], p.copy == k { e["skipPass"] = p.pass }
+                        events.append(e)
+                    }
                 }
-                : part.notes.map { n in
-                    var e: [String: Any] = ["beat": s.tightened(n.beat), "velocity": n.velocity, "midi": n.midi, "lengthBeats": n.length]
-                    if let p = heardPass[n.id] { e["skipPass"] = p }
-                    return e
-                }
+            }
             return ["id": part.id, "sound": sound, "gain": part.level, "fx": part.fx, "events": events]
         }
         var click = settings.clickMode == .always || (settings.clickMode == .recording && recording)
@@ -244,7 +307,7 @@ final class SongStore: ObservableObject {
             "bpm": s.bpm, "beatsPerBar": s.beatsPerBar, "loopBeats": s.loopBeats,
             "click": click, "clickGain": settings.clickVolume, "masterGain": settings.masterVolume, "loudnessDb": settings.loudnessDb, "parts": parts,
         ]
-        do { try engine.call("song_set", ["song": spec]) } catch { lastError = "\(error)" }
+        do { try engine.call("song_set", ["song": spec]) } catch { lastError = SongStore.describe(error) }
     }
 
     // MARK: Transport
@@ -271,7 +334,7 @@ final class SongStore: ObservableObject {
             try engine.call("song_play", ["countInBars": Double(countIn)])
             playing = true
         } catch {
-            lastError = "\(error)"
+            lastError = SongStore.describe(error)
             recording = false
         }
     }
@@ -306,9 +369,13 @@ final class SongStore: ObservableObject {
         var id = -1
         var next = song
         id = place(&next, loc.absoluteBeat)
-        // It already sounded live: skip it in the pass where it would play next.
-        let tightAbs = next.tightenedAbsolute(loc.absoluteBeat)
-        heardPass[id] = Int64((tightAbs / next.loopBeats + 1e-9).rounded(.down))
+        // It already sounded live: skip it in the pass (and repeat of its track) where it would play next.
+        let partLength = next.parts.first { p in p.hits.contains { $0.id == id } || p.notes.contains { $0.id == id } }.map(next.beatsOf) ?? next.loopBeats
+        let tightAbs = next.tightenedAbsolute(loc.absoluteBeat, in: partLength)
+        let phrase = next.loopBeats
+        let pass = Int64((tightAbs / phrase + 1e-9).rounded(.down))
+        let copy = Int((Song.wrap(tightAbs, phrase) / partLength + 1e-9).rounded(.down))
+        heardPass[id] = (pass, copy)
         edit { $0 = next }
     }
 
@@ -323,6 +390,9 @@ final class SongStore: ObservableObject {
         }
     }
 
+    /// Engine calls for live sounds go here, off the main thread but in order (down before up).
+    private let soundQueue = DispatchQueue(label: "pocket.sound", qos: .userInteractive)
+
     /// Keys held down now: when each was pressed (for the recorded length).
     private var heldKeys: [Int: (partId: Int, pressed: Date)] = [:]
 
@@ -330,13 +400,17 @@ final class SongStore: ObservableObject {
     func keyDown(_ midi: Int) {
         guard let part = selectedPart, part.kind == .melody, let engine, heldKeys[midi] == nil else { return }
         heldKeys[midi] = (part.id, Date())
-        try? engine.call("song_trigger", ["trigger": ["partId": part.id, "midi": midi, "velocity": settings.padVelocity, "hold": true]])
+        let args: [String: Any] = ["trigger": ["partId": part.id, "midi": midi, "velocity": settings.padVelocity, "hold": true]]
+        soundQueue.async { _ = try? engine.call("song_trigger", args) }
     }
 
     /// Touch-up: release the note and, when recording, add it with the length it was held.
     func keyUp(_ midi: Int) {
         guard let held = heldKeys.removeValue(forKey: midi) else { return }
-        try? engine?.call("song_release", ["release": ["partId": held.partId, "midi": midi]])
+        if let engine {
+            let args: [String: Any] = ["release": ["partId": held.partId, "midi": midi]]
+            soundQueue.async { _ = try? engine.call("song_release", args) }
+        }
         let seconds = Date().timeIntervalSince(held.pressed)
         let length = max(settings.melodyNoteBeats * 0.25, seconds / song.secondsPerBeat)
         let v = settings.padVelocity
@@ -344,6 +418,18 @@ final class SongStore: ObservableObject {
         record(inputFrame: nil, extraMs: settings.touchLatencyMs + seconds * 1000) { s, beat in
             s.addNote(held.partId, midi: midi, beat: beat, length: length, velocity: v)
         }
+    }
+
+    /// Release every held piano key (leaving the app, switching parts).
+    func releaseHeldKeys() {
+        for midi in Array(heldKeys.keys) { keyUp(midi) }
+    }
+
+    /// Play a note of a part once, for `beats`, without recording it (note editor audition).
+    func audition(partId: Int, midi: Int, beats: Double) {
+        guard let engine else { return }
+        let args: [String: Any] = ["trigger": ["partId": partId, "midi": midi, "velocity": settings.padVelocity, "lengthBeats": beats]]
+        soundQueue.async { _ = try? engine.call("song_trigger", args) }
     }
 
     /// A quick tap (accessibility, tests): press and release.
@@ -355,9 +441,10 @@ final class SongStore: ObservableObject {
     /// Add or remove a hit in one grid cell (step editing).
     func toggleStep(partId: Int, lane: DrumLane, step: Int) {
         let perBeat = Double(song.grid.stepsPerBeat)
-        let steps = Int((song.loopBeats * perBeat).rounded())
         guard let part = song.parts.first(where: { $0.id == partId }) else { return }
-        let inCell = part.hits.filter { $0.lane == lane && Int((song.tightened($0.beat) * perBeat).rounded()) % max(1, steps) == step }
+        let length = song.beatsOf(part)
+        let steps = Int((length * perBeat).rounded())
+        let inCell = part.hits.filter { $0.lane == lane && Int((song.tightened($0.beat, in: length) * perBeat).rounded()) % max(1, steps) == step }
         if inCell.isEmpty {
             edit { $0.addHit(partId, lane: lane, beat: Double(step) / perBeat, velocity: 0.85, source: .pad) }
             if !playing { trigger(partId, lane: lane, velocity: 0.85) }
@@ -368,7 +455,9 @@ final class SongStore: ObservableObject {
     }
 
     private func trigger(_ partId: Int, lane: DrumLane, velocity: Double) {
-        try? engine?.call("song_trigger", ["trigger": ["partId": partId, "lane": lane.rawValue, "velocity": velocity]])
+        guard let engine else { return }
+        let args: [String: Any] = ["trigger": ["partId": partId, "lane": lane.rawValue, "velocity": velocity]]
+        soundQueue.async { _ = try? engine.call("song_trigger", args) }
     }
 
     private func flashLane(_ lane: DrumLane) {

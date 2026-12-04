@@ -15,6 +15,7 @@ struct PianoDock: View {
     @EnvironmentObject private var settings: PocketSettings
     let part: Part
     @State private var editing: Bool
+    @State private var showKey = false
 
     init(part: Part, startEditing: Bool = false) {
         self.part = part
@@ -23,6 +24,8 @@ struct PianoDock: View {
 
     private var tint: Color { settings.partColor(.melody) }
     private var voice: Bool { part.input == .voice }
+    /// Touch piano in chord-strip mode (`songBuilder.chords.mode`).
+    private var chords: Bool { !voice && settings.chordsMode == "chords" }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -32,8 +35,13 @@ struct PianoDock: View {
                 transposeRow
             } else {
                 touchHeader
+                if chords { chordHeader }
             }
-            keyboard
+            if chords {
+                ChordStrips(part: part).frame(height: settings.chordBassZone ? 168 : 140)
+            } else {
+                keyboard
+            }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: editing)
     }
@@ -51,7 +59,7 @@ struct PianoDock: View {
                       enabled: voice ? part.enabledKeys : nil,
                       sounding: voice ? store.voiceKey.map { (($0 % 12) + 12) % 12 } : nil,
                       editing: editing,
-                      down: { midi in Haptics.key(settings); store.keyDown(midi) },
+                      down: { midi in store.keyDown(midi); Haptics.key(settings) },
                       up: { midi in store.keyUp(midi) },
                       toggle: { pc in
                           Haptics.tick(settings)
@@ -65,6 +73,12 @@ struct PianoDock: View {
     private var touchHeader: some View {
         let octave = settings.keyboardOctave.clamped(1, 7)
         return HStack(spacing: 6) {
+            Segments(options: ["notes", "chords"], selection: chords ? "chords" : "notes", label: { $0 == "notes" ? "Notes" : "Chords" }, height: 32) { m in
+                Haptics.tick(settings)
+                settings.chordsMode = m
+            }
+            .accessibilityLabel("Piano mode")
+            Spacer(minLength: 0)
             CircleIconButton(systemImage: "chevron.left", label: "Octave down", size: 36) {
                 Haptics.tick(settings)
                 settings.keyboardOctave = octave - 1
@@ -73,17 +87,33 @@ struct PianoDock: View {
             Text("\(NoteName.of(base))–\(NoteName.of(base + 11))")
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .monospacedDigit()
-                .frame(minWidth: 72)
+                .frame(minWidth: 64)
+                .minimumScaleFactor(0.8)
                 .accessibilityLabel("Range \(NoteName.spokenOf(base)) to \(NoteName.spokenOf(base + 11))")
             CircleIconButton(systemImage: "chevron.right", label: "Octave up", size: 36) {
                 Haptics.tick(settings)
                 settings.keyboardOctave = octave + 1
             }
             .disabled(octave >= 7)
+        }
+    }
+
+    /// Chords mode: the song key and the chord type for every strip.
+    private var chordHeader: some View {
+        HStack(spacing: 8) {
+            Button { showKey = true } label: {
+                ChipLabel(systemImage: "key.fill", text: Chords.keyName(root: store.song.keyRoot, minor: store.song.keyMinor), chevron: true)
+                    .fixedSize()
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Song key, \(Chords.keyName(root: store.song.keyRoot, minor: store.song.keyMinor))")
+            .popover(isPresented: $showKey) { KeyPopover().presentationCompactAdaptation(.popover) }
             Spacer(minLength: 0)
-            Text("Hold to sustain")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            Segments(options: ChordVariant.allCases, selection: settings.chordVariant, label: { $0.label }, height: 32) { v in
+                Haptics.tick(settings)
+                settings.chordVariant = v
+            }
+            .accessibilityLabel("Chord type")
         }
     }
 
@@ -269,6 +299,8 @@ struct PianoKeyboard: View {
 
 struct PianoKey: View {
     @Environment(\.colorScheme) private var scheme
+    /// Snapshot renders can't draw UIKit views (TouchDownSurface): leave the surface out there.
+    @Environment(\.isSnapshot) private var isSnapshot
     let midi: Int
     let black: Bool
     let label: String?
@@ -284,14 +316,14 @@ struct PianoKey: View {
     let toggle: () -> Void
 
     /// True while a finger is on the key; resets on lift *and* on a cancelled touch, so the note always releases.
-    @GestureState private var held = false
+    @State private var pressed = false
     /// The note sent on touch-down (released on lift even if the keyboard's octave moved meanwhile).
     @State private var sent: Int?
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: black ? 8 : 12,
                                            bottomTrailingRadius: black ? 8 : 12, topTrailingRadius: 4, style: .continuous)
-        let lit = held || sounding
+        let lit = pressed || sounding
         let baseColor: Color = black ? Color(hex: scheme == .dark ? "#26242E" : "#1C1C22") : Color(hex: scheme == .dark ? "#ECEBF2" : "#FFFFFF")
         let face = ZStack(alignment: .bottom) {
             shape.fill(lit ? tint : baseColor)
@@ -335,30 +367,30 @@ struct PianoKey: View {
             .padding(.bottom, black ? 8 : 12)
         }
         .shadow(color: .black.opacity(black ? 0.35 : 0.12), radius: black ? 3 : 1, y: black ? 2 : 1)
-        .scaleEffect(y: held ? 0.985 : 1, anchor: .top)
+        .scaleEffect(y: pressed ? 0.985 : 1, anchor: .top)
         .contentShape(shape)
 
         Group {
             if editing {
                 face.onTapGesture(perform: toggle)
+            } else if isSnapshot {
+                face
             } else {
-                face.gesture(
-                    DragGesture(minimumDistance: 0)
-                        .updating($held) { _, state, _ in state = true }
-                )
-            }
-        }
-        .onChange(of: held) { _, isHeld in
-            if isHeld, sent == nil {
-                sent = midi
-                down(midi)
-            } else if !isHeld, let m = sent {
-                sent = nil
-                up(m)
+                face.overlay(TouchDownSurface(
+                    down: {
+                        guard sent == nil else { return }
+                        sent = midi
+                        down(midi) // straight from touchesBegan: no gesture or state round-trip
+                        pressed = true
+                    },
+                    up: {
+                        pressed = false
+                        if let m = sent { sent = nil; up(m) }
+                    }))
             }
         }
         .onDisappear { if let m = sent { sent = nil; up(m) } }
-        .animation(.easeOut(duration: 0.12), value: held)
+        .animation(.easeOut(duration: 0.12), value: pressed)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(NoteName.spokenOf(midi))
         .accessibilityValue(accessibilityState)

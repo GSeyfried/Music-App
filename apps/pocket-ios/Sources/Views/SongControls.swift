@@ -33,13 +33,13 @@ struct SongControls: View {
                     ChipLabel(text: "\(song.bars) \(song.bars == 1 ? "bar" : "bars")", chevron: true).fixedSize()
                 }
                 .buttonStyle(PressScale())
-                .accessibilityLabel("Loop length, \(song.bars) bars")
-                .confirmationDialog("Loop length", isPresented: $showBars, titleVisibility: .visible) {
-                    ForEach([1, 2, 4, 8], id: \.self) { n in
+                .accessibilityLabel("Song length, \(song.bars) bars")
+                .confirmationDialog("Song length", isPresented: $showBars, titleVisibility: .visible) {
+                    ForEach(Song.trackLengths, id: \.self) { n in
                         Button("\(n) \(n == 1 ? "bar" : "bars")\(n == song.bars ? " ✓" : "")") { store.edit { $0.setBars(n) } }
                     }
                 } message: {
-                    Text("Longer repeats what's there; shorter drops what falls outside (Undo restores).")
+                    Text("For tracks that follow the song (hold a track for its own loop length). Longer repeats what's there; shorter drops what falls outside (Undo restores).")
                 }
 
                 Button { showGrid = true } label: {

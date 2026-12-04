@@ -23,6 +23,24 @@ struct HitTimbre: Decodable, Equatable {
     let centroidHz: Double
     let zeroCrossingRate: Double
     let decayDb: Double
+    /// RMS frequency of the first ~8 ms (the burst): low for "B", higher for "D".
+    var attackHz: Double = 0
+
+    private enum CodingKeys: String, CodingKey {
+        case frame, sampleRate, levelDb, riseDb, low, mid, high, centroidHz, zeroCrossingRate, decayDb, attackHz
+    }
+}
+
+extension HitTimbre {
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(frame: try c.decode(UInt64.self, forKey: .frame), sampleRate: try c.decode(Int.self, forKey: .sampleRate),
+                  levelDb: try c.decode(Double.self, forKey: .levelDb), riseDb: try c.decode(Double.self, forKey: .riseDb),
+                  low: try c.decode(Double.self, forKey: .low), mid: try c.decode(Double.self, forKey: .mid),
+                  high: try c.decode(Double.self, forKey: .high), centroidHz: try c.decode(Double.self, forKey: .centroidHz),
+                  zeroCrossingRate: try c.decode(Double.self, forKey: .zeroCrossingRate), decayDb: try c.decode(Double.self, forKey: .decayDb),
+                  attackHz: try c.decodeIfPresent(Double.self, forKey: .attackHz) ?? 0)
+    }
 }
 
 struct Onset: Decodable { let frame: UInt64; let levelDb: Double; let riseDb: Double }
@@ -126,7 +144,10 @@ final class EngineBridge: @unchecked Sendable {
         case "songPosition": return p(SongPosition.self).map(EngineEvent.songPosition)
         case "audioSessionInfo": return p(SessionInfoLite.self).map(EngineEvent.session)
         case "warning", "error":
-            let text = String(data: data, encoding: .utf8) ?? env.type
+            // Payload is {"kind": "...", "message": "..."}: show the sentence, not the JSON.
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let body = payload?["payload"] as? [String: Any]
+            let text = (body?["message"] as? String) ?? (body?["kind"] as? String) ?? String(data: data, encoding: .utf8) ?? env.type
             return env.type == "warning" ? .warning(text) : .error(text)
         default: return .other(env.type)
         }

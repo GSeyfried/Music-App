@@ -20,8 +20,9 @@ struct PocketApp: App {
             #endif
         }
         .onChange(of: phase) { _, newPhase in
-            // Stop playback when leaving the app (background audio is PENDING).
-            if newPhase == .background { store.stop() }
+            // Leaving the app releases audio; coming back restarts it (background audio is PENDING).
+            if newPhase == .background { store.appWentBackground() }
+            if newPhase == .active { store.appBecameActive() }
         }
     }
 
