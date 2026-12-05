@@ -329,6 +329,15 @@ Recurring problems checked for:
 
 ## PENDING
 
+- **Preinstalled scores outside git (decided 2026-12-05: local-only for now).**
+  The 23 scores in `music/preinstalled/` are validated redistributable (see
+  `music/preinstalled/README.md`) but git-ignored as a precaution, while
+  `src-tauri/tauri.conf.json` bundles them. So a fresh clone cannot build the
+  app bundle until the folder is copied from an existing machine. This is fine
+  while the software stays fully local on one Mac. Later, pick one: a fetch
+  script that downloads and hash-checks the catalog entries, committing the
+  scores (or Git LFS), or a build that tolerates a missing catalog. Setup note:
+  `docs/MAC_SETUP.md`.
 - Native validation beyond the completed smoke test: a human voice/instrument,
   audible preview/metronome assessment, and longer sessions on varied scores.
 - Real-voice and real-instrument validation: tune `confirmFrames`,

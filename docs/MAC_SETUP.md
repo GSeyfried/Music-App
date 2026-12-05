@@ -45,8 +45,9 @@ npm run app:build                 # release .app + .dmg in target/release/bundle
 the Tauri build may fail on the missing resources. Copy `music/preinstalled/`
 from an existing machine, then (if the scores changed) regenerate the catalog
 with `node scripts/build-preinstalled-score-catalog.mjs`. See
-`docs/projects/score-library/HANDOFF.md`. PENDING: a fetch step, or making the
-bundle tolerate a missing catalog.
+`docs/projects/score-library/HANDOFF.md`. This is deliberate for now (the
+software stays fully local); the fix is PENDING in
+`docs/projects/score-library/README.md`.
 
 ## 3. Microphone permission (read this first)
 
