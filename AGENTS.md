@@ -111,3 +111,10 @@ the launch as hardware verification.
 - Each project or feature area we build out gets its own folder under
   `docs/projects/<project-name>/` (see `docs/projects/README.md`).
 - Record open questions as `PENDING` rather than guessing.
+
+## Music acquisition & lead sheets
+
+See `docs/projects/music-acquisition/README.md` and `docs/projects/lead-sheets/README.md`.
+Tools are planned, not built yet. Source directory seed: `data/music-sources.json`. Research manifest:
+`music/voiceloop_musicxml_links.csv` (links are unverified leads, not proof of validity or licence).
+Once the `music` CLI exists, use it for "find and import N lead sheets" requests instead of writing new scripts.

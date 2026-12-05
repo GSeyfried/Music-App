@@ -32,6 +32,9 @@ Use lowercase-kebab-case folder names (for example `audio-player/`).
 | [games](games/README.md): Pitch Glider and Range Finder | Built; requested changes pending |
 | [voice-progress](voice-progress/README.md): range training (head/chest), local profiles, milestones | Proposed 2026-11-17 |
 | [polyphonic-analysis](polyphonic-analysis/README.md): chords, multi-note detection, instrument separation | Proposed 2026-11-17; research notes only |
+| [score-library](score-library/README.md): canonical score model, MusicXML import, music library, score following, practice sessions | Rust crate, engine session and Tauri commands built and automated-tested (2026-12-03); React workspace in progress; native and real-voice verification pending |
+| [music-acquisition](music-acquisition/README.md): source directory, acquisition queue, manifest import, CLI | Planned (docs and `data/music-sources.json` only) |
+| [lead-sheets](lead-sheets/README.md): chord-symbol model, harmony UI, lead-sheet practice modes, accompaniment | Planned |
 
 Individual project files preserve detailed historical checkpoints. Use
 [ROADMAP.md](../ROADMAP.md) and the

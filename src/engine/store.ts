@@ -448,6 +448,10 @@ export class EngineStore {
       case "practiceState":
         this.set({ practiceStatus: event.payload });
         return;
+      case "scoreSession":
+      case "scoreFollow":
+        // Owned by the score practice store (src/score/scoreStore.ts), which subscribes directly.
+        return;
       case "practiceProgress":
         live.practiceProgress = event.payload;
         return;

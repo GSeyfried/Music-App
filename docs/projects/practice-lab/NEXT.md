@@ -121,8 +121,11 @@ stops after the scale's length) are recorded and scored by the existing engine.
    - PENDING: internal layout/inference constants (`MIN_MEASURE_CONTENT`,
      `PER_NOTE_PAD`, `CROSS_PENALTY`, `KEY_MIN_CORRELATION`, ...) are module
      constants, not registry entries; move them if they need tuning by users.
-3. **Later:** score import/export as MusicXML, rendered with
-   OpenSheetMusicDisplay (BSD-3). MIDI import already exists (`smf.rs`).
+3. **Score import (in progress):** MusicXML/.mxl import, an app-wide
+   music library and live score following are in
+   [score-library](../score-library/README.md). Rendering uses VexFlow from
+   the canonical score model, not OSMD (D-023). MusicXML export and
+   MIDI-file → score import are PENDING there.
 
 Not feasible: reading scores from PDFs or images (OMR). The main open-source
 engine, Audiveris, is AGPL.

@@ -472,6 +472,160 @@ fn noise_layers(engine: State<'_, Engine>) -> Result<NoiseLayersView, EngineErro
 
 /// Menu actions forwarded to the frontend as `app://menu` with the item id.
 pub const MENU_EVENT: &str = "app://menu";
+
+// --- Music library and score following (docs/projects/score-library/INTERFACE.md) ---
+
+use std::sync::Mutex;
+use voiceloop_engine::score_follow::{ListenSource, ScoreRequest, ScoreResponse, ScoreStart, ScoreStatus};
+use voiceloop_engine::voiceloop_score::library::{self as lib, LibraryError, MusicLibrary};
+use voiceloop_engine::voiceloop_score::perf::MicTrackerConfig;
+use voiceloop_engine::voiceloop_score::session::{SessionRecord, SessionSpec, SessionSummary};
+use voiceloop_engine::voiceloop_score::{ImportReport, Score, Work, WorkPatch, WorkSummary};
+
+/// The app-wide music library (`<app data>/library`). `None` until setup opens it.
+struct Library(Mutex<Option<MusicLibrary>>);
+
+fn lib_err(e: LibraryError) -> EngineError {
+    match e {
+        LibraryError::Io(e) => EngineError::Io(e.to_string()),
+        LibraryError::NotFound(m) => EngineError::Invalid(format!("not found: {m}")),
+        other => EngineError::Invalid(other.to_string()),
+    }
+}
+
+fn with_library<T>(state: &State<'_, Library>, f: impl FnOnce(&MusicLibrary) -> Result<T, LibraryError>) -> Result<T, EngineError> {
+    let guard = state.0.lock().map_err(|_| EngineError::Backend("library lock poisoned".into()))?;
+    let library = guard.as_ref().ok_or_else(|| EngineError::Io("the music library folder could not be opened".into()))?;
+    f(library).map_err(lib_err)
+}
+
+#[tauri::command]
+fn library_list(library: State<'_, Library>, query: Option<String>) -> Result<Vec<WorkSummary>, EngineError> {
+    with_library(&library, |l| l.list(query.as_deref()))
+}
+
+#[tauri::command]
+fn library_get(library: State<'_, Library>, work_id: String) -> Result<Work, EngineError> {
+    with_library(&library, |l| l.get(&work_id))
+}
+
+/// Import files picked in a native dialog. One report per file, in order.
+#[tauri::command]
+async fn library_import(library: State<'_, Library>, paths: Vec<String>) -> Result<Vec<ImportReport>, EngineError> {
+    with_library(&library, |l| Ok(paths.iter().map(|p| l.import_path(std::path::Path::new(p))).collect()))
+}
+
+#[tauri::command]
+fn library_add_asset(library: State<'_, Library>, work_id: String, path: String) -> Result<ImportReport, EngineError> {
+    with_library(&library, |l| l.add_asset(&work_id, std::path::Path::new(&path)))
+}
+
+#[tauri::command]
+fn library_update(library: State<'_, Library>, work_id: String, patch: WorkPatch) -> Result<Work, EngineError> {
+    with_library(&library, |l| l.update(&work_id, patch))
+}
+
+/// Moves the work to the library's trash folder.
+#[tauri::command]
+fn library_remove(library: State<'_, Library>, work_id: String) -> Result<(), EngineError> {
+    with_library(&library, |l| l.remove(&work_id))
+}
+
+#[tauri::command]
+fn library_score(library: State<'_, Library>, work_id: String, arrangement_id: String) -> Result<Score, EngineError> {
+    with_library(&library, |l| l.load_score(&work_id, &arrangement_id))
+}
+
+/// The expected event sequence for a part selection and optional measure range
+/// (repeats expanded). Maps follower marks and session outcomes onto the score.
+#[tauri::command]
+fn score_expected(
+    library: State<'_, Library>,
+    work_id: String,
+    arrangement_id: String,
+    selection: voiceloop_engine::voiceloop_score::PartSelection,
+    range: Option<(u32, u32)>,
+) -> Result<voiceloop_engine::voiceloop_score::ExpectedSequence, EngineError> {
+    use voiceloop_engine::voiceloop_score::timeline::{expected_sequence, occurrences_in_range, performance_order};
+    let score = with_library(&library, |l| l.load_score(&work_id, &arrangement_id))?;
+    let all = performance_order(&score.measures);
+    let occ = match range {
+        Some((a, b)) => occurrences_in_range(&all, a, b),
+        None => all,
+    };
+    Ok(expected_sequence(&score, &selection, &occ))
+}
+
+#[tauri::command]
+fn library_sessions(library: State<'_, Library>, work_id: String) -> Result<Vec<SessionSummary>, EngineError> {
+    with_library(&library, |l| l.sessions(&work_id))
+}
+
+#[tauri::command]
+fn library_session(library: State<'_, Library>, work_id: String, session_id: String) -> Result<SessionRecord, EngineError> {
+    with_library(&library, |l| l.session(&work_id, &session_id))
+}
+
+#[tauri::command]
+fn library_delete_session(library: State<'_, Library>, work_id: String, session_id: String) -> Result<(), EngineError> {
+    with_library(&library, |l| l.delete_session(&work_id, &session_id))
+}
+
+fn score_status_of(r: ScoreResponse) -> Result<ScoreStatus, EngineError> {
+    match r {
+        ScoreResponse::Status(s) => Ok(s),
+        ScoreResponse::Finished(_) => Err(EngineError::Backend("unexpected score response".into())),
+    }
+}
+
+/// Start following: the score is loaded from the library here, so it never crosses the bridge.
+#[tauri::command]
+fn score_start(
+    engine: State<'_, Engine>,
+    library: State<'_, Library>,
+    spec: SessionSpec,
+    listen: ListenSource,
+    mic: Option<MicTrackerConfig>,
+) -> Result<ScoreStatus, EngineError> {
+    let score = with_library(&library, |l| l.load_score(&spec.work_id, &spec.arrangement_id))?;
+    let start = ScoreStart { score, spec, listen, mic: mic.unwrap_or_default() };
+    score_status_of(engine.score_request(ScoreRequest::Start(Box::new(start)))?)
+}
+
+/// End the session; with `save` (default) the evaluated record is stored in the work's history.
+#[tauri::command]
+fn score_stop(engine: State<'_, Engine>, library: State<'_, Library>, save: Option<bool>) -> Result<SessionRecord, EngineError> {
+    let ScoreResponse::Finished(record) = engine.score_request(ScoreRequest::Stop { id: lib::new_id("s") })? else {
+        return Err(EngineError::Backend("unexpected score response".into()));
+    };
+    if save.unwrap_or(true) && !record.performed.is_empty() {
+        let work_id = record.spec.work_id.clone();
+        with_library(&library, |l| l.save_session(&work_id, &record))?;
+    }
+    Ok(*record)
+}
+
+#[tauri::command]
+fn score_cancel(engine: State<'_, Engine>) -> Result<ScoreStatus, EngineError> {
+    score_status_of(engine.score_request(ScoreRequest::Cancel)?)
+}
+
+/// Continue from a written measure (`measure`) or an expected event (`event`).
+#[tauri::command]
+fn score_reposition(engine: State<'_, Engine>, measure: Option<u32>, event: Option<u32>) -> Result<ScoreStatus, EngineError> {
+    let request = match (measure, event) {
+        (Some(m), _) => ScoreRequest::RepositionMeasure(m),
+        (None, Some(e)) => ScoreRequest::RepositionEvent(e),
+        (None, None) => return Err(EngineError::Invalid("give a measure or an event".into())),
+    };
+    score_status_of(engine.score_request(request)?)
+}
+
+#[tauri::command]
+fn score_status(engine: State<'_, Engine>) -> Result<ScoreStatus, EngineError> {
+    score_status_of(engine.score_request(ScoreRequest::Status)?)
+}
+
 const MENU_SETTINGS: &str = "settings";
 
 /// The platform default menu plus "Settings…" (⌘,) in the app menu.
@@ -515,6 +669,9 @@ pub fn run() {
                 let _ = engine.use_preview_samples(dir.join("resources").join("piano"));
             }
             app.manage(engine);
+            // Music library: app-wide, beside the other app data (not inside projects).
+            let library = app.path().app_data_dir().ok().and_then(|d| MusicLibrary::open(d.join("library")).ok());
+            app.manage(Library(Mutex::new(library)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -576,7 +733,23 @@ pub fn run() {
             noise_rename_profile,
             set_layer_noise_reduction,
             set_noise_config,
-            noise_layers
+            noise_layers,
+            library_list,
+            library_get,
+            library_import,
+            library_add_asset,
+            library_update,
+            library_remove,
+            library_score,
+            library_sessions,
+            library_session,
+            library_delete_session,
+            score_expected,
+            score_start,
+            score_stop,
+            score_cancel,
+            score_reposition,
+            score_status
         ])
         .build(tauri::generate_context!())
         .expect("error while building VoiceLoop");

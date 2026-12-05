@@ -145,6 +145,10 @@ pub struct ChordNote {
     pub midi: i32,
     pub pitch_class: u8,
     pub cents: f32,
+    /// Strength relative to the strongest detected note in this block.
+    pub salience: f32,
+    /// Absolute harmonic strength, comparable across adjacent blocks.
+    pub strength: f32,
 }
 
 /// The smoothed chord. Sent when it changes, and at most every
@@ -174,6 +178,9 @@ pub enum AnalysisOutput {
     Hit(HitTimbre),
     /// The smoothed chord changed (or a low-rate refresh of it).
     Chord(ChordEvent),
+    /// Per-hop chord observation for engine-side score following. This is
+    /// intentionally not forwarded over the Tauri bridge.
+    ChordFrame(ChordEvent),
     /// The input callback dropped `frames` of input (the analysis ring was
     /// full) just before input-clock frame `at + frames`. Frame numbers stay
     /// on the true input clock (they jump over the gap), any note in progress
@@ -284,7 +291,7 @@ impl ChordStream {
         })
     }
 
-    pub fn push(&mut self, mut samples: &[f32], mut emit: impl FnMut(ChordEvent)) {
+    pub fn push(&mut self, mut samples: &[f32], mut emit: impl FnMut(ChordEvent, bool)) {
         let size = self.config.block_size;
         while !samples.is_empty() {
             // Up to the next hop boundary and the end of the ring.
@@ -304,7 +311,7 @@ impl ChordStream {
         }
     }
 
-    fn analyze_block(&mut self, emit: &mut impl FnMut(ChordEvent)) {
+    fn analyze_block(&mut self, emit: &mut impl FnMut(ChordEvent, bool)) {
         let (newer, older) = self.ring.split_at(self.write);
         self.block[..older.len()].copy_from_slice(older);
         self.block[older.len()..].copy_from_slice(newer);
@@ -325,10 +332,10 @@ impl ChordStream {
             && self.position.saturating_sub(self.sent.frame) >= self.refresh_frames
             && ((confidence - self.sent.confidence).abs() >= self.config.refresh_min_change
                 || notes != self.sent.notes);
-        if !(changed || refresh) {
-            return;
+        let publish = changed || refresh;
+        if publish {
+            self.sent = ChordSent { chord: held, confidence, frame: self.position, notes };
         }
-        self.sent = ChordSent { chord: held, confidence, frame: self.position, notes };
         emit(ChordEvent {
             frame: self.position,
             chord: held.map(|c| ChordLabel { root: c.root, quality: c.quality, bass: c.bass, name: c.name() }),
@@ -343,9 +350,15 @@ impl ChordStream {
                 .notes
                 .iter()
                 .take(CHORD_EVENT_NOTES)
-                .map(|n| ChordNote { midi: n.midi, pitch_class: n.pitch_class, cents: n.cents })
+                .map(|n| ChordNote {
+                    midi: n.midi,
+                    pitch_class: n.pitch_class,
+                    cents: n.cents,
+                    salience: n.salience,
+                    strength: n.strength,
+                })
                 .collect(),
-        });
+        }, publish);
     }
 
     /// Restart at input frame `frame` with an empty block. Anything on display
@@ -404,7 +417,12 @@ impl Analyzer {
             emit(AnalysisOutput::Pitch(frame));
         });
         if let Some(chords) = self.chords.as_mut() {
-            chords.push(samples, |c| emit(AnalysisOutput::Chord(c)));
+            chords.push(samples, |c, publish| {
+                emit(AnalysisOutput::ChordFrame(c.clone()));
+                if publish {
+                    emit(AnalysisOutput::Chord(c));
+                }
+            });
         }
     }
 
@@ -742,13 +760,17 @@ mod tests {
             chord: Some(ChordLabel { root: 0, quality: ChordQuality::Major, bass: 4, name: "C/E".into() }),
             confidence: 0.9,
             alternatives: vec![ChordAlternative { name: "Em".into(), confidence: 0.5 }],
-            notes: vec![ChordNote { midi: 52, pitch_class: 4, cents: -3.0 }],
+            notes: vec![ChordNote { midi: 52, pitch_class: 4, cents: -3.0, salience: 0.7, strength: 0.2 }],
         };
         let json = serde_json::to_value(crate::engine::EngineEvent::Chord(event)).unwrap();
         assert_eq!(json["type"], "chord");
         let p = &json["payload"];
         assert_eq!(p["chord"], serde_json::json!({"root": 0, "quality": "major", "bass": 4, "name": "C/E"}));
-        assert_eq!(p["notes"][0], serde_json::json!({"midi": 52, "pitchClass": 4, "cents": -3.0}));
+        assert_eq!(p["notes"][0]["midi"], 52);
+        assert_eq!(p["notes"][0]["pitchClass"], 4);
+        assert_eq!(p["notes"][0]["cents"], -3.0);
+        assert!((p["notes"][0]["salience"].as_f64().unwrap() - 0.7).abs() < 1e-6);
+        assert!((p["notes"][0]["strength"].as_f64().unwrap() - 0.2).abs() < 1e-6);
         assert_eq!(p["alternatives"][0]["name"], "Em");
         let config: AnalysisConfig =
             serde_json::from_str(r#"{"chords":{"blockSize":4096,"detector":{"minConfidence":0.7}}}"#).unwrap();

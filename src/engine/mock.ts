@@ -16,6 +16,7 @@ import {
 } from "../models/domain";
 import { DEFAULT_AUDIO_CONFIG, LAYER_SUMMARY_BINS } from "./protocol";
 import { MockPractice } from "../practice/mockPractice";
+import { MockScore } from "../score/mockScore";
 import { MockArrangement, resamplePeaks } from "../produce/mockArrangement";
 import { MockNoise } from "../noise/mockNoise";
 import { emptyChain, normalizeChain, validateChain, type EffectChain } from "../effects/types";
@@ -371,6 +372,9 @@ export class MockEngine implements EngineTransport {
     emit: (e) => this.emit(e),
   });
 
+  /** Simulated music library and score follower (src/score/mockScore.ts). */
+  readonly score = new MockScore({ emit: (e) => this.emit(e) });
+
   /** Simulated PRODUCE arrangement (src/produce/mockArrangement.ts). */
   readonly arrangement = new MockArrangement({
     sampleRate: () => this.sampleRate,
@@ -404,6 +408,8 @@ export class MockEngine implements EngineTransport {
   private noiseTakes = new Map<number, number>();
 
   constructor(options: MockOptions = {}) {
+    // Tests drive the scripted score performance with `score.step()`.
+    if (options.realtime === false) this.score.autoPlayMs = 0;
     this.noise = new MockNoise({
       realtime: options.realtime ?? true,
       sampleRate: () => this.sampleRate,
@@ -495,6 +501,7 @@ export class MockEngine implements EngineTransport {
           return result;
         }
         if (command.startsWith("practice_")) return this.practice.invoke(command, args);
+        if (command.startsWith("library_") || command.startsWith("score_")) return this.score.invoke(command, args);
         if (command.startsWith("noise_") || command === "set_layer_noise_reduction" || command === "set_noise_config") {
           return this.noise.invoke(command, args);
         }
@@ -1901,7 +1908,13 @@ export class MockEngine implements EngineTransport {
     if (sent && sent.name === name && !refresh) return null;
     if (!sent && name === null) return null;
     this.chordSent = { name, frame };
-    const notes: ChordNote[] = step.midis.map((m) => ({ midi: m, pitchClass: m % 12, cents: (this.rand() - 0.5) * 12 }));
+    const notes: ChordNote[] = step.midis.map((m, i) => ({
+      midi: m,
+      pitchClass: m % 12,
+      cents: (this.rand() - 0.5) * 12,
+      salience: Math.max(0.35, 1 - i * 0.15),
+      strength: Math.max(0.08, 0.4 - i * 0.06),
+    }));
     const confidence = step.label ? 0.86 + this.rand() * 0.1 : 0;
     return {
       frame,

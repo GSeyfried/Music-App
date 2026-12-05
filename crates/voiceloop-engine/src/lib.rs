@@ -30,6 +30,7 @@
 //! - [`noise`]     background noise reduction: learning profiles, per-layer spectral gating, derived buffers
 //! - [`platform`]  audio session (iOS AVAudioSession; desktop no-ops)
 //! - [`calibration`] loopback latency test signal and detector
+//! - [`score_follow`] live score following: mic/MIDI input → `voiceloop-score` sessions
 
 pub mod analysis;
 pub mod arrangement;
@@ -51,6 +52,7 @@ pub mod practice;
 pub mod preview;
 pub mod project;
 pub mod routing;
+pub mod score_follow;
 pub mod settings;
 pub mod song;
 pub mod transport;
@@ -62,3 +64,5 @@ pub use looper::{LooperCommand, LooperConfig, LooperState};
 pub use project::{ProjectEvent, ProjectReply, ProjectRequest};
 pub use routing::{AudioConfig, InputRoute, MonitorConfig, OutputRoute, SessionMode};
 pub use settings::AudioSettings;
+/// Written music: score model, library, following (see the crate docs).
+pub use voiceloop_score;

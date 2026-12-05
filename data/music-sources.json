@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "description": "Curated, editable seed of external music sources. Reference data, not logic. Nothing here has been network-verified; 'unverified' means unknown, not no.",
+  "sources": [
+    {
+      "id": "freed-jazz",
+      "name": "Freed Jazz",
+      "url": "https://freedjazz.org/",
+      "description": "Public-domain jazz standards as editable MuseScore files.",
+      "genres": [
+        "jazz"
+      ],
+      "formats": [
+        "mscz (MuseScore)",
+        "MusicXML via export"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "unverified",
+      "manualExport": "likely: open in MuseScore and export to MusicXML (or local MuseScore CLI conversion, optional)",
+      "licensingNotes": "Described as public domain; per-song status unverified.",
+      "trustNotes": "Manifest rows are manual_export_required with no direct URL. MuseScore must never be required for normal operation.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "abc-notation",
+      "name": "ABC Notation",
+      "url": "https://abcnotation.com/",
+      "description": "Traditional, Celtic, folk and world tunes; entries may offer ABC, MIDI or MusicXML.",
+      "genres": [
+        "folk",
+        "celtic",
+        "traditional",
+        "world"
+      ],
+      "formats": [
+        "ABC",
+        "MIDI",
+        "MusicXML (some entries)"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "unverified",
+      "manualExport": "unverified (ABC would need conversion; no converter exists in-repo)",
+      "licensingNotes": "Per-tune and per-collection rights vary; unverified.",
+      "trustNotes": "Manifest rows are manual_download_page.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "musescore-com",
+      "name": "MuseScore.com",
+      "url": "https://musescore.com/",
+      "description": "Large community score library; permissions and formats vary per arrangement and subscription.",
+      "genres": [
+        "all"
+      ],
+      "formats": [
+        "mscz",
+        "MusicXML (varies)",
+        "PDF",
+        "MIDI"
+      ],
+      "costOrRegistration": "Free tier plus subscription; account required for downloads (unverified details)",
+      "directDownload": "no",
+      "manualExport": "yes, discovery only",
+      "licensingNotes": "Varies per score and uploader; check each score's license.",
+      "trustNotes": "Discovery only. No automated download, no scraping, no circumvention of login or payment.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "noctave",
+      "name": "Noctave",
+      "url": "https://noctavepiano.com/en/free-library/",
+      "description": "Free sheet music including classical, public-domain piano and ragtime.",
+      "genres": [
+        "classical",
+        "ragtime",
+        "piano"
+      ],
+      "formats": [
+        "PDF",
+        "MusicXML/MXL (some, per manifest)"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "partial (manifest lists some direct URLs on noctavepiano.com)",
+      "manualExport": "unverified",
+      "licensingNotes": "Per-item licensing unverified.",
+      "trustNotes": "Some manifest rows are review_before_download.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "mutopia",
+      "name": "Mutopia Project",
+      "url": "https://www.mutopiaproject.org/",
+      "description": "Open-licensed classical editions; source (LilyPond) and MIDI vary.",
+      "genres": [
+        "classical"
+      ],
+      "formats": [
+        "PDF",
+        "MIDI",
+        "LilyPond source",
+        "MusicXML (rare, unverified)"
+      ],
+      "costOrRegistration": "Free (unverified)",
+      "directDownload": "unverified",
+      "manualExport": "likely: LilyPond to MusicXML needs external tool",
+      "licensingNotes": "Each piece lists its own license (public domain, CC variants); check per piece.",
+      "trustNotes": "Seeded as one source in manifest 'Noctave / Mutopia'.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "musetrainer",
+      "name": "MuseTrainer",
+      "url": "https://musetrainer.github.io/library/",
+      "description": "Practice-score collection; review downloads and per-item licensing.",
+      "genres": [
+        "classical",
+        "various"
+      ],
+      "formats": [
+        "MusicXML/MXL (per manifest)"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "partial (manifest lists musetrainer.github.io URLs)",
+      "manualExport": "unverified",
+      "licensingNotes": "Per-item licensing unverified.",
+      "trustNotes": "Rows are review_before_download.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "fiddle-tunes",
+      "name": "Traditional fiddle tunes (lorddev/fiddle-tunes)",
+      "url": "https://github.com/lorddev/fiddle-tunes",
+      "description": "GitHub repository of fiddle tunes, some as direct MusicXML.",
+      "genres": [
+        "celtic",
+        "folk",
+        "fiddle"
+      ],
+      "formats": [
+        "MusicXML"
+      ],
+      "costOrRegistration": "Free",
+      "directDownload": "yes (raw.githubusercontent.com)",
+      "manualExport": "no",
+      "licensingNotes": "Repository stated as GPL-3.0 in manifest; edition rights need review before redistribution. Personal-use library only until reviewed.",
+      "trustNotes": "3 manifest rows have XML header inspected only; no malware scan.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "usf-sheet-music",
+      "name": "USF Sheet Music Collection",
+      "url": "https://digitalcommons.usf.edu/sheet_music_collection/",
+      "description": "Historical sheet music; some digitized notation.",
+      "genres": [
+        "historical",
+        "popular (historic)"
+      ],
+      "formats": [
+        "PDF",
+        "some notation files (unverified)"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "partial (one manifest row)",
+      "manualExport": "unverified",
+      "licensingNotes": "Historic items; copyright status per item unverified.",
+      "trustNotes": "Digitized scans are usually images (not playable scores).",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "modern-jazz-fake-book",
+      "name": "Modern Jazz Fake Book",
+      "url": "https://effendi.me/jazz/",
+      "description": "Independent jazz archive with exposed XML.",
+      "genres": [
+        "jazz"
+      ],
+      "formats": [
+        "XML (per manifest)"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "exposed URLs exist, but no automatic bulk download by default",
+      "manualExport": "no",
+      "licensingNotes": "Rights and contents unverified.",
+      "trustNotes": "Independent/unverified source: requires explicit approval and manual review. 32 manifest rows are review_before_download.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "real-book-online",
+      "name": "Real Book Online",
+      "url": "https://realbook.site/popular/",
+      "description": "Popular and jazz lead sheet discovery; export may require payment.",
+      "genres": [
+        "jazz",
+        "popular"
+      ],
+      "formats": [
+        "unverified"
+      ],
+      "costOrRegistration": "Export may require payment (per brief; unverified)",
+      "directDownload": "no",
+      "manualExport": "yes",
+      "licensingNotes": "Unverified.",
+      "trustNotes": "Discovery only; skip paid/registration unless the user authorizes.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "free-scores",
+      "name": "Free-Scores.com",
+      "url": "https://www.free-scores.com/",
+      "description": "Free sheet music discovery site.",
+      "genres": [
+        "various"
+      ],
+      "formats": [
+        "unverified"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "unverified",
+      "manualExport": "unverified",
+      "licensingNotes": "Per-score rights vary; unverified.",
+      "trustNotes": "Discovery only.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "251-jazz",
+      "name": "251 Jazz",
+      "url": "https://251jazz.com/",
+      "description": "Jazz resource site.",
+      "genres": [
+        "jazz"
+      ],
+      "formats": [
+        "unverified"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "unverified",
+      "manualExport": "unverified",
+      "licensingNotes": "Unverified.",
+      "trustNotes": "Discovery only.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "tunesource",
+      "name": "TuneSource",
+      "url": "https://www.tunesource.net/",
+      "description": "Sheet music/tune discovery site.",
+      "genres": [
+        "various"
+      ],
+      "formats": [
+        "unverified"
+      ],
+      "costOrRegistration": "unverified",
+      "directDownload": "unverified",
+      "manualExport": "unverified",
+      "licensingNotes": "Unverified.",
+      "trustNotes": "Discovery only.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "musicnotes-free",
+      "name": "Musicnotes Free",
+      "url": "https://www.musicnotes.com/free/",
+      "description": "Free section of a commercial sheet music store.",
+      "genres": [
+        "popular"
+      ],
+      "formats": [
+        "unverified"
+      ],
+      "costOrRegistration": "Account/commerce site (unverified)",
+      "directDownload": "no",
+      "manualExport": "unverified",
+      "licensingNotes": "Commercial store; free items have their own terms.",
+      "trustNotes": "Discovery only.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    },
+    {
+      "id": "super-simple-piano",
+      "name": "Super Simple Piano",
+      "url": "https://www.supersimplepiano.com/",
+      "description": "Appears in research manifest (6 rows, account_required_free_unconfirmed). Not in the original brief seed list.",
+      "genres": [
+        "pop",
+        "soul",
+        "funk"
+      ],
+      "formats": [
+        "unverified"
+      ],
+      "costOrRegistration": "Account required, free unconfirmed",
+      "directDownload": "no",
+      "manualExport": "yes",
+      "licensingNotes": "Unverified.",
+      "trustNotes": "Added from manifest data; review before use.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": null,
+      "verified": false,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
+    }
+  ]
+}

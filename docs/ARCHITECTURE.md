@@ -44,9 +44,16 @@ infrastructure rather than create parallel stacks.
 | 10 | Arrangement | `engine/src/arrangement.rs`, `voiceloop-project/src/arrangement.rs`, `src/produce/` | Audio lanes/regions, playback, editing, filters and bounce implemented; native listening and MIDI lanes pending |
 | 11 | Instruments and sound library | `engine/src/preview.rs` prototype; future Rust renderer/library boundary | Bundled 30-zone preview piano is realtime-safe but preview-only; track synths, drum racks, sampler/library, sustain and MIDI clip playback are not implemented; see `projects/sound-library/README.md` |
 | 12 | Frontend | `src/` | Studio, PRODUCE, Practice Lab, games, hardware, project/recovery, import and export workflows implemented |
+| 14 | Score library and score following | `crates/voiceloop-score` (model, MusicXML/.mxl import, library, timeline, follower, evaluation), `engine/src/score_follow.rs`, `src-tauri` `library_*`/`score_*`, `src/score/` | Implemented through the React workspace and smoke-tested natively for import, microphone following, results, restart and history persistence; human voice/instrument and MIDI-hardware validation remain. See `projects/score-library/README.md` |
 | 13 | App↔engine communication | `src-tauri/src/lib.rs`, `src/engine/bridge.ts` | One event stream and typed commands, including project and Practice contracts; raw audio never crosses it |
 
 `engine/` = `crates/voiceloop-engine/`.
+
+Score following reuses the analysis path: analysis thread → control thread →
+`score_follow.rs` (`MicNoteTracker` over `NoteSegmenter`, or MIDI from
+`drain_midi`) → `voiceloop-score` follower → `scoreFollow` events. Nothing new
+runs in an audio callback. The music library is app-wide in `<app
+data>/library`, not inside project packages (D-022).
 
 ## Rules
 

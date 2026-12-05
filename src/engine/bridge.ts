@@ -66,6 +66,19 @@ export const projectDialogs = {
     nativeAvailable()
       ? singlePath(await open({ multiple: false, title: "Import practice data", filters: [{ name: "JSON", extensions: ["json"] }] }))
       : null,
+  /** Sheet music library import: several files at once. PDFs, images, audio and MIDI are kept as source files. */
+  openScores: async (): Promise<string[]> => {
+    if (!nativeAvailable()) return [];
+    const picked = await open({
+      multiple: true,
+      title: "Import sheet music",
+      filters: [
+        { name: "Sheet music and sources", extensions: ["musicxml", "xml", "mxl", "pdf", "png", "jpg", "jpeg", "wav", "mp3", "m4a", "flac", "mid", "midi"] },
+        { name: "MusicXML", extensions: ["musicxml", "xml", "mxl"] },
+      ],
+    });
+    return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+  },
   openMidi: async () =>
     nativeAvailable()
       ? singlePath(await open({ multiple: false, title: "Import MIDI", filters: [{ name: "MIDI", extensions: ["mid", "midi"] }] }))

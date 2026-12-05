@@ -199,6 +199,90 @@ RemoteIO streams instead of one duplex unit; no echo-cancelled or Bluetooth
 HFP input) and native integrations (background audio, Now Playing, App
 Intents, AUv3). Those go in a thin native host; the Rust core stays.
 
+## D-022 Canonical score model in `voiceloop-score`; app-wide music library (Accepted, 2026-12-03)
+
+**Context.** Practice from written music needs one representation that
+importers (MusicXML now; MIDI, OMR and transcription later), the renderer,
+the follower and the analytics share, on desktop and Pocket.
+
+**Decision.** A pure Rust crate `crates/voiceloop-score` with no audio I/O,
+threads or Tauri:
+
+- Time is integer ticks at 10080 per quarter (exact for common tuplets).
+  Seconds come only from the tempo map.
+- The written score (measures with repeat and ending flags) is kept separate
+  from the performed sequence (`performance_order`: measure occurrences).
+- Pitches are stored as written; the sounding pitch applies the part's
+  transposition.
+- Ids are stable and derived from file order.
+- Unsupported constructs are listed in `Score.unsupported`, never dropped
+  silently.
+
+The music library is app-wide on disk (`<app data>/library/works/<id>/…`),
+with no database and no index:
+
+- `work.json` (versioned, with a migration hook)
+- original assets byte for byte
+- arrangements as canonical score JSON
+- session records
+- atomic writes; removal moves a work to `trash/`
+
+**Consequences.** Scores outlive projects, and the Practice library stays
+per project. A second writer (the acquisition CLI) needs a lock or an inbox.
+Types are mirrored by hand in `src/score/types.ts` (D-009).
+Details: [score-library](projects/score-library/README.md).
+
+## D-023 Score rendering with VexFlow from the canonical model, not OSMD (Accepted, 2026-12-03)
+
+**Context.** OpenSheetMusicDisplay (BSD-3) renders MusicXML directly.
+VexFlow 5 (MIT) is already used by the Practice staff.
+
+**Decision.** Render `Score` JSON with VexFlow.
+
+- There is one model: cursor positions, live marks and results address
+  `ScoreEvent`/`ScoreNote` ids directly.
+- There is no second parse of MusicXML in the webview, and a score can come
+  from any importer.
+- It adds no new dependency.
+
+OSMD would have needed the MusicXML shipped to the webview, its own internal
+model, and a mapping between its cursor and ours.
+
+**Revisit if** engraving quality (multi-part systems, lyrics, voltas,
+collisions) is not good enough on real scores. OSMD stays the fallback
+candidate.
+
+## D-024 Score following: online weighted alignment in Rust, conservative cursor (Accepted, 2026-12-03)
+
+**Decision.** The follower (`voiceloop-score/src/follow.rs`):
+
+- keeps one dynamic-programming row over the whole expected sequence, updated
+  per performed onset at O(n);
+- has costs for wrong, extra, skipped and jump/restart/measure-start
+  transitions, plus a small tempo-scaled timing term;
+- moves the displayed cursor freely only a few events forward, and elsewhere
+  only with a cost margin or a run of right notes;
+- revises the previous onset's label one step back;
+- treats Wait mode as a strict state machine on the same sequence.
+
+It runs on the engine control thread (`score_follow.rs`), next to the
+analysis and MIDI input.
+
+Live marks are provisional. Final results re-align each pass offline and keep
+pitch, timing (relative to the player's own tempo), intonation, tempo and
+completion as separate numbers.
+
+Single notes from the microphone use the monophonic tracker. **Amendment
+(2026-12-05):** Automatic microphone scoring uses the existing polyphonic
+analyzer for written chords. A fresh onset arms one decision; the detected
+distinct pitch classes must cover the whole written chord with no extras.
+Exact voicing remains MIDI-only. The prior monophonic behaviour remains
+available as the explicit `Any` and `Top` chord rules.
+
+**Revisit** with online DTW or a probabilistic (HMM) tempo model if real
+performances show lost positions that the cost model cannot fix. The session
+architecture does not change.
+
 ## Open tradeoffs
 
 - **Duplex alignment:** separate CPAL input and output streams have independent

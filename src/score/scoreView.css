@@ -1,0 +1,108 @@
+/* Score view (src/score/ScoreView.tsx). Design tokens only; legible first. */
+
+.score-view {
+  margin: 0;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.score-view-stage {
+  position: relative;
+  width: 100%;
+}
+
+.score-view-canvas {
+  position: relative;
+  color: var(--text);
+  z-index: 1;
+}
+
+.score-view-canvas svg {
+  display: block;
+  max-width: 100%;
+}
+
+.score-view-bands,
+.score-view-hits {
+  position: absolute;
+  inset: 0;
+}
+
+.score-view-bands {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.score-view-band {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent, #2a9d8f) 12%, transparent);
+  border-radius: 4px;
+}
+
+.score-view-hits {
+  z-index: 3;
+}
+
+.score-view-hit {
+  position: absolute;
+  cursor: pointer;
+  border-radius: 4px;
+  outline: none;
+}
+
+.score-view-hit:hover {
+  background: color-mix(in srgb, var(--accent, #2a9d8f) 6%, transparent);
+}
+
+.score-view-hit:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent, #2a9d8f);
+}
+
+.score-view-cursor {
+  position: absolute;
+  z-index: 2;
+  width: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent, #2a9d8f) 55%, transparent);
+  pointer-events: none;
+  transition: left 120ms ease-out, top 120ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-view-cursor {
+    transition: none;
+  }
+}
+
+/* Marks on note heads. VexFlow draws a note's modifiers (grace notes,
+   lyrics, dynamics) inside its first note-head group, so only the head's own
+   glyph (a direct child) is coloured; nested modifiers keep the ink. */
+.score-view .mark-wrong > text,
+.score-view .mark-wrong > path {
+  fill: var(--bad, #e11d48) !important;
+  stroke: var(--bad, #e11d48) !important;
+}
+
+.score-view .mark-missed > text,
+.score-view .mark-missed > path,
+.score-view .mark-skipped > text,
+.score-view .mark-skipped > path {
+  fill: var(--text-dim, #888) !important;
+  stroke: var(--text-dim, #888) !important;
+  opacity: 0.55;
+}
+
+.score-view .mark-correct > text,
+.score-view .mark-correct > path {
+  fill: var(--good, #15803d) !important;
+  stroke: var(--good, #15803d) !important;
+}
+
+.score-view .mark-current > text,
+.score-view .mark-current > path,
+.score-view .mark-cursor > .vf-notehead > text {
+  fill: var(--accent, #2a9d8f) !important;
+  stroke: var(--accent, #2a9d8f) !important;
+}

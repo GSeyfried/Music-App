@@ -16,6 +16,7 @@ thiserror = { workspace = true }
 voiceloop-analysis = { path = "../voiceloop-analysis" }
 voiceloop-dsp = { path = "../voiceloop-dsp" }
 voiceloop-project = { path = "../voiceloop-project" }
+voiceloop-score = { path = "../voiceloop-score" }
 
 # iOS audio session (platform/ios.rs). All already in the tree through CPAL;
 # Zlib / MIT / Apache-2.0 (objc2 project).

@@ -50,5 +50,5 @@ pub use note::{NoteReading, Tuning};
 pub use onset::{Onset, OnsetConfig, OnsetDetector};
 pub use percussion::{HitConfig, HitDescriber, HitTimbre};
 pub use pitch::{PitchConfig, PitchDetector, PitchEstimate, Unpitched};
-pub use segment::{NoteConfig, NoteEvent, NoteSegmenter};
+pub use segment::{ActiveNote, NoteConfig, NoteEvent, NoteSegmenter};
 pub use tracker::{PitchFrame, PitchTracker, TrackerConfig};

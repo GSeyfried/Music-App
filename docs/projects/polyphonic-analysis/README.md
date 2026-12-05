@@ -81,6 +81,13 @@ The live event is now bridged as an `engine://event` summary and shown by the
 shared `ChordReadout` in Studio's live-pitch panel and Practice Lab. Raw audio
 never crosses the Tauri bridge.
 
+- Score following also receives an unthrottled, engine-internal observation
+  at each analysis hop. In Automatic/Every tone microphone modes, only a
+  fresh energy onset arms a chord decision; after the configured settle and
+  confirmation windows, the full distinct pitch-class set (with no extras)
+  is scored. Single written notes still use YIN/`MicNoteTracker`. The internal
+  observation never crosses the Tauri bridge.
+
 - Offline: the same analyzer over a take or loop layer, producing a chord
   timeline (`[{startFrame, endFrame, chord}]`) for display and MIDI export.
 

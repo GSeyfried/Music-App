@@ -21,6 +21,7 @@ import type { PracticeCommands, PracticeEvent, TransportMap } from "../practice/
 import type { ProjectCommands, ProjectEngineEvent } from "../project/types";
 import type { ArrangementCommands, ArrangementEngineEvent } from "../produce/types";
 import type { NoiseCommands, NoiseEngineEvent } from "../noise/types";
+import type { ScoreCommands, ScoreEngineEvent } from "../score/types";
 import { normalizeChain, type EffectChain } from "../effects/types";
 
 // ---- Preview instrument (preview.rs) ------------------------------------------
@@ -746,6 +747,10 @@ export interface ChordNote {
   midi: number;
   pitchClass: number;
   cents: number;
+  /** Strength relative to the strongest detected note in this block. */
+  salience: number;
+  /** Absolute harmonic strength, comparable across adjacent blocks. */
+  strength: number;
 }
 
 /**
@@ -857,7 +862,8 @@ export type EngineEvent =
   // Practice Lab (docs/projects/practice-lab/INTERFACE.md); consumed by src/practice.
   | PracticeEvent
   // Noise reduction (docs/projects/effects/README.md "Noise reduction"); src/noise/types.ts.
-  | NoiseEngineEvent;
+  | NoiseEngineEvent
+  | ScoreEngineEvent;
 
 export type EngineEventType = EngineEvent["type"];
 
@@ -891,6 +897,8 @@ export const EVENT_TYPES: readonly EngineEventType[] = [
   "noiseProfile",
   "noiseLearn",
   "noiseLayers",
+  "scoreSession",
+  "scoreFollow",
 ];
 
 export const ENGINE_EVENT = "engine://event";
@@ -916,7 +924,7 @@ export function parseEngineEvent(raw: unknown): EngineEvent | null {
  * Tauri command table: command name -> argument object and result. Argument
  * keys are camelCase (Tauri maps them to the Rust snake_case parameters).
  */
-export interface EngineCommands extends PracticeCommands, ProjectCommands, ArrangementCommands, NoiseCommands {
+export interface EngineCommands extends PracticeCommands, ProjectCommands, ArrangementCommands, NoiseCommands, ScoreCommands {
   list_input_devices: { args: undefined; result: AudioDevice[] };
   start_input: { args: { deviceId: string | null }; result: EngineStatus };
   stop_input: { args: undefined; result: EngineStatus };

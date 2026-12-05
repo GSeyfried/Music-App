@@ -75,6 +75,21 @@ impl NoteEvent {
     }
 }
 
+/// A note that has started but not ended (see [`NoteSegmenter::active`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActiveNote {
+    pub start_frame: u64,
+    pub last_frame: u64,
+    /// Median pitch so far (fractional MIDI).
+    pub midi: f32,
+    /// `midi` rounded to a semitone.
+    pub note: i32,
+    /// Pitched frames so far.
+    pub frames: u32,
+    /// Mean clarity so far.
+    pub clarity: f32,
+}
+
 struct Active {
     start_frame: u64,
     last_frame: u64,
@@ -113,6 +128,28 @@ impl NoteSegmenter {
     /// True while a note is sounding (its event is emitted when it ends).
     pub fn in_note(&self) -> bool {
         self.active.is_some()
+    }
+
+    /// The note in progress, before its [`NoteEvent`] exists. Live consumers
+    /// (score following) use this to react at a note's start instead of its
+    /// end. `midi` is the median of the pitches so far, so a scoop into the
+    /// note is outvoted once the note settles; the final label can still differ.
+    pub fn active(&self) -> Option<ActiveNote> {
+        let a = self.active.as_ref()?;
+        if self.pitches.is_empty() {
+            return None;
+        }
+        let mut sorted: Vec<f32> = self.pitches.clone();
+        sorted.sort_unstable_by(f32::total_cmp);
+        let midi = sorted[sorted.len() / 2];
+        Some(ActiveNote {
+            start_frame: a.start_frame,
+            last_frame: a.last_frame,
+            midi,
+            note: round_note(midi),
+            frames: self.pitches.len() as u32,
+            clarity: a.clarity_sum / self.pitches.len() as f32,
+        })
     }
 
     /// Feed the next pitch frame; `emit` receives each note as it completes.

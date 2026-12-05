@@ -304,6 +304,9 @@ pub struct SoundingNote {
     pub cents: f32,
     /// Harmonic salience relative to the strongest note (the first is 1).
     pub salience: f32,
+    /// Absolute harmonic strength. Unlike `salience`, this can be compared
+    /// across adjacent blocks to tell a fresh attack from a decaying note.
+    pub strength: f32,
 }
 
 /// Which notes are sounding: greedy harmonic summation over spectral peaks.
@@ -374,6 +377,7 @@ pub fn estimate_notes(peaks: &[SpectralPeak], config: &ChordConfig) -> Vec<Sound
             hz: f0,
             cents: reading.cents,
             salience: salience / top,
+            strength: salience,
         });
     }
     notes.sort_by_key(|n| n.midi);

@@ -28,6 +28,16 @@ export type SettingScope = "app" | "project" | "track" | "session";
 
 export type Difficulty = "superEasy" | "easy" | "medium" | "hard" | "custom";
 export type ThemeMode = "system" | "light" | "dark";
+// Sheet music practice (docs/projects/score-library/README.md)
+export type ScoreMode = "follow" | "wait";
+export type ScoreListen = "microphone" | "midi";
+export type ScoreChordRule = "auto" | "any" | "top" | "all";
+export type ScoreMeasureNumbers = "system" | "every" | "off";
+export type ScoreCursorStyle = "line" | "highlight" | "both";
+export type ScoreDisplayMode = "score" | "piano";
+export type ScoreKeyboard = "off" | "auto" | "25" | "37" | "49" | "61" | "76" | "88";
+export type ScoreKeyboardLabels = "off" | "c" | "all";
+export type ScoreKeyboardScroll = "fit" | "follow";
 export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
 export type ScaleDirection = "up" | "upDown";
 /** Pitch Glider uses the same named progression as Practice (never Custom). */
@@ -270,6 +280,31 @@ export interface AppSettings extends EffectParamSettings {
   "groove.successThreshold": number;
   "groove.nextRoundDelayMs": number;
   "groove.bestScores": Record<GrooveDifficulty, number>;
+  "score.mode": ScoreMode;
+  "score.listen": ScoreListen;
+  /** Playback and metronome tempo as a percentage of the score's. */
+  "score.tempoPercent": number;
+  "score.metronome": boolean;
+  /** Repeat a selected measure range while following. */
+  "score.loopSelection": boolean;
+  "score.octaveTolerant": boolean;
+  "score.transpose": number;
+  "score.chordRule": ScoreChordRule;
+  "score.zoom": number;
+  "score.showFeedbackColors": boolean;
+  "score.colorCorrect": boolean;
+  "score.autoScroll": boolean;
+  "score.showLyrics": boolean;
+  "score.showDynamics": boolean;
+  "score.measureNumbers": ScoreMeasureNumbers;
+  "score.cursorStyle": ScoreCursorStyle;
+  "score.displayMode": ScoreDisplayMode;
+  "score.keyboard": ScoreKeyboard;
+  "score.keyboardLabels": ScoreKeyboardLabels;
+  "score.keyboardShowNext": boolean;
+  "score.keyboardScroll": ScoreKeyboardScroll;
+  "score.keyboardNoteColors": boolean;
+  "score.keyboardCollapsed": boolean;
 }
 
 export type AppSettingId = keyof AppSettings;
@@ -410,6 +445,29 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.successThreshold": 80,
   "groove.nextRoundDelayMs": 1800,
   "groove.bestScores": { easy: 0, medium: 0, hard: 0 },
+  "score.mode": "follow",
+  "score.listen": "microphone",
+  "score.tempoPercent": 100,
+  "score.metronome": false,
+  "score.loopSelection": true,
+  "score.octaveTolerant": false,
+  "score.transpose": 0,
+  "score.chordRule": "auto",
+  "score.zoom": 1,
+  "score.showFeedbackColors": true,
+  "score.colorCorrect": false,
+  "score.autoScroll": true,
+  "score.showLyrics": true,
+  "score.showDynamics": true,
+  "score.measureNumbers": "system",
+  "score.cursorStyle": "both",
+  "score.displayMode": "score",
+  "score.keyboard": "auto",
+  "score.keyboardLabels": "c",
+  "score.keyboardShowNext": true,
+  "score.keyboardScroll": "fit",
+  "score.keyboardNoteColors": false,
+  "score.keyboardCollapsed": false,
 };
 
 interface Base {
@@ -2185,6 +2243,294 @@ export const SETTINGS: SettingDef[] = [
       { value: "opacity", label: "Opacity" },
       { value: "brightness", label: "Brightness" },
     ],
+  },
+  // ---- Sheet music (score following) -----------------------------------------
+  {
+    id: "score.displayMode",
+    source: "app",
+    kind: "choice",
+    label: "View",
+    description: "Score shows the notation with a piano that stays in place while the score scrolls. Piano hides the notation and gives the keyboard the whole view.",
+    category: "Sheet music",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "score", label: "Score" },
+      { value: "piano", label: "Piano" },
+    ],
+  },
+  {
+    id: "score.mode",
+    source: "app",
+    kind: "choice",
+    label: "Following mode",
+    description: "Follow keeps up with you at your own tempo and recovers from mistakes. Wait holds on each note or chord until you play it right.",
+    category: "Sheet music",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "follow", label: "Follow" },
+      { value: "wait", label: "Wait" },
+    ],
+  },
+  {
+    id: "score.listen",
+    source: "app",
+    kind: "choice",
+    label: "Listen to",
+    description: "Where your playing comes from: the microphone (single notes plus conservative chord detection) or a MIDI keyboard (exact keys and voicings).",
+    category: "Sheet music",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "microphone", label: "Microphone" },
+      { value: "midi", label: "MIDI" },
+    ],
+  },
+  {
+    id: "score.tempoPercent",
+    source: "app",
+    kind: "number",
+    min: 25,
+    max: 200,
+    step: 5,
+    label: "Tempo",
+    description: "Speed of score playback and the metronome, as a percentage of the score's tempo. Following itself adapts to however fast you play.",
+    category: "Sheet music",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "score.metronome",
+    source: "app",
+    kind: "bool",
+    label: "Metronome",
+    description: "Click at the score's tempo (times the Tempo percentage) while you play.",
+    category: "Sheet music",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "score.loopSelection",
+    source: "app",
+    kind: "bool",
+    label: "Loop selection",
+    description: "With measures selected, start again from the first selected measure after the last one, and count each time through.",
+    category: "Sheet music",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "score.octaveTolerant",
+    source: "app",
+    kind: "bool",
+    label: "Any octave",
+    description: "Count a note sung or played an octave away as right (for singers reading a part written in another register).",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.transpose",
+    source: "app",
+    kind: "number",
+    min: -12,
+    max: 12,
+    step: 1,
+    label: "Transpose (semitones)",
+    description: "Expect every note this many semitones higher or lower than written, for example to sing a part in another key.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.chordRule",
+    source: "app",
+    kind: "choice",
+    label: "Chords",
+    description: "How a played chord is judged. Automatic requires every detected pitch class from a fresh microphone attack, or every exact key from MIDI. Any tone and Top note remain available for single-line parts.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "auto", label: "Automatic" },
+      { value: "any", label: "Any chord tone" },
+      { value: "top", label: "Top note only" },
+      { value: "all", label: "Every tone" },
+    ],
+  },
+  {
+    id: "score.zoom",
+    source: "app",
+    kind: "number",
+    min: 0.6,
+    max: 2,
+    step: 0.05,
+    label: "Score size",
+    description: "How large the sheet music is drawn.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.showFeedbackColors",
+    source: "app",
+    kind: "bool",
+    label: "Mark mistakes on the score",
+    description: "Color wrong and missed notes on the sheet music while you play and in results.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.colorCorrect",
+    source: "app",
+    kind: "bool",
+    label: "Tint right notes",
+    description: "Also tint the notes you played right. Off keeps the notation in plain ink.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.autoScroll",
+    source: "app",
+    kind: "bool",
+    label: "Scroll with the cursor",
+    description: "Keep the current position in view while you play.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.showLyrics",
+    source: "app",
+    kind: "bool",
+    label: "Show lyrics",
+    description: "Show lyrics under the notes when the score has them.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.showDynamics",
+    source: "app",
+    kind: "bool",
+    label: "Show dynamics",
+    description: "Show dynamics (p, mf, f...) and written directions.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.measureNumbers",
+    source: "app",
+    kind: "choice",
+    label: "Measure numbers",
+    description: "Number the first measure of each line, every measure, or none.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "system", label: "Each line" },
+      { value: "every", label: "Every measure" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "score.cursorStyle",
+    source: "app",
+    kind: "choice",
+    label: "Cursor",
+    description: "Show your position as a line, by highlighting the notes to play, or both.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "line", label: "Line" },
+      { value: "highlight", label: "Highlight" },
+      { value: "both", label: "Both" },
+    ],
+  },
+  {
+    id: "score.keyboard",
+    source: "app",
+    kind: "choice",
+    label: "Piano keyboard",
+    description:
+      "Show a piano under the score with the keys to press. Automatic picks the smallest standard keyboard that fits the part (61 keys is the common home keyboard size).",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "auto", label: "Automatic" },
+      { value: "25", label: "25 keys" },
+      { value: "37", label: "37 keys" },
+      { value: "49", label: "49 keys" },
+      { value: "61", label: "61 keys" },
+      { value: "76", label: "76 keys" },
+      { value: "88", label: "88 keys" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "score.keyboardLabels",
+    source: "app",
+    kind: "choice",
+    label: "Key names",
+    description: "Name the C keys (with their octave, such as C4), every white key, or none.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "c", label: "C keys" },
+      { value: "all", label: "All white keys" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "score.keyboardShowNext",
+    source: "app",
+    kind: "bool",
+    label: "Show the next keys",
+    description: "Faintly mark the keys after the ones to press now.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.keyboardScroll",
+    source: "app",
+    kind: "choice",
+    label: "Keyboard on small screens",
+    description: "Fit the whole keyboard, or on a narrow window show two octaves around the keys to press.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "fit", label: "Whole keyboard" },
+      { value: "follow", label: "Two octaves around the notes" },
+    ],
+  },
+  {
+    id: "score.keyboardNoteColors",
+    source: "app",
+    kind: "bool",
+    label: "Note colors on pressed keys",
+    description: "Color a key you press or sing with the app's C–B note color. Off uses green for right and red for wrong.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.keyboardCollapsed",
+    source: "app",
+    kind: "bool",
+    label: "Start with piano collapsed",
+    description: "In Score view, replace the frozen piano with a small vertical Piano pill until you open it.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
   },
 ];
 

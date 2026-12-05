@@ -16,6 +16,7 @@ values and profiles hold learned/calibrated data.
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| `score.displayMode` | View | Score shows notation with a frozen piano guide while the score scrolls. Piano hides notation and uses the full area for the keyboard. | Score | app | Sheet music toolbar and practice view | exists |
 | `tools.defaultMode` | Default tool mode | Mode first selected for a tool that supports it. Each tool remembers its own project mode; this preference does not switch the entire app at once. | Supportive | app | Preferences › Tools; new tool/workspace setup | proposed |
 | `looper.experienceMode` | Looper mode | Supportive recommends reversible setup/cleanup, Hardware follows a controller-style state machine, and Advanced exposes the complete track configuration. Changing mode does not erase hidden values. | Supportive | project | PLAY header; Add Track; Track Details | proposed |
 | `looper.supportivePreset` | Supportive setup | Starting behavior for a new Audio Looper, such as Vocal Loop, Beatbox, Acoustic Instrument, Ambient Texture, or Free Idea. The chosen preset copies inspectable values into the track. | Vocal Loop | track | Add Track template; compact track preset chip; Details › Overview | proposed |
@@ -468,3 +469,107 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | Phaser (Movement) | `effects.phaser.mix` (0..1, 0.5); `effects.phaser.rateHz` (0.05..5 Hz, 0.5); `effects.phaser.stages` (2 / 4 / 6 / 8 / 12; 6); `effects.phaser.depth` (0..1, 0.8); `effects.phaser.feedback` (0..0.9, 0.5); `effects.phaser.centerHz` (100..4000 Hz, 800) |
 | Tremolo (Movement) | `effects.tremolo.mix` (0..1, 1); `effects.tremolo.rateHz` (0.1..20 Hz, 5); `effects.tremolo.depth` (0..1, 0.6); `effects.tremolo.shape` (sine / triangle / square; sine); `effects.tremolo.sync` (off / 1/4 / 1/8 / 1/16; off) |
 | Ring mod (Movement) | `effects.ringMod.mix` (0..1, 1); `effects.ringMod.freqHz` (1..4000 Hz, 220) |
+
+
+## Sheet music (score library) (exists: `src/score/`, `crates/voiceloop-score`, `engine/src/score_follow.rs`; see [score-library](../score-library/README.md))
+
+Frontend settings (registry `score.*`):
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `score.mode` | Practice mode | Follow: the cursor follows you at your own tempo and recovers from mistakes. Wait: the score waits until you play the right note or chord. | Follow | app | Sheet music toolbar | exists |
+| `score.listen` | Listen to | Microphone (single notes plus conservative chord detection) or MIDI (exact keys and voicings). | Microphone | app | Sheet music toolbar | exists |
+| `score.tempoPercent` | Tempo | Playback and metronome speed as a percentage of the score's tempo. Following itself adapts to your tempo. | 100% | app | Sheet music toolbar | exists |
+| `score.metronome` | Metronome | Click along at the score tempo while you practise. | off | app | Sheet music toolbar | exists |
+| `score.loopSelection` | Loop selection | When measures are selected, start again from the first selected measure after the last one, counting each pass. | on | app | Sheet music toolbar | exists |
+| `score.octaveTolerant` | Any octave | Count a note sung or played in another octave as right (for voices in a different register). | off | app | Sheet music options | exists |
+| `score.transpose` | Transpose | Expect every note this many semitones higher or lower (play in another key). The written score is unchanged. | 0 | app | Sheet music options | exists |
+| `score.chordRule` | Chords | Automatic requires all detected pitch classes from a fresh microphone attack, or every exact MIDI key. Any tone and Top note preserve single-line behaviour. | Automatic | app | Sheet music options (advanced) | exists |
+| `score.zoom` | Score size | How large the score is drawn. | 1.0 | app | Sheet music view | exists |
+| `score.showFeedbackColors` | Mark mistakes | Color wrong and missed notes on the score. | on | app | Sheet music view | exists |
+| `score.colorCorrect` | Mark right notes | Also tint notes you played right. Off keeps the score in plain ink. | off | app | Sheet music view | exists |
+| `score.autoScroll` | Follow cursor | Scroll the score to keep the cursor in view. | on | app | Sheet music view | exists |
+| `score.showLyrics` | Lyrics | Show lyrics under the notes. | on | app | Sheet music view | exists |
+| `score.showDynamics` | Dynamics | Show dynamics such as p and mf. | on | app | Sheet music view | exists |
+| `score.measureNumbers` | Measure numbers | Show measure numbers at the start of each line, on every measure, or not at all. | Each line | app | Sheet music view | exists |
+| `score.cursorStyle` | Cursor | Show the position as a line, by highlighting the next notes, or both. | Both | app | Sheet music view | exists |
+| `score.keyboard` | Piano keyboard | Show a piano under the score with the keys to press (accent with a dot), the next keys (faint), playback, and what you play (right/wrong). Automatic picks the smallest standard keyboard that covers the part's sounding range plus Transpose: 25 (C3–C5), 37 (C3–C6), 49 (C2–C6), 61 (C2–C7, the common home size), 76 (E1–G7), 88 (A0–C8). | Automatic | app | Sheet music view (keyboard panel) | exists |
+| `score.keyboardLabels` | Key names | Name the C keys with their octave (C4), every white key, or none. | C keys | app | Sheet music keyboard | exists |
+| `score.keyboardShowNext` | Show the next keys | Faintly mark the keys of the event after the current one. | on | app | Sheet music keyboard | exists |
+| `score.keyboardScroll` | Keyboard on small screens | Fit the whole keyboard, or below 640 px show two octaves (from a C) around the keys to press. | Whole keyboard | app | Sheet music keyboard | exists |
+| `score.keyboardNoteColors` | Note colors on pressed keys | Use the global C–B note colors on keys the player presses or sings; off keeps right/wrong green/red fills. | off | app | Sheet music keyboard | exists |
+| `score.keyboardCollapsed` | Start with piano collapsed | In Score view, replace the frozen keyboard with a small vertical Piano pill until opened. | off | app | Sheet music score/piano stage | exists |
+| — | Keyboard constants | White key height 4.6 × width; black keys 0.6 wide, 0.62 high; microphone note shown for 150 ms after the last pitch frame; follow window below 640 px. Module constants in `src/score/keyboard.ts` / `PianoKeyboard.tsx`. | — | app | — (internal) | exists |
+
+Engine-owned (`FollowConfig` in `voiceloop-score/src/follow.rs`, `MicTrackerConfig` in `perf.rs`; sent per session in `SessionSpec.follow` / `score_start.mic`, defaults in Rust):
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `follow.costWrong` | Wrong-note cost | Alignment cost of a played note with the wrong pitch. | 1.0 | session | — (internal) | exists |
+| `follow.costExtra` | Extra-note cost | Alignment cost of a note that is not in the score. | 0.7 | session | — (internal) | exists |
+| `follow.costSkip` | Skipped-note cost | Alignment cost of an expected note left out. | 0.8 | session | — (internal) | exists |
+| `follow.costJump` | Jump cost | Cost of the follower jumping to a different place in the piece. | 3.5 | session | — (internal) | exists |
+| `follow.costRestart` | Restart cost | Cost of jumping back to the start of the selection. | 1.5 | session | — (internal) | exists |
+| `follow.costJumpMeasure` | Measure-start jump cost | Cost of jumping to the first note of a measure. | 2.5 | session | — (internal) | exists |
+| `follow.costOctave` | Octave cost | Cost of an octave error when Any octave is on. | 0.25 | session | — (internal) | exists |
+| `follow.timingWeight` | Timing weight | How much inter-onset timing, scaled to your tempo, helps decide your position. 0 = pitch only. | 0.35 | session | — (internal) | exists |
+| `follow.pauseSeconds` | Pause length | A silence longer than this is a pause: no timing cost and no tempo update across it (s). | 2.0 | session | — (internal) | exists |
+| `follow.minConfidence` | Minimum note confidence | Notes the microphone is less sure of are recorded but do not move the cursor. | 0.35 | session | — (internal) | exists |
+| `follow.jumpMargin` | Jump margin | How much better a distant position must explain the playing before the cursor jumps there. | 1.2 | session | — (internal) | exists |
+| `follow.localAhead` | Free steps ahead | The cursor may move this many notes forward without needing the jump margin. | 3 | session | — (internal) | exists |
+| `follow.jumpStreak` | Notes to confirm a jump | A jump is also accepted after this many right notes in a row support it. | 3 | session | — (internal) | exists |
+| `follow.chordWindowMs` | Chord window | MIDI notes starting within this time form one chord (ms). | 90 | session | — (internal) | exists |
+| `follow.loopEnabled` | Loop | Session flag set from `score.loopSelection` when a range is selected. | off | session | — (internal) | exists |
+| `mic.confirmFrames` | Note start confirmation | Pitched 10 ms frames a sung note needs before it counts as started (about 50 ms). | 5 | session | — (internal) | exists |
+| `mic.minClarity` | Clear-note threshold | Mean clarity at which a sung note gets full confidence. | 0.7 | session | — (internal) | exists |
+| `mic.splitOnOnsets` | Split repeated notes | Split a held pitch into two notes at an attack (re-sung or re-bowed notes). | on | session | — (internal) | exists |
+| `mic.minReattackMs` | Re-attack spacing | An attack this soon after a note's start does not split it (ms). | 120 | session | — (internal) | exists |
+| `mic.polyphonicChords` | Microphone chord scoring | Use onset-gated multi-note analysis for written chords in Automatic/Every tone modes. Off preserves monophonic scoring. | on | session | Sheet music chord scoring | exists |
+| `mic.chordSettleMs` | Chord settle time | Time after a fresh attack before microphone chord evidence may be judged. | 140 ms | session | — (internal) | exists |
+| `mic.chordMaxAgeMs` | Chord decision window | Stop waiting for a usable chord observation this long after its attack. | 450 ms | session | — (internal) | exists |
+| `mic.chordConfirmFrames` | Chord confirmation | Consecutive analysis hops that must agree on the detected pitch classes. | 2 | session | — (internal) | exists |
+| `mic.chordMinSalience` | Chord-tone strength | Minimum relative harmonic strength for a detected tone to participate in score judgment. | 0.30 | session | — (internal) | exists |
+| `mic.chordAttackRatio` | Fresh chord-tone attack | A tone heard before the onset counts as freshly attacked only when its absolute harmonic strength rises by this factor. | 1.15× | session | — (internal) | exists |
+| `mic.chordMinFreshFraction` | Fresh chord coverage | Fraction of target pitch classes that need fresh attack evidence; permits one weak common tone in larger chords but rejects a single note borrowing a resonant tail. | 0.67 | session | — (internal) | exists |
+
+Internal constants (not user settings):
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `library.maxScoreBytes` | Largest score file | Score files above this are refused (`MAX_SCORE_BYTES`, `library.rs`). | 64 MB | app | — (internal) | exists |
+| `library.mxlMaxUncompressed` | Largest compressed score | Decompressed `.mxl` content cap against zip bombs (`mxl::MAX_UNCOMPRESSED`). | 64 MB | app | — (internal) | exists |
+| `score.defaultQpm` | Default tempo | Tempo assumed when a score has none (`DEFAULT_QPM`); reported as an import warning. | 100 qpm | app | — (internal) | exists |
+| `score.ticksPerQuarter` | Time resolution | Integer ticks per quarter note in the score model (`TICKS_PER_QUARTER`). Changing it needs a score format migration. | 10080 | app | — (internal) | exists |
+
+## Music acquisition and lead sheets (proposed; see [music-acquisition](../music-acquisition/README.md), [lead-sheets](../lead-sheets/README.md))
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `acquire.maxDownloadMb` | Max download size | Largest file a download may be. | 32 MB | app | CLI; Acquisition page | proposed |
+| `acquire.connectTimeoutSec` | Connect timeout | Time to establish a connection. | 10 s | app | CLI; Acquisition page | proposed |
+| `acquire.totalTimeoutSec` | Download timeout | Time limit for one download. | 60 s | app | CLI; Acquisition page | proposed |
+| `acquire.maxRedirects` | Max redirects | Redirect hops allowed; each is re-checked. | 5 | app | CLI; Acquisition page | proposed |
+| `acquire.concurrency` | Parallel downloads | Downloads at once (one per host). | 2 | app | CLI; Acquisition page | proposed |
+| `acquire.retries` | Retries | Retries for timeouts and server errors. | 2 | app | CLI | proposed |
+| `acquire.allowHttp` | Allow plain HTTP | Permit non-HTTPS downloads. Off by default. | Off | app | CLI; per-entry override | proposed |
+| `acquire.requireApproval` | Approval for unverified sources | Require explicit approval before automated download from unverified or independent sources. | On | app | Queue; CLI `approve` | proposed |
+| `acquire.maxArchiveEntries` | Archive entry limit | Max entries allowed in an .mxl. | 64 | app | Importer | proposed |
+| `acquire.maxXmlDepth` | XML depth limit | Max element nesting accepted in MusicXML. | 256 | app | Importer | proposed |
+| `acquire.scannerCommand` | Malware scanner command | Optional local scanner run on staged files. Empty means not scanned. | empty | app | CLI; report | proposed |
+| `acquire.museScoreCliPath` | MuseScore CLI path | Optional local MuseScore for converting .mscz. Never required. | auto-detect | app | Conversion | proposed |
+| `acquire.preferredBrowser` | Preferred browser | Browser used to open source links (default system, or Chrome if installed). | System default | app | Source directory | proposed |
+| `harmony.showChordSymbols` | Show chord symbols | Draw chord symbols above the staff. | On | app | Score view | proposed |
+| `harmony.showPanel` | Show harmony help | Panel with current/upcoming chord, tones, voicings. | On | app | Score workspace | proposed |
+| `harmony.showKeyboardDiagram` | Keyboard diagram | Show chord tones on a keyboard. | On | app | Harmony panel | proposed |
+| `harmony.showRomanNumerals` | Roman numerals | Show only when key is confidently detected. | Off | app | Harmony panel | proposed |
+| `harmony.keyConfidenceMin` | Key confidence threshold | Minimum confidence to show Roman numerals. | 0.8 | app | Harmony panel | proposed |
+| `harmony.chordNotation` | Chord spelling style | Symbols such as maj7 / M7 / triangle, min / m / -. | maj7 / m | app | Score view | proposed |
+| `practice.score.mode` | Practice mode | Melody, Arpeggio, Bass, Chord (MIDI), later Comping and Improvisation. | Melody | session | Score practice | proposed |
+| `practice.arpeggio.pattern` | Arpeggio pattern | Order of chord tones (up, down, root-3-5-7, custom). | Up | session | Score practice | proposed |
+| `practice.chord.requireInversion` | Exact voicing | Require a specific voicing instead of any valid one. | Off | session | Chord mode | proposed |
+| `practice.chord.minNotes` | Chord minimum notes | Notes needed to count a chord. | 3 | session | Chord mode | proposed |
+| `transpose.semitones` | Transposition | Semitone shift applied as a view, not stored in the score. | 0 | session | Score view; playback | proposed |
+| `transpose.preferFlats` | Prefer flats | Spelling preference when transposing. | Key-based | session | Score view | proposed |
+| `accompaniment.enabled` | Accompaniment | Play chords with the score. | Off | session | Transport | proposed |
+| `accompaniment.style` | Accompaniment style | Block chords first; later arpeggio, bass, swing, bossa. | Block chords | session | Transport | proposed |
+| `accompaniment.volume` | Accompaniment volume | Level of accompaniment. | 0.6 | session | Transport | proposed |

@@ -1,0 +1,351 @@
+/* Sheet music in Practice Lab (src/score: library, practice toolbar, results).
+   The notation itself is styled in scoreView.css. Design tokens only; every
+   control ≥ --hit; container queries keep it usable at 320 px. */
+
+.sheet-music {
+  display: grid;
+  gap: var(--s-4);
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.score-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: var(--s-3);
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.score-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.score-library-head .card-title {
+  margin: 0;
+  margin-right: auto;
+}
+
+.score-search {
+  min-height: var(--hit);
+  min-width: 0;
+  flex: 1 1 14rem;
+  padding: 0 var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.score-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.score-work {
+  border-top: 1px solid var(--border);
+  padding-top: var(--s-2);
+  display: grid;
+  gap: var(--s-2);
+}
+
+.score-work-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.score-work-open {
+  flex: 1 1 16rem;
+  min-height: var(--hit);
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: var(--s-1) 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.score-work-open:disabled {
+  cursor: default;
+  color: var(--text-dim);
+}
+.score-work-title {
+  font-size: var(--fs-lg);
+  overflow-wrap: anywhere;
+}
+.score-work-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.score-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+.score-tag,
+.score-badge {
+  font-size: var(--fs-xs);
+  padding: 1px var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text-dim);
+}
+.score-badge[data-status="imported"] {
+  color: var(--good);
+}
+.score-badge[data-status="failed"] {
+  color: var(--bad);
+}
+
+.score-edit {
+  display: grid;
+  gap: var(--s-2);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+.score-edit label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.score-edit input,
+.score-edit textarea,
+.score-field select {
+  min-height: var(--hit);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text);
+  padding: 0 var(--s-2);
+}
+
+.score-practice {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.score-head {
+  flex-wrap: nowrap;
+}
+.score-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
+}
+.score-composer {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  font-family: inherit;
+}
+
+.score-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s-2) var(--s-3);
+}
+.score-control-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--hit);
+}
+.score-field {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.score-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--hit);
+  font-size: var(--fs-sm);
+}
+
+.score-selection {
+  font-size: var(--fs-sm);
+}
+
+.score-reading-stage {
+  position: relative;
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  max-height: min(76vh, 56rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-md);
+}
+.score-reading-stage[data-view="piano"] {
+  max-height: none;
+  overflow: visible;
+}
+.score-reading-scroll {
+  min-width: 0;
+}
+.score-keyboard-dock {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+}
+.score-reading-stage[data-view="piano"] .score-keyboard-dock {
+  position: relative;
+  padding: var(--s-4);
+}
+.score-keyboard-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.score-keyboard-pill {
+  position: sticky;
+  top: var(--s-2);
+  z-index: 4;
+  justify-self: end;
+  writing-mode: vertical-rl;
+  min-width: var(--hit);
+  padding: var(--s-2) var(--s-1);
+  border-radius: 999px;
+}
+
+.score-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-lg);
+}
+.score-pitch {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  min-width: 9ch;
+}
+.score-verdict[data-live="correct"] {
+  color: var(--good);
+}
+.score-verdict[data-live="wrong"] {
+  color: var(--bad);
+}
+.score-verdict[data-live="extra"] {
+  color: var(--caution);
+}
+
+.score-nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--s-2);
+}
+.score-num {
+  display: grid;
+  gap: 2px;
+}
+.score-num-value {
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+.score-num-label {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.score-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: var(--s-2);
+}
+.score-strip-cell {
+  min-width: var(--hit);
+  min-height: var(--hit);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.score-strip-cell[data-level="good"] {
+  border-color: var(--good);
+}
+.score-strip-cell[data-level="ok"] {
+  border-color: var(--caution);
+}
+.score-strip-cell[data-level="poor"] {
+  border-color: var(--bad);
+  border-width: 2px;
+}
+
+.score-passes,
+.score-limits {
+  margin: var(--s-2) 0 0;
+  padding-left: var(--s-4);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.score-limits {
+  font-size: var(--fs-xs);
+}
+
+.score-weak .link,
+.score-history .link {
+  min-height: var(--hit);
+  text-align: left;
+}
+
+.score-unsupported {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+@container (max-width: 480px) {
+  .score-toolbar {
+    gap: var(--s-2);
+  }
+  .score-feedback {
+    font-size: var(--fs-sm);
+  }
+  .score-head {
+    flex-wrap: wrap;
+  }
+}
+
+.sheet-music .link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}

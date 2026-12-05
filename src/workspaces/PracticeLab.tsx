@@ -1,8 +1,16 @@
-// Practice Lab: record a reference, sing it back, see what to work on.
-// The workflow lives in src/practice (contract: docs/projects/practice-lab/INTERFACE.md);
-// the live tuner stays available below it.
+// Practice Lab: two activities.
+//   Melody practice  record a reference, sing it back, see what to work on
+//                    (src/practice; contract: docs/projects/practice-lab/INTERFACE.md).
+//   Sheet music      the music library and score following (src/score;
+//                    contract: docs/projects/score-library/INTERFACE.md).
+// The live tuner stays available below either one.
 
+type Activity = "melody" | "sheet";
+
+import { useState } from "react";
 import { useEngineState } from "../engine/EngineContext";
+import { Segmented } from "../components/ui/controls";
+import { SheetMusic } from "../score/SheetMusic";
 import { StartCard } from "../components/InputControls";
 import { PitchCurve } from "../components/PitchCurve";
 import { Tuner } from "../components/Tuner";
@@ -14,15 +22,29 @@ import { ViewMenu, Widget, WidgetsProvider } from "../components/ui/Widgets";
 
 export function PracticeLab() {
   const capturing = useEngineState((s) => s.status.capturing);
+  const [activity, setActivity] = useState<Activity>("melody");
   return (
     <PracticeProvider>
       <WidgetsProvider scope="practice">
       <div className="practice dashboard">
         <div className="dashboard-bar">
+          <Segmented
+            label="Practice"
+            value={activity}
+            options={[
+              { value: "melody", label: "Melody practice" },
+              { value: "sheet", label: "Sheet music" },
+            ]}
+            onChange={setActivity}
+          />
           <ViewMenu />
         </div>
-        {!capturing && <StartCard purpose="Choose a microphone to record references and attempts." />}
-        <PracticePanel />
+        {!capturing && (
+          <StartCard
+            purpose={activity === "sheet" ? "Choose a microphone to follow your singing or playing." : "Choose a microphone to record references and attempts."}
+          />
+        )}
+        {activity === "sheet" ? <SheetMusic /> : <PracticePanel />}
         {capturing && (
           <>
             <Widget id="tuner" label="Tuner" className="practice-tuner">

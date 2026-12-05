@@ -1,0 +1,531 @@
+// Sheet music practice: the score is primary; a compact toolbar starts
+// following (microphone or MIDI, Follow or Wait), plays the part, loops
+// selected measures; one feedback line while playing; results and history
+// below, details collapsed.
+
+import { useMemo, useRef } from "react";
+import { Button, HelpTip, Segmented, Stepper } from "../components/ui/controls";
+import { useEngineState, useLive } from "../engine/EngineContext";
+import { useFrame } from "../lib/useFrame";
+import { playPreview } from "../audio/instruments";
+import { AdvancedOptions } from "../settings/AdvancedOptions";
+import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { settingById, type AppSettingId } from "../settings/registry";
+import { useScore, useScoreStore } from "./ScoreContext";
+import { ScoreView } from "./ScoreView";
+import { PianoKeyboard } from "./PianoKeyboard";
+import {
+  chordName,
+  duration,
+  limitationText,
+  liveNoteMarks,
+  measureLabel,
+  noteName,
+  pct,
+  rangeLabel,
+  resultNoteMarks,
+  signed,
+  verdictText,
+  weakestMeasures,
+} from "./text";
+import type { SessionRecord, Summary } from "./types";
+
+const settingHelp = (id: AppSettingId) => settingById(id)?.description;
+
+/** Detected pitch, written straight to the DOM every frame (no React renders). */
+function PitchReadout() {
+  const live = useLive();
+  const el = useRef<HTMLSpanElement>(null);
+  useFrame(() => {
+    const f = live.lastPitch;
+    const text = f && f.midi !== null && f.midi !== undefined ? `${noteName(f.midi)} ${signed(((f.midi - Math.round(f.midi)) * 100), "¢")}` : "—";
+    if (el.current && el.current.textContent !== text) el.current.textContent = text;
+  });
+  return (
+    <span className="score-pitch" aria-label="Detected pitch">
+      Hearing <span ref={el}>—</span>
+    </span>
+  );
+}
+
+function FeedbackLine() {
+  const status = useScore((s) => s.status);
+  const lastPlayed = useScore((s) => s.lastPlayed);
+  const expected = useScore((s) => s.expected);
+  const cursor = useScore((s) => s.cursor);
+  const confidence = useScore((s) => s.confidence);
+  const wrongTries = useScore((s) => s.wrongTries);
+  const pass = useScore((s) => s.pass);
+  const passes = useScore((s) => s.passesCompleted);
+  const score = useScore((s) => s.score);
+  if (!status?.active) return null;
+  const verdict = verdictText(lastPlayed, expected);
+  const next = cursor !== null && expected ? expected[cursor] : null;
+  const wait = status.mode === "wait";
+  return (
+    <div className="score-feedback" role="status" aria-live="polite">
+      {status.listen === "microphone" && <PitchReadout />}
+      <span className="score-verdict" data-live={lastPlayed?.live ?? "none"}>
+        {verdict ?? (status.hearing ? "Listening… start playing." : "Waiting for the microphone…")}
+      </span>
+      {wait && next && (
+        <span className="hint">
+          Play {chordName(next.pitches)} (m. {measureLabel(score, next.measure)}){wrongTries > 0 ? ` · ${wrongTries} wrong ${wrongTries === 1 ? "try" : "tries"}` : ""}
+        </span>
+      )}
+      {!wait && confidence < 0.4 && <span className="hint">Not sure where you are — keep playing.</span>}
+      {next === null && cursor !== null && expected && cursor >= expected.length && <span className="hint">End reached.</span>}
+      {(pass > 0 || passes > 0) && <span className="hint">Pass {pass + 1}</span>}
+    </div>
+  );
+}
+
+function Num({ label, value, help }: { label: string; value: string; help?: string }) {
+  return (
+    <div className="score-num" title={help}>
+      <span className="score-num-value">{value}</span>
+      <span className="score-num-label">{label}</span>
+    </div>
+  );
+}
+
+function SummaryNumbers({ s }: { s: Summary }) {
+  return (
+    <div className="score-nums">
+      <Num label="Right" value={`${s.correct}${s.corrected ? ` (+${s.corrected} after retries)` : ""}`} />
+      <Num label="Wrong" value={String(s.wrong)} />
+      <Num label="Missed" value={String(s.missed)} />
+      <Num label="Extra" value={String(s.extra)} />
+      <Num label="Note accuracy" value={pct(s.noteAccuracy)} help="Right notes out of the notes you reached plus extra notes." />
+      <Num label="Played through" value={pct(s.completion)} help="How much of the selection you reached." />
+      {s.meanAbsCents !== null && (
+        <Num label="Intonation" value={`±${Math.round(s.meanAbsCents)}¢`} help={s.centsBias !== null ? `Typically ${signed(s.centsBias, "cents")} (negative = flat)` : undefined} />
+      )}
+      {s.timingMedianAbsMs !== null && <Num label="Timing" value={`±${Math.round(s.timingMedianAbsMs)} ms`} help="Relative to your own steady tempo." />}
+      {s.tempoRatio !== null && <Num label="Your tempo" value={`${Math.round((1 / s.tempoRatio) * 100)}%`} help="Of the score's tempo." />}
+      {s.tempoVariation !== null && <Num label="Tempo steadiness" value={`±${Math.round(s.tempoVariation * 100)}%`} />}
+      {s.wrongTries > 0 && <Num label="Wrong tries" value={String(s.wrongTries)} />}
+    </div>
+  );
+}
+
+function Results({ record }: { record: SessionRecord }) {
+  const store = useScoreStore();
+  const score = useScore((s) => s.score);
+  const ev = record.evaluation;
+  const weak = weakestMeasures(ev.measures);
+  return (
+    <section className="score-card score-results" aria-label="Session results">
+      <div className="score-row">
+        <h3 className="card-title">
+          Results · {duration(record.durationS)}
+          {ev.passes.length > 1 ? ` · ${ev.passes.length} passes` : ""}
+        </h3>
+        <Button size="sm" variant="ghost" icon="close" aria-label="Close results" onPress={() => store.closeResult()} />
+      </div>
+      <SummaryNumbers s={ev.summary} />
+      {weak.length > 0 && (
+        <p className="score-weak">
+          Work on:{" "}
+          {weak.map((m, i) => (
+            <span key={m.measure}>
+              {i > 0 && ", "}
+              <button type="button" className="link" onClick={() => void store.setRange({ first: m.measure, last: m.measure })}>
+                m. {measureLabel(score, m.measure)}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
+      <details>
+        <summary>Measure by measure</summary>
+        <div className="score-strip" role="list" aria-label="Measure accuracy">
+          {ev.measures.map((m) => (
+            <button
+              key={m.measure}
+              type="button"
+              role="listitem"
+              className="score-strip-cell"
+              data-level={m.noteAccuracy === null ? "none" : m.noteAccuracy >= 90 ? "good" : m.noteAccuracy >= 60 ? "ok" : "poor"}
+              title={`m. ${measureLabel(score, m.measure)}: ${m.correct}/${m.expected} right${m.extra ? `, ${m.extra} extra` : ""}${m.wrongTries ? `, ${m.wrongTries} wrong tries` : ""}`}
+              aria-label={`Measure ${measureLabel(score, m.measure)}: ${pct(m.noteAccuracy)}. Select to loop.`}
+              onClick={() => void store.setRange({ first: m.measure, last: m.measure })}
+            >
+              {measureLabel(score, m.measure)}
+            </button>
+          ))}
+        </div>
+        {ev.passes.length > 1 && (
+          <ol className="score-passes">
+            {ev.passes.map((p) => (
+              <li key={p.pass}>
+                Pass {p.pass + 1} ({p.reason === "loop" ? "loop" : p.reason === "jump" ? "restart" : p.reason === "reposition" ? "from a chosen measure" : "start"}): {p.summary.correct}/
+                {p.summary.reached} right, {pct(p.summary.noteAccuracy)}
+              </li>
+            ))}
+          </ol>
+        )}
+      </details>
+      {ev.limitations.length > 0 && (
+        <ul className="score-limits">
+          {ev.limitations.map((l) => (
+            <li key={l}>{limitationText(l)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function History() {
+  const store = useScoreStore();
+  const history = useScore((s) => s.history);
+  const score = useScore((s) => s.score);
+  const open = useScore((s) => s.result?.id ?? null);
+  if (history.length === 0) return null;
+  return (
+    <details className="score-card score-history">
+      <summary>Practice history ({history.length})</summary>
+      <ul className="score-list" aria-label="Practice history">
+        {history.map((h) => (
+          <li key={h.id} className="score-row">
+            <button type="button" className="link" aria-current={open === h.id || undefined} onClick={() => void store.openSession(h.id)}>
+              {new Date(h.startedMs).toLocaleString()} · {h.mode === "wait" ? "Wait" : "Follow"}
+              {h.range ? ` · ${rangeLabel(score, { first: h.range[0], last: h.range[1] })}` : ""} · {h.summary.correct}/{h.summary.reached} right ·{" "}
+              {duration(h.durationS)}
+            </button>
+            <Button size="sm" variant="ghost" icon="trash" aria-label="Delete this session" onPress={() => void store.deleteSession(h.id)} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+export function ScorePractice() {
+  const store = useScoreStore();
+  const work = useScore((s) => s.work);
+  const score = useScore((s) => s.score);
+  const arrangementId = useScore((s) => s.arrangementId);
+  const selection = useScore((s) => s.selection);
+  const range = useScore((s) => s.range);
+  const expected = useScore((s) => s.expected);
+  const status = useScore((s) => s.status);
+  const marks = useScore((s) => s.marks);
+  const cursor = useScore((s) => s.cursor);
+  const result = useScore((s) => s.result);
+  const resultExpected = useScore((s) => s.resultExpected);
+  const playbackIndex = useScore((s) => s.playbackIndex);
+  const busy = useScore((s) => s.busy);
+  const midiPorts = useEngineState((s) => s.midiPorts);
+  const mode = useAppSetting("score.mode");
+  const displayMode = useAppSetting("score.displayMode");
+  const listen = useAppSetting("score.listen");
+  const tempo = useAppSetting("score.tempoPercent");
+  const metronome = useAppSetting("score.metronome");
+  const loopSelection = useAppSetting("score.loopSelection");
+  const colors = useAppSetting("score.showFeedbackColors");
+  const zoom = useAppSetting("score.zoom");
+  const showLyrics = useAppSetting("score.showLyrics");
+  const showDynamics = useAppSetting("score.showDynamics");
+  const measureNumbers = useAppSetting("score.measureNumbers");
+  const cursorStyle = useAppSetting("score.cursorStyle");
+  const autoScroll = useAppSetting("score.autoScroll");
+  const colorCorrect = useAppSetting("score.colorCorrect");
+
+  const following = !!status?.active && status.workId === work?.id;
+  const otherSession = !!status?.active && status.workId !== work?.id;
+  const part = score?.parts.find((p) => p.id === selection.partId) ?? null;
+  const arrangement = work?.arrangements.find((a) => a.id === arrangementId) ?? null;
+  const midiOpen = midiPorts.some((p) => p.open);
+
+  const noteMarks = useMemo(() => {
+    if (result && resultExpected && !following) return colors ? resultNoteMarks(resultExpected, result.evaluation.passes[result.evaluation.passes.length - 1]?.outcomes ?? []) : {};
+    return liveNoteMarks(expected, marks, following ? cursor : null, colors);
+  }, [result, resultExpected, following, expected, marks, cursor, colors]);
+
+  const keyboard = useAppSetting("score.keyboard");
+  const keyboardLabels = useAppSetting("score.keyboardLabels");
+  const keyboardShowNext = useAppSetting("score.keyboardShowNext");
+  const keyboardScroll = useAppSetting("score.keyboardScroll");
+  const keyboardNoteColors = useAppSetting("score.keyboardNoteColors");
+  const keyboardCollapsed = useAppSetting("score.keyboardCollapsed");
+  const noteColors = useAppSetting("notes.colorMap");
+  const transpose = useAppSetting("score.transpose");
+  const octaveTolerant = useAppSetting("score.octaveTolerant");
+  const partSummary = arrangement?.parts.find((p) => p.id === selection.partId) ?? null;
+  const partRange = useMemo<[number, number] | null>(() => {
+    const r = partSummary?.range ?? null;
+    if (r) return [r[0] + transpose, r[1] + transpose];
+    const all = expected?.flatMap((e) => e.pitches) ?? [];
+    return all.length ? [Math.min(...all) + transpose, Math.max(...all) + transpose] : null;
+  }, [partSummary, expected, transpose]);
+  // Where to press: the follower's next event while following; otherwise the start of the selection.
+  const guideIndex = following ? cursor : playbackIndex === null && expected?.length ? 0 : null;
+  const shift = (e: { pitches: number[] } | undefined) => (e ? e.pitches.map((p) => p + transpose) : []);
+  const keyTargets = guideIndex !== null ? shift(expected?.[guideIndex]) : [];
+  const keyNext = keyboardShowNext && guideIndex !== null ? shift(expected?.[guideIndex + 1]) : [];
+  const keyPlayback = playbackIndex !== null ? shift(expected?.[playbackIndex]) : [];
+
+  const cursorIndex = playbackIndex ?? (following ? cursor : null);
+  const cursorEventIds = cursorIndex !== null && expected?.[cursorIndex] ? expected[cursorIndex].eventIds : null;
+
+  if (!work) return null;
+  const playing = playbackIndex !== null;
+  return (
+    <div className="score-practice">
+      <div className="score-row score-head">
+        <Button variant="ghost" size="sm" onPress={() => store.closeWork()} disabled={following}>
+          ← Library
+        </Button>
+        <h2 className="score-title">
+          {work.title}
+          {work.composer && <span className="score-composer"> · {work.composer}</span>}
+        </h2>
+      </div>
+
+      <div className="score-toolbar" role="toolbar" aria-label="Sheet music practice">
+        <Segmented
+          label="View"
+          help={settingHelp("score.displayMode")}
+          value={displayMode}
+          options={[
+            { value: "score", label: "Score" },
+            { value: "piano", label: "Piano" },
+          ]}
+          onChange={(v) => setAppSetting("score.displayMode", v)}
+        />
+        {work.arrangements.length > 1 && (
+          <label className="score-field">
+            Arrangement
+            <select value={arrangementId ?? ""} disabled={following} onChange={(e) => void store.openArrangement(e.currentTarget.value)}>
+              {work.arrangements.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {score && score.parts.length > 1 && (
+          <label className="score-field">
+            Part
+            <select value={selection.partId} disabled={following} onChange={(e) => void store.setSelection({ partId: e.currentTarget.value, staff: null, voice: null })}>
+              {score.parts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {part && part.staves > 1 && (
+          <label className="score-field">
+            Staff
+            <select
+              value={selection.staff ?? ""}
+              disabled={following}
+              onChange={(e) => void store.setSelection({ staff: e.currentTarget.value ? Number(e.currentTarget.value) : null })}
+            >
+              <option value="">Both hands</option>
+              {Array.from({ length: part.staves }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i === 0 ? "Upper staff" : i === 1 ? "Lower staff" : `Staff ${i + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {part && (part.staves > 1 || (arrangement?.parts.find((p) => p.id === part.id)?.voices.length ?? 1) > 1) && (
+          <label className="score-check">
+            <input type="checkbox" checked={selection.topLineOnly} disabled={following} onChange={(e) => void store.setSelection({ topLineOnly: e.currentTarget.checked })} />
+            Melody only
+          </label>
+        )}
+        <Segmented
+          label="Mode"
+          help={settingHelp("score.mode")}
+          value={mode}
+          options={[
+            { value: "follow", label: "Follow" },
+            { value: "wait", label: "Wait" },
+          ]}
+          disabled={following}
+          disabledReason="Stop to change"
+          onChange={(v) => setAppSetting("score.mode", v)}
+        />
+        <Segmented
+          label="Listen to"
+          help={settingHelp("score.listen")}
+          value={listen}
+          options={[
+            { value: "microphone", label: "Mic" },
+            { value: "midi", label: "MIDI" },
+          ]}
+          disabled={following}
+          disabledReason="Stop to change"
+          onChange={(v) => setAppSetting("score.listen", v)}
+        />
+        {following ? (
+          <Button variant="record" icon="stop" onPress={() => void store.stop()}>
+            Stop
+          </Button>
+        ) : (
+          <Button
+            variant="play"
+            icon={listen === "microphone" ? "mic" : "keyboard"}
+            disabled={!expected || expected.length === 0 || otherSession || busy}
+            onPress={() => void store.start(listen)}
+          >
+            Start
+          </Button>
+        )}
+        {following && (
+          <Button variant="ghost" size="sm" onPress={() => void store.cancel()}>
+            Discard
+          </Button>
+        )}
+        <Stepper
+          label="Tempo"
+          help={settingHelp("score.tempoPercent")}
+          value={tempo}
+          min={25}
+          max={200}
+          step={5}
+          format={(v) => `${v}%`}
+          onChange={(v) => setAppSetting("score.tempoPercent", v)}
+        />
+        <span className="score-control-with-help">
+          <Button variant="toggle" size="sm" icon="metronome" pressed={metronome} onPress={() => setAppSetting("score.metronome", !metronome)}>
+            Click
+          </Button>
+          <HelpTip label="Metronome" text={settingHelp("score.metronome") ?? "Play a click while you practise."} />
+        </span>
+        {playing ? (
+          <Button size="sm" icon="stop" onPress={() => store.stopPlayback()}>
+            Stop playback
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            icon="speaker"
+            disabled={following || !expected || expected.length === 0}
+            onPress={() =>
+              store.startPlayback((notes) => {
+                const h = playPreview(notes);
+                return h ? () => h.stop() : null;
+              })
+            }
+          >
+            Listen
+          </Button>
+        )}
+        <AdvancedOptions categories={["Sheet music"]} />
+      </div>
+
+      <div className="score-row score-selection">
+        {range ? (
+          <>
+            <span>
+              Selected {rangeLabel(score, range)}
+              {loopSelection ? " · loops" : ""}
+            </span>
+            <label className="score-check">
+              <input type="checkbox" checked={loopSelection} disabled={following} onChange={(e) => setAppSetting("score.loopSelection", e.currentTarget.checked)} />
+              Loop
+              <HelpTip label="Loop selection" text={settingHelp("score.loopSelection") ?? "Repeat the selected measures."} />
+            </label>
+            <Button size="sm" variant="ghost" disabled={following} onPress={() => void store.setRange(null)}>
+              Clear selection
+            </Button>
+          </>
+        ) : (
+          <span className="hint">{following ? "Click a measure to continue from there." : "Click a measure to practice it; shift-click to select several."}</span>
+        )}
+        {listen === "midi" && !midiOpen && !following && <span className="inline-warning">No MIDI keyboard is open. Open one in Settings › MIDI.</span>}
+        {otherSession && <span className="inline-warning">Another piece is being followed. Stop it first.</span>}
+        {listen === "microphone" && <span className="hint">Headphones keep playback and the click out of the microphone.</span>}
+      </div>
+
+      <FeedbackLine />
+
+      {score && (
+        <div className="score-reading-stage" data-view={displayMode}>
+          {(displayMode === "piano" || keyboard !== "off") &&
+            (displayMode === "score" && keyboardCollapsed ? (
+              <Button
+                className="score-keyboard-pill"
+                variant="outline"
+                size="sm"
+                aria-label="Open frozen piano"
+                onPress={() => setAppSetting("score.keyboardCollapsed", false)}
+              >
+                Piano
+              </Button>
+            ) : (
+              <section className="score-keyboard-dock" aria-label="Piano guide">
+                {displayMode === "score" && (
+                  <div className="score-keyboard-dock-head">
+                    <span>Piano guide</span>
+                    <Button variant="ghost" size="sm" onPress={() => setAppSetting("score.keyboardCollapsed", true)}>
+                      Collapse
+                    </Button>
+                  </div>
+                )}
+                <PianoKeyboard
+                  setting={displayMode === "piano" && keyboard === "off" ? "auto" : keyboard}
+                  partRange={partRange}
+                  targets={keyTargets}
+                  next={keyNext}
+                  playback={keyPlayback}
+                  input={following ? (status?.listen ?? null) : null}
+                  labels={keyboardLabels}
+                  scroll={keyboardScroll}
+                  pressedNoteColors={keyboardNoteColors ? noteColors : null}
+                  octaveTolerant={octaveTolerant}
+                />
+              </section>
+            ))}
+
+          {displayMode === "score" && (
+            <div className="score-reading-scroll">
+              <ScoreView
+                score={score}
+                partId={selection.partId}
+                cursorEventIds={cursorEventIds}
+                noteMarks={noteMarks}
+                selection={range}
+                onMeasureClick={(m, extend) => void store.clickMeasure(m, extend)}
+                zoom={zoom}
+                showLyrics={showLyrics}
+                showDynamics={showDynamics}
+                measureNumbers={measureNumbers}
+                cursorStyle={cursorStyle}
+                autoScroll={autoScroll}
+                colorCorrect={colorCorrect}
+                label={`Sheet music: ${work.title}`}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {arrangement && arrangement.unsupported.length > 0 && (
+        <details className="score-unsupported">
+          <summary>Parts of this score VoiceLoop does not follow yet ({arrangement.unsupported.length})</summary>
+          <ul>
+            {arrangement.unsupported.map((u) => (
+              <li key={`${u.kind}-${u.part ?? ""}`}>
+                {u.effect}
+                {u.firstMeasure !== null ? ` First in m. ${measureLabel(score, u.firstMeasure)}.` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {result && !following && <Results record={result} />}
+      <History />
+    </div>
+  );
+}

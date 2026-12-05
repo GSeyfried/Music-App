@@ -4257,6 +4257,7 @@ dependencies = [
  "voiceloop-analysis",
  "voiceloop-dsp",
  "voiceloop-project",
+ "voiceloop-score",
 ]
 
 [[package]]
@@ -4276,6 +4277,18 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "voiceloop-dsp",
+]
+
+[[package]]
+name = "voiceloop-score"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "voiceloop-analysis",
 ]
 
 [[package]]

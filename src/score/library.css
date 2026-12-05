@@ -1,0 +1,169 @@
+/* Quiet library shell: primary actions stay obvious, per-piece power actions
+   live in the overflow/context menu. Kept separate from score practice styles. */
+
+.score-library {
+  gap: var(--s-3);
+  padding: clamp(var(--s-3), 3cqi, var(--s-5));
+}
+
+.score-library-intro,
+.score-library-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.score-library-intro {
+  justify-content: space-between;
+}
+
+.score-library-intro .card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+}
+
+.score-library-intro .hint {
+  margin: var(--s-1) 0 0;
+}
+
+.score-eyebrow {
+  margin: 0 0 var(--s-1);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.score-library-tools {
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+
+.score-library-tools .score-search {
+  border-color: transparent;
+  background: transparent;
+}
+
+.score-library-tools .score-search:focus {
+  border-color: var(--accent);
+}
+
+.score-library-count {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.score-library-help {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.score-library-help summary {
+  min-height: var(--hit);
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.score-library-help p {
+  max-width: 68ch;
+  margin: 0 0 var(--s-2);
+}
+
+.score-library .score-list[aria-label="Works"] {
+  gap: var(--s-2);
+}
+
+.score-library .score-work {
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.score-library .score-work:hover,
+.score-library .score-work:focus-within {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.score-library .score-work:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.score-library .score-work-main {
+  flex-wrap: nowrap;
+}
+
+.score-library .score-work-open {
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm);
+}
+
+.score-library .score-work-open:not(:disabled):hover .score-work-title {
+  color: var(--accent);
+}
+
+.score-library .score-work-title {
+  font-family: var(--font-display);
+  font-weight: 650;
+}
+
+.score-remove-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--bad);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  font-size: var(--fs-sm);
+}
+
+.score-library-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-dim);
+}
+
+.score-library-empty strong {
+  color: var(--text);
+  font-size: var(--fs-lg);
+}
+
+.score-library-empty p {
+  margin: 0;
+}
+
+@container (max-width: 480px) {
+  .score-library-intro,
+  .score-library-tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .score-library-intro .btn,
+  .score-library-tools .score-search {
+    width: 100%;
+  }
+
+  .score-library-count {
+    padding-inline: var(--s-2);
+  }
+}

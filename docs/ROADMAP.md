@@ -300,6 +300,32 @@ routing/effects, advanced pitch processing and transcription according to
 validated dependencies. Prefer one complete workflow over several hidden
 backends.
 
+### Score library and score following (built, validation continuing, 2026-12-03)
+
+Import MusicXML into an app-wide library, open a score in Practice Lab, and
+follow microphone or MIDI playing with a cursor that recovers from mistakes
+([score-library](projects/score-library/README.md), D-022–D-024).
+
+| Stage | Status |
+| --- | --- |
+| Native/DSP and Rust service | Done; tested, including a synthetic voice |
+| Tauri | Done; native smoke test passed |
+| React | Done for library, practice, renderer, keyboard, results and history |
+| Visible feedback | Done for the current modes; engraving gaps are documented |
+| Functional/hardware | Import → microphone follow → results → restart/history passed; human performance and MIDI keyboard remain |
+
+Next: validate with a human voice/instrument and MIDI keyboard, then add
+tempo-locked mode and accompaniment.
+
+### Music acquisition and lead sheets (planned, docs only)
+
+Extends the score library: a safe acquisition queue, manifest import and CLI
+([music-acquisition](projects/music-acquisition/README.md)), then `<harmony>`
+parsing, lead-sheet rendering and chord-aware practice modes
+([lead-sheets](projects/lead-sheets/README.md)). Order: A (acquisition) and B
+(harmony foundations) first, then C (practice), then D (validation). Chord
+assessment needs MIDI; mic stays monophonic.
+
 ## Technical risks and open decisions
 
 - **Realtime hardware evidence:** automated timing tests cannot establish

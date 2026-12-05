@@ -44,6 +44,7 @@ use crate::noise::{
 };
 use crate::platform::{self, MicPermission, SessionEvent, SessionInfo, SessionRequest};
 use crate::practice::{self, Practice, PracticeIo, PracticeProgress, PracticeStatus, PracticeTakeEvent, TransportMap};
+use crate::score_follow::{ScoreFollowEvent, ScoreFollowing, ScoreRequest, ScoreResponse, ScoreStatus};
 use crate::preview::{PreviewRequest, PreviewStarted, SampleBank};
 use crate::song::{LocateClocks, SongLocation, SongPosition, SongRelease, SongSpec, SongTrigger};
 use crate::project::{ProjectEvent, ProjectGlue, ProjectReply, ProjectRequest};
@@ -158,6 +159,10 @@ pub enum EngineEvent {
     PracticeProgress(PracticeProgress),
     /// A reference was saved or an attempt was scored.
     PracticeTake(Box<PracticeTakeEvent>),
+    /// Score practice session started, stopped, or began hearing the microphone.
+    ScoreSession(ScoreStatus),
+    /// Score following: the cursor moved or a played note was judged (one per onset).
+    ScoreFollow(Box<ScoreFollowEvent>),
     /// PRODUCE playhead: ~30 Hz while the arrangement plays, once more when it stops.
     ArrangementPosition(ArrangementPosition),
     /// A noise profile was learned, renamed, deleted, or a project's profiles loaded.
@@ -235,6 +240,7 @@ enum Command {
     Arrangement(ArrangementRequest, Reply<ArrangementReply>),
     SetInputNeeds(InputNeeds, Reply<EngineStatus>),
     Noise(NoiseRequest, Reply<NoiseReply>),
+    Score(ScoreRequest, Reply<ScoreResponse>),
     Shutdown,
 }
 
@@ -397,6 +403,11 @@ impl Engine {
         self.request(|r| Command::Project(request, r))
     }
 
+    /// Score following requests (see `score_follow.rs`).
+    pub fn score_request(&self, request: ScoreRequest) -> Result<ScoreResponse, EngineError> {
+        self.request(|r| Command::Score(request, r))
+    }
+
     /// Practice Lab requests; the typed methods are in `practice/api.rs`.
     pub(crate) fn practice_request(&self, request: practice::Request) -> Result<practice::Response, EngineError> {
         self.request(|r| Command::Practice(request, r))
@@ -498,6 +509,8 @@ struct ControlLoop {
     project: ProjectGlue,
     /// Practice Lab sessions, references, clock mapping (see `practice/`).
     practice: Practice,
+    /// Live score following session (see `score_follow.rs`).
+    score: ScoreFollowing,
     /// Preview instrument samples, handed to each output stream.
     preview_bank: Option<Arc<SampleBank>>,
     /// The last Song Builder song, handed to each new output stream.
@@ -553,6 +566,7 @@ impl ControlLoop {
             hw: Hardware::default(),
             project: ProjectGlue::new(),
             practice: Practice::default(),
+            score: ScoreFollowing::default(),
             preview_bank: None,
             song_spec: None,
             song_was_playing: false,
@@ -635,6 +649,7 @@ impl ControlLoop {
             self.drain_analysis();
             self.tick_noise();
             self.tick_practice();
+            self.tick_score();
             self.update_mic();
             if self.audio_on && self.last_emit.elapsed() >= LEVEL_EVENT_INTERVAL {
                 self.last_emit = Instant::now();
@@ -925,6 +940,11 @@ impl ControlLoop {
                 self.update_mic();
                 let _ = reply.send(Ok(self.status()));
             }
+            Command::Score(request, reply) => {
+                let result = self.score.handle(request);
+                self.tick_score();
+                let _ = reply.send(result);
+            }
             Command::Noise(request, reply) => {
                 let result = match request {
                     NoiseRequest::Learn { seconds } => {
@@ -998,7 +1018,7 @@ impl ControlLoop {
         if self.hw.calibrating() || self.mic_waiting.has_calibration() {
             reasons.push(InputReason::Calibration);
         }
-        if self.practice.is_active() || self.practice_grace_until.is_some_and(|t| now < t) {
+        if self.practice.is_active() || self.score.wants_mic() || self.practice_grace_until.is_some_and(|t| now < t) {
             reasons.push(InputReason::Practice);
         }
         if self.noise.wants_mic() {
@@ -1259,6 +1279,20 @@ impl ControlLoop {
         }
     }
 
+    /// Keep the score follower's microphone adapter in step with the analysis
+    /// thread, close timed-out MIDI chords, and forward its events.
+    fn tick_score(&mut self) {
+        let analysis = self.analysis.as_ref().filter(|_| self.analysis_config.enabled).map(|w| {
+            let hop = (self.analysis_config.tracker.hop_seconds * w.sample_rate as f32).round() as usize;
+            (w.sample_rate, hop.max(1), self.analysis_config.notes)
+        });
+        self.score.sync_analysis(analysis);
+        self.score.tick(crate::clock::host_now_ns());
+        for event in self.score.take_events() {
+            (self.sink)(event);
+        }
+    }
+
     fn tick_practice(&mut self) {
         let io = practice_io!(self);
         self.practice.tick(&io);
@@ -1340,7 +1374,23 @@ impl ControlLoop {
             None => {}
         }
         let sink = &*self.sink;
-        self.hw.drain_midi(self.capture.as_ref(), self.playback.as_ref(), sink);
+        if self.score.is_active() {
+            // Score following listens to the same MIDI batches the UI gets.
+            let notes = std::cell::RefCell::new(Vec::new());
+            let tap = |event: EngineEvent| {
+                if let EngineEvent::Midi(batch) = &event {
+                    notes.borrow_mut().extend(batch.events.iter().cloned());
+                }
+                sink(event);
+            };
+            self.hw.drain_midi(self.capture.as_ref(), self.playback.as_ref(), &tap);
+            for event in notes.into_inner() {
+                self.score.on_midi(&event);
+            }
+        } else {
+            self.hw.drain_midi(self.capture.as_ref(), self.playback.as_ref(), sink);
+        }
+        let sink = &*self.sink;
         self.hw.diagnostics(self.capture.as_ref(), self.playback.as_ref(), sink);
         if let Some(frames) = self.hw.poll_calibration(self.playback.as_mut(), sink) {
             let _ = self.send_looper(LooperCommand::SetInputLatency { frames });
@@ -1452,6 +1502,7 @@ impl ControlLoop {
         let Some(worker) = self.analysis.as_ref() else { return };
         while let Ok(output) = worker.results.try_recv() {
             self.practice.on_analysis(&output);
+            self.score.on_analysis(&output);
             match output {
                 AnalysisOutput::Pitch(frame) => {
                     // Bounded: if events are not being emitted, keep only the newest frames.
@@ -1464,6 +1515,7 @@ impl ControlLoop {
                 AnalysisOutput::Onset(onset) => (self.sink)(EngineEvent::Onset(onset)),
                 AnalysisOutput::Hit(hit) => (self.sink)(EngineEvent::Hit(hit)),
                 AnalysisOutput::Chord(chord) => (self.sink)(EngineEvent::Chord(chord)),
+                AnalysisOutput::ChordFrame(_) => {}
                 AnalysisOutput::Gap { .. } => {}
             }
         }

@@ -123,6 +123,8 @@ describe("engine events parse from the Rust JSON", () => {
         "arrangementPosition",
         ...PRACTICE_EVENT_TYPES,
         ...NOISE_EVENT_TYPES,
+        "scoreSession",
+        "scoreFollow",
       ].sort(),
     );
   });
