@@ -81,7 +81,7 @@ the agent must report the shortfall and ask for approvals rather than lowering t
 
 ### Research manifest location
 
-Found **inside the repo**: `music/voiceloop_musicxml_links.csv` (untracked; byte-identical copy in
+Found **inside the repo**: `music/voiceloop_musicxml_links.csv` (committed to `main` 2026-12-05; byte-identical copy in
 `~/Downloads/voiceloop_musicxml_links.csv`, which is outside the repo and was not touched). 76 rows, 45 with
 a download URL, BOM present. `music/` also contains `preinstalled/` (owned by the score-library work). Nothing
 imported from it yet. PENDING: whether `music/` is tracked, and whether personal-use manifests should be

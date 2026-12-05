@@ -9,7 +9,7 @@ file retains the renderer gaps and reproduction notes for follow-up work.
 | --- | --- |
 | `crates/voiceloop-score` (model, MusicXML/.mxl, repeats, follower, evaluation, library) | Built. 46 tests pass, including a synthesized voice through the real pitch tracker. |
 | Engine `score_follow.rs` + 16 Tauri commands (`library_*`, `score_*`) | Built. Engine tests pass (272). `cargo build -p voiceloop` OK. |
-| Real scores (`music/preinstalled/scores/`, 23 files, **untracked, rights unknown: do not commit**) | All import. `follow_sim` with ~13% injected errors follows 22/23 in one pass. "Makin' Whoopee" still makes one false restart (AABA repeat). |
+| Real scores (`music/preinstalled/scores/`, 23 files; validated public-domain and redistributable per `music/preinstalled/README.md` (local only), but git-ignored as a precaution) | All import. `follow_sim` with ~13% injected errors follows 22/23 in one pass. "Makin' Whoopee" still makes one false restart (AABA repeat). |
 | Frontend `src/score/*` (library, practice view, renderer, piano keyboard, simulator) | Built. 372 vitest tests pass, typecheck OK. Headless-Chrome screenshots checked. |
 | Native smoke test | Passed: import/open → microphone follow → results → restart → library/history persistence. The microphone heard an audible synthesized phrase, not a human performance. |
 | Docs | README, INTERFACE, DECISIONS D-022..024, SETTINGS_INDEX rows, RENDER_INSPIRATION. |
