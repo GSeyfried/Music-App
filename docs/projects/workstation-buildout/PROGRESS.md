@@ -1,6 +1,8 @@
 # Workstation build-out: engineering progress log
 
-Branch: `dev/workstation-buildout` (from `main` @ `36a0098`). Not merged into `main`.
+Branch: `dev/workstation-buildout` (from `main` @ `36a0098`). **Merged into `main`
+2026-12-05; the branch is deleted.** This file is now a historical log; mentions of
+"the working tree" below refer to that branch before the merge.
 Lead: orchestrating session. Rules for agents: `AGENT_RULES.md`.
 
 ## Product and capability handoff (2026-11-17)

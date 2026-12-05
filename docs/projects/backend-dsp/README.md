@@ -1,5 +1,9 @@
 # Backend DSP: engine repair and analysis (branch `backend/engine-dsp`)
 
+> **Historical (2026-12-05):** this work is merged into `main` and the
+> `backend/engine-dsp` branch is deleted. It has since been compiled and tested
+> on the Mac. The branch and verification notes below record how it was built.
+
 **Status (2026-11-16): code written, nothing compiled or run.** This work was
 done on the Windows editing workstation, where Rust builds are not allowed.
 Every Rust file passes a `rustfmt` parse (syntax only). No type checking, no

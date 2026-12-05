@@ -1,6 +1,6 @@
 # Lead sheets and harmonic awareness (Milestones B-C)
 
-Status: **planned, not built**. Written 2026-12-03 against the uncommitted `feature/score-library` tree.
+Status: **planned, not built**. Written 2026-12-03 against the score-library work (merged into `main` 2026-12-05).
 Companion: [music-acquisition](../music-acquisition/README.md).
 
 ## Audit result (current code)

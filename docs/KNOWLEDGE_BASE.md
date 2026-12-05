@@ -14,7 +14,7 @@ npm run refs:verify    # check each clone is at the recorded commit
 Licence rule (D-007): GPL/AGPL projects are read for ideas only. Never copy
 or translate their code.
 
-## Reference projects (14, pinned in `reference-packages/manifest.json`)
+## Reference projects (the original 14; `reference-packages/manifest.json` now pins 25)
 
 | Project | Licence | What we use it for | Status |
 | --- | --- | --- | --- |
@@ -58,8 +58,12 @@ current version and licence before adopting.
 
 | Crate | Path | What it is |
 | --- | --- | --- |
-| `voiceloop-engine` | `crates/voiceloop-engine` | Audio engine: devices, capture, metering, transport, looper, analysis thread, Practice Lab session. No Tauri. |
-| `voiceloop-analysis` | `crates/voiceloop-analysis` | Pure DSP: YIN pitch, pitch tracker, note segmentation, onsets, rhythm, melody comparison, music theory, MIDI export. No audio I/O. |
+| `voiceloop-engine` | `crates/voiceloop-engine` | Audio engine: devices, capture, metering, transport, looper, analysis thread, Practice Lab, score following, song player. No Tauri. |
+| `voiceloop-analysis` | `crates/voiceloop-analysis` | Pure DSP: YIN pitch, pitch tracker, note segmentation, onsets, rhythm, chords, percussion, melody comparison, music theory, MIDI export. No audio I/O. |
+| `voiceloop-dsp` | `crates/voiceloop-dsp` | Track effects ([effects](projects/effects/README.md)). |
+| `voiceloop-project` | `crates/voiceloop-project` | Project persistence and file interchange (WAV/MIDI/DAW). |
+| `voiceloop-score` | `crates/voiceloop-score` | Written music: score model, MusicXML/MXL import, music library, score following, evaluation ([score-library](projects/score-library/README.md)). |
+| `voiceloop-ffi` | `crates/voiceloop-ffi` | C interface to the engine for the SwiftUI Pocket app. |
 | `voiceloop` | `src-tauri` | Tauri 2 desktop shell; thin adapter over the engine. |
 
 ### Engine modules
@@ -75,20 +79,36 @@ current version and licence before adopting.
 | `looper::pool` | Preallocated layer buffers recycled off the audio thread; `StorageSink` interface |
 | `looper::click` | Metronome click and accents |
 | `looper::io` | CPAL output stream hosting the looper |
+| `looper::input_link`, `looper::transfer` | Input-to-looper link; off-thread layer transfer |
 | `analysis` | Analysis thread feeding `voiceloop-analysis` |
-| `practice` | Practice Lab session (on branch `backend/practice-session`, not yet on `main`) |
+| `practice` | Practice Lab: references, attempts, scoring, clock map |
+| `score_follow` | Live score following on the control thread |
+| `song` | Song player for Pocket's Song Builder |
+| `arrangement` | PRODUCE arrangement state |
+| `preview` | Preview instrument (reference melodies, scales) |
+| `noise` | Background noise reduction (control side) |
+| `hardware`, `routing`, `settings`, `calibration`, `clock` | Output stream, channel routing, persisted hardware settings, loopback latency calibration, host-clock anchors |
+| `mic` | Opens the input stream only when something needs it |
+| `midi_in` | USB-MIDI input (`midir`) |
+| `project` | Glue to `voiceloop-project` (save, open, recovery) |
+| `platform` | Desktop and iOS platform layers |
+| `model` | Shared domain types (mirrored in `src/models/domain.ts`) |
 | `engine` | Control thread, commands, events |
 
 ### Third-party crates in use (versions from `Cargo.lock`)
 
 | Crate | Version | Used by | Why |
 | --- | --- | --- | --- |
-| `cpal` | 0.16.0 | engine | Audio device I/O |
+| `cpal` | 0.18.2 | engine | Audio device I/O |
 | `rtrb` | 0.3.6 | engine | Lock-free SPSC rings between threads |
+| `midir` | 0.11.1 | engine | MIDI device input |
 | `serde` | 1.0.229 | all | Serialisation of commands, events, settings |
-| `serde_json` | 1.0.154 | shell; tests | JSON for the Tauri bridge |
-| `thiserror` | 2.0.21 | engine | Typed errors |
+| `serde_json` | 1.0.154 | most crates | JSON for the Tauri bridge, FFI and files |
+| `thiserror` | 2.0.21 | engine, project, score | Typed errors |
+| `quick-xml` | 0.42.0 | score | MusicXML parsing |
+| `miniz_oxide` | 0.8.9 | score | `.mxl` (zip) decompression |
 | `tauri` | 2.12.6 | shell | Desktop app framework |
+| `tauri-plugin-dialog` | 2.8.4 | shell | Native open/save dialogs |
 | `tauri-build` | 2.7.5 | shell (build) | Tauri build step |
 | `dasp_sample` | 0.11.0 | (via cpal) | Sample format conversion |
 
@@ -98,6 +118,6 @@ Build and run on macOS: `docs/MAC_SETUP.md`.
 ## Where to read more
 
 - Architecture and threads: `docs/ARCHITECTURE.md`
-- Why each choice was made: `docs/DECISIONS.md` (D-001 to D-019)
+- Why each choice was made: `docs/DECISIONS.md` (D-001 to D-024)
 - Backend status, test commands, next steps: `docs/projects/backend-dsp/README.md`
 - Frontend-facing API: `docs/projects/backend-dsp/INTERFACE.md`

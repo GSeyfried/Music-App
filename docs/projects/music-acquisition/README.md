@@ -1,7 +1,7 @@
 # Music acquisition (Milestone A)
 
-Status: **planned, not built** (docs and seed data only). Written 2026-12-03 against the uncommitted
-`feature/score-library` tree. Related: [lead-sheets](../lead-sheets/README.md),
+Status: **planned, not built** (docs and seed data only). Written 2026-12-03 against the score-library
+work (merged into `main` 2026-12-05). Related: [lead-sheets](../lead-sheets/README.md),
 `docs/projects/score-library/` (the library this feeds), seed data `data/music-sources.json`.
 
 ## Goal and non-goals

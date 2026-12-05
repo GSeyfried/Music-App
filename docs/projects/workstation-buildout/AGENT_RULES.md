@@ -1,5 +1,9 @@
 # Rules for parallel agents (workstation build-out)
 
+> **Historical (2026-12-05):** `dev/workstation-buildout` is merged into `main`
+> and deleted. The branch rule below no longer applies; the shared-tree and
+> engineering rules are still a good template for parallel agents.
+
 Several agents work in this **one working tree at the same time** (disk is too
 tight for separate worktrees). Read `AGENTS.md` first, then follow these rules.
 

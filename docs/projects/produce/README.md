@@ -225,8 +225,8 @@ How it behaves:
 
 ## UI status
 
-Built on branch `worktree-agent-a707ac9f9982697dc` (from `dev/workstation-buildout`), against the mock
-engine. TypeScript/CSS only; the Rust side of the contract is a separate slice.
+Built on branch `worktree-agent-a707ac9f9982697dc` (from `dev/workstation-buildout`; both since merged
+into `main`), against the mock engine. TypeScript/CSS only; the Rust side of the contract is a separate slice.
 `npm run typecheck` and `npx vitest run` pass. Not yet launched natively, and
 no audio hardware was exercised.
 

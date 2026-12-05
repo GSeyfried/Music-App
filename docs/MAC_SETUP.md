@@ -27,7 +27,7 @@ cd Music-App
 bash scripts/mac-setup.sh            # checks prereqs, runs npm ci
 
 npm run typecheck                 # TypeScript, seconds
-npm run engine:test               # first Rust compile of the engine (1–3 min) + 51 unit tests
+npm run engine:test               # first Rust compile of the engine (1–3 min) + ~270 unit tests
 npm run engine:meter              # headless mic test: lists devices, meters default input for 3 s
 npm run app:dev                   # first Tauri compile (3–10 min), opens the VoiceLoop window
 ```
@@ -38,6 +38,15 @@ Optional:
 npm run refs:fetch                # restore the 25 reference repos (~1.2 GB, shallow); not needed to build
 npm run app:build                 # release .app + .dmg in target/release/bundle/
 ```
+
+**Preinstalled scores (not in git).** `src-tauri/tauri.conf.json` bundles
+`music/preinstalled/catalog.json` and `music/preinstalled/scores/*`, but
+`music/preinstalled/` is git-ignored, so a fresh clone does not have it and
+the Tauri build may fail on the missing resources. Copy `music/preinstalled/`
+from an existing machine, then (if the scores changed) regenerate the catalog
+with `node scripts/build-preinstalled-score-catalog.mjs`. See
+`docs/projects/score-library/HANDOFF.md`. PENDING: a fetch step, or making the
+bundle tolerate a missing catalog.
 
 ## 3. Microphone permission (read this first)
 

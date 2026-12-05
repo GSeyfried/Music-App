@@ -2,7 +2,7 @@
 
 Audit date: 2026-11-19
 
-This inventory distinguishes capabilities that already exist in code from partial foundations and product ideas that have not been implemented. It reflects the current working tree, including the workstation-buildout changes that have not yet been integrated into `main`.
+This inventory distinguishes capabilities that already exist in code from partial foundations and product ideas that have not been implemented. It reflected the workstation-buildout working tree as of the audit date; that work has since been merged into `main` (2026-12-05).
 
 For roadmap decisions, evaluate every feature across six stages: native/DSP,
 Rust service and state, Tauri commands/events, React protocol and state,
