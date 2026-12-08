@@ -1,15 +1,10 @@
-// Pitch Glider courses. The content and conversions now live in src/library/
-// (one catalog for every activity); this file re-exports them so existing
-// imports keep compiling. Wave 2 of the navigation build-out switches callers.
+// Pitch Glider's quick course list and range fitting. The content and
+// conversions live in src/library/ (one catalog for every activity).
 
 import { fitNotesToRange, type MidiRange } from "../practice/voiceRange";
 import { MELODY_COURSES } from "../library/melodies";
 import { GLIDER_SCALE_COURSES } from "../library/scales";
 import type { GliderCourse } from "../library/types";
-
-export type { GliderCourse } from "../library/types";
-export { MELODY_COURSES } from "../library/melodies";
-export { courseFromReference, courseNotesFromTake } from "../library/catalog";
 
 export const SCALE_COURSES: readonly GliderCourse[] = GLIDER_SCALE_COURSES;
 
