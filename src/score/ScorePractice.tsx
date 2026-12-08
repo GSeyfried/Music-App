@@ -270,6 +270,12 @@ export function ScorePractice() {
 
   const cursorIndex = playbackIndex ?? (following ? cursor : null);
   const cursorEventIds = cursorIndex !== null && expected?.[cursorIndex] ? expected[cursorIndex].eventIds : null;
+  const practiceMeasures = useMemo(() => [...new Set((expected ?? []).map((event) => event.measure))], [expected]);
+  const currentEvent = cursor !== null && expected?.length ? expected[Math.min(cursor, expected.length - 1)] : null;
+  const currentMeasure = currentEvent?.measure ?? practiceMeasures[0] ?? null;
+  const currentMeasureIndex = currentMeasure === null ? -1 : practiceMeasures.indexOf(currentMeasure);
+  const previousMeasure = currentMeasureIndex > 0 ? practiceMeasures[currentMeasureIndex - 1] : null;
+  const firstMeasure = practiceMeasures[0] ?? null;
 
   if (!work) return null;
   const playing = playbackIndex !== null;
@@ -382,9 +388,17 @@ export function ScorePractice() {
           </Button>
         )}
         {following && (
-          <Button variant="ghost" size="sm" onPress={() => void store.cancel()}>
-            Discard
-          </Button>
+          <>
+            <Button variant="ghost" size="sm" disabled={previousMeasure === null} onPress={() => previousMeasure !== null && void store.reposition(previousMeasure)}>
+              Back one measure
+            </Button>
+            <Button variant="ghost" size="sm" icon="restart" disabled={firstMeasure === null || currentMeasure === firstMeasure} onPress={() => firstMeasure !== null && void store.reposition(firstMeasure)}>
+              Start from beginning
+            </Button>
+            <Button variant="ghost" size="sm" onPress={() => void store.cancel()}>
+              Discard
+            </Button>
+          </>
         )}
         <Stepper
           label="Tempo"

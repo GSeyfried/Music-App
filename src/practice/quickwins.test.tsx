@@ -1,7 +1,7 @@
 // Practice quick wins: difficulty presets, scale exercises, stopping Studio on entering Practice.
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
@@ -195,6 +195,25 @@ describe("Assess theory trainer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Listen to me" }));
     expect(screen.getByRole("radiogroup", { name: "Listen with" })).toBeTruthy();
     expect(getAppSetting("practice.theory.listening")).toBe(true);
+  });
+
+  it("nudges after a missed note and keeps accepting answers", async () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const mock = new MockEngine({ realtime: false });
+    render(<App client={createEngine(mock)} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "C" }));
+    expect(await screen.findByText(/Keep going/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Next question" })).toBeNull();
+    expect((screen.getByRole("button", { name: "A♭" }) as HTMLButtonElement).disabled).toBe(false);
+
+    // The range effect deliberately avoids repeating the initial G2, so the
+    // deterministic next prompt is A♭2.
+    fireEvent.click(screen.getByRole("button", { name: "A♭" }));
+    expect(await screen.findByRole("button", { name: "Next question" })).toBeTruthy();
+    random.mockRestore();
   });
 });
 

@@ -25,7 +25,7 @@ import {
 } from "./trainerLogic";
 import "./theory.css";
 
-type Feedback = { correct: boolean; text: string } | null;
+type Feedback = { complete: boolean; text: string } | null;
 
 function useMidiAnswer(onNote: (midi: number) => void) {
   const live = useLive();
@@ -77,7 +77,7 @@ function useMicrophoneAnswer(enabled: boolean, onNote: (midi: number) => void, o
 
 function Answer({ feedback }: { feedback: Feedback }) {
   if (!feedback) return null;
-  return <p className="theory-feedback" data-correct={feedback.correct} role="status">{feedback.text}</p>;
+  return <p className="theory-feedback" data-complete={feedback.complete} role="status">{feedback.text}</p>;
 }
 
 export function TheoryTrainer() {
@@ -97,7 +97,7 @@ export function TheoryTrainer() {
   const [scaleIndex, setScaleIndex] = useState(0);
   const [interval, setInterval] = useState({ root: 60, semitones: 7 });
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const [score, setScore] = useState({ correct: 0, answered: 0 });
+  const [score, setScore] = useState({ solved: 0, tries: 0 });
   const preview = usePreviewToggle();
   const playing = preview.playing;
   const [scaleProgress, setScaleProgress] = useState(0);
@@ -109,10 +109,10 @@ export function TheoryTrainer() {
   const intervalChoices = useMemo(() => choicesAround([...INTERVAL_NAMES], INTERVAL_NAMES[interval.semitones], 6), [interval]);
   const chord = CHORD_INVERSIONS[chordIndex % CHORD_INVERSIONS.length];
 
-  const record = (correct: boolean, text: string) => {
-    if (feedback) return;
-    setFeedback({ correct, text });
-    setScore((value) => ({ correct: value.correct + (correct ? 1 : 0), answered: value.answered + 1 }));
+  const respond = (complete: boolean, text: string) => {
+    if (feedback?.complete) return;
+    setFeedback({ complete, text });
+    setScore((value) => ({ solved: value.solved + (complete ? 1 : 0), tries: value.tries + 1 }));
   };
 
   const next = () => {
@@ -149,12 +149,12 @@ export function TheoryTrainer() {
   }, [range[0], range[1]]);
 
   const answerNote = (midi: number, pitchOnly = false) => {
-    if (mode !== "noteMatch" || feedback) return;
+    if (mode !== "noteMatch" || feedback?.complete) return;
     const correct = pitchOnly ? pitchClass(midi) === pitchClass(note) : midi === note;
-    record(correct, correct ? `Correct — ${noteLabel(note)}.` : `That was ${noteLabel(midi)}. The note is ${noteLabel(note)}.`);
+    respond(correct, correct ? `You found it — ${noteLabel(note)}.` : `Keep going — that was ${noteLabel(midi)}. Aim for ${noteLabel(note)}.`);
   };
   const performedNote = (midi: number, source: TheoryListenInput) => {
-    if (feedback) return;
+    if (feedback?.complete) return;
     if (mode === "scalePractice" && listening && listenInput === source) {
       const expected = scaleNotes[scaleProgress];
       if (midi !== expected) {
@@ -164,14 +164,18 @@ export function TheoryTrainer() {
       const nextProgress = scaleProgress + 1;
       setScaleProgress(nextProgress);
       setListenStatus(nextProgress === scaleNotes.length ? `Complete — ${scale.label}.` : `${nextProgress} of ${scaleNotes.length} · next ${noteLabel(scaleNotes[nextProgress])}`);
-      if (nextProgress === scaleNotes.length) record(true, `Complete — you played ${scale.label}.`);
+      if (nextProgress === scaleNotes.length) respond(true, `Complete — you played ${scale.label}.`);
       return;
     }
     if (mode === "chordInversions") {
       setSelected((notes) => {
         const nextNotes = notes.includes(midi) ? notes : [...notes, midi];
         if (listening && listenInput === source && nextNotes.length === chord.midis.length) {
-          queueMicrotask(() => record(sameNotes(nextNotes, chord.midis), sameNotes(nextNotes, chord.midis) ? `Correct — ${chord.label}.` : `Those notes do not make ${chord.label}.`));
+          const correct = sameNotes(nextNotes, chord.midis);
+          queueMicrotask(() => {
+            respond(correct, correct ? `You found it — ${chord.label}.` : `Keep going — try ${chord.label} again. Start with ${noteLabel(chord.midis[0])} in the bass.`);
+            if (!correct) setSelected([]);
+          });
         }
         return nextNotes;
       });
@@ -183,11 +187,11 @@ export function TheoryTrainer() {
     listening && listenInput === "microphone",
     (midi) => performedNote(midi, "microphone"),
     (event) => {
-      if (mode !== "chordInversions" || feedback || !event.chord || event.confidence < 0.5) return;
+      if (mode !== "chordInversions" || feedback?.complete || !event.chord || event.confidence < 0.5) return;
       const targetPcs = [...new Set(chord.midis.map(pitchClass))].sort((a, b) => a - b);
       const heardPcs = [...new Set(event.notes.map((note) => note.pitchClass))].sort((a, b) => a - b);
       const correct = sameNotes(heardPcs, targetPcs) && event.chord.bass === pitchClass(chord.midis[0]);
-      record(correct, correct ? `Correct — microphone heard ${chord.label}.` : `Heard ${event.chord.name}; the target is ${chord.label}.`);
+      respond(correct, correct ? `You found it — microphone heard ${chord.label}.` : `Keep going — heard ${event.chord.name}. Try ${chord.label}, with ${noteLabel(chord.midis[0])} in the bass.`);
     },
   );
 
@@ -204,6 +208,17 @@ export function TheoryTrainer() {
   });
 
   const toggleChordNote = (midi: number) => setSelected((notes) => notes.includes(midi) ? notes.filter((note) => note !== midi) : [...notes, midi]);
+  const startAgain = () => {
+    setFeedback(null);
+    setSelected([]);
+    setScaleProgress(0);
+    setListenStatus("");
+  };
+  const goBack = () => {
+    setFeedback(null);
+    setScaleProgress((value) => Math.max(0, value - 1));
+    setListenStatus("");
+  };
   const pressKeyboard = (midi: number) => {
     playPreview([{ midi, start: 0, duration: 0.7 }]);
     if (mode === "chordInversions") toggleChordNote(midi);
@@ -225,8 +240,8 @@ export function TheoryTrainer() {
           <p className="score-eyebrow">Assess · Theory</p>
           <h1>Read it. Name it. Build it.</h1>
         </div>
-        <div className="theory-score" aria-label={`${score.correct} correct out of ${score.answered}`}>
-          <strong>{score.correct}</strong><span>/ {score.answered || 0}</span>
+        <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
+          <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
         </div>
       </header>
 
@@ -290,13 +305,13 @@ export function TheoryTrainer() {
 
         {mode === "scaleIdentify" && (
           <div className="theory-choice-grid">
-            {scaleChoices.map((choice) => <Button key={choice.label} variant="outline" onPress={() => record(choice === scale, choice === scale ? `Correct — ${scale.label}.` : `The answer is ${scale.label}.`)}>{choice.label}</Button>)}
+            {scaleChoices.map((choice) => <Button key={choice.label} variant="outline" disabled={!!feedback?.complete} onPress={() => respond(choice === scale, choice === scale ? `You found it — ${scale.label}.` : `Keep looking — compare the tonic and the notes that make this ${scale.kind === "major" ? "major" : "minor or modal"}.`)}>{choice.label}</Button>)}
           </div>
         )}
 
         {mode === "intervalIdentify" && (
           <div className="theory-choice-grid">
-            {intervalChoices.map((choice) => <Button key={choice} variant="outline" onPress={() => record(choice === INTERVAL_NAMES[interval.semitones], choice === INTERVAL_NAMES[interval.semitones] ? `Correct — ${choice}.` : `The answer is ${INTERVAL_NAMES[interval.semitones]}.`)}>{choice}</Button>)}
+            {intervalChoices.map((choice) => <Button key={choice} variant="outline" disabled={!!feedback?.complete} onPress={() => respond(choice === INTERVAL_NAMES[interval.semitones], choice === INTERVAL_NAMES[interval.semitones] ? `You found it — ${choice}.` : "Keep looking — count the staff steps from the lower note, then check whether the upper note makes it major, minor, or perfect.")}>{choice}</Button>)}
           </div>
         )}
 
@@ -314,14 +329,21 @@ export function TheoryTrainer() {
           />
         )}
 
-        {mode === "chordInversions" && <div className="pl-row"><Button variant="outline" icon={playing ? "stop" : "play"} onPress={playChord}>{playing ? "Stop" : "Hear chord"}</Button><Button variant="solid" disabled={selected.length !== chord.midis.length || !!feedback} onPress={() => record(sameNotes(selected, chord.midis), sameNotes(selected, chord.midis) ? `Correct — ${chord.label}.` : `Not quite. The highlighted keys show ${chord.label}.`)}>Check chord</Button></div>}
-        {mode === "noteConstruct" && <Button variant="solid" disabled={!!feedback} onPress={() => record(constructed === note, constructed === note ? `Correct — ${noteLabel(note)}.` : `You placed ${noteLabel(constructed)}; the target is ${noteLabel(note)}.`)}>Check note</Button>}
+        {mode === "chordInversions" && <div className="pl-row"><Button variant="outline" icon={playing ? "stop" : "play"} onPress={playChord}>{playing ? "Stop" : "Hear chord"}</Button><Button variant="solid" disabled={selected.length !== chord.midis.length || !!feedback?.complete} onPress={() => respond(sameNotes(selected, chord.midis), sameNotes(selected, chord.midis) ? `You found it — ${chord.label}.` : `Keep going — adjust the highlighted notes to make ${chord.label}, with ${noteLabel(chord.midis[0])} in the bass.`)}>Check chord</Button></div>}
+        {mode === "noteConstruct" && <Button variant="solid" disabled={!!feedback?.complete} onPress={() => respond(constructed === note, constructed === note ? `You found it — ${noteLabel(note)}.` : `Keep going — you placed ${noteLabel(constructed)}. Move to ${noteLabel(note)}.`)}>Check note</Button>}
         {mode === "scalePractice" && <Button variant="outline" icon={playing ? "stop" : "play"} onPress={playScale}>{playing ? "Stop" : "Play scale"}</Button>}
+
+        {(mode === "scalePractice" || mode === "chordInversions" || mode === "noteConstruct") && (
+          <div className="pl-row theory-recovery" aria-label="Practice recovery controls">
+            {mode === "scalePractice" && <Button variant="ghost" disabled={scaleProgress === 0} onPress={goBack}>Back one note</Button>}
+            <Button variant="ghost" icon="restart" onPress={startAgain}>Start from beginning</Button>
+          </div>
+        )}
 
         {listening && (mode === "scalePractice" || mode === "chordInversions") && <p className="hint theory-listen" role="status">{listenStatus || `Listening to your ${listenInput === "midi" ? "MIDI keyboard" : "microphone"}…`}</p>}
 
         <Answer feedback={feedback} />
-        {feedback && <Button variant="solid" onPress={next}>Next question</Button>}
+        {feedback?.complete && <Button variant="solid" onPress={next}>Next question</Button>}
       </div>
     </section>
   );

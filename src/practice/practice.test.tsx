@@ -130,7 +130,7 @@ describe("feedback phrasing", () => {
     const hard = { notePitchThresholdCents: 12, wrongNoteCents: 35 };
     expect(centsTone(20, false, hard)).toBe("close");
     expect(centsTone(40, false, hard)).toBe("off");
-    expect(pitchLegend(hard)).toEqual({ good: "Within 12¢", close: "Within 35¢", off: "Wrong note" });
+    expect(pitchLegend(hard)).toEqual({ good: "Within 12¢", close: "Within 35¢", off: "Aim toward the target" });
   });
 
   it("has text for every feedback and limitation code", () => {

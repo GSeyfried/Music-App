@@ -50,11 +50,11 @@ export function verdictText(played: PerformedNote | null, expected: ExpectedEven
   const exp = played.expected !== null && expected ? expected[played.expected] : null;
   switch (played.live) {
     case "correct":
-      return `Right: ${chordName(played.pitches)}`;
+      return `On track: ${chordName(played.pitches)}`;
     case "wrong":
-      return exp ? `Wrong: played ${chordName(played.pitches)}, expected ${chordName(exp.pitches)}` : `Wrong: played ${chordName(played.pitches)}`;
+      return exp ? `Try ${chordName(exp.pitches)} — heard ${chordName(played.pitches)}. Keep playing.` : `Heard ${chordName(played.pitches)} — keep playing.`;
     case "extra":
-      return `Extra note: ${chordName(played.pitches)}`;
+      return `Heard ${chordName(played.pitches)} between score notes — keep playing.`;
     case "ignored":
       return "Unclear note (ignored)";
   }

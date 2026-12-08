@@ -61,9 +61,9 @@ describe("sheet music text", () => {
       expected: exp,
       pass: 0,
     });
-    expect(verdictText(played("correct", [60], 0), expected)).toBe("Right: C4");
-    expect(verdictText(played("wrong", [66], 4), expected)).toBe("Wrong: played F♯4, expected G4");
-    expect(verdictText(played("extra", [71], null), expected)).toBe("Extra note: B4");
+    expect(verdictText(played("correct", [60], 0), expected)).toBe("On track: C4");
+    expect(verdictText(played("wrong", [66], 4), expected)).toBe("Try G4 — heard F♯4. Keep playing.");
+    expect(verdictText(played("extra", [71], null), expected)).toBe("Heard B4 between score notes — keep playing.");
     expect(verdictText(null, expected)).toBeNull();
   });
 
@@ -270,8 +270,10 @@ describe("sheet music UI in Practice Lab", () => {
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
     await screen.findByRole("button", { name: "Stop" });
+    expect(screen.getByRole("button", { name: "Back one measure" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start from beginning" })).toBeTruthy();
     for (let i = 0; i < 3; i++) act(() => void mock.score.step());
-    await waitFor(() => expect(screen.getByText("Wrong: played F4, expected E4")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Try E4 — heard F4. Keep playing.")).toBeTruthy());
     expect(sheet.getAttribute("data-cursor")).toBe("P1-m0-e3");
     expect(JSON.parse(sheet.getAttribute("data-marks") ?? "{}")["P1-m0-e2-n0"]).toBe("wrong");
 

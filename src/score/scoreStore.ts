@@ -344,13 +344,19 @@ export class ScoreStore {
    */
   async clickMeasure(measure: number, extend: boolean): Promise<void> {
     if (this.snapshot.status?.active && !extend) {
-      await this.attempt(() => this.client.call("score_reposition", { measure }));
+      await this.reposition(measure);
       return;
     }
     const cur = this.snapshot.range;
     const range: MeasureRange =
       extend && cur ? { first: Math.min(cur.first, measure), last: Math.max(cur.last, measure) } : { first: measure, last: measure };
     await this.setRange(range);
+  }
+
+  /** Move an active follower without ending the take. */
+  async reposition(measure: number): Promise<void> {
+    if (!this.snapshot.status?.active) return;
+    await this.attempt(() => this.client.call("score_reposition", { measure }));
   }
 
   async setRange(range: MeasureRange | null): Promise<void> {

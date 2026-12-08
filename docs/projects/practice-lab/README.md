@@ -278,7 +278,9 @@ Flow:
    time and bar/beat, a Stop button that acts on press, and Cancel. The live
    overlay draws the expected reference notes, anchored on the engine's
    `expected` note, and the sung trace coloured by distance (≤10¢ / ≤25¢ /
-   further). Unclear frames are dimmed and gaps are never bridged.
+   further). Unclear frames are dimmed and gaps are never bridged. Attempts also
+   offer **Start from beginning** while recording; it discards only the partial
+   take and immediately starts the same exercise again.
 4. **Result.**
    - Scores (null scores are hidden, never shown as 0) and counts.
    - Feedback in plain language, "work on" items first.
@@ -313,6 +315,13 @@ preview piano, and `practice/scales.ts` mirror of the Rust theory library.
 - **Identification:** multiple-choice scale and simple-interval reading.
 - **Note construction:** choose the requested exact note on the piano and see it
   move on the staff before checking.
+
+Mistakes are prompts, not terminal answers. A missed note, chord, construction,
+scale, or identification choice gives a specific next target and leaves the
+exercise live so the player can correct it. Sequence exercises include **Back
+one note** and **Start from beginning** controls. Only finding the requested
+answer completes a question and offers the next one; the session display tracks
+problems solved and tries rather than presenting a failed score.
 
 The default answer surface, clef focus and generated-note range are global
 registry settings (`practice.theory.*`). Correct/answered totals are deliberately

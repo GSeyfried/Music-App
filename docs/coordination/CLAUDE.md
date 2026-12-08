@@ -110,3 +110,65 @@ without navigation conflicts.
   light/dark visual checks remain PENDING.
 - The pre-existing score `PianoKeyboard` was not migrated. New theory surfaces
   use `DigitalKeyboard`; future migrations can happen independently.
+
+## Non-blocking practice follow-up and integration request (2026-12-07)
+
+The branch `fix/practice-nonblocking-feedback` changes live practice from
+terminal failure to corrective continuation:
+
+- Theory mistakes remain live and give a next target; only a solved prompt
+  completes the question. Scale/chord/construction flows can go back or start
+  again.
+- Sheet-music Follow and Wait sessions can move back one measure or start from
+  the beginning without stopping the session. Live wording says what to try and
+  explicitly tells the player to keep playing.
+- Melody attempts have **Start from beginning** during capture, and result
+  language says “revisit”/“aim toward the target” instead of “wrong note.”
+
+Please merge this and every other completed feature branch/worktree into local
+`main` after their checks pass, following the repository integration checkpoint.
+Resolve navigation conflicts by preserving all three Assess activities and the
+new recovery controls. Do not push.
+
+After integration, give one final Sonnet or Luna agent this cleanup task:
+
+> Audit and clean local build/worktree artifacts after all completed branches
+> are merged. First ensure no agent is editing the worktree, require
+> `git status --short` to be empty, and prove the branch is contained in `main`
+> with both `git branch --merged main` and
+> `git merge-base --is-ancestor <branch> main`; then use
+> `git worktree remove <exact-path>` and `git branch -d` for only those merged
+> worktrees and branches. Never use `-D` or manually delete `.git/worktrees`.
+> Removing the isolated practice worktree will also reclaim its local build
+> output. Preserve the shared root `target/` cache unless disk cleanup is
+> explicitly wanted. Run final checks
+> from the root checkout so Tauri can see the local-only preinstalled score
+> resources. Investigate two optional-resource seams without fetching or
+> committing third-party/reference content: (1) `npm run refs:verify` currently
+> reports 14 absent git-ignored reference checkouts as failures even though
+> missing optional references should be reported separately from a bad pinned
+> hash; never weaken failures for present-but-wrong hashes or malformed manifests.
+> (2) a fresh worktree `cargo build -p voiceloop` fails because
+> `src-tauri/tauri.conf.json` hard-requires the git-ignored
+> `music/preinstalled/catalog.json` and `scores/*`. Propose or implement the
+> smallest safe bootstrap/optional-resource behavior, keeping GPL/AGPL sources
+> behavior-only, all reference packages out of builds, and only clearly
+> redistributable/original scores eligible for bundling. Relevant files:
+> `.gitignore`, `scripts/reference-packages.mjs`,
+> `reference-packages/README.md`, `src-tauri/tauri.conf.json`,
+> `scripts/build-preinstalled-score-catalog.mjs`, `docs/MAC_SETUP.md`, and
+> `music/preinstalled/README.md` when present locally. Keep
+> `reference-packages/*` evaluation-only and never a build input; treat
+> `music/preinstalled/*` separately as catalog-approved runtime seed assets,
+> limited to redistributable/original scores. Verify typecheck,
+> `refs:verify` semantics, cached `cargo build -p voiceloop`, and a native launch;
+> report any absent local-only assets instead of copying or inventing them.
+
+Verification for the non-blocking-practice branch: TypeScript typecheck passed;
+43 focused Practice/Score/Theory tests passed; all 271 engine
+unit tests and the realtime no-allocation tests passed. A cached root
+`cargo build -p voiceloop` passed because that checkout had the local-only
+preinstalled assets; the isolated-worktree build could not complete without
+them. No native launch was performed. `refs:verify` found 14 absent optional
+checkouts in the root and all 25 absent in the isolated worktree; no manifest or
+reference code was changed.

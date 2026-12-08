@@ -226,6 +226,11 @@ function TakeBanner({ reference }: { reference: ReferenceDetail | null }) {
         <Button variant="record" size="lg" icon="stop" instant disabled={status.phase === "finishing"} onPress={() => void store.stop()}>
           Stop
         </Button>
+        {status.kind === "attempt" && (
+          <Button variant="ghost" icon="restart" disabled={status.phase === "finishing"} onPress={() => void store.restartAttempt()}>
+            Start from beginning
+          </Button>
+        )}
         <Button variant="ghost" disabled={status.phase === "finishing"} onPress={() => void store.cancel()}>
           Cancel
         </Button>

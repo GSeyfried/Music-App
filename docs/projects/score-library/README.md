@@ -199,6 +199,12 @@ Other behaviour:
 increase `wrongTries` and the cursor stays. With MIDI chords, every tone must
 be struck after the event became current and still be held.
 
+Live UI feedback is deliberately non-terminal: an unexpected note names the
+target and says to keep playing. During either Follow or Wait, **Back one
+measure** and **Start from beginning** reposition the active follower without
+stopping or discarding the session. Clicking a measure remains the precise
+reposition control.
+
 **Loop:** a measure range (`occurrences_in_range` keeps inner repeats once)
 plus `loopEnabled`. After the last event, the next onset starts a new pass.
 Reposition (`reposition_to_measure`/`event`) also starts a new pass.
