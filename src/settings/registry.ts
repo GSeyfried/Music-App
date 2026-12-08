@@ -561,6 +561,8 @@ export const APP_DEFAULTS: AppSettings = {
 
 interface Base {
   label: string;
+  /** Shown on the basic Settings sheet as well as its Advanced settings tab (settingsTabs.ts). */
+  basic?: boolean;
   /** User-facing help text (drafts for the in-app copy). */
   description: string;
   category: string;
@@ -833,7 +835,7 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
-    id: "nav.tabOpensTo", source: "app", kind: "choice",
+    id: "nav.tabOpensTo", basic: true, source: "app", kind: "choice",
     label: "Tabs open to",
     description: "What a top tab shows when you switch back to it: the page you left, or its home page. Clicking the tab you are already on can always take you home (see the next setting).",
     category: "Navigation", tier: "preferences", scope: "app",
@@ -1777,7 +1779,7 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "audio.micMode",
+    id: "audio.micMode", basic: true,
     source: "app",
     kind: "choice",
     options: [
@@ -1792,7 +1794,7 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "input.autoStartOnAction",
+    id: "input.autoStartOnAction", basic: true,
     source: "app",
     kind: "bool",
     label: "Start input when needed",
@@ -2459,7 +2461,7 @@ export const SETTINGS: SettingDef[] = [
     }),
   ),
   {
-    id: "theme.mode",
+    id: "theme.mode", basic: true,
     source: "app",
     kind: "choice",
     label: "Theme",

@@ -41,6 +41,23 @@ tool modes, templates, presets and track/session overrides is proposed in
 [track-system](../track-system/README.md). Add a "Tier" column to the index
 once the remaining surfaces are settled.
 
+## Where settings appear in the UI (built 2026-12-07)
+
+The user's direction: basic settings first, an Advanced settings window with
+tabs behind them, and the frequently used options for the item at hand on each
+page. Mapping in `src/settings/settingsTabs.ts`:
+
+| Place | What it shows | How it's chosen |
+| --- | --- | --- |
+| **Settings sheet** (top-bar gear, `D`, menu bar) | Input and output device, Start/Stop input, monitoring, and a short General list | Registry entries with `basic: true` (today `audio.micMode`, `input.autoStartOnAction`, `theme.mode`, `nav.tabOpensTo`) |
+| **Advanced settings** (button at the bottom of the sheet; `?panel=advanced`) | Tabs: Audio & MIDI (full hardware panels), Tuner, Play & Produce, Practice, Games, General, Diagnostics | Every non-`internal` entry, by `category` → tab (`SETTINGS_TABS`). Unmapped categories land in General |
+| **Page Options** (right of the Back bar; the transport bar on Play) | The page's `advanced`-tier settings, plus "All {tab} settings…" | `PAGE_OPTIONS[tab][pageId]` → categories and tab |
+
+Tier meaning: `daily` = controls drawn on the page itself; `advanced` = page
+Options; `preferences` = Advanced settings only; `internal` = never shown. A
+new setting needs a tier and a category that maps to a tab. Mark it `basic` only
+if most people change it.
+
 ## Proposed structure
 
 - One central registry: each setting is a typed entry with `id`, `label`,

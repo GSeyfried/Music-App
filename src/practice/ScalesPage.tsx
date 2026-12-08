@@ -14,7 +14,6 @@ import { setText, useFrame } from "../lib/useFrame";
 import { parseLibraryId } from "../library/catalog";
 import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
-import { AdvancedOptions } from "../settings/AdvancedOptions";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
 import { usePractice, usePracticeStore } from "./PracticeContext";
@@ -142,7 +141,6 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
       <div className="pl-head">
         <h2 className="card-title">Scale exercise</h2>
         <span className="spacer" />
-        <AdvancedOptions categories={["Practice scales"]} label="Scale options" />
       </div>
       <p className="hint">Pick a key and scale. It's added to your references, ready to sing.</p>
       <Field label="Pick from Library" className="pl-field">

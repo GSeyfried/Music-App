@@ -209,7 +209,7 @@ export function TransportBar() {
                 {tr.metronome.enabled ? "On" : "Off"}
               </Button>
             </div>
-            <AdvancedOptions categories={["Looper", "Loop display"]} />
+            <AdvancedOptions categories={["Looper", "Loop display"]} tab="make" />
           </div>
         </div>
         <TrackLoopGroup view={view} track={selectedTrack} />

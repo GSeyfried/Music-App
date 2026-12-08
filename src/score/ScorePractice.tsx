@@ -10,7 +10,6 @@ import { InputGate, useEnsureInput } from "../components/InputGate";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { playPreview } from "../audio/instruments";
-import { AdvancedOptions } from "../settings/AdvancedOptions";
 import { scoreBand } from "../lib/scoreBand";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { settingById, type AppSettingId } from "../settings/registry";
@@ -438,7 +437,6 @@ export function ScorePractice() {
             Listen
           </Button>
         )}
-        <AdvancedOptions categories={["Sheet music"]} />
       </div>
 
       <div className="score-row score-selection">

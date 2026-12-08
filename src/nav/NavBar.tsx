@@ -2,6 +2,8 @@
 import { Button } from "../components/ui/controls";
 import { useNavPage, useNavStore } from "./NavContext";
 import type { NavTab } from "./navStore";
+import { AdvancedOptions } from "../settings/AdvancedOptions";
+import { pageOptions } from "../settings/settingsTabs";
 import "./nav.css";
 
 /** Default hub labels; match the top-tab labels in App.tsx. */
@@ -15,7 +17,8 @@ export const NAV_TAB_LABELS: Record<NavTab, string> = {
 
 export function NavBar({ tab, hubLabel = NAV_TAB_LABELS[tab] }: { tab: NavTab; hubLabel?: string }) {
   const store = useNavStore();
-  const { stack, atHub } = useNavPage(tab);
+  const { stack, atHub, page } = useNavPage(tab);
+  const options = pageOptions(tab, page?.id);
   const crumbs = [hubLabel, ...stack.map((p) => p.title)];
   return (
     <div className="nav-bar">
@@ -47,6 +50,11 @@ export function NavBar({ tab, hubLabel = NAV_TAB_LABELS[tab] }: { tab: NavTab; h
           })}
         </ol>
       </nav>
+      {options && (
+        <div className="nav-options">
+          <AdvancedOptions categories={options.categories} tab={options.tab} label={`${page?.title ?? ""} options`} />
+        </div>
+      )}
     </div>
   );
 }

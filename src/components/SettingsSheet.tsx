@@ -1,5 +1,9 @@
-// Settings & diagnostics drawer: input, latency calibration, tuner settings,
-// and engine health counters. Kept out of the main view to reduce clutter.
+// Settings in three places (src/settings/settingsTabs.ts):
+//   SettingsSheet     the basic sheet: devices, start/stop, monitoring and the
+//                     registry entries marked `basic`, then "Advanced settings…".
+//   AdvancedSettings  a window with tabs: every visible setting, the full
+//                     hardware panels, tuner and diagnostics.
+//   Page Options      per-page popovers (AdvancedOptions), linking to a tab.
 
 import { useEffect, useState } from "react";
 import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
@@ -8,7 +12,9 @@ import { buildLabel } from "../lib/buildInfo";
 import { formatBytes, formatMs } from "../lib/format";
 import { ChannelMeters, InputRoutePicker } from "./ChannelMeters";
 import { LatencySection, MidiSection, MissingDeviceHint, MonitorSection, OutputSection } from "./HardwarePanels";
-import { DeviceSelect, StartStopInput } from "./InputControls";
+import { DeviceSelect, OutputDeviceSelect, StartStopInput } from "./InputControls";
+import { SettingControl } from "../settings/SettingControl";
+import { SETTINGS_TABS, basicSettings, tabSections, type SettingsTabId } from "../settings/settingsTabs";
 import { Button, Segmented, Sheet, Stepper } from "./ui/controls";
 import { useUi } from "./UiContext";
 
@@ -160,51 +166,133 @@ function TunerSettings() {
   );
 }
 
-import { PreferencesSections } from "../settings/AdvancedOptions";
-
 export function SettingsSheet() {
-  const { overlay, setOverlay } = useUi();
+  const ui = useUi();
   const { loadHardware } = useEngineActions();
-  const open = overlay === "settings";
+  const open = ui.overlay === "settings";
   // Device formats, saved settings and MIDI ports can change while closed: reload on open.
   useEffect(() => {
     if (open) void loadHardware();
   }, [open, loadHardware]);
   return (
-    <Sheet title="Settings & diagnostics" open={open} onClose={() => setOverlay(null)}>
+    <Sheet title="Settings" open={open} onClose={() => ui.setOverlay(null)}>
       <section className="sheet-section">
-        <h3>Input</h3>
+        <h3>Audio</h3>
         <DeviceSelect />
         <MissingDeviceHint direction="input" />
+        <OutputDeviceSelect />
         <StartStopInput />
-        <InputRoutePicker />
-        <ChannelMeters />
-      </section>
-      <section className="sheet-section">
-        <h3>Output & format</h3>
-        <OutputSection />
       </section>
       <section className="sheet-section">
         <h3>Monitoring</h3>
         <MonitorSection />
       </section>
       <section className="sheet-section">
-        <h3>Latency & calibration</h3>
-        <LatencySection />
+        <h3>General</h3>
+        {basicSettings().map((d) => (
+          <SettingControl key={d.id} def={d} />
+        ))}
       </section>
-      <section className="sheet-section sheet-section-midi">
-        <h3>MIDI input</h3>
-        <MidiSection />
-      </section>
-      <section className="sheet-section">
-        <h3>Tuner</h3>
-        <TunerSettings />
-      </section>
-      <PreferencesSections />
-      <section className="sheet-section">
-        <h3>Diagnostics</h3>
-        <Diagnostics />
-      </section>
+      <div className="sheet-footer">
+        <Button variant="outline" icon="settings" onPress={() => ui.openAdvancedSettings()}>
+          Advanced settings…
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function AdvancedTabBody({ tab }: { tab: SettingsTabId }) {
+  const sections = tabSections(tab);
+  return (
+    <>
+      {tab === "audio" && (
+        <>
+          <section className="sheet-section">
+            <h3>Input</h3>
+            <DeviceSelect />
+            <MissingDeviceHint direction="input" />
+            <StartStopInput />
+            <InputRoutePicker />
+            <ChannelMeters />
+          </section>
+          <section className="sheet-section">
+            <h3>Output & format</h3>
+            <OutputSection />
+          </section>
+          <section className="sheet-section">
+            <h3>Monitoring</h3>
+            <MonitorSection />
+          </section>
+          <section className="sheet-section">
+            <h3>Latency & calibration</h3>
+            <LatencySection />
+          </section>
+          <section className="sheet-section sheet-section-midi">
+            <h3>MIDI input</h3>
+            <MidiSection />
+          </section>
+        </>
+      )}
+      {tab === "tuner" && (
+        <section className="sheet-section">
+          <h3>Tuner</h3>
+          <TunerSettings />
+        </section>
+      )}
+      {sections.map((g) => (
+        <section key={g.category} className="sheet-section">
+          <h3>{g.category}</h3>
+          {g.defs.map((d) => (
+            <SettingControl key={d.id} def={d} />
+          ))}
+        </section>
+      ))}
+      {tab === "diagnostics" && (
+        <section className="sheet-section">
+          <h3>Diagnostics</h3>
+          <Diagnostics />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Advanced settings: one tab per area; opened from the basic sheet or a page's Options. */
+export function AdvancedSettings() {
+  const ui = useUi();
+  const { loadHardware } = useEngineActions();
+  const open = ui.overlay === "advancedSettings";
+  const [tab, setTab] = useState<SettingsTabId>(ui.settingsTab);
+  useEffect(() => {
+    if (open) {
+      setTab(ui.settingsTab);
+      void loadHardware();
+    }
+  }, [open, ui.settingsTab, loadHardware]);
+  return (
+    <Sheet title="Advanced settings" side="center" open={open} onClose={() => ui.setOverlay(null)}>
+      <div className="settings-window">
+        <nav role="tablist" aria-label="Settings areas" aria-orientation="vertical" className="settings-tabs">
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`settings-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="settings-tabpanel"
+              className={tab === t.id ? "settings-tab is-on" : "settings-tab"}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <div role="tabpanel" id="settings-tabpanel" aria-labelledby={`settings-tab-${tab}`} className="settings-panel">
+          <AdvancedTabBody tab={tab} />
+        </div>
+      </div>
     </Sheet>
   );
 }

@@ -10,9 +10,43 @@ async function openSettings() {
   const client = createEngine(mock);
   render(<App client={client} />);
   fireEvent.keyDown(window, { key: "d" });
-  const sheet = await screen.findByRole("dialog", { name: "Settings & diagnostics" });
+  // The hardware panels live in Advanced settings › Audio & MIDI (the default tab).
+  const basic = await screen.findByRole("dialog", { name: "Settings" });
+  fireEvent.click(within(basic).getByRole("button", { name: /Advanced settings/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Advanced settings" });
   return { mock, client, sheet };
 }
+
+describe("settings in three places", () => {
+  it("the basic sheet holds devices, monitoring and basic settings; Advanced settings has tabs", async () => {
+    render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
+    fireEvent.keyDown(window, { key: "d" });
+    const basic = await screen.findByRole("dialog", { name: "Settings" });
+    expect(within(basic).getByRole("combobox", { name: /Input device/ })).toBeTruthy();
+    expect(within(basic).getByRole("combobox", { name: /Output device/ })).toBeTruthy();
+    expect(within(basic).getByRole("button", { name: "Input monitoring" })).toBeTruthy();
+    // Advanced-only panels are not on the basic sheet.
+    expect(within(basic).queryByText("Latency & calibration")).toBeNull();
+    fireEvent.click(within(basic).getByRole("button", { name: /Advanced settings/ }));
+    const adv = await screen.findByRole("dialog", { name: "Advanced settings" });
+    const tabs = within(adv).getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs).toEqual(["Audio & MIDI", "Tuner", "Play & Produce", "Practice", "Games", "General", "Diagnostics"]);
+    fireEvent.click(within(adv).getByRole("tab", { name: "Practice" }));
+    expect(within(adv).getByRole("heading", { name: "Sheet music" })).toBeTruthy();
+    fireEvent.click(within(adv).getByRole("tab", { name: "Diagnostics" }));
+    expect(within(adv).getByText("Build")).toBeTruthy();
+  });
+
+  it("a page's Options link opens Advanced settings at that page's tab", async () => {
+    render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pitch Glider/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pitch Glider options" }));
+    fireEvent.click(await screen.findByRole("button", { name: "All Games settings…" }));
+    const adv = await screen.findByRole("dialog", { name: "Advanced settings" });
+    expect(within(adv).getByRole("tab", { name: "Games" }).getAttribute("aria-selected")).toBe("true");
+  });
+});
 
 describe("settings drawer: hardware I/O", () => {
   it("monitoring asks about headphones before it turns on", async () => {

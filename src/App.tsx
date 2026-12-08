@@ -7,7 +7,7 @@ import { useNoiseConfigSync } from "./noise/useNoise";
 import { Alerts, EngineModeBanner, MicPermissionBanner, Toasts } from "./components/Alerts";
 import { MidiIndicator } from "./components/HardwarePanels";
 import { InputCluster } from "./components/InputControls";
-import { SettingsSheet } from "./components/SettingsSheet";
+import { AdvancedSettings, SettingsSheet } from "./components/SettingsSheet";
 import { ShortcutSheet, useLiveShortcuts } from "./components/Shortcuts";
 import { TrackInspector } from "./components/TrackInspector";
 import { UiProvider, useUi } from "./components/UiContext";
@@ -171,6 +171,7 @@ function Shell() {
       </main>
       <Toasts />
       <SettingsSheet />
+      <AdvancedSettings />
       <ShortcutSheet />
       <TrackInspector />
       <ProjectPanel />

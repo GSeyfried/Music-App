@@ -189,3 +189,9 @@
 .hub-sections-row .hub-grid {
   grid-template-columns: 1fr;
 }
+
+/* Page Options (settingsTabs.ts PAGE_OPTIONS) sit at the right of the sub-bar. */
+.nav-options {
+  margin-left: auto;
+  position: relative;
+}

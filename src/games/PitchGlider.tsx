@@ -14,7 +14,6 @@ import { useUi } from "../components/UiContext";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
 import { noteLabel, STALE_MS } from "../lib/tuner";
 import { fitCanvas, setText, useFrame } from "../lib/useFrame";
-import { AdvancedOptions } from "../settings/AdvancedOptions";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS, settingById, type SettingDef } from "../settings/registry";
 import { NOTE_NAMES, noteColor } from "../settings/noteColors";
@@ -418,7 +417,6 @@ export function PitchGlider() {
             />
           </>
         )}
-        <AdvancedOptions categories={["Games"]} />
       </div>
     </section>
   );
