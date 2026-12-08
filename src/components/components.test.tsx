@@ -31,7 +31,10 @@ describe("App with the simulated engine", () => {
 
   it("explains which input drives the first-run workspace", async () => {
     mockApp();
-    expect(await screen.findByRole("heading", { name: "Choose an input to get started" })).toBeTruthy();
+    // The page is shown at once; one strip says input is off and offers the same device choices.
+    const strip = await screen.findByRole("status", { name: "Audio input is off" });
+    expect(within(strip).getByRole("button", { name: /Start input/ })).toBeTruthy();
+    fireEvent.click(within(strip).getByText("Choose input"));
     const input = screen.getByRole("combobox", { name: /Input device/ });
     expect(input.getAttribute("aria-describedby")).toBe("input-device-hint");
     expect(screen.getByText("This is the input used by the looper and tuner.")).toBeTruthy();

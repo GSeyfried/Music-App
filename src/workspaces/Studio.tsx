@@ -1,8 +1,6 @@
 // Studio: the live looper with a compact tuner and pitch curve alongside.
 
-import { useEngineState } from "../engine/EngineContext";
-import { InputOffBar, StartCard } from "../components/InputControls";
-import { useUi } from "../components/UiContext";
+import { InputGate } from "../components/InputGate";
 import { PitchCurve } from "../components/PitchCurve";
 import { TrackGrid } from "../components/TrackCard";
 import { TransportBar } from "../components/TransportBar";
@@ -13,17 +11,12 @@ import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { LearnRoomControls } from "../noise/NoiseControls";
 
 export function Studio() {
-  const capturing = useEngineState((s) => s.status.capturing);
-  const { sessionStarted } = useUi();
   const livePitch = useAppSetting("view.livePitchPanel");
-  // First run only: the full Start screen. Once a session has started, stopping
-  // input (or pausing, which never touches input) keeps the Studio on screen.
-  if (!capturing && !sessionStarted) {
-    return <StartCard purpose="Choose a microphone or interface. The looper, tuner and pitch curve start with it." />;
-  }
+  // The page is always shown (no Start screen). While input is off, one strip
+  // says so; the looper needs audio running, so it carries Start input.
   return (
     <div className="studio">
-      {!capturing && <InputOffBar />}
+      <InputGate needs={{ mic: true }} purpose="use the looper, tuner and pitch curve" />
       <TransportBar />
       <div className="studio-view-row">
         <LearnRoomControls />
