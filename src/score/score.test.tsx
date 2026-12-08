@@ -227,25 +227,34 @@ describe("score store with the simulated engine", () => {
   });
 });
 
-describe("sheet music UI in Practice Lab", () => {
+describe("sheet music UI: Library → Practice › Sheet music", () => {
+  const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
+
+  /** Follow a work from the Library's sheet music list (row menu › Open for practice). */
+  async function followFromLibrary(library: HTMLElement, title: string) {
+    const row = within(library).getByRole("button", { name: `Open ${title}` }).closest("li") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: `Actions for ${title}` }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open for practice" }));
+  }
+
   it("imports, opens a score, follows, shows results and history", async () => {
     const mock = new MockEngine({ realtime: false });
     vi.spyOn(projectDialogs, "openScores").mockResolvedValue(["/tmp/New Piece.musicxml", "/tmp/Original.pdf"]);
     render(<App client={createEngine(mock)} />);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    // The existing melody practice is still the default.
-    expect(await screen.findByRole("region", { name: "Record a reference" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Sheet music" }));
+    // The Practice hub comes first; Sheet music with nothing open points to the Library.
+    fireEvent.click(await screen.findByRole("button", { name: /^Sheet music/ }));
+    expect(await screen.findByText("No music open")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Music library" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Choose music in Library" }));
     const library = await screen.findByRole("region", { name: "Music library" });
     await within(library).findByRole("button", { name: "Open Test Melody" });
 
-    fireEvent.click(within(library).getByRole("button", { name: /Import/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Import…" }));
     const report = await screen.findByRole("region", { name: "Import results" });
     expect(within(report).getByText("New Piece.musicxml")).toBeTruthy();
     expect(within(report).getByText(/Kept as a source file/)).toBeTruthy();
     expect(within(report).getByText(/Reading notes from PDFs is not available yet/)).toBeTruthy();
-    // A source-only work cannot be opened for following.
-    expect((within(library).getByRole("button", { name: "Open Original" }) as HTMLButtonElement).disabled).toBe(true);
 
     // Edit details.
     const row = within(library).getByRole("button", { name: "Open New Piece" }).closest("li") as HTMLElement;
@@ -256,8 +265,10 @@ describe("sheet music UI in Practice Lab", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(within(row).getByText(/Me ·/)).toBeTruthy());
 
-    fireEvent.click(within(library).getByRole("button", { name: "Open Test Melody" }));
+    await followFromLibrary(library, "Test Melody");
     const sheet = await screen.findByRole("figure", { name: "Sheet music: Test Melody" });
+    expect(crumbs()).toEqual(["Practice", "Sheet music"]);
+    expect(screen.queryByRole("button", { name: /← Library/ })).toBeNull();
     // Select measures 2-3 for looping.
     fireEvent.click(within(sheet).getByRole("button", { name: "Measure 2" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Measure 3" }), { shiftKey: true });
@@ -266,6 +277,8 @@ describe("sheet music UI in Practice Lab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
     await waitFor(() => expect(within(sheet).getByRole("status", { name: "Selected measures" }).textContent).toBe("none"));
 
+    // One input strip; Start starts input itself.
+    expect(screen.getByRole("status", { name: "Audio input is off" }).textContent).toMatch(/press Start/);
     const startBtn = screen.getByRole("button", { name: "Start" });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
@@ -283,8 +296,8 @@ describe("sheet music UI in Practice Lab", () => {
     expect(within(results).getByText(/relative to your own steady tempo|against your own steady tempo/)).toBeTruthy();
     await screen.findByText(/Practice history \(1\)/);
 
-    // Back to the library; the work now shows it was practiced.
-    fireEvent.click(screen.getByRole("button", { name: "← Library" }));
+    // Back to the library (its tab); the work now shows it was practiced.
+    fireEvent.click(screen.getByRole("tab", { name: "Library" }));
     const lib2 = await screen.findByRole("region", { name: "Music library" });
     await waitFor(() => expect(within(lib2).getByText("Practiced 1×")).toBeTruthy());
     // Right-click exposes the same actions as the visible overflow button.
@@ -296,26 +309,20 @@ describe("sheet music UI in Practice Lab", () => {
     await waitFor(() => expect(within(lib2).queryByRole("button", { name: "Open Test Melody" })).toBeNull());
   });
 
-  it("opens library works by double-click and keyboard, with accessible context actions", async () => {
+  it("follows with MIDI without a microphone prompt, and Back returns to the hub", async () => {
+    setAppSetting("score.listen", "midi");
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Sheet music" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Library" }));
     const library = await screen.findByRole("region", { name: "Music library" });
-
-    const repeatRow = within(library).getByRole("button", { name: "Open Repeat Study" }).closest("li") as HTMLElement;
-    fireEvent.doubleClick(repeatRow);
+    await within(library).findByRole("button", { name: "Open Repeat Study" });
+    await followFromLibrary(library, "Repeat Study");
     expect(await screen.findByRole("figure", { name: "Sheet music: Repeat Study" })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "← Library" }));
-    const lib2 = await screen.findByRole("region", { name: "Music library" });
-    const melodyRow = within(lib2).getByRole("button", { name: "Open Test Melody" }).closest("li") as HTMLElement;
-    melodyRow.focus();
-    fireEvent.keyDown(melodyRow, { key: "F10", shiftKey: true });
-    const menu = await screen.findByRole("menu", { name: "Test Melody actions" });
-    expect(within(menu).getByRole("menuitem", { name: "Edit details" })).toBeTruthy();
-    fireEvent.keyDown(menu, { key: "Escape" });
-    fireEvent.keyDown(melodyRow, { key: "Enter" });
-    expect(await screen.findByRole("figure", { name: "Sheet music: Test Melody" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
+    // The open work stays open when you come back to the page.
+    fireEvent.click(screen.getByRole("button", { name: "Back to Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Sheet music.*Open: Repeat Study/ }));
+    expect(await screen.findByRole("figure", { name: "Sheet music: Repeat Study" })).toBeTruthy();
+    setAppSetting("score.listen", "microphone");
   });
 });

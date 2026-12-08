@@ -5,6 +5,8 @@
 
 import { useMemo, useRef } from "react";
 import { Button, HelpTip, Segmented, Stepper } from "../components/ui/controls";
+import { Field, PageHeader, Select } from "../components/ui/primitives";
+import { InputGate, useEnsureInput } from "../components/InputGate";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { playPreview } from "../audio/instruments";
@@ -219,6 +221,7 @@ export function ScorePractice() {
   const playbackIndex = useScore((s) => s.playbackIndex);
   const busy = useScore((s) => s.busy);
   const midiPorts = useEngineState((s) => s.midiPorts);
+  const ensureInput = useEnsureInput();
   const mode = useAppSetting("score.mode");
   const displayMode = useAppSetting("score.displayMode");
   const listen = useAppSetting("score.listen");
@@ -281,15 +284,16 @@ export function ScorePractice() {
   const playing = playbackIndex !== null;
   return (
     <div className="score-practice">
-      <div className="score-row score-head">
-        <Button variant="ghost" size="sm" onPress={() => store.closeWork()} disabled={following}>
-          ← Library
-        </Button>
-        <h2 className="score-title">
-          {work.title}
-          {work.composer && <span className="score-composer"> · {work.composer}</span>}
-        </h2>
-      </div>
+      <PageHeader
+        eyebrow="Practice · Sheet music"
+        title={
+          <>
+            {work.title}
+            {work.composer && <span className="score-composer"> · {work.composer}</span>}
+          </>
+        }
+      />
+      <InputGate needs={{ mic: listen === "microphone", midiOk: true }} purpose="follow your singing or playing" action="Start" />
 
       <div className="score-toolbar" role="toolbar" aria-label="Sheet music practice">
         <Segmented
@@ -303,45 +307,40 @@ export function ScorePractice() {
           onChange={(v) => setAppSetting("score.displayMode", v)}
         />
         {work.arrangements.length > 1 && (
-          <label className="score-field">
-            Arrangement
-            <select value={arrangementId ?? ""} disabled={following} onChange={(e) => void store.openArrangement(e.currentTarget.value)}>
-              {work.arrangements.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Field label="Arrangement" className="score-field">
+            <Select
+              value={arrangementId ?? ""}
+              disabled={following}
+              onChange={(v) => void store.openArrangement(v)}
+              options={work.arrangements.map((a) => ({ value: a.id, label: a.name }))}
+            />
+          </Field>
         )}
         {score && score.parts.length > 1 && (
-          <label className="score-field">
-            Part
-            <select value={selection.partId} disabled={following} onChange={(e) => void store.setSelection({ partId: e.currentTarget.value, staff: null, voice: null })}>
-              {score.parts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Field label="Part" className="score-field">
+            <Select
+              value={selection.partId}
+              disabled={following}
+              onChange={(v) => void store.setSelection({ partId: v, staff: null, voice: null })}
+              options={score.parts.map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </Field>
         )}
         {part && part.staves > 1 && (
-          <label className="score-field">
-            Staff
-            <select
-              value={selection.staff ?? ""}
+          <Field label="Staff" className="score-field">
+            <Select
+              value={selection.staff === null ? "" : String(selection.staff)}
               disabled={following}
-              onChange={(e) => void store.setSelection({ staff: e.currentTarget.value ? Number(e.currentTarget.value) : null })}
-            >
-              <option value="">Both hands</option>
-              {Array.from({ length: part.staves }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {i === 0 ? "Upper staff" : i === 1 ? "Lower staff" : `Staff ${i + 1}`}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(v) => void store.setSelection({ staff: v ? Number(v) : null })}
+              options={[
+                { value: "", label: "Both hands" },
+                ...Array.from({ length: part.staves }, (_, i) => ({
+                  value: String(i + 1),
+                  label: i === 0 ? "Upper staff" : i === 1 ? "Lower staff" : `Staff ${i + 1}`,
+                })),
+              ]}
+            />
+          </Field>
         )}
         {part && (part.staves > 1 || (arrangement?.parts.find((p) => p.id === part.id)?.voices.length ?? 1) > 1) && (
           <label className="score-check">
@@ -382,7 +381,11 @@ export function ScorePractice() {
             variant="play"
             icon={listen === "microphone" ? "mic" : "keyboard"}
             disabled={!expected || expected.length === 0 || otherSession || busy}
-            onPress={() => void store.start(listen)}
+            onPress={async () => {
+              // MIDI follow needs no microphone; the mic starts input first.
+              if (listen === "microphone" && !(await ensureInput())) return;
+              void store.start(listen);
+            }}
           >
             Start
           </Button>
