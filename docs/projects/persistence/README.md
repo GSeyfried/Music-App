@@ -6,6 +6,13 @@ Also includes the looper-core fixes from the realtime audit
 (`docs/projects/quality/RT_AUDIT.md` items #2, #3, #6 and the
 `processor.rs` part of #8).
 
+PENDING cross-workspace requirement: provide consistent deletion for every
+kind of saved work. Project packages must distinguish “remove from Recents”
+from “move the package to Trash”; practice references/attempts, score sessions,
+imported scores, game progress, recovery data and local issue-inbox entries
+each need explicit scope and cascade text. See the
+[saved-work deletion contract](../product-backlog/README.md#delete-saved-work-everywhere).
+
 - UI contract: [`INTERFACE.md`](INTERFACE.md)
 - DAW research and recommendation: [`INTEROP.md`](INTEROP.md)
 
