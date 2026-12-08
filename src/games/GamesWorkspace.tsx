@@ -83,6 +83,7 @@ function GamesHub() {
       <Hub title="Games">
         <p className="hub-rule">Short, replayable challenges grouped by skill.</p>
         {continuable && <HubContinue title={continuable.title} onOpen={() => nav.navigate("games", [continuable])} />}
+        <div className="hub-sections-row">
         <HubSection title="Pitch">
           <HubCard
             title="Pitch Glider"
@@ -107,6 +108,7 @@ function GamesHub() {
             onOpen={() => open("groove")}
           />
         </HubSection>
+        </div>
         <Button
           variant="ghost"
           size="sm"

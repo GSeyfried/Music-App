@@ -16,7 +16,7 @@
 import { useCallback, type ReactNode } from "react";
 import { useEngineActions, useEngineState, useEngineStore } from "../engine/EngineContext";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
-import { DeviceSelect, OutputDeviceSelect, StartStopInput } from "./InputControls";
+import { DeviceSelect, OutputDeviceSelect } from "./InputControls";
 import "./InputGate.css";
 
 export interface InputGateNeeds {
@@ -68,7 +68,7 @@ export function InputStrip({ purpose, action }: { purpose: string; action?: stri
     <section className="input-gate" role="status" aria-label="Audio input is off">
       <span className="input-gate-text">
         <strong>Microphone off</strong>
-        <span>{autoText ? ` — starts when you press ${action} to ${purpose}.` : ` — start input to ${purpose}.`}</span>
+        <span>{autoText ? ` — starts when you press ${action} to ${purpose}.` : ` — press Start input at the top to ${purpose}.`}</span>
       </span>
       <details className="input-gate-choose">
         <summary>Choose input</summary>
@@ -77,7 +77,7 @@ export function InputStrip({ purpose, action }: { purpose: string; action?: stri
           <OutputDeviceSelect />
         </div>
       </details>
-      {!autoText && <StartStopInput />}
+      {/* No Start button here: the top bar's input control is the one place to start input (COHESION.md input rule). */}
     </section>
   );
 }

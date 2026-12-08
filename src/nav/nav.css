@@ -179,3 +179,13 @@
   color: var(--text-dim);
   font-size: var(--fs-md);
 }
+
+/* Small skill sections (one or two cards each) sit side by side. */
+.hub-sections-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--s-4);
+}
+.hub-sections-row .hub-grid {
+  grid-template-columns: 1fr;
+}

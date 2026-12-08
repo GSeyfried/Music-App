@@ -1,8 +1,7 @@
 // PRODUCE: the arrangement workspace (docs/projects/produce/README.md).
 
 import { useEffect } from "react";
-import { useEngineState } from "../engine/EngineContext";
-import { InputOffBar } from "../components/InputControls";
+import { InputGate } from "../components/InputGate";
 import { useUi } from "../components/UiContext";
 import { isTypingTarget } from "../lib/shortcuts";
 import { useAppSetting } from "../settings/appSettings";
@@ -46,14 +45,13 @@ function useProduceShortcuts() {
 }
 
 function ProduceBody({ onOpenPlay }: { onOpenPlay?: () => void }) {
-  const capturing = useEngineState((s) => s.status.capturing);
   const browser = useAppSetting("produce.browserVisible");
   const inspector = useAppSetting("produce.inspectorVisible");
   const mixer = useAppSetting("produce.mixerVisible");
   useProduceShortcuts();
   return (
     <div className="produce">
-      {!capturing && <InputOffBar />}
+      <InputGate needs={{ mic: true }} purpose="see loops from PLAY and record" />
       <Toolbar onOpenPlay={onOpenPlay} />
       <div className="pr-main" data-browser={browser || undefined} data-inspector={inspector || undefined}>
         {browser && <Browser />}

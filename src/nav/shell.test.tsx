@@ -227,7 +227,7 @@ describe("InputGate", () => {
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
   });
 
-  it("with auto-start off, the strip carries Start input and the action does not start it", async () => {
+  it("with auto-start off, the strip points at the top-bar Start input and the action does not start it", async () => {
     setAppSetting("input.autoStartOnAction", false);
     const client = createEngine(new MockEngine({ realtime: false }));
     render(
@@ -236,7 +236,9 @@ describe("InputGate", () => {
       </EngineProvider>,
     );
     const strip = screen.getByRole("status", { name: "Audio input is off" });
-    expect(await within(strip).findByRole("button", { name: /Start input/ })).toBeTruthy();
+    // One place to start input: the top bar. The strip only says so.
+    expect(within(strip).queryByRole("button", { name: /Start input/ })).toBeNull();
+    expect(within(strip).getByText(/press Start input at the top/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
     await act(async () => {});
     expect(screen.getByText("idle")).toBeTruthy();

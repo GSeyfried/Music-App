@@ -248,8 +248,8 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
 
 /** Why a use is not available for this item (null = available). */
 function unavailable(item: LibraryItem, use: LibraryUse, playable: boolean): string | null {
-  if (use === "play") return "Sending a reference to the looper needs engine support (PENDING).";
-  if (use === "sing" && item.kind !== "reference") return "Sing it back uses your recorded references; turning songs into references is PENDING.";
+  if (use === "play") return "Coming soon: send a reference to the looper.";
+  if (use === "sing" && item.kind !== "reference") return "Coming soon. For now, Sing it back uses references you record.";
   if (use === "sheet" && !playable) return "Source file only — nothing to follow yet.";
   return null;
 }
