@@ -392,9 +392,10 @@ describe("Practice Lab UI", () => {
         for (let t = 0; t < seconds; t += 0.033) mock.tick(0.033);
       });
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    await waitFor(() => screen.getAllByRole("button", { name: /Start input/ }));
-    fireEvent.click(screen.getAllByRole("button", { name: /Start input/ })[0]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Sing it back/ }));
     const recordCard = await screen.findByRole("region", { name: "Record a reference" });
+    // No separate Start input: the page shows one strip, and Record starts input itself.
+    expect(screen.getByRole("status", { name: "Audio input is off" }).textContent).toMatch(/press Record reference/);
     fireEvent.change(within(recordCard).getByRole("textbox"), { target: { value: "Warm-up" } });
     const record = within(recordCard).getByRole("button", { name: "Record reference" });
     await waitFor(() => expect((record as HTMLButtonElement).disabled).toBe(false));
@@ -405,6 +406,10 @@ describe("Practice Lab UI", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Stop" }));
     tick(0.3);
     const refCard = await screen.findByRole("region", { name: "Reference Warm-up" });
+    // The reference is a nav page: Practice › Sing it back › Warm-up.
+    const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(crumbs()).toEqual(["Practice", "Sing it back", "Warm-up"]);
+    expect(screen.queryByRole("button", { name: /All references/ })).toBeNull();
     expect(within(refCard).getByText(/8 notes · C4–G4/)).toBeTruthy();
     expect(within(refCard).queryByText(/probably/)).toBeNull(); // ambiguous key is not claimed
 
@@ -414,6 +419,7 @@ describe("Practice Lab UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     tick(0.3);
     const result = await screen.findByRole("region", { name: "Result of attempt 1" });
+    expect(crumbs()).toEqual(["Practice", "Sing it back", "Warm-up", "Attempt 1"]);
     expect(within(result).getByRole("group", { name: "Scores out of 100" })).toBeTruthy();
     const feedback = screen.getByRole("region", { name: "Feedback" });
     expect(within(feedback).getByText(/A missed note/)).toBeTruthy();
@@ -435,9 +441,22 @@ describe("Practice Lab UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     tick(0.3);
     await screen.findByRole("region", { name: "Result of attempt 2" });
-    fireEvent.click(screen.getByRole("button", { name: /‹ Warm-up/ }));
+    expect(crumbs()).toEqual(["Practice", "Sing it back", "Warm-up", "Attempt 2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to Warm-up" }));
     const history = await screen.findByRole("region", { name: "Attempt history" });
+    expect(crumbs()).toEqual(["Practice", "Sing it back", "Warm-up"]);
     expect(within(history).getByRole("button", { name: "Open attempt 1" })).toBeTruthy();
     expect(within(history).getByText(/Record 1 more attempt to see a trend/)).toBeTruthy();
+
+    // Opening an old attempt pushes its page; Back returns to the reference, then the library.
+    fireEvent.click(within(history).getByRole("button", { name: "Open attempt 1" }));
+    await screen.findByRole("region", { name: "Result of attempt 1" });
+    expect(crumbs()).toEqual(["Practice", "Sing it back", "Warm-up", "Attempt 1"]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to Warm-up" }));
+    await screen.findByRole("region", { name: "Attempt history" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to Sing it back" }));
+    await screen.findByRole("region", { name: "Record a reference" });
+    expect(screen.getByRole("button", { name: /^Open Warm-up/ })).toBeTruthy();
+    expect(crumbs()).toEqual(["Practice", "Sing it back"]);
   });
 });

@@ -38,15 +38,3 @@ export function useNavPage(tab: NavTab): { stack: readonly NavPage[]; page: NavP
   const stack = useSyncExternalStore(store.subscribe, get, get);
   return { stack, page: stack.length ? stack[stack.length - 1] : null, atHub: stack.length === 0 };
 }
-
-/**
- * Wave 1 bridge for a root page with an in-page switch (Practice Lab's
- * activity): like useState, but held in the nav store so the page needs
- * table can see it and it survives tab switches. Removed in Wave 2.
- */
-export function useHubView<T extends string>(tab: NavTab, initial: T): [T, (view: T) => void] {
-  const store = useNavStore();
-  const get = () => store.hubView(tab);
-  const view = useSyncExternalStore(store.subscribe, get, get);
-  return [(view as T | undefined) ?? initial, (next: T) => store.setHubView(tab, next)];
-}

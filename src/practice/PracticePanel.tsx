@@ -1,15 +1,21 @@
-// Practice Lab workflow: reference library → reference (attempt, history) →
-// result (scores, piano roll, note table, feedback). Every action has a
+// Practice › Sing it back: reference library → reference (attempt, history) →
+// result (scores, piano roll, note table, feedback). The three views are nav
+// pages (./singNav.ts); NavBar Back moves between them. Every action has a
 // visible touch control (docs/projects/ios/TOUCH_UI.md); Stop acts on press.
+// Record and Start attempt start input themselves (useEnsureVoiceInput).
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { takeToStaff } from "../notation/fromTake";
 import { Staff } from "../notation/Staff";
 import { SettingControl } from "../settings/SettingControl";
-import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
+import { useEngineActions, useEngineState } from "../engine/EngineContext";
 import { nativeAvailable, projectDialogs } from "../engine/bridge";
 import { Button, ConfirmButton, Segmented, Stepper } from "../components/ui/controls";
 import { noteLabel, pitchClassName } from "../lib/tuner";
+import { InputGate } from "../components/InputGate";
+import { PageHeader, ScoreBadge } from "../components/ui/primitives";
+import { ViewMenu } from "../components/ui/Widgets";
+import { useNavPage, useNavStore } from "../nav/NavContext";
 import { setText, useFrame } from "../lib/useFrame";
 import { LiveOverlay, ReferenceCurve, ResultRoll } from "./canvas";
 import { displayOctaveShift } from "./geometry";
@@ -27,17 +33,16 @@ import {
   verdictLabel,
   type Tone,
 } from "./text";
-import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, ReferenceSummary, ScaleKind, Scores, Take, TakeGrid, Trend } from "./types";
-import { AdvancedOptions } from "../settings/AdvancedOptions";
+import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, ReferenceSummary, Scores, Take, TakeGrid, Trend } from "./types";
 import { scoreBand } from "../lib/scoreBand";
 import { Widget } from "../components/ui/Widgets";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { evenNotes } from "../audio/instruments";
+import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
-import { octaveForRange, octavesToFit } from "./range";
-import { START_NOTE_IDLE, stepStartNote, tonicAndOctave, type StartNoteState } from "./startNote";
+import { octavesToFit } from "./voiceRange";
 import { settingById, type Difficulty } from "../settings/registry";
-import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference } from "./scales";
+import { navSingKey, singStack, storeSingKey } from "./singNav";
+import type { PracticeStore } from "./practiceStore";
+import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 
 type Mode = "free" | "click";
 
@@ -262,8 +267,9 @@ function TakeBanner({ reference }: { reference: ReferenceDetail | null }) {
 
 // ---- library ---------------------------------------------------------------------------
 
-function RecordReferenceCard({ ready }: { ready: boolean }) {
+function RecordReferenceCard() {
   const store = usePracticeStore();
+  const ensureInput = useEnsureVoiceInput();
   const busy = usePractice((s) => s.busy);
   const [name, setName] = useState("");
   const [mode, setMode] = useState<Mode>("free");
@@ -282,8 +288,9 @@ function RecordReferenceCard({ ready }: { ready: boolean }) {
         size="lg"
         icon="record"
         instant
-        disabled={!ready || busy}
-        onPress={() => {
+        disabled={busy}
+        onPress={async () => {
+          if (!(await ensureInput())) return;
           void store.recordReference(captureOptions(mode, bars, name.trim()));
           setName("");
         }}
@@ -347,154 +354,12 @@ function TransposeControl({ referenceId, notes, disabled }: { referenceId: strin
   );
 }
 
-/** Octaves offered for scales (C2..C5 starting notes). */
-const SCALE_OCTAVES = [2, 3, 4, 5];
-
-/** Listens for one steady sung note and reports it (scale "Start from my note"). */
-function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
-  const live = useLive();
-  const [listening, setListening] = useState(false);
-  const state = useRef<StartNoteState>(START_NOTE_IDLE);
-  const status = useRef<HTMLSpanElement>(null);
-  useFrame((now) => {
-    if (!listening) return;
-    const p = live.lastPitch;
-    state.current = stepStartNote(state.current, p ? { midi: p.midi, clarity: p.clarity } : null, now, {
-      minClarity: getAppSetting("practice.startNote.minClarity"),
-      maxDriftCents: getAppSetting("practice.startNote.maxDriftCents"),
-      holdMs: getAppSetting("practice.startNote.holdMs"),
-    });
-    const s = state.current;
-    if (s.found !== null) {
-      setListening(false);
-      onFound(s.found);
-      return;
-    }
-    setText(status.current, s.midi === null ? "Sing and hold any comfortable note…" : `${noteLabel(s.midi)} · hold it (${Math.round(s.progress * 100)}%)`);
-  });
-  return (
-    <div className="pl-startnote">
-      <Button
-        variant={listening ? "outline" : "ghost"}
-        size="sm"
-        icon="mic"
-        onPress={() => {
-          state.current = START_NOTE_IDLE;
-          setListening(!listening);
-        }}
-      >
-        {listening ? "Cancel" : "Start from my note"}
-      </Button>
-      {listening && <span className="hint pl-small" ref={status} role="status" />}
-    </div>
-  );
-}
-
-function ScaleExerciseCard() {
-  const store = usePracticeStore();
-  const busy = usePractice((s) => s.busy);
-  const phase = usePractice((s) => s.status?.phase ?? "idle");
-  const transport = useEngineState((s) => s.looper?.transport);
-  const [tonic, setTonic] = useState(0);
-  const [kind, setKind] = useState<ScaleKind>("major");
-  // Re-read on change so the summary below follows the advanced pop-up.
-  const octave = useAppSetting("practice.scale.octave");
-  const direction = useAppSetting("practice.scale.direction");
-  const noteBeats = useAppSetting("practice.scale.noteBeats");
-  const fallbackBpm = useAppSetting("practice.scale.defaultBpm");
-  const bpm = transport ? Math.round(transport.bpm) : fallbackBpm;
-  const count = scaleNotes(tonic, kind, octave, direction).length;
-  const rangeLow = useAppSetting("voice.rangeLowMidi");
-  const rangeHigh = useAppSetting("voice.rangeHighMidi");
-  const followRange = useAppSetting("practice.scale.followRange");
-  const fitOctave = (t: number) => {
-    const span = Math.max(...scaleNotes(t, kind, 4, "up")) - Math.min(...scaleNotes(t, kind, 4, "up"));
-    setAppSetting("practice.scale.octave", octaveForRange(t, span, rangeLow, rangeHigh));
-  };
-  const chooseTonic = (t: number) => {
-    setTonic(t);
-    if (followRange) fitOctave(t);
-  };
-  const { playing, toggle: play } = usePreviewToggle(
-    () => evenNotes(scaleNotes(tonic, kind, octave, direction), bpm, noteBeats, getAppSetting("practice.scale.noteGate")),
-    () => getAppSetting("practice.scale.instrument"),
-  );
-  const add = () => {
-    const d = scaleDefaults();
-    void store.addReference(
-      scaleReference({
-        ...d,
-        tonic,
-        kind,
-        bpm,
-        beatsPerBar: transport?.timeSignature.numerator ?? 4,
-        beatUnit: transport?.timeSignature.denominator ?? 4,
-      }),
-    );
-  };
-  return (
-    <Widget id="scale-exercise" label="Scale exercise" className="pl-scale">
-      <div className="pl-head">
-        <h2 className="card-title">Scale exercise</h2>
-        <span className="spacer" />
-        <AdvancedOptions categories={["Practice scales"]} label="Scale options" />
-      </div>
-      <p className="hint">Pick a key and scale. It's added to your references, ready to sing.</p>
-      <div className="pl-scale-tonic">
-        <Segmented<number> label="Key" value={tonic} options={TONIC_NAMES.map((n, i) => ({ value: i, label: n }))} onChange={chooseTonic} />
-      </div>
-      <div className="pl-scale-octave">
-        <Segmented<number>
-          label="Octave"
-          help="Which octave the scale starts in. Or sing a note and the scale starts there."
-          value={octave}
-          options={SCALE_OCTAVES.map((o) => ({ value: o, label: noteLabel(12 * (o + 1) + tonic) }))}
-          onChange={(o) => setAppSetting("practice.scale.octave", o)}
-        />
-        <Button variant="ghost" size="sm" onPress={() => fitOctave(tonic)}>
-          Fit my range
-        </Button>
-        <StartFromMyNote
-          onFound={(midi) => {
-            const t = tonicAndOctave(midi);
-            setTonic(t.tonic);
-            setAppSetting("practice.scale.octave", t.octave);
-          }}
-        />
-      </div>
-      <label className="pl-field">
-        <span className="stepper-label">Scale</span>
-        <select className="pl-input" value={kind} onChange={(e) => setKind(e.currentTarget.value as ScaleKind)}>
-          {SCALE_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {SCALE_LABELS[k]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="hint pl-small">
-        {count} notes from {noteLabel(scaleNotes(tonic, kind, octave, "up")[0])}, {direction === "up" ? "up" : "up and down"},{" "}
-        {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
-      </p>
-      <div className="pl-row">
-        <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
-          {playing ? "Stop" : "Play scale"}
-        </Button>
-        <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={add}>
-          Add {scaleName(tonic, kind)}
-        </Button>
-      </div>
-    </Widget>
-  );
-}
-
-function Library({ ready }: { ready: boolean }) {
+function Library() {
   const refs = usePractice((s) => s.references);
   const store = usePracticeStore();
   return (
     <>
-      <RecordReferenceCard ready={ready} />
-      <ScaleExerciseCard />
+      <RecordReferenceCard />
       <Widget id="references" label="References">
         <h2 className="card-title">Your references</h2>
         {refs.length === 0 ? (
@@ -509,11 +374,7 @@ function Library({ ready }: { ready: boolean }) {
                     {r.take.notes} notes · {range(r)}
                     {r.bpm ? ` · ${Math.round(r.bpm)} BPM` : ""} · {r.attempts} attempt{r.attempts === 1 ? "" : "s"}
                   </span>
-                  {r.trend.latest !== null && (
-                    <span className="pl-ref-score" data-band={scoreBand(r.trend.latest)}>
-                      {Math.round(r.trend.latest)}
-                    </span>
-                  )}
+                  {r.trend.latest !== null && <ScoreBadge className="pl-ref-score" score={r.trend.latest} label="Latest" />}
                 </button>
               </li>
             ))}
@@ -631,11 +492,7 @@ function History({ detail }: { detail: ReferenceDetail }) {
                   {ago(a.recordedAtMs)} · {a.matched} matched{a.missed ? ` · ${a.missed} missed` : ""}
                   {a.medianAbsCents !== null ? ` · typical pitch error ${Math.round(a.medianAbsCents)}¢` : ""}
                 </span>
-                {a.scores.overall !== null && (
-                  <span className="pl-ref-score" data-band={scoreBand(a.scores.overall)}>
-                    {Math.round(a.scores.overall)}
-                  </span>
-                )}
+                {a.scores.overall !== null && <ScoreBadge className="pl-ref-score" score={a.scores.overall} label="Overall" />}
               </button>
               <ConfirmButton size="sm" icon="trash" label="Delete" confirmLabel="Delete?" onConfirm={() => void store.deleteAttempt(a.attemptId)} />
             </li>
@@ -646,8 +503,9 @@ function History({ detail }: { detail: ReferenceDetail }) {
   );
 }
 
-function ReferenceView({ ready }: { ready: boolean }) {
+function ReferenceView() {
   const store = usePracticeStore();
+  const ensureInput = useEnsureVoiceInput();
   const detail = usePractice((s) => s.detail);
   const busy = usePractice((s) => s.busy);
   const phase = usePractice((s) => s.status?.phase ?? "idle");
@@ -668,14 +526,11 @@ function ReferenceView({ ready }: { ready: boolean }) {
     <>
       <Widget id="reference" label={`Reference ${s.name}`}>
         <div className="pl-head">
-          <Button variant="ghost" size="sm" onPress={() => store.showLibrary()}>
-            ‹ All references
-          </Button>
+          <h3 className="card-title">Reference</h3>
           <span className="spacer" />
           <RenameControl summary={s} />
           <ConfirmButton size="sm" icon="trash" label="Delete" confirmLabel="Delete reference?" disabled={phase !== "idle"} onConfirm={() => void store.deleteReference(s.id)} />
         </div>
-        <h2 className="pl-title">{s.name}</h2>
         <p className="hint">
           {s.take.notes} notes · {range(s)} · {(s.take.durationMs / 1000).toFixed(1)} s{s.bpm ? ` · ${Math.round(s.bpm)} BPM on the click` : " · free time"}
           {key ? ` · probably ${key}` : ""}
@@ -705,8 +560,11 @@ function ReferenceView({ ready }: { ready: boolean }) {
             size="lg"
             icon="mic"
             instant
-            disabled={!ready || busy}
-            onPress={() => void store.startAttempt(effectiveMode === "click" ? { useTransport: true, bars: s.startAligned ? null : bars } : { useTransport: false })}
+            disabled={busy}
+            onPress={async () => {
+              if (!(await ensureInput())) return;
+              void store.startAttempt(effectiveMode === "click" ? { useTransport: true, bars: s.startAligned ? null : bars } : { useTransport: false });
+            }}
           >
             Start attempt
           </Button>
@@ -815,8 +673,9 @@ function LiveStaff({ take }: { take: Take }) {
   );
 }
 
-function ResultView({ ready }: { ready: boolean }) {
+function ResultView() {
   const store = usePracticeStore();
+  const ensureInput = useEnsureVoiceInput();
   const result = usePractice((s) => s.result);
   const detail = usePractice((s) => s.detail);
   const trend = usePractice((s) => s.resultTrend);
@@ -834,15 +693,20 @@ function ResultView({ ready }: { ready: boolean }) {
     <>
       <Widget id="result" label={`Result of attempt ${result.number}`}>
         <div className="pl-head">
-          <Button variant="ghost" size="sm" onPress={() => store.showReference()}>
-            ‹ {detail.summary.name}
-          </Button>
+          <h3 className="card-title">{detail.summary.name}</h3>
           <span className="spacer" />
-          <Button variant="play" icon="restart" instant disabled={!ready || busy || phase !== "idle"} onPress={() => void store.tryAgain()}>
+          <Button
+            variant="play"
+            icon="restart"
+            instant
+            disabled={busy || phase !== "idle"}
+            onPress={async () => {
+              if (await ensureInput()) void store.tryAgain();
+            }}
+          >
             Try again
           </Button>
         </div>
-        <h2 className="pl-title">Attempt {result.number}</h2>
         <ScoreRow scores={rep.scores} grid={rep.timing.basis === "grid"} />
         <p className="hint">
           {c.matched} of {c.referenceNotes} notes sung{c.missed ? `, ${c.missed} missed` : ""}
@@ -897,11 +761,69 @@ function ResultView({ ready }: { ready: boolean }) {
   );
 }
 
+// ---- nav sync ------------------------------------------------------------------------------
+
+/** Make the store show what a nav key asks for ("lib", "ref:<id>", "res:<id>:<attemptId>"). */
+async function applySingKey(store: PracticeStore, key: string): Promise<void> {
+  const s = store.getSnapshot();
+  if (key === "lib") {
+    store.showLibrary();
+    return;
+  }
+  const [kind, referenceId, attemptId] = key.split(":");
+  if (s.selectedId !== referenceId) await store.select(referenceId);
+  if (kind === "ref") {
+    if (store.getSnapshot().view !== "reference") store.showReference();
+    return;
+  }
+  const now = store.getSnapshot();
+  if (now.result?.id !== attemptId || now.view !== "result") await store.openAttempt(attemptId);
+}
+
+/**
+ * Keep the nav stack and the practice store's view in step (./singNav.ts).
+ * A nav change (Back, breadcrumb, card, deep link) drives the store; a store
+ * change (take finished, reference opened or deleted) rewrites the stack.
+ */
+function useSingNavSync() {
+  const nav = useNavStore();
+  const store = usePracticeStore();
+  const { page } = useNavPage("practice");
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const storeKey = storeSingKey(snapshot);
+  const navKey = navSingKey(page);
+  const last = useRef<{ store: string; nav: string | null } | null>(null);
+  const applying = useRef(false);
+  useEffect(() => {
+    const followStore = () => nav.replace("practice", singStack(nav.getSnapshot().stacks.practice, store.getSnapshot()));
+    const prev = last.current;
+    last.current = { store: storeKey, nav: navKey };
+    if (applying.current || navKey === null) return;
+    if (storeKey === navKey) {
+      // Same view: settle titles and the chain's shape (e.g. a deep link's params).
+      followStore();
+      return;
+    }
+    if (!prev || prev.nav !== navKey) {
+      applying.current = true;
+      void applySingKey(store, navKey).finally(() => {
+        applying.current = false;
+        followStore();
+      });
+    } else if (prev.store !== storeKey) {
+      followStore();
+    }
+  });
+}
+
 // ---- root --------------------------------------------------------------------------------
 
 export function PracticePanel() {
-  const capturing = useEngineState((s) => s.status.capturing && s.status.analysis);
-  const view = usePractice((s) => s.view);
+  useSingNavSync();
+  const title = useNavPage("practice").page?.title ?? "Sing it back";
+  const selectedId = usePractice((s) => s.selectedId);
+  const storeView = usePractice((s) => s.view);
+  const view = selectedId ? storeView : "library";
   const unsupported = usePractice((s) => s.unsupported);
   const detail = usePractice((s) => s.detail);
   const message = usePractice((s) => (s.status?.phase === "idle" ? s.status.message : null));
@@ -914,6 +836,8 @@ export function PracticePanel() {
     );
   return (
     <div className="pl">
+      <PageHeader eyebrow="Practice" title={title} trailing={<ViewMenu />} />
+      <InputGate needs={{ mic: true }} purpose={view === "library" ? "record a reference" : "sing it back"} action={view === "library" ? "Record reference" : view === "result" ? "Try again" : "Start attempt"} />
       <TakeBanner reference={detail} />
       <DifficultyControl />
       {message && (
@@ -921,8 +845,7 @@ export function PracticePanel() {
           Last take: {message}.
         </p>
       )}
-      {!capturing && <p className="hint">Start the microphone to record. You can still browse your references and results.</p>}
-      {view === "result" ? <ResultView ready={capturing} /> : view === "reference" ? <ReferenceView ready={capturing} /> : <Library ready={capturing} />}
+      {view === "result" ? <ResultView /> : view === "reference" ? <ReferenceView /> : <Library />}
     </div>
   );
 }

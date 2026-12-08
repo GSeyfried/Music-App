@@ -27,9 +27,13 @@ describe("page needs", () => {
     expect(pageNeeds("practice", "theory")).toMatchObject({ mic: true, analysis: true });
   });
 
-  it("the Wave 1 Practice root follows its activity", () => {
-    expect(pageNeeds("practice", null, { hubView: "melody" }).mic).toBe(true);
-    expect(pageNeeds("practice", null, { hubView: "theory" }).mic).toBe(false);
+  it("the Practice hub needs nothing; singing pages need the mic; sheet music follows its input", () => {
+    expect(pageNeeds("practice", null)).toMatchObject({ mic: false, analysis: false, stopStudio: true });
+    for (const id of ["sing", "sing-reference", "sing-result", "voice", "tuner"]) expect(pageNeeds("practice", id)).toMatchObject({ mic: true, analysis: true });
+    expect(pageNeeds("practice", "scales").mic).toBe(false);
+    expect(pageNeeds("practice", "sheet").mic).toBe(true);
+    setAppSetting("score.listen", "midi");
+    expect(pageNeeds("practice", "sheet")).toMatchObject({ mic: false, analysis: false });
   });
 
   it("GROOVE, Catcher, Library and Produce", () => {
@@ -86,7 +90,7 @@ describe("shell", () => {
     const client = createEngine(new MockEngine({ realtime: false }));
     const { unmount } = render(<App client={client} />);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
     const store = practiceStoreFor(client);
     expect(store).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Games" }));
@@ -97,19 +101,22 @@ describe("shell", () => {
     const other = createEngine(new MockEngine({ realtime: false }));
     render(<App client={other} />);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    await screen.findByRole("radio", { name: "Melody practice" });
+    await screen.findByRole("button", { name: /^Sing it back/ });
     expect(practiceStoreFor(other)).not.toBe(store);
   });
 
-  it("asks the engine for the mic per page: Theory without listening needs none", async () => {
+  it("asks the engine for the mic per page: the hub and Theory without listening need none", async () => {
     const mock = new MockEngine({ realtime: false });
     const client = createEngine(mock);
     render(<App client={client} />);
     fireEvent.click((await screen.findAllByRole("button", { name: /Start input/ }))[0]);
     await screen.findByRole("button", { name: "Stop input" });
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Sing it back/ }));
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual(["practice"]));
-    fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Practice" }));
+    await waitFor(async () => expect((await client.status()).input?.reasons).toEqual([]));
+    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual([]));
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual([]));

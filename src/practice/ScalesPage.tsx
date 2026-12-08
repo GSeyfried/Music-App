@@ -1,0 +1,216 @@
+// Practice › Scales: pick a key and scale (or one from the Library), hear it,
+// and add it to your references to sing back. Nav params: { scaleId? }, a
+// library scale id "scale:<tonic>:<scaleKind>" (src/library/scales.ts).
+
+import { useEffect, useRef, useState } from "react";
+import { Button, Segmented } from "../components/ui/controls";
+import { Field, PageHeader, Select } from "../components/ui/primitives";
+import { InputStrip } from "../components/InputGate";
+import { useEngineState, useLive } from "../engine/EngineContext";
+import { evenNotes } from "../audio/instruments";
+import { usePreviewToggle } from "../audio/usePreviewToggle";
+import { noteLabel } from "../lib/tuner";
+import { setText, useFrame } from "../lib/useFrame";
+import { parseLibraryId } from "../library/catalog";
+import { SCALE_ITEMS, scaleId } from "../library/scales";
+import { useNavPage, useNavStore } from "../nav/NavContext";
+import { AdvancedOptions } from "../settings/AdvancedOptions";
+import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { Widget } from "../components/ui/Widgets";
+import { usePractice, usePracticeStore } from "./PracticeContext";
+import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference } from "./scales";
+import { START_NOTE_IDLE, stepStartNote, tonicAndOctave, type StartNoteState } from "./startNote";
+import type { ScaleKind } from "./types";
+import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
+import { octaveForRange } from "./voiceRange";
+
+/** Octaves offered for scales (C2..C5 starting notes). */
+const SCALE_OCTAVES = [2, 3, 4, 5];
+
+/** The tonic and kind a library scale id names, or null. */
+export function scaleFromLibraryId(id: unknown): { tonic: number; kind: ScaleKind } | null {
+  if (typeof id !== "string") return null;
+  const parsed = parseLibraryId(id);
+  if (!parsed || parsed.kind !== "scale" || !(SCALE_KINDS as string[]).includes(parsed.scale)) return null;
+  return { tonic: parsed.tonic, kind: parsed.scale as ScaleKind };
+}
+
+/** Listens for one steady sung note and reports it (scale "Start from my note"). */
+function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
+  const live = useLive();
+  const capturing = useEngineState((s) => s.status.capturing);
+  const ensureInput = useEnsureVoiceInput();
+  const [listening, setListening] = useState(false);
+  const [needsInput, setNeedsInput] = useState(false);
+  const state = useRef<StartNoteState>(START_NOTE_IDLE);
+  const status = useRef<HTMLSpanElement>(null);
+  useFrame((now) => {
+    if (!listening) return;
+    const p = live.lastPitch;
+    state.current = stepStartNote(state.current, p ? { midi: p.midi, clarity: p.clarity } : null, now, {
+      minClarity: getAppSetting("practice.startNote.minClarity"),
+      maxDriftCents: getAppSetting("practice.startNote.maxDriftCents"),
+      holdMs: getAppSetting("practice.startNote.holdMs"),
+    });
+    const s = state.current;
+    if (s.found !== null) {
+      setListening(false);
+      onFound(s.found);
+      return;
+    }
+    setText(status.current, s.midi === null ? "Sing and hold any comfortable note…" : `${noteLabel(s.midi)} · hold it (${Math.round(s.progress * 100)}%)`);
+  });
+  const toggle = async () => {
+    state.current = START_NOTE_IDLE;
+    if (listening) {
+      setListening(false);
+      return;
+    }
+    const ok = await ensureInput();
+    setNeedsInput(!ok);
+    if (ok) setListening(true);
+  };
+  return (
+    <>
+      <div className="pl-startnote">
+        <Button variant={listening ? "outline" : "ghost"} size="sm" icon="mic" onPress={() => void toggle()}>
+          {listening ? "Cancel" : "Start from my note"}
+        </Button>
+        {listening && <span className="hint pl-small" ref={status} role="status" />}
+      </div>
+      {needsInput && !capturing && <InputStrip purpose="sing your starting note" action="Start from my note" />}
+    </>
+  );
+}
+
+function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: string) => void }) {
+  const store = usePracticeStore();
+  const busy = usePractice((s) => s.busy);
+  const phase = usePractice((s) => s.status?.phase ?? "idle");
+  const transport = useEngineState((s) => s.looper?.transport);
+  const { page } = useNavPage("practice");
+  const [tonic, setTonic] = useState(0);
+  const [kind, setKind] = useState<ScaleKind>("major");
+  // Re-read on change so the summary below follows the advanced pop-up.
+  const octave = useAppSetting("practice.scale.octave");
+  const direction = useAppSetting("practice.scale.direction");
+  const noteBeats = useAppSetting("practice.scale.noteBeats");
+  const fallbackBpm = useAppSetting("practice.scale.defaultBpm");
+  const bpm = transport ? Math.round(transport.bpm) : fallbackBpm;
+  const count = scaleNotes(tonic, kind, octave, direction).length;
+  const rangeLow = useAppSetting("voice.rangeLowMidi");
+  const rangeHigh = useAppSetting("voice.rangeHighMidi");
+  const followRange = useAppSetting("practice.scale.followRange");
+  const fitOctave = (t: number, k: ScaleKind = kind) => {
+    const notes = scaleNotes(t, k, 4, "up");
+    setAppSetting("practice.scale.octave", octaveForRange(t, Math.max(...notes) - Math.min(...notes), rangeLow, rangeHigh));
+  };
+  const choose = (t: number, k: ScaleKind = kind) => {
+    setTonic(t);
+    setKind(k);
+    if (followRange) fitOctave(t, k);
+  };
+  // A deep link (Library › Use it in Scales) picks its scale.
+  const linked = page?.id === "scales" ? page.params?.scaleId : undefined;
+  useEffect(() => {
+    const s = scaleFromLibraryId(linked);
+    if (s) choose(s.tonic, s.kind);
+    // Only when the link changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked]);
+  const { playing, toggle: play } = usePreviewToggle(
+    () => evenNotes(scaleNotes(tonic, kind, octave, direction), bpm, noteBeats, getAppSetting("practice.scale.noteGate")),
+    () => getAppSetting("practice.scale.instrument"),
+  );
+  const add = async () => {
+    const d = scaleDefaults();
+    const reference = scaleReference({
+      ...d,
+      tonic,
+      kind,
+      bpm,
+      beatsPerBar: transport?.timeSignature.numerator ?? 4,
+      beatUnit: transport?.timeSignature.denominator ?? 4,
+    });
+    await store.addReference(reference);
+    if (store.getSnapshot().selectedId === reference.id) onAdded(reference.id, reference.name);
+  };
+  const current = scaleId(tonic, kind);
+  const inLibrary = SCALE_ITEMS.some((item) => item.id === current);
+  return (
+    <Widget id="scale-exercise" label="Scale exercise" className="pl-scale">
+      <div className="pl-head">
+        <h2 className="card-title">Scale exercise</h2>
+        <span className="spacer" />
+        <AdvancedOptions categories={["Practice scales"]} label="Scale options" />
+      </div>
+      <p className="hint">Pick a key and scale. It's added to your references, ready to sing.</p>
+      <Field label="Pick from Library" className="pl-field">
+        <Select
+          className="pl-input"
+          value={inLibrary ? current : ""}
+          onChange={(id) => {
+            const s = scaleFromLibraryId(id);
+            if (s) choose(s.tonic, s.kind);
+          }}
+        >
+          {!inLibrary && <option value="">{scaleName(tonic, kind).replace(/ scale$/, "")} (your choice)</option>}
+          {SCALE_ITEMS.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="pl-scale-tonic">
+        <Segmented<number> label="Key" value={tonic} options={TONIC_NAMES.map((n, i) => ({ value: i, label: n }))} onChange={(t) => choose(t)} />
+      </div>
+      <div className="pl-scale-octave">
+        <Segmented<number>
+          label="Octave"
+          help="Which octave the scale starts in. Or sing a note and the scale starts there."
+          value={octave}
+          options={SCALE_OCTAVES.map((o) => ({ value: o, label: noteLabel(12 * (o + 1) + tonic) }))}
+          onChange={(o) => setAppSetting("practice.scale.octave", o)}
+        />
+        <Button variant="ghost" size="sm" onPress={() => fitOctave(tonic)}>
+          Fit my range
+        </Button>
+        <StartFromMyNote
+          onFound={(midi) => {
+            const t = tonicAndOctave(midi);
+            setTonic(t.tonic);
+            setAppSetting("practice.scale.octave", t.octave);
+          }}
+        />
+      </div>
+      <Field label="Scale" className="pl-field">
+        <Select<ScaleKind> className="pl-input" value={kind} onChange={(k) => setKind(k)} options={SCALE_KINDS.map((k) => ({ value: k, label: SCALE_LABELS[k] }))} />
+      </Field>
+      <p className="hint pl-small">
+        {count} notes from {noteLabel(scaleNotes(tonic, kind, octave, "up")[0])}, {direction === "up" ? "up" : "up and down"},{" "}
+        {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
+      </p>
+      <div className="pl-row">
+        <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
+          {playing ? "Stop" : "Play scale"}
+        </Button>
+        <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={() => void add()}>
+          Add {scaleName(tonic, kind)}
+        </Button>
+      </div>
+    </Widget>
+  );
+}
+
+export function ScalesPage() {
+  const nav = useNavStore();
+  return (
+    <>
+      <PageHeader eyebrow="Practice" title="Scales" />
+      <ScaleExerciseCard
+        onAdded={(referenceId, name) => nav.push("practice", { id: "sing-reference", title: name, params: { referenceId } })}
+      />
+    </>
+  );
+}

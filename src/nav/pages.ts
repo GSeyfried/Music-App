@@ -20,8 +20,6 @@ import type { NavTab } from "./navStore";
 export interface PageNeedsContext {
   /** Params of the top page (undefined at the hub). */
   params?: Record<string, unknown>;
-  /** Wave 1 bridge: the root's in-page view (Practice Lab's activity). */
-  hubView?: string;
 }
 
 export type Need = boolean | ((ctx: PageNeedsContext) => boolean);
@@ -45,10 +43,16 @@ export const PAGE_NEEDS_SETTINGS = [
   "practice.theory.listening",
   "practice.theory.listenInput",
   "groove.inputMode",
+  "score.listen",
+  "nav.practiceLiveWidgets",
 ] as const satisfies readonly AppSettingId[];
 
 /** Theory listens through the microphone (else it needs neither mic nor analysis). */
 const theoryListens = () => getAppSetting("practice.theory.listening") && getAppSetting("practice.theory.listenInput") === "microphone";
+/** Practice's live widgets (tuner, chord, pitch curve) under every page need analysis. */
+const liveWidgets = () => getAppSetting("nav.practiceLiveWidgets");
+/** Sheet music follows the microphone unless it is set to MIDI. */
+const sheetHears = () => getAppSetting("score.listen") === "microphone";
 const grooveHears = () => getAppSetting("groove.inputMode") === "microphone";
 
 const NONE: PageNeeds = { mic: false, analysis: false };
@@ -59,13 +63,16 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
   studio: { hub: NONE },
   produce: { hub: { ...NONE, liveKeys: "app" } },
   practice: {
-    // Wave 1: the root is still Practice Lab with its activity switch; Theory
-    // only listens on request. Wave 2 (a hub of cards): PRACTICE(NONE).
-    hub: PRACTICE({ mic: (c) => (c.hubView === "theory" ? theoryListens() : true), analysis: (c) => (c.hubView === "theory" ? theoryListens() : true) }),
+    // The hub and Theory (unless it listens through the mic) need nothing.
+    // Scales previews need nothing; "Start from my note" starts input itself
+    // (useEnsureInput), so the page only keeps analysis ready for it.
+    hub: PRACTICE(NONE),
     sing: PRACTICE(VOICE),
-    scales: PRACTICE(VOICE),
-    sheet: PRACTICE(VOICE),
-    theory: PRACTICE({ mic: theoryListens, analysis: theoryListens }),
+    "sing-reference": PRACTICE(VOICE),
+    "sing-result": PRACTICE(VOICE),
+    scales: PRACTICE({ mic: false, analysis: true }),
+    sheet: PRACTICE({ mic: sheetHears, analysis: () => sheetHears() || liveWidgets() }),
+    theory: PRACTICE({ mic: theoryListens, analysis: () => theoryListens() || liveWidgets() }),
     voice: PRACTICE(VOICE),
     tuner: PRACTICE(VOICE),
   },

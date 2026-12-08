@@ -21,12 +21,9 @@ import {
   type GameSpeed,
 } from "../settings/registry";
 
-// Range types and helpers live in practice/voiceRange.ts. The re-export stays
-// while RangeFinder (moving to Practice › Voice check) still imports it from
-// here; Pitch Glider imports practice/voiceRange directly.
+// Range types and helpers live in practice/voiceRange.ts.
 import type { CourseNote } from "../library/types";
 import type { MidiRange } from "../practice/voiceRange";
-export { MAX_MIDI, MIN_MIDI, normalizeRange, nudgeRange, type MidiRange } from "../practice/voiceRange";
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 

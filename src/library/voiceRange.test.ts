@@ -1,11 +1,8 @@
 import { renderHook, act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fitCourseToRange } from "../games/courses";
-import { normalizeRange as legacyNormalize } from "../games/logic";
-import { octavesToFit as legacyOctavesToFit } from "../practice/range";
 import {
   fitNotesToRange,
-  normalizeRange,
   octaveForRange,
   octavesToFit,
   saveVoiceRange,
@@ -16,11 +13,6 @@ import { findLibraryItem, gliderCourse } from "./catalog";
 
 describe("voice range helpers", () => {
   beforeEach(() => resetAppSettings());
-
-  it("keeps the old import locations working", () => {
-    expect(legacyNormalize).toBe(normalizeRange);
-    expect(legacyOctavesToFit).toBe(octavesToFit);
-  });
 
   it("saves a normalised range and reads it back", () => {
     const { result } = renderHook(() => useVoiceRange());

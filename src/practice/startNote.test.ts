@@ -80,7 +80,7 @@ describe("transposeTake", () => {
   });
 });
 
-import { octaveForRange, octavesToFit } from "./range";
+import { octaveForRange, octavesToFit } from "./voiceRange";
 
 describe("fit to my range", () => {
   it("puts a C major scale inside a C3–C5 or a low A2–A4 range", () => {

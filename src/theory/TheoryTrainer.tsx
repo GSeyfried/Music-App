@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { evenNotes, playPreview } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { Button, Segmented } from "../components/ui/controls";
+import { Field, PageHeader, Select } from "../components/ui/primitives";
+import { InputGate, useEnsureInput } from "../components/InputGate";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { noteLabel } from "../lib/tuner";
@@ -89,6 +91,13 @@ export function TheoryTrainer() {
   const keyboardNoteColors = useAppSetting("practice.theory.keyboardNoteColors");
   const listening = useAppSetting("practice.theory.listening");
   const listenInput = useAppSetting("practice.theory.listenInput");
+  // Opening Theory never starts the mic; "Listen to me" with the mic does (input.autoStartOnAction).
+  const ensureInput = useEnsureInput();
+  const listenWith = (on: boolean, input: TheoryListenInput) => {
+    setAppSetting("practice.theory.listening", on);
+    setAppSetting("practice.theory.listenInput", input);
+    if (on && input === "microphone") void ensureInput();
+  };
   const range: [number, number] = clef === "treble" ? [Math.max(60, lowSetting), highSetting] : clef === "bass" ? [lowSetting, Math.min(60, highSetting)] : [lowSetting, highSetting];
   const [note, setNote] = useState(() => randomNote(range[0], range[1], null));
   const [constructed, setConstructed] = useState(60);
@@ -235,23 +244,22 @@ export function TheoryTrainer() {
 
   return (
     <section className="theory-trainer" aria-label="Theory trainer">
-      <header className="theory-header">
-        <div>
-          <p className="score-eyebrow">Assess · Theory</p>
-          <h1>Read it. Name it. Build it.</h1>
-        </div>
-        <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
-          <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
-        </div>
-      </header>
+      <PageHeader
+        className="theory-header"
+        eyebrow="Practice"
+        title="Read it. Name it. Build it."
+        trailing={
+          <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
+            <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
+          </div>
+        }
+      />
+      <InputGate needs={{ mic: listening && listenInput === "microphone" }} purpose="hear your answers" action="Listen to me" />
 
       <div className="theory-toolbar">
-        <label className="pl-field">
-          <span className="stepper-label">Exercise</span>
-          <select className="pl-input" value={mode} onChange={(event) => setMode(event.currentTarget.value as TheoryMode)}>
-            {THEORY_MODES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </label>
+        <Field label="Exercise" className="pl-field">
+          <Select<TheoryMode> className="pl-input" value={mode} onChange={setMode} options={THEORY_MODES} />
+        </Field>
         <Segmented<TheoryClef>
           label="Staff"
           value={clef}
@@ -262,7 +270,7 @@ export function TheoryTrainer() {
           variant="toggle"
           pressed={listening}
           icon="mic"
-          onPress={() => setAppSetting("practice.theory.listening", !listening)}
+          onPress={() => listenWith(!listening, listenInput)}
         >
           Listen to me
         </Button>
@@ -271,7 +279,7 @@ export function TheoryTrainer() {
             label="Listen with"
             value={listenInput}
             options={[{ value: "midi", label: "MIDI" }, { value: "microphone", label: "Mic" }]}
-            onChange={(value) => setAppSetting("practice.theory.listenInput", value)}
+            onChange={(value) => listenWith(true, value)}
           />
         )}
       </div>
@@ -287,12 +295,9 @@ export function TheoryTrainer() {
         </div>
 
         {mode === "scalePractice" && (
-          <label className="pl-field theory-preset">
-            <span className="stepper-label">Preset</span>
-            <select className="pl-input" value={scaleIndex} onChange={(event) => setScaleIndex(Number(event.currentTarget.value))}>
-              {SCALE_PRESETS.map((item, index) => <option key={`${item.label}-${index}`} value={index}>{item.label}</option>)}
-            </select>
-          </label>
+          <Field label="Preset" className="pl-field theory-preset">
+            <Select className="pl-input" value={String(scaleIndex)} onChange={(v) => setScaleIndex(Number(v))} options={SCALE_PRESETS.map((item, index) => ({ value: String(index), label: item.label }))} />
+          </Field>
         )}
 
         <TheoryStaff midis={notation} simultaneous={simultaneous} clef={clef} label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`} />

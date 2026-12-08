@@ -14,9 +14,8 @@
   gap: 16px;
 }
 
-.theory-header h1 {
-  margin: 3px 0 0;
-  font-size: clamp(1.55rem, 3vw, 2.35rem);
+.theory-header {
+  margin-bottom: 0;
 }
 
 .theory-score {

@@ -50,7 +50,6 @@ export class NavStore {
   private snapshot: NavSnapshot;
   private listeners = new Set<() => void>();
   private opensTo: TabOpensTo | (() => TabOpensTo);
-  private views: Partial<Record<NavTab, string>> = {};
 
   constructor(options: NavStoreOptions = {}) {
     this.snapshot = { active: options.initialTab ?? "studio", stacks: emptyStacks() };
@@ -115,19 +114,12 @@ export class NavStore {
     this.commit({ active: tab, stacks: { ...this.snapshot.stacks, [tab]: [...pages] } });
   }
 
-  /**
-   * Wave 1 bridge: which sub-view a tab's root shows while it is still one
-   * page with an in-page switch (Practice Lab's activity). Read by the page
-   * needs table; kept across tab switches. Removed once Practice has a hub.
-   */
-  hubView(tab: NavTab): string | undefined {
-    return this.views[tab];
-  }
-
-  setHubView(tab: NavTab, view: string): void {
-    if (this.views[tab] === view) return;
-    this.views = { ...this.views, [tab]: view };
-    for (const listener of this.listeners) listener();
+  /** Replace a tab's stack without changing the active tab (pages that mirror their own state). */
+  replace(tab: NavTab, pages: readonly NavPage[]): void {
+    const stack = this.snapshot.stacks[tab];
+    const same = (a: NavPage, b: NavPage) => a.id === b.id && a.title === b.title && JSON.stringify(a.params ?? null) === JSON.stringify(b.params ?? null);
+    if (stack.length === pages.length && stack.every((p, i) => same(p, pages[i]))) return;
+    this.setStack(tab, [...pages]);
   }
 
   private setStack(tab: NavTab, stack: readonly NavPage[]): void {
