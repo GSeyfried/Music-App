@@ -330,6 +330,10 @@ tuning; only the first few are likely user-facing.
 | `scores.bandGreat` | Score: great from | Scores at or above this show as Great everywhere (practice, sheet music, games). Replaces the separate 85 / 90 / 90 cut-offs. | 85 | app | `scoreBand()` (`src/lib/scoreBand.ts`), `ScoreBadge` | registered |
 | `scores.bandGood` | Score: good from | Scores at or above this (below Great) show as Good. Replaces 65 / 60 / 70. | 65 | app | `scoreBand()`, `ScoreBadge` | registered |
 | `scores.bandFair` | Score: fair from | Scores at or above this (below Good) show as Fair; lower shows as Work on it. | 40 | app | `scoreBand()`, `ScoreBadge` | registered |
+| `library.scaleBpm` / `library.chromaticBpm` | Scale course tempo | Written tempo (1× speed) of built-in scale and chromatic courses. | 84 / 72 BPM | app | `src/library/scales.ts` | internal (registry default only) |
+| `library.melodyBpm` | Melody tempo | Default written tempo of bundled melodies. | 92 BPM | app | `src/library/melodies.ts` | internal |
+| `library.referenceBpm` | Reference tempo | Tempo used for a reference recorded without a click. | 80 BPM | app | `src/library/catalog.ts` | internal |
+| `library.recentCap` | Recent items | How many recently opened library items are kept. | 20 | app | `src/library/recent.ts` | internal |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 

@@ -2,6 +2,8 @@
 // from their own stores (practice store, score library); this module never
 // owns or fetches them.
 
+import { APP_DEFAULTS } from "../settings/registry";
+
 import { useMemo } from "react";
 import type { ReferenceDetail, ReferenceSummary, Take } from "../practice/types";
 import type { WorkSummary } from "../score/types";
@@ -10,7 +12,7 @@ import { SCALE_ITEMS } from "./scales";
 import type { CourseNote, GliderCourse, LibraryItem, LibraryKind, LibraryUse } from "./types";
 
 /** Tempo for a reference course when its take has no grid tempo. */
-export const REFERENCE_DEFAULT_BPM = 80;
+export const REFERENCE_DEFAULT_BPM = APP_DEFAULTS["library.referenceBpm"];
 
 /** Built-in content: scale presets then bundled melodies. */
 export function builtInItems(): readonly LibraryItem[] {

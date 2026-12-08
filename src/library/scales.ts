@@ -6,6 +6,8 @@
 //
 // Notes come from practice/scales.ts, the single scale-interval table.
 
+import { APP_DEFAULTS } from "../settings/registry";
+
 import { SCALE_LABELS, scaleNotes, TONIC_NAMES } from "../practice/scales";
 import type { ScaleKind } from "../practice/types";
 import type { CourseNote, GliderCourse, LibraryItem, LibraryUse } from "./types";
@@ -22,8 +24,8 @@ export interface ScalePresetDef {
 }
 
 /** Glider course tempo (beats per minute) for scales; chromatic runs slower. */
-export const SCALE_COURSE_BPM = 84;
-export const CHROMATIC_COURSE_BPM = 72;
+export const SCALE_COURSE_BPM = APP_DEFAULTS["library.scaleBpm"];
+export const CHROMATIC_COURSE_BPM = APP_DEFAULTS["library.chromaticBpm"];
 
 const T: readonly ScalePresetTag[] = ["theory"];
 const TG: readonly ScalePresetTag[] = ["theory", "glider"];

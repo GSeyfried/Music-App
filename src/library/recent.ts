@@ -1,11 +1,13 @@
 // Recently opened library items, most recent first, over the internal
 // "library.recent" app setting (string[] of library ids).
 
+import { APP_DEFAULTS } from "../settings/registry";
+
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import type { LibraryItem } from "./types";
 
 /** How many recent ids are kept. PENDING: registry row if it should be tunable. */
-export const LIBRARY_RECENT_CAP = 20;
+export const LIBRARY_RECENT_CAP = APP_DEFAULTS["library.recentCap"];
 
 /** `list` with `id` moved to the front, deduplicated and capped. Pure. */
 export function withRecent(list: readonly string[], id: string, cap = LIBRARY_RECENT_CAP): string[] {

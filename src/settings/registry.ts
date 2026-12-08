@@ -156,6 +156,12 @@ export interface AppSettings extends EffectParamSettings {
   "nav.lastActivity": Record<string, { id: string; title: string; params?: Record<string, unknown> }>;
   /** Internal data: best score per game/trainer key, used by useBestScore(). */
   "scores.best": Record<string, number>;
+  /** Built-in library tempos and limits (read from APP_DEFAULTS at load; not user-facing yet). */
+  "library.scaleBpm": number;
+  "library.chromaticBpm": number;
+  "library.melodyBpm": number;
+  "library.referenceBpm": number;
+  "library.recentCap": number;
   /** Default answer surface for staff-note matching. */
   "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
@@ -387,6 +393,11 @@ export const APP_DEFAULTS: AppSettings = {
   "library.recent": [],
   "nav.lastActivity": {},
   "scores.best": {},
+  "library.scaleBpm": 84,
+  "library.chromaticBpm": 72,
+  "library.melodyBpm": 92,
+  "library.referenceBpm": 80,
+  "library.recentCap": 20,
   "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,

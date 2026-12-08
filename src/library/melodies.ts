@@ -2,12 +2,14 @@
 // than copied recordings. Moved here from games/courses.ts (which re-exports
 // MELODY_COURSES). Ids are "melody:<slug>" and must stay stable.
 
+import { APP_DEFAULTS } from "../settings/registry";
+
 import type { GliderCourse, LibraryItem } from "./types";
 
 type RelativeNote = readonly [semitones: number, beats?: number];
 
 /** Default melody tempo when a tune does not set its own. */
-export const MELODY_DEFAULT_BPM = 92;
+export const MELODY_DEFAULT_BPM = APP_DEFAULTS["library.melodyBpm"];
 
 const melody = (id: string, title: string, rootMidi: number, notes: readonly RelativeNote[], bpm = MELODY_DEFAULT_BPM): GliderCourse => ({
   id,
