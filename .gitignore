@@ -26,3 +26,5 @@ apps/pocket-ios/build/
 apps/pocket-ios/Local.xcconfig
 # Validated redistributable scores (see music/preinstalled/README.md); kept out of git as a precaution.
 music/preinstalled/
+# Staged by src-tauri/build.rs from music/preinstalled (or an empty placeholder catalog).
+src-tauri/resources/scores/
