@@ -503,17 +503,23 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.listenInput` | Theory listening input | Use exact MIDI notes or microphone-detected notes/chords for listening mode. | MIDI keyboard | app | Theory toolbar | exists |
 | — | Session score | Correct and answered counts reset when the Theory trainer is remounted. | 0 / 0 | session | Theory header | internal |
 | `practice.theory.noteLetters` | Included note letters | Letter names A–G that may be used to generate written-note exercises; accidental selection is separate. | A, B, C, D, E, F and G | app | Theory settings; generated note questions | proposed |
-| `practice.theory.accidentals` | Accidentals | Include naturals, sharps and/or flats; double accidentals are a later opt-in. | Naturals, sharps and flats | app | Theory settings; note/chord/scale generation | proposed |
-| `practice.theory.chordRoots` | Chord roots | Root spellings that may appear in chord and inversion exercises. | C, D, E, F, G, A and B with contextual accidentals | app | Theory settings; generated chords | proposed |
-| `practice.theory.chordQualities` | Chord qualities | Include major, minor, diminished, augmented, suspended and later seventh/extended chord qualities. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | proposed |
-| `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | proposed |
-| `practice.theory.exerciseDirections` | Exercise directions | Include staff→keyboard, staff→name, name→keyboard and later sound-based questions. | Staff→keyboard and staff→name | app | Theory settings; exercise selector/generator | proposed |
-| `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | proposed |
-| `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | proposed |
+| `practice.theory.accidentals` | Accidentals | Include naturals, sharps and/or flats; double accidentals are a later opt-in. | Naturals, sharps and flats | app | Theory settings; note/chord/scale generation | exists |
+| `practice.theory.chordRoots` | Chord roots | Root spellings that may appear in chord and inversion exercises. | C, D, E, F, G, A and B with contextual accidentals | app | Theory settings; generated chords | exists |
+| `practice.theory.chordQualities` | Chord qualities | Include major, minor, diminished, augmented, suspended and later seventh/extended chord qualities. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | exists |
+| `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | exists |
+| `practice.theory.exerciseDirections` | Exercise directions | Include staff→keyboard, staff→name, name→keyboard and later sound-based questions. | Staff→keyboard and staff→name | app | Theory settings; exercise selector/generator | exists |
+| `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | exists |
+| `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | exists |
 
-Proposed set-valued curriculum settings need a registry control type before
-implementation; they are indexed now so the curriculum does not become another
-set of component constants.
+| `practice.theory.rareRoots` | Unusual chord roots | Allow E♯, B♯, F♭ and C♭ as chord roots. | off | app | Theory settings; chord generation | exists |
+| `practice.theory.chordVoicingMatch` | Staff chord matching | Staff→keys: Exact needs written octaves; Inversion accepts any spacing with the right bass. Name→keys always accepts any voicing with the right bass. | Exact keys | app | Theory chord grading | exists |
+
+Set-valued curriculum settings use the registry `multi` control kind. Chord tones are
+filtered by the Accidentals pool too (naturals only → white-key chords); double
+accidentals are never generated yet (PENDING opt-in). `noteLetters` is not yet wired
+into note-reading questions (PENDING). `chordQualities` here defaults to major, minor
+and diminished; Contextual vs Strict differ only in whether same-keys spellings are
+offered as wrong choices.
 
 Reusable digital-keyboard colors (registry `keyboard.colors.*`):
 

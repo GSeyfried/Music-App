@@ -43,6 +43,8 @@ export type ScaleDirection = "up" | "upDown";
 export type TheoryAnswerMode = "both" | "letters" | "piano";
 export type TheoryClef = "grand" | "treble" | "bass";
 export type TheoryListenInput = "midi" | "microphone";
+export type TheoryEnharmonicAnswers = "contextual" | "strict" | "accept";
+export type TheoryVoicingMatch = "exact" | "inversion";
 /** Pitch Glider uses the same named progression as Practice (never Custom). */
 export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
@@ -172,6 +174,16 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.keyboardNoteColors": boolean;
   "practice.theory.listening": boolean;
   "practice.theory.listenInput": TheoryListenInput;
+  /** Chord curriculum pools (docs/projects/music-theory). Set-valued: string ids. */
+  "practice.theory.chordRoots": string[];
+  "practice.theory.accidentals": string[];
+  "practice.theory.chordQualities": string[];
+  "practice.theory.inversions": string[];
+  "practice.theory.exerciseDirections": string[];
+  "practice.theory.rareRoots": boolean;
+  "practice.theory.choiceCount": number;
+  "practice.theory.enharmonicAnswers": TheoryEnharmonicAnswers;
+  "practice.theory.chordVoicingMatch": TheoryVoicingMatch;
   /** Octave of the tonic for generated scale exercises (4 = middle C's octave). */
   "practice.scale.octave": number;
   "practice.scale.direction": ScaleDirection;
@@ -406,6 +418,15 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.keyboardNoteColors": true,
   "practice.theory.listening": false,
   "practice.theory.listenInput": "midi",
+  "practice.theory.chordRoots": ["C", "D", "E", "F", "G", "A", "B"],
+  "practice.theory.accidentals": ["natural", "sharp", "flat"],
+  "practice.theory.chordQualities": ["major", "minor", "diminished"],
+  "practice.theory.inversions": ["0", "1", "2"],
+  "practice.theory.exerciseDirections": ["staffToKeyboard", "staffToName"],
+  "practice.theory.rareRoots": false,
+  "practice.theory.choiceCount": 6,
+  "practice.theory.enharmonicAnswers": "contextual",
+  "practice.theory.chordVoicingMatch": "exact",
   "practice.scale.octave": 4,
   "practice.scale.direction": "upDown",
   "practice.scale.noteBeats": 1,
@@ -577,6 +598,8 @@ export type SettingDef =
   | (Base & { id: AppSettingId; source: "app"; kind: "choice"; options: Choice[] })
   | (Base & { id: AppSettingId; source: "app"; kind: "number"; min: number; max: number; step: number; editable?: boolean })
   | (Base & { id: AppSettingId; source: "app"; kind: "pitchClasses"; minSelected: number })
+  /** A set of string ids chosen from `options` (value stored as string[]). */
+  | (Base & { id: AppSettingId; source: "app"; kind: "multi"; options: Choice[]; minSelected: number })
   | (Base & { id: AppSettingId; source: "app"; kind: "colors" })
   | (Base & { id: AppSettingId; source: "app"; kind: "color" })
   | (Base & { id: `transport.${string}`; source: "transport"; key: keyof TransportState; kind: "choice"; options: Choice[] });
@@ -995,6 +1018,99 @@ export const SETTINGS: SettingDef[] = [
     options: [
       { value: "midi", label: "MIDI keyboard" },
       { value: "microphone", label: "Microphone" },
+    ],
+  },
+  {
+    id: "practice.theory.chordRoots", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord roots",
+    description: "Root letters that may appear in chord and inversion exercises. Sharps and flats on these letters follow the Accidentals setting.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: ["C", "D", "E", "F", "G", "A", "B"].map((l) => ({ value: l, label: l })),
+  },
+  {
+    id: "practice.theory.accidentals", source: "app", kind: "multi", minSelected: 1,
+    label: "Accidentals",
+    description: "Include naturals, sharps and/or flats. Naturals only gives the white-key chords (C, Dm, Em, F, G, Am, B°). Double sharps and flats are never used yet.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "natural", label: "Naturals" },
+      { value: "sharp", label: "Sharps ♯" },
+      { value: "flat", label: "Flats ♭" },
+    ],
+  },
+  {
+    id: "practice.theory.chordQualities", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord qualities",
+    description: "Chord types that can appear as questions and answer choices.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "major", label: "Major" },
+      { value: "minor", label: "Minor" },
+      { value: "diminished", label: "Diminished" },
+      { value: "augmented", label: "Augmented" },
+      { value: "sus2", label: "Sus2" },
+      { value: "sus4", label: "Sus4" },
+      { value: "dominant7", label: "Dominant 7th" },
+      { value: "major7", label: "Major 7th" },
+      { value: "minor7", label: "Minor 7th" },
+      { value: "halfDiminished7", label: "Half-dim 7th" },
+      { value: "diminished7", label: "Diminished 7th" },
+    ],
+  },
+  {
+    id: "practice.theory.inversions", source: "app", kind: "multi", minSelected: 1,
+    label: "Inversions",
+    description: "Which chord positions appear. Third inversion only applies to seventh chords.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "0", label: "Root" },
+      { value: "1", label: "1st" },
+      { value: "2", label: "2nd" },
+      { value: "3", label: "3rd" },
+    ],
+  },
+  {
+    id: "practice.theory.exerciseDirections", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord exercise directions",
+    description: "Read a chord from the staff and play it, read it and name it, or build a named chord. Each question picks one of the selected directions.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "staffToKeyboard", label: "Staff → keys" },
+      { value: "staffToName", label: "Staff → name" },
+      { value: "nameToKeyboard", label: "Name → keys" },
+    ],
+  },
+  {
+    id: "practice.theory.rareRoots", source: "app", kind: "bool",
+    label: "Unusual chord roots",
+    description: "Allow E♯, B♯, F♭ and C♭ as chord roots.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.choiceCount", source: "app", kind: "number", min: 2, max: 8, step: 1,
+    label: "Answer choices",
+    description: "How many answers to show in multiple-choice chord questions. Wrong answers are close confusions: another inversion, a similar quality, a nearby root.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.enharmonicAnswers", source: "app", kind: "choice",
+    label: "Enharmonic answers",
+    description: "Contextual: naming exercises need the written spelling (D♭ is not C♯), while piano answers only need the right keys. Strict: also offer same-keys spellings as wrong choices. Accept: a same-keys spelling counts as correct.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+    options: [
+      { value: "contextual", label: "Contextual" },
+      { value: "strict", label: "Strict" },
+      { value: "accept", label: "Accept" },
+    ],
+  },
+  {
+    id: "practice.theory.chordVoicingMatch", source: "app", kind: "choice",
+    label: "Staff chord matching",
+    description: "When playing a chord read from the staff: Exact needs the written octaves; Inversion accepts any octave or spacing with the right bass note.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+    options: [
+      { value: "exact", label: "Exact keys" },
+      { value: "inversion", label: "Right inversion" },
     ],
   },
   // ---- Practice scales -----------------------------------------------------

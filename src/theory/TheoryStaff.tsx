@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { TheoryClef } from "../settings/registry";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { formatPitch, midiOf, spellMidi, vexKeyOf, type SpelledPitch } from "../music/spelling";
 
-const NAMES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"];
-
-function vexKey(midi: number) {
-  const note = NAMES[((midi % 12) + 12) % 12];
-  return { key: `${note[0]}/${Math.floor(midi / 12) - 1}`, accidental: note.slice(1) };
+/** Staff position comes from the letter and octave; the accidental is drawn separately (F♭4 sits on F4). */
+function vexKey(p: SpelledPitch) {
+  const { accidental } = vexKeyOf(p);
+  return { key: `${p.letter.toLowerCase()}/${p.octave}`, accidental };
 }
-export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label = "Theory notation" }: { midis: number[]; simultaneous?: boolean; clef?: TheoryClef; label?: string }) {
+
+/**
+ * Draws written pitches. Pass `pitches` to keep an exact spelling (F♭ vs E); plain `midis`
+ * use the app's common context-free spelling.
+ */
+export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "grand", label = "Theory notation" }: { midis?: number[]; pitches?: SpelledPitch[]; simultaneous?: boolean; clef?: TheoryClef; label?: string }) {
+  const written = pitches ?? (midis ?? []).map((midi) => spellMidi(midi));
+  const writtenKey = written.map(formatPitch).join(",");
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
   const redraw = useRedrawTriggers(host);
@@ -43,10 +50,11 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
           new StaveConnector(treble, bass).setType("singleLeft").setContext(context).draw();
           new StaveConnector(treble, bass).setType("singleRight").setContext(context).draw();
         }
-        if (!midis.length) return;
-        const chosenClef = clef === "bass" || (clef === "grand" && midis.reduce((a, b) => a + b, 0) / midis.length < 60) ? "bass" : "treble";
+        if (!written.length) return;
+        const sounding = written.map(midiOf);
+        const chosenClef = clef === "bass" || (clef === "grand" && sounding.reduce((a, b) => a + b, 0) / sounding.length < 60) ? "bass" : "treble";
         const stave = chosenClef === "bass" ? bass : treble;
-        const groups = simultaneous ? [midis] : midis.map((midi) => [midi]);
+        const groups = simultaneous ? [written] : written.map((pitch) => [pitch]);
         const notes = groups.map((group) => {
           const keys = group.map(vexKey);
           const note = new StaveNote({ clef: chosenClef, keys: keys.map((item) => item.key), duration: simultaneous ? "w" : "q" });
@@ -64,6 +72,6 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
     return () => {
       cancelled = true;
     };
-  }, [midis.join(","), simultaneous, clef, redraw]);
+  }, [writtenKey, simultaneous, clef, redraw]);
   return <div className="theory-staff" ref={host} role="img" aria-label={label}>{error ? <p className="hint">Notation could not be drawn.</p> : null}</div>;
 }
