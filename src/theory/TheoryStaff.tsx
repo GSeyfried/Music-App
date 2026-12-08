@@ -8,7 +8,12 @@ function vexKey(midi: number) {
   const note = NAMES[((midi % 12) + 12) % 12];
   return { key: `${note[0]}/${Math.floor(midi / 12) - 1}`, accidental: note.slice(1) };
 }
-export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label = "Theory notation" }: { midis: number[]; simultaneous?: boolean; clef?: TheoryClef; label?: string }) {
+export interface WrittenStaffNote {
+  vexKey: string;
+  vexAccidental: string;
+}
+
+export function TheoryStaff({ midis, writtenNotes, simultaneous = false, clef = "grand", label = "Theory notation" }: { midis: number[]; writtenNotes?: readonly WrittenStaffNote[]; simultaneous?: boolean; clef?: TheoryClef; label?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -38,9 +43,11 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
         if (!midis.length) return;
         const chosenClef = clef === "bass" || (clef === "grand" && midis.reduce((a, b) => a + b, 0) / midis.length < 60) ? "bass" : "treble";
         const stave = chosenClef === "bass" ? bass : treble;
-        const groups = simultaneous ? [midis] : midis.map((midi) => [midi]);
-        const notes = groups.map((group) => {
-          const keys = group.map(vexKey);
+        const rendered = writtenNotes?.length === midis.length
+          ? writtenNotes.map((note) => ({ key: note.vexKey, accidental: note.vexAccidental }))
+          : midis.map(vexKey);
+        const groups = simultaneous ? [rendered] : rendered.map((note) => [note]);
+        const notes = groups.map((keys) => {
           const note = new StaveNote({ clef: chosenClef, keys: keys.map((item) => item.key), duration: simultaneous ? "w" : "q" });
           keys.forEach((item, index) => item.accidental && note.addModifier(new Accidental(item.accidental), index));
           return note;
@@ -54,6 +61,6 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
     return () => {
       cancelled = true;
     };
-  }, [midis.join(","), simultaneous, clef]);
+  }, [midis.join(","), writtenNotes?.map((note) => `${note.vexKey}${note.vexAccidental}`).join(","), simultaneous, clef]);
   return <div className="theory-staff" ref={host} role="img" aria-label={label}>{error ? <p className="hint">Notation could not be drawn.</p> : null}</div>;
 }

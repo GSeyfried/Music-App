@@ -17,6 +17,34 @@
   gap: var(--s-2);
 }
 
+.library-chord-root {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: fit-content;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.library-chord-root select {
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.library-chord-views {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+
 .library-browse {
   display: flex;
   flex-wrap: wrap;

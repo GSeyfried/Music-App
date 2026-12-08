@@ -162,6 +162,9 @@ export interface AppSettings extends EffectParamSettings {
   "library.melodyBpm": number;
   "library.referenceBpm": number;
   "library.recentCap": number;
+  /** Root register and gate used by generated chord previews and diagrams. */
+  "library.chordRootOctave": number;
+  "library.chordPreviewSeconds": number;
   /** Default answer surface for staff-note matching. */
   "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
@@ -399,6 +402,8 @@ export const APP_DEFAULTS: AppSettings = {
   "library.melodyBpm": 92,
   "library.referenceBpm": 80,
   "library.recentCap": 20,
+  "library.chordRootOctave": 4,
+  "library.chordPreviewSeconds": 1.2,
   "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,

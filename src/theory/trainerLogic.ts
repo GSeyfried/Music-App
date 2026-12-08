@@ -2,6 +2,7 @@ import { SCALE_INTERVALS, scaleNotes } from "../practice/scales";
 import { THEORY_SCALE_PRESETS } from "../library/scales";
 import type { ScaleKind } from "../practice/types";
 import { NOTE_NAMES } from "../lib/tuner";
+import { chordRef, renderChord, type WrittenChordTone } from "../library/chords";
 
 export type TheoryMode = "noteMatch" | "chordInversions" | "scalePractice" | "scaleIdentify" | "intervalIdentify" | "noteConstruct";
 
@@ -29,25 +30,25 @@ export const SCALE_PRESETS: ScalePreset[] = THEORY_SCALE_PRESETS;
 export interface ChordInversionPreset {
   label: string;
   midis: number[];
+  tones: WrittenChordTone[];
 }
 
-export const CHORD_INVERSIONS: ChordInversionPreset[] = [
-  ["C major · root position", [60, 64, 67]],
-  ["C major · 1st inversion", [64, 67, 72]],
-  ["C major · 2nd inversion", [67, 72, 76]],
-  ["G major · root position", [55, 59, 62]],
-  ["G major · 1st inversion", [59, 62, 67]],
-  ["G major · 2nd inversion", [62, 67, 71]],
-  ["F major · root position", [53, 57, 60]],
-  ["F major · 1st inversion", [57, 60, 65]],
-  ["F major · 2nd inversion", [60, 65, 69]],
-  ["A minor · root position", [57, 60, 64]],
-  ["A minor · 1st inversion", [60, 64, 69]],
-  ["A minor · 2nd inversion", [64, 69, 72]],
-  ["E minor · root position", [52, 55, 59]],
-  ["E minor · 1st inversion", [55, 59, 64]],
-  ["E minor · 2nd inversion", [59, 64, 67]],
-].map(([label, midis]) => ({ label: label as string, midis: midis as number[] }));
+const THEORY_CHORD_ROOTS = [
+  ["C", "major", 4],
+  ["G", "major", 3],
+  ["F", "major", 3],
+  ["A", "minor", 3],
+  ["E", "minor", 3],
+] as const;
+
+/** The original focused exercise set, now derived from the same definitions used by Library and playback. */
+export const CHORD_INVERSIONS: ChordInversionPreset[] = THEORY_CHORD_ROOTS.flatMap(([root, definitionId, octave]) =>
+  [0, 1, 2].map((inversion) => {
+    const chord = renderChord(chordRef(root, definitionId, inversion), octave)!;
+    const position = inversion === 0 ? "root position" : inversion === 1 ? "1st inversion" : "2nd inversion";
+    return { label: `${root} ${chord.definition.name.toLowerCase()} · ${position}`, midis: chord.midis, tones: chord.tones };
+  }),
+);
 
 export const pitchClass = (midi: number) => ((midi % 12) + 12) % 12;
 export const sameNotes = (a: number[], b: number[]) => a.length === b.length && [...a].sort((x, y) => x - y).every((n, i) => n === [...b].sort((x, y) => x - y)[i]);

@@ -202,21 +202,11 @@ pub enum ChordQuality {
     Diminished7,
 }
 
-/// Chord shapes as semitone offsets from the root, with a display suffix.
-/// Shared with `chord` (audio chord recognition builds its templates from it).
-pub(crate) const CHORD_SHAPES: [(ChordQuality, &[u8], &str); 11] = [
-    (ChordQuality::Major, &[0, 4, 7], ""),
-    (ChordQuality::Minor, &[0, 3, 7], "m"),
-    (ChordQuality::Diminished, &[0, 3, 6], "dim"),
-    (ChordQuality::Augmented, &[0, 4, 8], "aug"),
-    (ChordQuality::Sus2, &[0, 2, 7], "sus2"),
-    (ChordQuality::Sus4, &[0, 5, 7], "sus4"),
-    (ChordQuality::Major7, &[0, 4, 7, 11], "maj7"),
-    (ChordQuality::Minor7, &[0, 3, 7, 10], "m7"),
-    (ChordQuality::Dominant7, &[0, 4, 7, 10], "7"),
-    (ChordQuality::HalfDiminished7, &[0, 3, 6, 10], "m7b5"),
-    (ChordQuality::Diminished7, &[0, 3, 6, 9], "dim7"),
-];
+include!("generated_chord_catalog.rs");
+
+/// The generated recognition-safe subset; the larger teaching catalog is not
+/// offered to mixed-audio recognition until its reliability is proven.
+pub(crate) const CHORD_SHAPES: [(ChordQuality, &[u8], &str); 11] = GENERATED_CHORD_RECOGNITION_SHAPES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

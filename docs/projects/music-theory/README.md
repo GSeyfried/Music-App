@@ -1,34 +1,47 @@
 # Music Theory: exercises and learning material
 
-Status: **PENDING product expansion, documented from user feedback
-2026-12-08.** The current `src/theory/` trainer is an early exercise shell. It
-has note matching, a small hard-coded inversion list, scale/interval choices
-and construction prompts, but it is not yet the teaching and configurable
-theory system described here.
+Status: **shared chord foundation implemented; broader product expansion
+PENDING (2026-12-08).** The current `src/theory/` trainer is an early exercise
+shell. Its focused inversion set now derives from the shared
+[chord catalog](CHORD_CATALOG.md), but staff-first directions, curriculum
+controls and Learn content are not yet built.
 
 This project owns theory pedagogy and exercise behavior. It should reuse the
 shared notation, keyboard, preview playback, Library content and theory model;
 it must not grow separate note-name, piano or staff implementations.
 
-## Chord and inversion exercises
+## Chord translation exercise
 
-“Chord inversions” should primarily train recognition from notation, not reveal
-the chord name and ask the learner to rebuild the already-named answer.
+Do not create a separate top-level mode for every direction. Show the same
+representation panels around one canonical chord and assign their roles. The
+app has exactly one **prompt/output** representation; the other two enabled
+representations are simultaneous **learner input** choices. A quick role toggle
+changes the prompt and therefore swaps the available answer surfaces without
+leaving the exercise or generating a different chord.
 
-Required exercise directions:
+The three default representations are:
 
-1. **Staff → keyboard:** show a chord voicing on the staff with no answer in the
-   prompt. The learner clicks/plays the exact piano keys. Checking distinguishes
-   correct chord but wrong inversion from wrong chord quality or root.
-2. **Staff → chord symbol/name:** show the staff and choose the matching answer
-   from several chord symbols/names. Distractors should be plausible: another
-   inversion, parallel major/minor, diminished/augmented or a nearby root—not
-   random obviously unrelated choices.
-3. **Chord symbol/name → keyboard:** keep the constructive direction as a
-   separate exercise. It may require a named inversion or accept any voicing,
-   according to the prompt.
-4. **Sound → staff/symbol** is a later ear-training direction using the same
-   chord curriculum and answer components.
+1. **Staff notes as prompt** → answer on the piano or choose/type the chord name
+   (for example `Cmaj7/G` or `C♯dim`).
+2. **Chord name/symbol as prompt** → answer on the piano or construct/select the
+   written notes.
+3. **Piano voicing as prompt** → answer with staff notes or the chord name. This
+   follows from the same role model even though Staff/Name prompts are the main
+   initial workflows.
+
+All three panels can remain visible: the prompt panel reveals its target, while
+answer panels show their controls without revealing the solution. A single
+toggle/badge on a panel makes it the prompt. Keyboard/MIDI can satisfy Piano;
+the Staff answer can initially be a set of plausible rendered choices before a
+full notation editor exists. Checking distinguishes correct chord but wrong
+inversion from wrong quality, root or spelling.
+
+**Sound** is a fourth representation in the same role system, disabled by
+default. When enabled as the prompt it plays the target for ear-to-piano/name/
+staff work. When enabled as learner input it listens through MIDI or microphone
+and grades only to the confidence supported by the recognition subset. Do not
+make Hear → Play the default Theory workflow, and do not build a separate sound
+exercise state machine.
 
 The staff must correctly place simultaneous notes, accidentals and ledger
 lines. Keyboard input may be mouse/touch or MIDI. Microphone chord answers stay
@@ -86,7 +99,8 @@ editing presets. Required independent pools:
   seventh/extended qualities;
 - allowed inversion positions (root, first, second and, for seventh chords,
   third);
-- exercise direction (staff→keyboard, staff→name, name→keyboard, later sound);
+- prompt representation (staff, chord name, piano, optional sound) and enabled
+  learner-input representations; exactly one prompt, normally two inputs;
 - number and difficulty of multiple-choice distractors.
 
 Empty or musically impossible combinations must be prevented or explained.
@@ -125,8 +139,9 @@ and chord labels. Do not add another local note-name table.
 
 ## Relationship to current code
 
-- Replace the hard-coded `CHORD_INVERSIONS` curriculum with generated examples
-  from selected roots, qualities and inversions.
+- The former hard-coded `CHORD_INVERSIONS` MIDI arrays now derive from the
+  shared catalog. Expanding them from settings-selected roots, qualities and
+  inversions remains PENDING.
 - `TheoryStaff` should converge with the shared notation renderer, including
   simultaneous chords and playback highlights.
 - `DigitalKeyboard` remains the shared keyboard; add a reusable playback-state
@@ -137,18 +152,19 @@ and chord labels. Do not add another local note-name table.
 
 ## Reference check
 
-Required before the build and briefly after it, per
-[REFERENCE_AUDIT.md](../quality/REFERENCE_AUDIT.md). Compare 2–4 established
-theory trainers/learning tools for inversion question directions, distractor
-quality, lesson/example structure, curriculum filters, accidental spelling and
-accessibility. Record recurring user complaints and mark each gap handled,
-PENDING or not applicable. Study GPL/AGPL tools for behavior only.
+The pre-build comparison of musictheory.net/Tenuto, teoria, ToneSavvy and
+Hookpad is recorded in [REFERENCE_CHECK.md](REFERENCE_CHECK.md), including
+licensing boundaries and recurring enharmonic/search problems. Revisit it
+briefly after implementation per
+[REFERENCE_AUDIT.md](../quality/REFERENCE_AUDIT.md), marking each requirement
+handled, PENDING or not applicable.
 
 ## Delivery slices
 
 1. Written-pitch model and contextual spelling tests, including `F♭` versus
    `E`, `E♯` versus `F`, sharp/flat keys, scales and chord degrees.
-2. Generated chord/inversion curriculum and staff→keyboard/staff→name drills.
+2. Generated chord/inversion curriculum and the role-based Staff/Name/Piano
+   translation exercise; Sound is present but off by default.
 3. Shared synchronized preview highlighting for keyboard and staff.
 4. Settings-backed curriculum filters and difficulty presets.
 5. Structured Learn sections with multiple original examples per topic.

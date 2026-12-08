@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import type { PreviewNote } from "../audio/instruments";
 import { Button } from "../components/ui/controls";
+import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { EmptyState, PageHeader } from "../components/ui/primitives";
 import { useEngineClient } from "../engine/EngineContext";
 import { noteLabel } from "../lib/tuner";
@@ -21,8 +22,11 @@ import { ImportHelp, SheetMusicList, useImportScores, workKindLabels } from "../
 import { ScoreProvider, useScore, useScoreStore } from "../score/ScoreContext";
 import type { ScoreStore } from "../score/scoreStore";
 import { setAppSetting } from "../settings/appSettings";
+import { APP_DEFAULTS } from "../settings/registry";
+import { TheoryStaff } from "../theory/TheoryStaff";
 import { setLibraryBrowseFor, useLibraryBrowseFor } from "./browse";
 import { courseNotesFromTake, filterLibrary, findLibraryItem, REFERENCE_DEFAULT_BPM, useLibraryItems } from "./catalog";
+import { CHORD_ROOTS, renderChord, type ChordRoot } from "./chords";
 import { pushRecent, recentItems, useRecent } from "./recent";
 import type { CourseNote, LibraryItem, LibraryUse } from "./types";
 import "../score/score.css";
@@ -81,6 +85,7 @@ function LibraryHome() {
   const all = useCatalog();
   const recentIds = useRecent();
   const { pick, importing } = useImportScores();
+  const [chordRoot, setChordRoot] = useState<ChordRoot>("C");
   // Works are already searched by the engine (title, composer, tag, part); the rest here.
   const items = useMemo(
     () => filterLibrary(all, { query: query || undefined, use: browseFor ?? undefined }),
@@ -88,6 +93,8 @@ function LibraryHome() {
   );
   const songs = items.filter((i) => i.kind === "melody");
   const scales = items.filter((i) => i.kind === "scale");
+  const allChords = items.filter((i) => i.kind === "chord");
+  const chords = query ? allChords : allChords.filter((i) => i.source.type === "chord" && i.source.root === chordRoot);
   const references = items.filter((i) => i.kind === "reference");
   const showSheet = !browseFor || browseFor === "sheet";
   const recent = recentItems(recentIds, browseFor ? all.filter((i) => i.uses.includes(browseFor)) : all);
@@ -96,7 +103,7 @@ function LibraryHome() {
     const item = all.find((i) => i.id === `work:${workId}`);
     if (item) open(item);
   };
-  const nothing = !!query && songs.length + scales.length + references.length === 0 && (!showSheet || all.every((i) => i.kind !== "work"));
+  const nothing = !!query && songs.length + scales.length + chords.length + references.length === 0 && (!showSheet || all.every((i) => i.kind !== "work"));
 
   return (
     <div className="library-home">
@@ -125,7 +132,7 @@ function LibraryHome() {
         <input
           type="search"
           className="score-search"
-          placeholder="Search songs, scales, references, sheet music"
+          placeholder="Search songs, scales, chords, references, sheet music"
           aria-label="Search the library"
           value={query}
           onChange={(e) => void scoreStore.search(e.currentTarget.value)}
@@ -164,6 +171,19 @@ function LibraryHome() {
           <ItemList items={scales} onOpen={open} label="Scales" compact />
         </LibrarySection>
       )}
+      {chords.length > 0 && (
+        <LibrarySection title="Chords">
+          {!query && (
+            <label className="library-chord-root">
+              <span>Root</span>
+              <select aria-label="Chord root" value={chordRoot} onChange={(event) => setChordRoot(event.currentTarget.value as ChordRoot)}>
+                {CHORD_ROOTS.map((root) => <option key={root} value={root}>{root.replace("#", "♯").replace("b", "♭")}</option>)}
+              </select>
+            </label>
+          )}
+          <ItemList items={chords} onOpen={open} label="Chords" compact />
+        </LibrarySection>
+      )}
       {(references.length > 0 || (!query && !browseFor)) && (
         <LibrarySection title="Your references">
           {references.length > 0 ? (
@@ -192,6 +212,7 @@ function itemMeta(item: LibraryItem): string {
   if (item.notes?.length) parts.push(`${item.notes.length} notes`);
   if (item.kind === "reference" && item.bpm) parts.push(`${Math.round(item.bpm)} BPM`);
   if (item.kind === "work") parts.push("Sheet music");
+  if (item.kind === "chord" && item.source.type === "chord" && item.source.inversion > 0) parts.push(`Inversion ${item.source.inversion}`);
   return parts.join(" · ");
 }
 
@@ -293,8 +314,11 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
   const work = item?.source.type === "work" ? works.find((w) => w.id === (item.source as { workId: string }).workId) : undefined;
   const fetched = useReferenceNotes(item);
   const notes = item?.notes ?? fetched;
+  const chord = item?.source.type === "chord" ? renderChord(item.source) : null;
   const bpm = item?.bpm ?? REFERENCE_DEFAULT_BPM;
-  const preview = usePreviewToggle(() => (notes ? previewNotes(notes, bpm) : []));
+  const preview = usePreviewToggle(() => chord
+    ? chord.midis.map((midi) => ({ midi, start: 0, duration: APP_DEFAULTS["library.chordPreviewSeconds"] }))
+    : notes ? previewNotes(notes, bpm) : []);
   const { stop } = preview;
   const openedId = item?.id;
   useEffect(() => {
@@ -308,6 +332,11 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
   const playable = !work || work.arrangements > 0;
   const details: [string, ReactNode][] = [];
   if (item.subtitle) details.push(["By", item.subtitle]);
+  if (chord) {
+    details.push(["Quality", chord.definition.name]);
+    details.push(["Formula", chord.definition.degrees.join(" · ")]);
+    details.push(["Tones", chord.tones.map((tone) => tone.label.replace(/-?\d+$/, "")).join(" · ")]);
+  }
   if (notes?.length) {
     const midis = notes.map((n) => n.midi);
     details.push(["Notes", `${notes.length} · ${noteLabel(Math.min(...midis))}–${noteLabel(Math.max(...midis))}`]);
@@ -326,16 +355,29 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
   return (
     <section className="library-item-page" aria-label={item.title}>
       <PageHeader
-        eyebrow={`Library · ${item.kind === "melody" ? "Song" : item.kind === "scale" ? "Scale" : item.kind === "reference" ? "Your reference" : "Sheet music"}`}
+        eyebrow={`Library · ${item.kind === "melody" ? "Song" : item.kind === "scale" ? "Scale" : item.kind === "chord" ? "Chord" : item.kind === "reference" ? "Your reference" : "Sheet music"}`}
         title={item.title}
         trailing={
-          notes && notes.length > 0 ? (
+          (chord || (notes && notes.length > 0)) ? (
             <Button variant="outline" icon={preview.playing ? "stop" : "play"} onPress={() => preview.toggle()}>
               {preview.playing ? "Stop" : "Hear it"}
             </Button>
           ) : undefined
         }
       />
+      {chord && (
+        <div className="library-chord-views">
+          <TheoryStaff midis={chord.midis} writtenNotes={chord.tones} simultaneous label={`${chord.symbol} on staff`} />
+          <DigitalKeyboard
+            low={Math.max(21, Math.min(...chord.midis) - 5)}
+            high={Math.min(108, Math.max(...chord.midis) + 5)}
+            states={keyStatesFrom({ [preview.playing ? "playback" : "target"]: chord.midis })}
+            labels="all"
+            useNoteColors
+            label={`${chord.symbol} on piano`}
+          />
+        </div>
+      )}
       {details.length > 0 && (
         <dl className="library-details">
           {details.map(([k, v]) => (

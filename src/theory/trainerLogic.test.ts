@@ -10,7 +10,7 @@ describe("theory trainer logic", () => {
   });
 
   it("contains exact root, first, and second inversion drills", () => {
-    expect(CHORD_INVERSIONS.filter((chord) => chord.label.startsWith("C major"))).toEqual([
+    expect(CHORD_INVERSIONS.filter((chord) => chord.label.startsWith("C major")).map(({ label, midis }) => ({ label, midis }))).toEqual([
       { label: "C major · root position", midis: [60, 64, 67] },
       { label: "C major · 1st inversion", midis: [64, 67, 72] },
       { label: "C major · 2nd inversion", midis: [67, 72, 76] },

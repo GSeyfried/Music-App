@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "chords": [
+    { "id": "major", "symbolSuffix": "", "name": "Major", "family": "triad", "degrees": ["1", "3", "5"], "tags": ["common", "triad"], "aliases": ["maj", "M"], "recognitionQuality": "Major" },
+    { "id": "minor", "symbolSuffix": "m", "name": "Minor", "family": "triad", "degrees": ["1", "b3", "5"], "tags": ["common", "triad"], "aliases": ["min", "-"], "recognitionQuality": "Minor" },
+    { "id": "diminished", "symbolSuffix": "dim", "name": "Diminished", "family": "triad", "degrees": ["1", "b3", "b5"], "tags": ["triad", "symmetric"], "aliases": ["o", "°"], "recognitionQuality": "Diminished" },
+    { "id": "augmented", "symbolSuffix": "aug", "name": "Augmented", "family": "triad", "degrees": ["1", "3", "#5"], "tags": ["triad", "symmetric"], "aliases": ["+"], "recognitionQuality": "Augmented" },
+
+    { "id": "power-5", "symbolSuffix": "5", "name": "Power chord", "family": "open", "degrees": ["1", "5"], "tags": ["common", "open", "guitar"], "aliases": ["no3"], "recognitionQuality": null },
+    { "id": "sus2", "symbolSuffix": "sus2", "name": "Suspended second", "family": "suspended", "degrees": ["1", "2", "5"], "tags": ["common", "suspended"], "aliases": ["2"], "recognitionQuality": "Sus2" },
+    { "id": "sus4", "symbolSuffix": "sus4", "name": "Suspended fourth", "family": "suspended", "degrees": ["1", "4", "5"], "tags": ["common", "suspended"], "aliases": ["sus"], "recognitionQuality": "Sus4" },
+
+    { "id": "sixth", "symbolSuffix": "6", "name": "Major sixth", "family": "sixth", "degrees": ["1", "3", "5", "6"], "tags": ["common", "sixth"], "aliases": ["maj6", "M6"], "recognitionQuality": null },
+    { "id": "minor-sixth", "symbolSuffix": "m6", "name": "Minor sixth", "family": "sixth", "degrees": ["1", "b3", "5", "6"], "tags": ["common", "sixth"], "aliases": ["min6", "-6"], "recognitionQuality": null },
+    { "id": "six-nine", "symbolSuffix": "6/9", "name": "Six-nine", "family": "sixth", "degrees": ["1", "3", "5", "6", "9"], "tags": ["sixth", "extended"], "aliases": ["69", "maj6/9"], "recognitionQuality": null },
+    { "id": "minor-six-nine", "symbolSuffix": "m6/9", "name": "Minor six-nine", "family": "sixth", "degrees": ["1", "b3", "5", "6", "9"], "tags": ["sixth", "extended"], "aliases": ["m69", "min6/9"], "recognitionQuality": null },
+
+    { "id": "major-7", "symbolSuffix": "maj7", "name": "Major seventh", "family": "seventh", "degrees": ["1", "3", "5", "7"], "tags": ["common", "seventh"], "aliases": ["M7", "Δ7"], "recognitionQuality": "Major7" },
+    { "id": "minor-7", "symbolSuffix": "m7", "name": "Minor seventh", "family": "seventh", "degrees": ["1", "b3", "5", "b7"], "tags": ["common", "seventh"], "aliases": ["min7", "-7"], "recognitionQuality": "Minor7" },
+    { "id": "dominant-7", "symbolSuffix": "7", "name": "Dominant seventh", "family": "seventh", "degrees": ["1", "3", "5", "b7"], "tags": ["common", "dominant", "seventh"], "aliases": ["dom7"], "recognitionQuality": "Dominant7" },
+    { "id": "minor-major-7", "symbolSuffix": "m(maj7)", "name": "Minor-major seventh", "family": "seventh", "degrees": ["1", "b3", "5", "7"], "tags": ["minor", "seventh"], "aliases": ["mMaj7", "minMaj7", "-Δ7"], "recognitionQuality": null },
+    { "id": "half-diminished-7", "symbolSuffix": "m7b5", "name": "Half-diminished seventh", "family": "seventh", "degrees": ["1", "b3", "b5", "b7"], "tags": ["common", "diminished", "seventh"], "aliases": ["ø7", "half-dim7"], "recognitionQuality": "HalfDiminished7" },
+    { "id": "diminished-7", "symbolSuffix": "dim7", "name": "Diminished seventh", "family": "seventh", "degrees": ["1", "b3", "b5", "bb7"], "tags": ["diminished", "seventh", "symmetric"], "aliases": ["o7", "°7"], "recognitionQuality": "Diminished7" },
+    { "id": "augmented-major-7", "symbolSuffix": "maj7#5", "name": "Augmented major seventh", "family": "seventh", "degrees": ["1", "3", "#5", "7"], "tags": ["augmented", "seventh"], "aliases": ["augMaj7", "+M7"], "recognitionQuality": null },
+    { "id": "dominant-7-sus4", "symbolSuffix": "7sus4", "name": "Dominant seventh suspended fourth", "family": "suspended", "degrees": ["1", "4", "5", "b7"], "tags": ["dominant", "seventh", "suspended"], "aliases": ["7sus"], "recognitionQuality": null },
+    { "id": "dominant-7-sus2", "symbolSuffix": "7sus2", "name": "Dominant seventh suspended second", "family": "suspended", "degrees": ["1", "2", "5", "b7"], "tags": ["dominant", "seventh", "suspended"], "aliases": [], "recognitionQuality": null },
+
+    { "id": "add-2", "symbolSuffix": "add2", "name": "Added second", "family": "added-tone", "degrees": ["1", "2", "3", "5"], "tags": ["added-tone"], "aliases": ["2(add3)"], "recognitionQuality": null },
+    { "id": "add-4", "symbolSuffix": "add4", "name": "Added fourth", "family": "added-tone", "degrees": ["1", "3", "4", "5"], "tags": ["added-tone"], "aliases": ["add11"], "recognitionQuality": null },
+    { "id": "add-9", "symbolSuffix": "add9", "name": "Added ninth", "family": "added-tone", "degrees": ["1", "3", "5", "9"], "tags": ["common", "added-tone"], "aliases": ["add2(no octave)"], "recognitionQuality": null },
+    { "id": "minor-add-9", "symbolSuffix": "m(add9)", "name": "Minor added ninth", "family": "added-tone", "degrees": ["1", "b3", "5", "9"], "tags": ["common", "minor", "added-tone"], "aliases": ["madd9", "min(add9)"], "recognitionQuality": null },
+    { "id": "minor-add-11", "symbolSuffix": "m(add11)", "name": "Minor added eleventh", "family": "added-tone", "degrees": ["1", "b3", "5", "11"], "tags": ["minor", "added-tone"], "aliases": ["madd11"], "recognitionQuality": null },
+
+    { "id": "dominant-9", "symbolSuffix": "9", "name": "Dominant ninth", "family": "ninth", "degrees": ["1", "3", "5", "b7", "9"], "tags": ["common", "dominant", "extended"], "aliases": ["dom9"], "recognitionQuality": null },
+    { "id": "major-9", "symbolSuffix": "maj9", "name": "Major ninth", "family": "ninth", "degrees": ["1", "3", "5", "7", "9"], "tags": ["common", "extended"], "aliases": ["M9", "Δ9"], "recognitionQuality": null },
+    { "id": "minor-9", "symbolSuffix": "m9", "name": "Minor ninth", "family": "ninth", "degrees": ["1", "b3", "5", "b7", "9"], "tags": ["common", "minor", "extended"], "aliases": ["min9", "-9"], "recognitionQuality": null },
+    { "id": "minor-major-9", "symbolSuffix": "m(maj9)", "name": "Minor-major ninth", "family": "ninth", "degrees": ["1", "b3", "5", "7", "9"], "tags": ["minor", "extended"], "aliases": ["mMaj9"], "recognitionQuality": null },
+    { "id": "dominant-flat-9", "symbolSuffix": "7b9", "name": "Dominant seventh flat ninth", "family": "altered-dominant", "degrees": ["1", "3", "5", "b7", "b9"], "tags": ["dominant", "altered"], "aliases": ["b9"], "recognitionQuality": null },
+    { "id": "dominant-sharp-9", "symbolSuffix": "7#9", "name": "Dominant seventh sharp ninth", "family": "altered-dominant", "degrees": ["1", "3", "5", "b7", "#9"], "tags": ["dominant", "altered"], "aliases": ["#9", "Hendrix chord"], "recognitionQuality": null },
+    { "id": "nine-sus4", "symbolSuffix": "9sus4", "name": "Dominant ninth suspended fourth", "family": "suspended", "degrees": ["1", "4", "5", "b7", "9"], "tags": ["dominant", "extended", "suspended"], "aliases": ["9sus"], "recognitionQuality": null },
+
+    { "id": "dominant-11", "symbolSuffix": "11", "name": "Dominant eleventh", "family": "eleventh", "degrees": ["1", "3", "5", "b7", "9", "11"], "tags": ["dominant", "extended"], "aliases": ["dom11"], "recognitionQuality": null },
+    { "id": "major-11", "symbolSuffix": "maj11", "name": "Major eleventh", "family": "eleventh", "degrees": ["1", "3", "5", "7", "9", "11"], "tags": ["extended"], "aliases": ["M11", "Δ11"], "recognitionQuality": null },
+    { "id": "minor-11", "symbolSuffix": "m11", "name": "Minor eleventh", "family": "eleventh", "degrees": ["1", "b3", "5", "b7", "9", "11"], "tags": ["common", "minor", "extended"], "aliases": ["min11", "-11"], "recognitionQuality": null },
+    { "id": "major-7-sharp-11", "symbolSuffix": "maj7#11", "name": "Major seventh sharp eleventh", "family": "eleventh", "degrees": ["1", "3", "5", "7", "#11"], "tags": ["extended", "lydian"], "aliases": ["M7#11", "Δ7#11"], "recognitionQuality": null },
+    { "id": "major-9-sharp-11", "symbolSuffix": "maj9#11", "name": "Major ninth sharp eleventh", "family": "eleventh", "degrees": ["1", "3", "5", "7", "9", "#11"], "tags": ["extended", "lydian"], "aliases": ["M9#11", "Δ9#11"], "recognitionQuality": null },
+    { "id": "dominant-7-sharp-11", "symbolSuffix": "7#11", "name": "Dominant seventh sharp eleventh", "family": "altered-dominant", "degrees": ["1", "3", "5", "b7", "#11"], "tags": ["dominant", "altered", "extended"], "aliases": ["lydian dominant(no9)"], "recognitionQuality": null },
+    { "id": "dominant-9-sharp-11", "symbolSuffix": "9#11", "name": "Dominant ninth sharp eleventh", "family": "altered-dominant", "degrees": ["1", "3", "5", "b7", "9", "#11"], "tags": ["dominant", "altered", "extended"], "aliases": ["lydian dominant"], "recognitionQuality": null },
+
+    { "id": "dominant-13", "symbolSuffix": "13", "name": "Dominant thirteenth", "family": "thirteenth", "degrees": ["1", "3", "5", "b7", "9", "11", "13"], "tags": ["common", "dominant", "extended"], "aliases": ["dom13"], "recognitionQuality": null },
+    { "id": "major-13", "symbolSuffix": "maj13", "name": "Major thirteenth", "family": "thirteenth", "degrees": ["1", "3", "5", "7", "9", "11", "13"], "tags": ["extended"], "aliases": ["M13", "Δ13"], "recognitionQuality": null },
+    { "id": "minor-13", "symbolSuffix": "m13", "name": "Minor thirteenth", "family": "thirteenth", "degrees": ["1", "b3", "5", "b7", "9", "11", "13"], "tags": ["minor", "extended"], "aliases": ["min13", "-13"], "recognitionQuality": null },
+    { "id": "thirteen-sus4", "symbolSuffix": "13sus4", "name": "Dominant thirteenth suspended fourth", "family": "suspended", "degrees": ["1", "4", "5", "b7", "9", "13"], "tags": ["dominant", "extended", "suspended"], "aliases": ["13sus"], "recognitionQuality": null },
+    { "id": "dominant-13-flat-9", "symbolSuffix": "13b9", "name": "Dominant thirteenth flat ninth", "family": "altered-dominant", "degrees": ["1", "3", "5", "b7", "b9", "13"], "tags": ["dominant", "altered", "extended"], "aliases": [], "recognitionQuality": null },
+
+    { "id": "dominant-flat-5", "symbolSuffix": "7b5", "name": "Dominant seventh flat fifth", "family": "altered-dominant", "degrees": ["1", "3", "b5", "b7"], "tags": ["dominant", "altered"], "aliases": [], "recognitionQuality": null },
+    { "id": "dominant-sharp-5", "symbolSuffix": "7#5", "name": "Dominant seventh sharp fifth", "family": "altered-dominant", "degrees": ["1", "3", "#5", "b7"], "tags": ["dominant", "altered", "augmented"], "aliases": ["7+5", "aug7", "+7"], "recognitionQuality": null },
+    { "id": "dominant-flat-5-flat-9", "symbolSuffix": "7b5b9", "name": "Dominant seventh flat fifth flat ninth", "family": "altered-dominant", "degrees": ["1", "3", "b5", "b7", "b9"], "tags": ["dominant", "altered"], "aliases": [], "recognitionQuality": null },
+    { "id": "dominant-flat-5-sharp-9", "symbolSuffix": "7b5#9", "name": "Dominant seventh flat fifth sharp ninth", "family": "altered-dominant", "degrees": ["1", "3", "b5", "b7", "#9"], "tags": ["dominant", "altered"], "aliases": [], "recognitionQuality": null },
+    { "id": "dominant-sharp-5-flat-9", "symbolSuffix": "7#5b9", "name": "Dominant seventh sharp fifth flat ninth", "family": "altered-dominant", "degrees": ["1", "3", "#5", "b7", "b9"], "tags": ["dominant", "altered"], "aliases": [], "recognitionQuality": null },
+    { "id": "dominant-sharp-5-sharp-9", "symbolSuffix": "7#5#9", "name": "Dominant seventh sharp fifth sharp ninth", "family": "altered-dominant", "degrees": ["1", "3", "#5", "b7", "#9"], "tags": ["dominant", "altered"], "aliases": [], "recognitionQuality": null },
+    { "id": "dominant-altered", "symbolSuffix": "7alt", "name": "Altered dominant", "family": "altered-dominant", "degrees": ["1", "3", "b5", "#5", "b7", "b9", "#9"], "tags": ["dominant", "altered"], "aliases": ["alt", "altered"], "recognitionQuality": null }
+  ]
+}

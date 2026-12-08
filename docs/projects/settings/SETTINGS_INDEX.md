@@ -335,6 +335,8 @@ tuning; only the first few are likely user-facing.
 | `library.melodyBpm` | Melody tempo | Default written tempo of bundled melodies. | 92 BPM | app | `src/library/melodies.ts` | internal |
 | `library.referenceBpm` | Reference tempo | Tempo used for a reference recorded without a click. | 80 BPM | app | `src/library/catalog.ts` | internal |
 | `library.recentCap` | Recent items | How many recently opened library items are kept. | 20 | app | `src/library/recent.ts` | internal |
+| `library.chordRootOctave` | Chord preview register | Written octave used for a root-position chord before inversions are derived. | 4 | app | `src/library/chords.ts`; Library; Theory | internal |
+| `library.chordPreviewSeconds` | Chord preview length | How long simultaneous chord tones sound in Library and Theory previews. | 1.2 s | app | Library; Theory | internal |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 
@@ -507,7 +509,9 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.chordRoots` | Chord roots | Root spellings that may appear in chord and inversion exercises. | C, D, E, F, G, A and B with contextual accidentals | app | Theory settings; generated chords | proposed |
 | `practice.theory.chordQualities` | Chord qualities | Include major, minor, diminished, augmented, suspended and later seventh/extended chord qualities. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | proposed |
 | `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | proposed |
-| `practice.theory.exerciseDirections` | Exercise directions | Include staff→keyboard, staff→name, name→keyboard and later sound-based questions. | Staff→keyboard and staff→name | app | Theory settings; exercise selector/generator | proposed |
+| `practice.theory.chordPromptSurface` | Chord prompt | Which panel reveals the target chord: staff notes, chord name, piano voicing or optional sound. The other enabled panels accept answers. | Staff notes | app | Theory chord translation role toggle | proposed |
+| `practice.theory.chordAnswerSurfaces` | Chord answer panels | Learner-input panels enabled alongside the single prompt. Normally the other two visual representations. | Piano and chord name | app | Theory chord translation panels | proposed |
+| `practice.theory.chordSoundSurface` | Sound in chord translation | Add Sound to the same prompt/input role system. Off keeps Hear→Play out of the default workflow. | off | app | Theory chord translation panels | proposed |
 | `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | proposed |
 | `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | proposed |
 

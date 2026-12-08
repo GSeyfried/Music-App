@@ -8,7 +8,7 @@ import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import type { TheoryClef, TheoryListenInput } from "../settings/registry";
+import { APP_DEFAULTS, type TheoryClef, type TheoryListenInput } from "../settings/registry";
 import type { ChordEvent } from "../engine/protocol";
 import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { TheoryStaff } from "./TheoryStaff";
@@ -237,7 +237,7 @@ export function TheoryTrainer() {
     } else answerNote(midi);
   };
   const playScale = () => preview.toggle(() => evenNotes(scaleNotes, getAppSetting("practice.scale.defaultBpm"), 1, getAppSetting("practice.scale.noteGate")));
-  const playChord = () => preview.toggle(() => chord.midis.map((midi) => ({ midi, start: 0, duration: 1.2 })));
+  const playChord = () => preview.toggle(() => chord.midis.map((midi) => ({ midi, start: 0, duration: APP_DEFAULTS["library.chordPreviewSeconds"] })));
 
   const notation = mode === "chordInversions" ? (feedback ? chord.midis : []) : mode === "scalePractice" || mode === "scaleIdentify" ? scaleNotes : mode === "intervalIdentify" ? [interval.root, interval.root + interval.semitones] : [mode === "noteConstruct" ? constructed : note];
   const simultaneous = mode === "chordInversions";
@@ -300,7 +300,13 @@ export function TheoryTrainer() {
           </Field>
         )}
 
-        <TheoryStaff midis={notation} simultaneous={simultaneous} clef={clef} label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`} />
+        <TheoryStaff
+          midis={notation}
+          writtenNotes={mode === "chordInversions" && feedback ? chord.tones : undefined}
+          simultaneous={simultaneous}
+          clef={clef}
+          label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`}
+        />
 
         {mode === "noteMatch" && (answerMode === "both" || answerMode === "letters") && (
           <div className="theory-letter-grid" role="group" aria-label="Note letters">
@@ -323,7 +329,8 @@ export function TheoryTrainer() {
         {(mode === "chordInversions" || mode === "noteConstruct" || mode === "scalePractice" || (mode === "noteMatch" && (answerMode === "both" || answerMode === "piano"))) && (
           <DigitalKeyboard
             states={keyStatesFrom({
-              target: mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : [],
+              playback: playing ? (mode === "chordInversions" ? chord.midis : mode === "scalePractice" ? scaleNotes : []) : [],
+              target: playing ? [] : mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : [],
               pressed: mode === "chordInversions" ? selected : mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : [],
             })}
             low={mode === "chordInversions" ? 48 : 43}

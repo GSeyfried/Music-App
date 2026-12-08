@@ -5,6 +5,7 @@ import type { ReferenceDetail, ReferenceSummary, Take } from "../practice/types"
 import type { WorkSummary } from "../score/types";
 import { getAppSetting, resetAppSettings } from "../settings/appSettings";
 import { SCALE_PRESETS } from "../theory/trainerLogic";
+import { CHORD_CATALOG, RECOGNITION_CHORDS } from "./generatedChordCatalog";
 import {
   assembleLibrary,
   builtInItems,
@@ -17,6 +18,7 @@ import {
   workItem,
 } from "./catalog";
 import { MELODY_ITEMS } from "./melodies";
+import { CHORD_ITEMS, chordLibraryId, chordRef, parseChordLibraryId, renderChord } from "./chords";
 import { recentItems, pushRecent, useRecent, withRecent, LIBRARY_RECENT_CAP } from "./recent";
 import { SCALE_ITEMS, THEORY_SCALE_PRESETS } from "./scales";
 
@@ -80,10 +82,12 @@ describe("library ids", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(parseLibraryId("scale:9:naturalMinor")).toEqual({ kind: "scale", tonic: 9, scale: "naturalMinor" });
     expect(parseLibraryId("melody:ode")).toEqual({ kind: "melody", slug: "ode" });
+    expect(parseLibraryId("chord:fb:major:0")).toEqual({ kind: "chord", root: "Fb", definitionId: "major", inversion: 0 });
     expect(parseLibraryId("reference:abc:1")).toEqual({ kind: "reference", referenceId: "abc:1" });
     expect(parseLibraryId("work:w1")).toEqual({ kind: "work", workId: "w1" });
     expect(parseLibraryId("free")).toBeNull();
     expect(parseLibraryId("scale:12:major")).toBeNull();
+    expect(parseLibraryId("chord:c:major:3")).toBeNull();
     expect(parseLibraryId("bogus:1")).toBeNull();
   });
 
@@ -104,6 +108,30 @@ describe("library ids", () => {
     expect(w).toMatchObject({ id: "work:w1", kind: "work", subtitle: "Bach", uses: ["sheet"] });
     expect(w.notes).toBeUndefined();
     expect(gliderCourse(w)).toBeNull();
+  });
+});
+
+describe("shared chord catalog", () => {
+  it("keeps a large practical library while limiting recognition to the proven subset", () => {
+    expect(CHORD_CATALOG).toHaveLength(51);
+    expect(RECOGNITION_CHORDS).toHaveLength(11);
+    expect(CHORD_ITEMS).toHaveLength(51 * 21);
+    expect(new Set(CHORD_CATALOG.map((chord) => chord.id)).size).toBe(CHORD_CATALOG.length);
+  });
+
+  it("round-trips stable semantic ids and derives inversions", () => {
+    const ref = chordRef("C", "major", 1);
+    expect(chordLibraryId(ref)).toBe("chord:c:major:1");
+    expect(parseChordLibraryId("chord:c:major:1")).toEqual(ref);
+    expect(renderChord(ref)).toMatchObject({ symbol: "C/E", midis: [64, 67, 72] });
+  });
+
+  it("preserves written enharmonics even when the piano pitches match", () => {
+    const fb = renderChord(chordRef("Fb", "major"))!;
+    const e = renderChord(chordRef("E", "major"))!;
+    expect(fb.midis).toEqual(e.midis);
+    expect(fb.tones.map((tone) => tone.label)).toEqual(["F♭4", "A♭4", "C♭5"]);
+    expect(e.tones.map((tone) => tone.label)).toEqual(["E4", "G♯4", "B4"]);
   });
 });
 
@@ -158,7 +186,7 @@ describe("search and filter", () => {
     expect(filterLibrary(items, { query: "frere" }).map((i) => i.id)).toEqual(["melody:frere"]);
     expect(filterLibrary(items, { query: "SCHUBERT" }).map((i) => i.id)).toEqual(["work:w1"]);
     expect(filterLibrary(items, { query: "choir" }).map((i) => i.id)).toEqual(["work:w1"]);
-    expect(filterLibrary(items, { query: "a minor" }).map((i) => i.id)).toEqual([
+    expect(filterLibrary(items, { query: "a minor", kind: "scale" }).map((i) => i.id)).toEqual([
       "scale:9:naturalMinor",
       "scale:9:harmonicMinor",
       "scale:9:minorPentatonic",
