@@ -1,120 +1,19 @@
-/* Piano keyboard under the score (PianoKeyboard.tsx). Design tokens only. */
+/* Piano keyboard under the score (PianoKeyboard.tsx). Keys and colours come
+   from the shared DigitalKeyboard; this only fits it under the score. */
 
 .piano-keyboard {
-  /* Neutral keys are intentionally darker than a concert-piano white/black pair. */
-  --key-white: #c9cac6;
-  --key-black: #17181c;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
 }
 
-.piano-svg {
-  display: block;
+.piano-keyboard .piano-digital {
   width: 100%;
+  overflow: hidden;
+}
+
+.piano-keyboard .piano-digital svg {
+  min-width: 0;
   height: auto;
   max-height: 9rem;
 }
-
-.piano-key rect {
-  stroke: var(--text-dim, #888);
-  stroke-width: 0.03;
-  transition: fill 80ms linear;
-}
-
-.piano-key[data-black="false"] rect {
-  fill: var(--key-white);
-}
-
-.piano-key[data-black="true"] rect {
-  fill: var(--key-black);
-}
-
-/* Where to press now. */
-.piano-key[data-state="target"] rect {
-  fill: color-mix(in srgb, var(--accent, #2a9d8f) 45%, var(--key-white));
-}
-.piano-key[data-black="true"][data-state="target"] rect {
-  fill: color-mix(in srgb, var(--accent, #2a9d8f) 75%, var(--key-black));
-}
-
-/* The event after it. */
-.piano-key[data-state="next"] rect {
-  fill: color-mix(in srgb, var(--accent, #2a9d8f) 14%, var(--key-white));
-}
-.piano-key[data-black="true"][data-state="next"] rect {
-  fill: color-mix(in srgb, var(--accent, #2a9d8f) 30%, var(--key-black));
-}
-
-/* Playback. */
-.piano-key[data-state="playback"] rect {
-  fill: color-mix(in srgb, var(--accent, #2a9d8f) 30%, var(--key-white));
-}
-.piano-key[data-black="true"][data-state="playback"] rect {
-  fill: color-mix(in srgb, var(--accent, #2a9d8f) 55%, var(--key-black));
-}
-
-/* What the player is playing. */
-.piano-key[data-state="right"] rect {
-  fill: color-mix(in srgb, var(--good, #3a9d5d) 55%, var(--key-white));
-}
-.piano-key[data-black="true"][data-state="right"] rect {
-  fill: color-mix(in srgb, var(--good, #3a9d5d) 75%, var(--key-black));
-}
-.piano-key[data-state="wrong"] rect {
-  fill: color-mix(in srgb, var(--bad, #c8553d) 55%, var(--key-white));
-  animation: piano-wrong-flash 320ms ease-out 1;
-}
-.piano-key[data-black="true"][data-state="wrong"] rect {
-  fill: color-mix(in srgb, var(--bad, #c8553d) 75%, var(--key-black));
-}
-
-/* Optional pitch-class colors apply only to what the player is pressing. */
-.piano-key[data-note-colors="on"][data-state="right"] rect,
-.piano-key[data-note-colors="on"][data-state="wrong"] rect {
-  fill: color-mix(in srgb, var(--pressed-note-color) 78%, var(--key-white));
-}
-.piano-key[data-black="true"][data-note-colors="on"][data-state="right"] rect,
-.piano-key[data-black="true"][data-note-colors="on"][data-state="wrong"] rect {
-  fill: color-mix(in srgb, var(--pressed-note-color) 82%, var(--key-black));
-}
-.piano-key[data-note-colors="on"][data-state="wrong"] rect {
-  stroke: var(--bad, #c8553d);
-  stroke-width: 0.1;
-}
-
-@keyframes piano-wrong-flash {
-  from {
-    fill: var(--bad, #c8553d);
-  }
-}
-
-.piano-dot {
-  fill: var(--accent, #2a9d8f);
-  stroke: var(--key-white);
-  stroke-width: 0.04;
-}
-.piano-key[data-state="right"] .piano-dot {
-  fill: var(--good, #3a9d5d);
-}
-
-.piano-label {
-  font-size: 0.42px;
-  fill: var(--text-dim, #777);
-  pointer-events: none;
-  font-family: inherit;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .piano-key rect {
-    transition: none;
-  }
-  .piano-key[data-state="wrong"] rect {
-    animation: none;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .piano-keyboard { --key-white: #aeb0ad; }
-}
-:root[data-theme="dark"] .piano-keyboard { --key-white: #aeb0ad; }

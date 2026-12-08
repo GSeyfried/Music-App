@@ -44,6 +44,20 @@
   --track-7: #b5e853;
   --track-8: #ffa24c;
 
+  /* Piano keys (components/DigitalKeyboard). Used while the keyboard.colors.*
+     settings are at their defaults; a customised setting overrides its token. */
+  --kb-white: #f4f1e8;
+  --kb-black: #151820;
+  --kb-border: #596174;
+  --kb-bg: #0e1118;
+  --kb-pressed: var(--accent);
+  --kb-target: #f2c94c;
+  --kb-correct: var(--good);
+  --kb-wrong: var(--bad);
+  --kb-label-white: #20242c;
+  --kb-label-black: #f7f8fb;
+  --kb-label-active: #0b0e14;
+
   /* Visualisation */
   --viz-bg: #0f1118;
   --viz-grid: rgba(255, 255, 255, 0.035);
@@ -145,6 +159,14 @@
   --track-6: #d63f8c;
   --track-7: #5f8f12;
   --track-8: #d9741a;
+  --kb-white: #ffffff;
+  --kb-black: #1e2230;
+  --kb-border: #9aa1b6;
+  --kb-bg: #e0e4ee;
+  --kb-pressed: #2dd4bf;
+  --kb-target: #e9b730;
+  --kb-correct: #4ade80;
+  --kb-wrong: #fb7185;
   --viz-bg: #ffffff;
   --viz-grid: rgba(0, 0, 0, 0.045);
   --viz-grid-strong: rgba(0, 0, 0, 0.14);
@@ -188,6 +210,14 @@
   --track-6: #d63f8c;
   --track-7: #5f8f12;
   --track-8: #d9741a;
+  --kb-white: #ffffff;
+  --kb-black: #1e2230;
+  --kb-border: #9aa1b6;
+  --kb-bg: #e0e4ee;
+  --kb-pressed: #2dd4bf;
+  --kb-target: #e9b730;
+  --kb-correct: #4ade80;
+  --kb-wrong: #fb7185;
   --viz-bg: #ffffff;
   --viz-grid: rgba(0, 0, 0, 0.045);
   --viz-grid-strong: rgba(0, 0, 0, 0.14);

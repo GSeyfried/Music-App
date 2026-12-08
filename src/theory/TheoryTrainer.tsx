@@ -8,7 +8,7 @@ import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import type { TheoryClef, TheoryListenInput } from "../settings/registry";
 import type { ChordEvent } from "../engine/protocol";
-import { TheoryKeyboard } from "./TheoryKeyboard";
+import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { TheoryStaff } from "./TheoryStaff";
 import {
   CHORD_INVERSIONS,
@@ -301,12 +301,15 @@ export function TheoryTrainer() {
         )}
 
         {(mode === "chordInversions" || mode === "noteConstruct" || mode === "scalePractice" || (mode === "noteMatch" && (answerMode === "both" || answerMode === "piano"))) && (
-          <TheoryKeyboard
-            selected={mode === "chordInversions" ? selected : mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : []}
-            target={mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : []}
+          <DigitalKeyboard
+            states={keyStatesFrom({
+              target: mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : [],
+              pressed: mode === "chordInversions" ? selected : mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : [],
+            })}
             low={mode === "chordInversions" ? 48 : 43}
             high={mode === "chordInversions" ? 76 : 77}
-            noteColors={keyboardNoteColors}
+            labels="all"
+            useNoteColors={keyboardNoteColors}
             onPress={pressKeyboard}
           />
         )}
