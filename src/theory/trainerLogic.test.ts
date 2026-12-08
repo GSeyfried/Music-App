@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCALE_PRESETS, choicesAround, randomNote, scaleMidi, scalePitchClasses } from "./trainerLogic";
+import { SCALE_PRESETS, scaleSpelled, choicesAround, randomNote, scaleMidi, scalePitchClasses } from "./trainerLogic";
 
 describe("theory trainer logic", () => {
   it("reuses the scale library for named presets", () => {
@@ -19,5 +19,11 @@ describe("theory trainer logic", () => {
     expect(choices).toHaveLength(4);
     expect(choices).toContain("c");
     expect(new Set(choices).size).toBe(4);
+  });
+
+  it("writes scale presets with correct spelling", () => {
+    const names = (label: string) => scaleSpelled(SCALE_PRESETS.find((p) => p.label === label)!).map((p) => `${p.letter}${p.alter > 0 ? "#" : p.alter < 0 ? "b" : ""}`).join(" ");
+    expect(names("C Major")).toBe("C D E F G A B C");
+    expect(names("C Harmonic minor")).toBe("C D Eb F G Ab B C");
   });
 });

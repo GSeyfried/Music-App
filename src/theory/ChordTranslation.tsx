@@ -33,6 +33,10 @@ import {
 } from "./chordCurriculum";
 import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import { TheoryStaff } from "./TheoryStaff";
+import { usePracticeStore } from "../practice/PracticeContext";
+import { arpeggioReference } from "../practice/arpeggio";
+import { useVoiceRange } from "../practice/voiceRange";
+import { useNavStore } from "../nav/NavContext";
 
 type PanelResult = { ok: boolean; text: string };
 
@@ -179,6 +183,17 @@ export function ChordTranslation({ onAttempt, opened = null, onCloseOpened }: { 
   };
 
   const playChord = () => preview.toggle(() => (chord?.midis ?? []).map((midi) => ({ midi, start: 0, duration: getAppSetting("library.chordPreviewSeconds") })));
+  // Theory → voice: the solved chord becomes a Sing it back reference in the saved range.
+  const practice = usePracticeStore();
+  const nav = useNavStore();
+  const voiceRange = useVoiceRange();
+  const singArpeggio = async () => {
+    if (!chord) return;
+    const reference = arpeggioReference(chord, voiceRange);
+    await practice.addReference(reference);
+    nav.push("practice", { id: "sing-reference", title: reference.name, params: { referenceId: reference.id } });
+  };
+
   const next = () => {
     if (!set) return setChord(nextChord(pool, bassTarget(), chord?.ref ?? null));
     if (!set.length) return;
@@ -336,6 +351,7 @@ export function ChordTranslation({ onAttempt, opened = null, onCloseOpened }: { 
 
       <div className="pl-row">
         {solved ? <Button variant="solid" onPress={next}>Next chord</Button> : <Button variant="ghost" onPress={next}>Skip</Button>}
+        {solved && <Button variant="outline" icon="mic" onPress={() => void singArpeggio()}>Sing the arpeggio</Button>}
       </div>
     </div>
   );

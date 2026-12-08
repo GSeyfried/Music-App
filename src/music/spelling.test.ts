@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enharmonic, formatName, formatPitch, keyFifthsOf, midiOf, parsePitch, samePitch, scaleTonicName, spellAbove, spellMidi, spellScale } from "./spelling";
+import { spellScaleFromPc, enharmonic, formatName, formatPitch, keyFifthsOf, midiOf, parsePitch, samePitch, scaleTonicName, spellAbove, spellMidi, spellScale } from "./spelling";
 
 const P = (s: string) => parsePitch(s)!;
 const names = (ps: { letter: string; alter: number }[]) => ps.map((p) => formatName(p as never)).join(" ");
@@ -50,5 +50,13 @@ describe("written pitch", () => {
     expect(names(spellScale(P("A4"), "harmonicMinor", [0, 2, 3, 5, 7, 8, 11]))).toBe("A B C D E F G♯");
     expect(names(spellScale(P("E4"), "minorPentatonic", [0, 3, 5, 7, 10]))).toBe("E G A B D");
     expect(names(spellScale(P("A4"), "blues", [0, 3, 5, 6, 7, 10]))).toBe("A C D E♭ E G");
+  });
+
+  it("picks the scale spelling with the fewest accidentals from a pitch class", () => {
+    const major = [0, 2, 4, 5, 7, 9, 11];
+    expect(names(spellScaleFromPc(71, "major", major))).toBe("B C♯ D♯ E F♯ G♯ A♯ B"); // not B♭/C♭ spellings
+    expect(names(spellScaleFromPc(70, "major", major))).toBe("B♭ C D E♭ F G A B♭");
+    expect(names(spellScaleFromPc(66, "dorian", [0, 2, 3, 5, 7, 9, 10]))).toBe("F♯ G♯ A B C♯ D♯ E F♯");
+    expect(spellScaleFromPc(71, "major", major)[7].octave).toBe(5);
   });
 });

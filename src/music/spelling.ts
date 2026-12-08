@@ -181,3 +181,26 @@ export function scaleTonicName(pc: number, mode: "major" | "minor"): PitchName {
   }
   return best;
 }
+
+/**
+ * Spell a scale on tonic pitch class `pc`, choosing the tonic's enharmonic (e.g. B vs C♭,
+ * F♯ vs G♭) that needs the fewest accidentals and no doubles; ties keep the common spelling.
+ * `tonicMidi` places the tonic's octave. Adds the octave tonic when `withOctave` is set.
+ */
+export function spellScaleFromPc(tonicMidi: number, kind: string, semitoneSteps: readonly number[], withOctaveTop = true): SpelledPitch[] {
+  const pc = ((tonicMidi % 12) + 12) % 12;
+  let best: SpelledPitch[] | null = null;
+  let bestCost = Infinity;
+  for (const name of [COMMON[pc], SHARPS[pc], FLATS[pc]]) {
+    const tonic = withOctave(name, tonicMidi);
+    const scale = spellScale(tonic, kind, semitoneSteps);
+    const doubles = scale.some((p) => Math.abs(p.alter) > 1);
+    const cost = (doubles ? 100 : 0) + scale.reduce((sum, p) => sum + Math.abs(p.alter), 0);
+    if (cost < bestCost) {
+      best = scale;
+      bestCost = cost;
+    }
+  }
+  const scale = best!;
+  return withOctaveTop ? [...scale, { ...scale[0], octave: scale[0].octave + 1 }] : scale;
+}

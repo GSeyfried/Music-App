@@ -2,6 +2,7 @@ import { SCALE_INTERVALS, scaleNotes } from "../practice/scales";
 import { THEORY_SCALE_PRESETS } from "../library/scales";
 import type { ScaleKind } from "../practice/types";
 import { NOTE_NAMES } from "../lib/tuner";
+import { spellScaleFromPc, type SpelledPitch } from "../music/spelling";
 
 export type TheoryMode = "noteMatch" | "chordInversions" | "scalePractice" | "scaleIdentify" | "intervalIdentify" | "noteConstruct";
 
@@ -40,6 +41,11 @@ export function randomNote(low: number, high: number, previous: number | null, r
 
 export function scaleMidi(p: ScalePreset, octave = 4): number[] {
   return scaleNotes(p.tonic, p.kind, octave, "up");
+}
+
+/** The preset written with one letter per degree (B major shows A♯, not B♭). Chromatic uses sharps. */
+export function scaleSpelled(p: ScalePreset, octave = 4): SpelledPitch[] {
+  return spellScaleFromPc(12 * (octave + 1) + p.tonic, p.kind, SCALE_INTERVALS[p.kind]);
 }
 
 export function scalePitchClasses(p: ScalePreset): number[] {

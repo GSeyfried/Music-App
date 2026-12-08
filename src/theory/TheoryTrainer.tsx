@@ -21,6 +21,7 @@ import {
   pitchClass,
   randomNote,
   scaleMidi,
+  scaleSpelled,
   type TheoryMode,
 } from "./trainerLogic";
 import "./theory.css";
@@ -67,6 +68,7 @@ export function TheoryTrainer() {
 
   const scale = SCALE_PRESETS[scaleIndex % SCALE_PRESETS.length];
   const scaleNotes = useMemo(() => scaleMidi(scale), [scale]);
+  const scaleWritten = useMemo(() => scaleSpelled(scale), [scale]);
   const scaleChoices = useMemo(() => choicesAround(SCALE_PRESETS, scale, 4), [scale]);
   const intervalChoices = useMemo(() => choicesAround([...INTERVAL_NAMES], INTERVAL_NAMES[interval.semitones], 6), [interval]);
 
@@ -231,6 +233,7 @@ export function TheoryTrainer() {
           <ChordTranslation opened={openedSet.opened} onCloseOpened={openedSet.close} onAttempt={(solved) => setScore((value) => ({ solved: value.solved + (solved ? 1 : 0), tries: value.tries + 1 }))} />
         </> : <TheoryStaff
           midis={notation}
+          pitches={mode === "scalePractice" || mode === "scaleIdentify" ? scaleWritten : undefined}
           clef={clef}
           label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`}
         />}

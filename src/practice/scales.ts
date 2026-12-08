@@ -106,8 +106,15 @@ export const SCALE_PITCH_HOP = 480;
 
 /** A Take holding the scale exactly: on the grid, in tune, fully clear. */
 export function scaleTake(opts: ScaleOptions): Take {
+  return notesTake(scaleNotes(opts.tonic, opts.kind, opts.octave, opts.direction), opts);
+}
+
+/**
+ * A Take holding any note sequence exactly (scales, chord arpeggios …): one note per slot,
+ * on the grid, in tune, fully clear.
+ */
+export function notesTake(midis: readonly number[], opts: Pick<ScaleOptions, "bpm" | "noteBeats" | "noteGate" | "beatsPerBar" | "beatUnit">): Take {
   const sr = SCALE_SAMPLE_RATE;
-  const midis = scaleNotes(opts.tonic, opts.kind, opts.octave, opts.direction);
   const beatFrames = (sr * 60) / opts.bpm;
   const slot = beatFrames * opts.noteBeats;
   const notes: NoteEvent[] = [];

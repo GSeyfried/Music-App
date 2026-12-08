@@ -84,3 +84,14 @@ describe("chord practice sources", () => {
     expect(await within(trainer).findByRole("radiogroup", { name: "Chords from" })).toBeTruthy();
   });
 });
+
+describe("chord → voice tie-in", () => {
+  it("a solved chord can be sung as an arpeggio in Sing it back", async () => {
+    const trainer = await openChords();
+    setAppSetting("practice.theory.chordAnswerSurfaces", ["name"]);
+    const name = await within(trainer).findByRole("region", { name: "Name panel" });
+    fireEvent.click(within(name).getByRole("button", { name: /^C · C major, root position/ }));
+    fireEvent.click(within(trainer).getByRole("button", { name: "Sing the arpeggio" }));
+    expect(await screen.findByRole("heading", { name: /C arpeggio/ })).toBeTruthy();
+  });
+});
