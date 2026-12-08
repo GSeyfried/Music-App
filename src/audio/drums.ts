@@ -100,6 +100,76 @@ export function scheduleEchoRound(pattern: RhythmPattern, bpm: number): EchoSche
   return handle;
 }
 
+export interface BeatAttemptSchedule {
+  /** performance.now() of the demo's first beat, when a demo plays. */
+  demoStartMs: number | null;
+  /** performance.now() of the attempt's first beat (after the count-in). */
+  playerStartMs: number;
+  /** performance.now() after the last attempt beat. */
+  playerEndMs: number;
+  stop(): void;
+}
+
+/**
+ * Beat Lab: [demo bar(s) with clicks] → count-in bar → the attempt with clicks. Metronome:
+ * "on" clicks through the attempt, "countIn" only counts in, "off" plays no clicks at all.
+ * Without Web Audio the timeline is still returned, so the game keeps working silently.
+ */
+export function scheduleBeatAttempt(
+  demo: RhythmPattern | null,
+  attemptBeats: number,
+  beatsPerBar: number,
+  bpm: number,
+  metronome: "on" | "countIn" | "off",
+): BeatAttemptSchedule {
+  const beatSeconds = 60 / bpm;
+  const now = typeof performance === "undefined" ? 0 : performance.now();
+  const leadMs = 80;
+  const demoBeats = demo ? demo.beats : 0;
+  const countInBeats = beatsPerBar;
+  const demoStartSeconds = 0;
+  const countInStartSeconds = demoBeats * beatSeconds;
+  const playerStartSeconds = countInStartSeconds + countInBeats * beatSeconds;
+  const demoStartMs = demo ? now + leadMs : null;
+  const playerStartMs = now + leadMs + playerStartSeconds * 1000;
+  const playerEndMs = playerStartMs + attemptBeats * beatSeconds * 1000;
+  const ac = audio();
+  if (!ac) return { demoStartMs, playerStartMs, playerEndMs, stop() {} };
+  active?.stop();
+  const audioStart = ac.currentTime + leadMs / 1000;
+  const master = ac.createGain();
+  master.gain.value = getAppSetting("audio.previewVolume") * 0.8;
+  master.connect(ac.destination);
+  const nodes: OscillatorNode[] = [];
+  if (demo) {
+    for (let beat = 0; beat < demoBeats; beat++) if (metronome !== "off") nodes.push(click(ac, master, audioStart + demoStartSeconds + beat * beatSeconds, beat % beatsPerBar === 0));
+    for (const event of demo.hits) nodes.push(...hit(ac, master, event.lane, audioStart + demoStartSeconds + event.beat * beatSeconds, event.accent));
+  }
+  // The count-in always clicks unless the metronome is fully off.
+  if (metronome !== "off") for (let beat = 0; beat < countInBeats; beat++) nodes.push(click(ac, master, audioStart + countInStartSeconds + beat * beatSeconds, beat === 0));
+  if (metronome === "on") for (let beat = 0; beat < attemptBeats; beat++) nodes.push(click(ac, master, audioStart + playerStartSeconds + beat * beatSeconds, beat % beatsPerBar === 0));
+  const handle = {
+    demoStartMs,
+    playerStartMs,
+    playerEndMs,
+    stop() {
+      const stopAt = ac.currentTime;
+      master.gain.cancelScheduledValues(stopAt);
+      master.gain.setTargetAtTime(0, stopAt, 0.015);
+      for (const node of nodes) {
+        try {
+          node.stop(stopAt + 0.05);
+        } catch {
+          // It already ended.
+        }
+      }
+      if (active === handle) active = null;
+    },
+  };
+  active = handle;
+  return handle;
+}
+
 /** Immediate pad feedback; it is never routed into the recorded mix. */
 export function playDrumHit(lane: DrumLane): void {
   const ac = audio();

@@ -13,17 +13,21 @@ import type { NavPage } from "../nav/navStore";
 import { useLastActivity } from "../nav/lastActivity";
 import { useAppSetting } from "../settings/appSettings";
 import { GrooveEcho } from "./GrooveEcho";
+import { BeatLab } from "./BeatLab";
+import { BEAT_TYPES } from "./beatLabLogic";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { PitchCatcher } from "./PitchCatcher";
 import { PitchGlider } from "./PitchGlider";
 import "./games.css";
 
-export type GamePageId = "glider" | "catcher" | "groove";
+export type GamePageId = "glider" | "catcher" | "groove" | "beats";
 
 /** Nav pages for the games (titles match the cards). */
 export const GAME_PAGES: Record<GamePageId, NavPage> = {
   glider: { id: "glider", title: "Pitch Glider" },
   catcher: { id: "catcher", title: "Pitch Catcher" },
   groove: { id: "groove", title: "GROOVE · Echo" },
+  beats: { id: "beats", title: "GROOVE · Beat Lab" },
 };
 
 /** Best-score key for Pitch Catcher (useBestScore / scores.best). */
@@ -32,6 +36,16 @@ export const CATCHER_BEST_KEY = "catcher";
 const DIFFICULTY_LABEL: Record<string, string> = { superEasy: "super easy", easy: "easy", medium: "medium", hard: "hard" };
 
 export function GamesWorkspace() {
+  const { page } = useNavPage("games");
+  const title = page && page.id in GAME_PAGES ? GAME_PAGES[page.id as GamePageId].title : "Games";
+  return (
+    <ErrorBoundary label={title} resetKey={page?.id ?? "hub"}>
+      <GamesPage />
+    </ErrorBoundary>
+  );
+}
+
+function GamesPage() {
   const { page } = useNavPage("games");
   const grooveInput = useAppSetting("groove.inputMode");
   switch (page?.id) {
@@ -47,6 +61,14 @@ export function GamesWorkspace() {
       return (
         <div className="games">
           <PitchCatcher />
+        </div>
+      );
+    case "beats":
+      return (
+        <div className="games">
+          <InputGate needs={{ mic: grooveInput === "microphone" }} purpose="hear acoustic drum attacks" action="Start">
+            <BeatLab />
+          </InputGate>
         </div>
       );
     case "groove":
@@ -76,6 +98,9 @@ function GamesHub() {
   const grooveBests = useAppSetting("groove.bestScores");
   const grooveDifficulty = useAppSetting("groove.difficulty");
   const [catcherBest] = useBestScore(CATCHER_BEST_KEY);
+  const beatBests = useAppSetting("groove.beatLab.best");
+  const graded = Object.keys(beatBests).length;
+  const beatLabMeta = graded ? `${graded} of ${BEAT_TYPES.length} beat types graded` : "No grades yet";
   const open = (id: GamePageId) => nav.push("games", GAME_PAGES[id]);
   const continuable = showContinue && last && last.id in GAME_PAGES ? last : null;
   return (
@@ -106,6 +131,12 @@ function GamesHub() {
             blurb="Hear a drum phrase, remember it, and answer on pads or acoustic drums."
             meta={bestMeta(grooveBests[grooveDifficulty], grooveDifficulty)}
             onOpen={() => open("groove")}
+          />
+          <HubCard
+            title="GROOVE · Beat Lab"
+            blurb="Learn named beats — backbeat, swing, clave, 6/8 — play along and get graded."
+            meta={beatLabMeta}
+            onOpen={() => open("beats")}
           />
         </HubSection>
         </div>

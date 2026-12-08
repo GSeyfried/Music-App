@@ -305,7 +305,19 @@ tuning; only the first few are likely user-facing.
 | `groove.mode` | GROOVE mode | Echo plays a phrase for a tempo-flexible answer; Free drums gives unscored visual input feedback. | Echo | app | GROOVE mode dropdown | exists |
 | `groove.inputMode` | Echo input | Play the two pads with touch/F/J, use gated microphone onset detection, or map two notes from an external MIDI drum/controller. | Pads + F/J | app | GROOVE input dropdown, pads and visual trails | exists |
 | `groove.bpm` | Echo tempo | Tempo of the heard phrase and both four-click count-ins. | 92 BPM | app | GROOVE Echo controls | exists |
-| `groove.timingToleranceMs` | Echo timing window | Maximum proportional timing error after the answer is rebased to its first hit and fitted to the player's tempo. | 140 ms | app | GROOVE Echo scoring | exists |
+| `groove.timingToleranceMs` | Rhythm timing window | Maximum proportional timing error after the answer is rebased to its first hit and fitted to the player's tempo. | 140 ms | app | GROOVE Echo scoring | exists |
+| `groove.latencyOffsetMs` | Rhythm latency offset | Subtracted from every Beat Lab hit to cancel constant input/output delay (mic, Bluetooth). Echo needs none (it times from your first hit). | 0 ms | app | Beat Lab grading | exists |
+| `groove.beatLab.beatId` | Beat type | Last chosen Beat Lab beat type. | Steady quarters | app | Beat Lab picker | internal |
+| `groove.beatLab.bpm` | Beat Lab tempo | Metronome tempo; choosing a beat type sets its suggested tempo. | 80 BPM | app | Beat Lab | exists |
+| `groove.beatLab.bars` | Bars per attempt | Pattern repeats per graded attempt. | 4 | app | Beat Lab | exists |
+| `groove.beatLab.demo` | Play a demo first | Hear the beat once before the count-in. | on | app | Beat Lab | exists |
+| `groove.beatLab.metronome` | Beat Lab metronome | Throughout / count-in only / off. | Throughout | app | Beat Lab | exists |
+| `groove.beatLab.showPattern` | Show the pattern | Static grid always, before start only, or never. No playhead ever. | Always | app | Beat Lab pattern grid | exists |
+| `groove.beatLab.gradeStyle` | Grade style | Letters A–E or the app's score bands; the 0–100 score always shows. | Letters | app | Beat Lab result | exists |
+| `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
+| `groove.beatLab.greatMs` | “On time” window | A hit within this many ms counts as on time in the result timeline; outside it is early/late. | 45 ms | app | Beat Lab timeline | internal |
+| `groove.beatLab.tempoStep` | Tempo step | BPM change for the Slower/Faster buttons. | 8 | app | Beat Lab result | internal |
+| `groove.beatLab.best` | Best per beat | Best score per beat type. | {} | app | Beat Lab picker/result | internal |
 | `groove.micMinLevelDb` | Microphone noise gate | Reject acoustic attacks quieter than this level. Raising toward −6 dB filters more background noise. | −24 dBFS | app | GROOVE microphone input | exists |
 | `groove.micMinRiseDb` | Attack contrast | Reject acoustic sounds that do not rise sharply enough over the recent background. | 18 dB | app | GROOVE microphone input | exists |
 | `groove.midiLowNote` | External low-drum note | MIDI note mapped to the low drum. | 36 (GM kick) | app | GROOVE external MIDI input | exists |

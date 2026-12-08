@@ -29,6 +29,7 @@ import { PracticeProvider, usePractice } from "../practice/PracticeContext";
 import { PracticePanel } from "../practice/PracticePanel";
 import { isSingPage } from "../practice/singNav";
 import { ScalesPage } from "../practice/ScalesPage";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { VoiceCheck } from "../practice/VoiceCheck";
 import { useVoiceRange } from "../practice/voiceRange";
 import "../practice/practice.css";
@@ -135,7 +136,9 @@ export function PracticeLab() {
       ) : (
         <WidgetsProvider scope="practice">
           <div className="practice dashboard" data-page={id}>
-            <PracticePage id={id} />
+            <ErrorBoundary label={page?.title ?? "Practice"} resetKey={id}>
+              <PracticePage id={id} />
+            </ErrorBoundary>
             {liveWidgets && capturing && id !== "tuner" && <LiveWidgets />}
           </div>
         </WidgetsProvider>

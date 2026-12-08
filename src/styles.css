@@ -2717,3 +2717,4 @@ main[data-density="large"] {
   justify-self: start;
   margin-top: var(--s-2);
 }
+.error-boundary { display: grid; gap: 0.5rem; justify-items: start; padding: 1rem; }

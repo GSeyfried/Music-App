@@ -3,17 +3,13 @@ import { playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drum
 import { Button, usePress } from "../components/ui/controls";
 import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
-import { useLive } from "../engine/EngineContext";
-import { useFrame } from "../lib/useFrame";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GROOVE_MODE_OPTIONS, settingById, type GrooveDifficulty, type GrooveMode, type SettingDef } from "../settings/registry";
 import { SettingControl } from "../settings/SettingControl";
 import {
   advanceChallenge,
-  acceptsAcousticHit,
   choosePattern,
-  drumLaneForMidi,
   scoreRhythmFlexible,
   type DrumLane,
   type PlayedHit,
@@ -21,6 +17,7 @@ import {
   type RhythmPattern,
   type RhythmScore,
 } from "./grooveLogic";
+import { useDrumInput } from "./useDrumInput";
 
 type EchoPhase = "ready" | "listen" | "remember" | "play" | "result";
 
@@ -43,7 +40,6 @@ interface Round {
 }
 
 export function GrooveEcho() {
-  const live = useLive();
   const ensureInput = useEnsureInput();
   const mode = useAppSetting("groove.mode");
   const difficulty = useAppSetting("groove.difficulty");
@@ -66,8 +62,6 @@ export function GrooveEcho() {
   const round = useRef<Round | null>(null);
   const freeStartMs = useRef(0);
   const timers = useRef<number[]>([]);
-  const lastOnsetFrame = useRef<number | null>(null);
-  const lastMidiTotal = useRef(0);
   const startEchoRef = useRef<() => void>(() => undefined);
   phaseRef.current = phase;
   modeRef.current = mode;
@@ -109,44 +103,7 @@ export function GrooveEcho() {
   const lowPress = usePress(() => recordHitRef.current("low"), phase !== "play" || inputMode !== "pads");
   const highPress = usePress(() => recordHitRef.current("high"), phase !== "play" || inputMode !== "pads");
 
-  useFrame(() => {
-    const selectedInput = getAppSetting("groove.inputMode");
-    const onset = live.onsets.last();
-    if (onset && onset.frame !== lastOnsetFrame.current) {
-      lastOnsetFrame.current = onset.frame;
-      if (phaseRef.current === "play" && selectedInput === "microphone" && acceptsAcousticHit(
-        onset.levelDb,
-        onset.riseDb,
-        getAppSetting("groove.micMinLevelDb"),
-        getAppSetting("groove.micMinRiseDb"),
-      )) recordHitRef.current("low");
-    }
-    if (live.midiTotal !== lastMidiTotal.current) {
-      const count = Math.max(0, live.midiTotal - lastMidiTotal.current);
-      lastMidiTotal.current = live.midiTotal;
-      if (phaseRef.current === "play" && selectedInput === "midi") {
-        for (const event of live.midi.toArray().slice(-count)) {
-          if (event.kind !== "noteOn" || event.velocity <= 0) continue;
-          const lane = drumLaneForMidi(
-            event.note,
-            getAppSetting("groove.midiLowNote"),
-            getAppSetting("groove.midiHighNote"),
-          );
-          if (lane) recordHitRef.current(lane);
-        }
-      }
-    }
-  });
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || inputMode !== "pads" || phaseRef.current !== "play") return;
-      if (event.key.toLowerCase() === "f") recordHitRef.current("low");
-      if (event.key.toLowerCase() === "j") recordHitRef.current("high");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [inputMode]);
+  useDrumInput(() => phaseRef.current === "play", (lane, atMs) => recordHitRef.current(lane, atMs));
 
   const finish = () => {
     const current = round.current;

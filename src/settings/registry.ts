@@ -48,6 +48,9 @@ export type TheoryEnharmonicAnswers = "contextual" | "strict" | "accept";
 export type TheoryVoicingMatch = "exact" | "inversion";
 export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
 export type TheoryChordSource = "mix" | "key";
+export type BeatLabMetronome = "on" | "countIn" | "off";
+export type BeatLabShowPattern = "always" | "beforeStart" | "never";
+export type BeatLabGradeStyle = "letters" | "bands";
 export type TheoryKeyMode = "major" | "minor";
 export type TheoryMinorKeyChords = "natural" | "harmonic";
 export type TheoryChordSetOrder = "inOrder" | "shuffle";
@@ -364,6 +367,23 @@ export interface AppSettings extends EffectParamSettings {
   "groove.successThreshold": number;
   "groove.nextRoundDelayMs": number;
   "groove.bestScores": Record<GrooveDifficulty, number>;
+  /** Subtracted from every play-along hit (input/output latency compensation), ms. */
+  "groove.latencyOffsetMs": number;
+  "groove.beatLab.beatId": string;
+  "groove.beatLab.bpm": number;
+  "groove.beatLab.bars": number;
+  "groove.beatLab.demo": boolean;
+  "groove.beatLab.metronome": BeatLabMetronome;
+  "groove.beatLab.showPattern": BeatLabShowPattern;
+  "groove.beatLab.gradeStyle": BeatLabGradeStyle;
+  "groove.beatLab.gradeA": number;
+  "groove.beatLab.gradeB": number;
+  "groove.beatLab.gradeC": number;
+  "groove.beatLab.gradeD": number;
+  "groove.beatLab.greatMs": number;
+  "groove.beatLab.tempoStep": number;
+  /** Internal data: best score per beat type id. */
+  "groove.beatLab.best": Record<string, number>;
   "score.mode": ScoreMode;
   "score.listen": ScoreListen;
   /** Playback and metronome tempo as a percentage of the score's. */
@@ -586,6 +606,21 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.successThreshold": 80,
   "groove.nextRoundDelayMs": 1800,
   "groove.bestScores": { easy: 0, medium: 0, hard: 0 },
+  "groove.latencyOffsetMs": 0,
+  "groove.beatLab.beatId": "pulse",
+  "groove.beatLab.bpm": 80,
+  "groove.beatLab.bars": 4,
+  "groove.beatLab.demo": true,
+  "groove.beatLab.metronome": "on",
+  "groove.beatLab.showPattern": "always",
+  "groove.beatLab.gradeStyle": "letters",
+  "groove.beatLab.gradeA": 90,
+  "groove.beatLab.gradeB": 80,
+  "groove.beatLab.gradeC": 70,
+  "groove.beatLab.gradeD": 60,
+  "groove.beatLab.greatMs": 45,
+  "groove.beatLab.tempoStep": 8,
+  "groove.beatLab.best": {},
   "score.mode": "follow",
   "score.listen": "microphone",
   "score.tempoPercent": 100,
@@ -1811,14 +1846,70 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
+    id: "groove.latencyOffsetMs", source: "app", kind: "number", min: -200, max: 200, step: 5,
+    label: "Rhythm latency offset",
+    description: "If play-along grades say you are always late (or early) by the same amount, your input or speakers have delay. Set this to that amount (ms) to cancel it. Microphone and Bluetooth usually need 30–150 ms.",
+    category: "Groove", tier: "advanced", scope: "app",
+  },
+  {
+    id: "groove.beatLab.bpm", source: "app", kind: "number", min: 40, max: 220, step: 1,
+    label: "Beat Lab tempo",
+    description: "Metronome tempo for Beat Lab. Choosing a beat type sets its suggested tempo.",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.beatLab.bars", source: "app", kind: "number", min: 1, max: 16, step: 1,
+    label: "Bars per attempt",
+    description: "How many times the pattern repeats in one graded attempt (a two-bar clave counts as one).",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.beatLab.demo", source: "app", kind: "bool",
+    label: "Play a demo first",
+    description: "Hear the beat once before your count-in.",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.beatLab.metronome", source: "app", kind: "choice",
+    label: "Beat Lab metronome",
+    description: "Click through the whole attempt, only during the count-in (keep time yourself), or not at all.",
+    category: "Groove", tier: "daily", scope: "app",
+    options: [
+      { value: "on", label: "Throughout" },
+      { value: "countIn", label: "Count-in only" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "groove.beatLab.showPattern", source: "app", kind: "choice",
+    label: "Show the pattern",
+    description: "Show the beat's grid while you play, only before you start (play from memory), or never (learn it by ear from the demo). It never shows a moving playhead.",
+    category: "Groove", tier: "preferences", scope: "app",
+    options: [
+      { value: "always", label: "Always" },
+      { value: "beforeStart", label: "Before start" },
+      { value: "never", label: "Never" },
+    ],
+  },
+  {
+    id: "groove.beatLab.gradeStyle", source: "app", kind: "choice",
+    label: "Grade style",
+    description: "Letter grades (A–E), or the app's usual Great / Good / Fair / Keep working bands. The score out of 100 is always shown.",
+    category: "Groove", tier: "preferences", scope: "app",
+    options: [
+      { value: "letters", label: "Letters" },
+      { value: "bands", label: "Bands" },
+    ],
+  },
+  {
     id: "groove.timingToleranceMs",
     source: "app",
     kind: "number",
     min: 50,
     max: 250,
     step: 10,
-    label: "Echo timing window",
-    description: "Maximum early or late distance used to match a performed hit to the remembered phrase.",
+    label: "Rhythm timing window",
+    description: "Maximum early or late distance used to match a played hit to an expected one (Echo and Beat Lab).",
     category: "Groove",
     tier: "advanced",
     scope: "app",
