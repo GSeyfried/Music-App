@@ -201,7 +201,7 @@ describe("Assess theory trainer", () => {
     const random = vi.spyOn(Math, "random").mockReturnValue(0);
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
 
     fireEvent.click(screen.getByRole("button", { name: "C" }));
