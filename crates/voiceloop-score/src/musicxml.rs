@@ -396,7 +396,7 @@ impl Importer {
                         self.measures[index as usize].new_system = true;
                     }
                 }
-                "harmony" => self.unsupported("chordSymbol", "Chord symbols are not shown or followed yet.", index, Some(&pid)),
+                "harmony" => self.harmony(st, index, cursor, child, &mut pm, &pid),
                 "figured-bass" => self.unsupported("figuredBass", "Figured bass is not shown.", index, Some(&pid)),
                 _ => {}
             }
@@ -417,6 +417,7 @@ impl Importer {
             e.notes.sort_by_key(|n| n.pitch.midi());
         }
         mark_tuplet_brackets(&mut pm.events);
+        pm.harmonies.sort_by_key(|h| h.tick);
         pm.events.sort_by_key(|e| (e.tick, e.voice));
         pm
     }
@@ -605,6 +606,41 @@ impl Importer {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// `<harmony>`: keeps rooted chord symbols. Function/numeral-only harmonies have no root
+    /// and are reported as unsupported.
+    fn harmony(&mut self, st: &PartState, index: u32, cursor: Ticks, h: &Element, pm: &mut PartMeasure, pid: &str) {
+        let offset: i64 = h.child_parse("offset").unwrap_or(0);
+        let tick = (cursor + self.ticks(offset, st, index, pid)).max(0);
+        let name = |el: Option<&Element>, step: &str, alter: &str| -> Option<PitchName> {
+            let el = el?;
+            let letter = el.child_text(step)?.trim().chars().next()?.to_ascii_uppercase();
+            if !('A'..='G').contains(&letter) {
+                return None;
+            }
+            let alter = el.child_text(alter).and_then(|t| t.trim().parse::<f32>().ok()).unwrap_or(0.0).round().clamp(-2.0, 2.0) as i8;
+            Some(PitchName { step: letter, alter })
+        };
+        let Some(root) = name(h.child("root"), "root-step", "root-alter") else {
+            self.unsupported("chordFunction", "Chord symbols without a root (Roman numerals, functions) are not shown.", index, Some(pid));
+            return;
+        };
+        let kind_el = h.child("kind");
+        let kind = kind_el.map(|k| k.text.trim().to_string()).filter(|k| !k.is_empty()).unwrap_or_else(|| "major".into());
+        let text = kind_el.and_then(|k| k.attr("text")).map(str::to_string);
+        let bass = name(h.child("bass"), "bass-step", "bass-alter").filter(|b| *b != root);
+        let degrees = h
+            .children_named("degree")
+            .filter_map(|d| {
+                Some(HarmonyDegree {
+                    value: d.child_parse("degree-value")?,
+                    alter: d.child_text("degree-alter").and_then(|t| t.trim().parse::<f32>().ok()).unwrap_or(0.0).round() as i8,
+                    kind: d.child_text("degree-type").unwrap_or("add").trim().to_string(),
+                })
+            })
+            .collect();
+        pm.harmonies.push(Harmony { tick, root, kind, text, bass, degrees });
+    }
+
     fn direction(&mut self, first: bool, st: &PartState, index: u32, cursor: Ticks, d: &Element, pm: &mut PartMeasure, pid: &str) {
         let offset: i64 = d.child_parse("offset").unwrap_or(0);
         let tick = (cursor + self.ticks(offset, st, index, pid)).max(0);

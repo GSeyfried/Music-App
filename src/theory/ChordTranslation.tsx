@@ -10,9 +10,13 @@ import { useEnsureInput } from "../components/InputGate";
 import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { renderChord, type RenderedChord } from "../library/chords";
 import type { ChordRef } from "../library/types";
-import { formatName, spellMidi, type Letter } from "../music/spelling";
+import { formatName, parsePitch, spellMidi, type Letter } from "../music/spelling";
+import { Field, Select } from "../components/ui/primitives";
+import { diatonicChords, type SetChord } from "./chordSources";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import type { TheoryChordSurface } from "../settings/registry";
+import { SETTINGS, type TheoryChordSource, type TheoryChordSurface, type TheoryKeyMode } from "../settings/registry";
+
+const KEY_TONICS = (SETTINGS.find((d) => d.id === "practice.theory.chordKeyTonic") as { options: { value: string; label: string }[] }).options;
 import {
   CHORD_SURFACES,
   chordChoices,
@@ -22,6 +26,7 @@ import {
   emptyPoolReason,
   gradeChoice,
   nextChord,
+  voiceChord,
   toPitch,
   type AccidentalKind,
   type ChordSurface,
@@ -31,7 +36,16 @@ import { TheoryStaff } from "./TheoryStaff";
 
 type PanelResult = { ok: boolean; text: string };
 
-export function ChordTranslation({ onAttempt }: { onAttempt: (solved: boolean) => void }) {
+/** A chord set opened from elsewhere (Library song or chord); overrides the settings source while open. */
+export interface OpenedChordSet {
+  kind: "song" | "library";
+  title: string;
+  chords: SetChord[];
+  /** For a song: whether the chords came from its chord symbols or were read from its notes. */
+  origin?: "symbols" | "notes" | "none";
+}
+
+export function ChordTranslation({ onAttempt, opened = null, onCloseOpened }: { onAttempt: (solved: boolean) => void; opened?: OpenedChordSet | null; onCloseOpened?: () => void }) {
   const clef = useAppSetting("practice.theory.clef");
   const roots = useAppSetting("practice.theory.chordRoots");
   const accidentals = useAppSetting("practice.theory.accidentals");
@@ -47,12 +61,19 @@ export function ChordTranslation({ onAttempt }: { onAttempt: (solved: boolean) =
   const listening = useAppSetting("practice.theory.listening");
   const listenInput = useAppSetting("practice.theory.listenInput");
   const keyboardNoteColors = useAppSetting("practice.theory.keyboardNoteColors");
+  const doubleAccidentals = useAppSetting("practice.theory.doubleAccidentals");
+  const sourceSetting = useAppSetting("practice.theory.chordSource");
+  const keyTonic = useAppSetting("practice.theory.chordKeyTonic");
+  const keyMode = useAppSetting("practice.theory.chordKeyMode");
+  const keySevenths = useAppSetting("practice.theory.chordKeySevenths");
+  const minorChords = useAppSetting("practice.theory.minorKeyChords");
+  const setOrder = useAppSetting("practice.theory.chordSetOrder");
   const ensureInput = useEnsureInput();
   const preview = usePreviewToggle();
 
   const pools = useMemo(
-    () => ({ roots: roots as Letter[], accidentals: accidentals as AccidentalKind[], qualities, inversions: inversions.map(Number), rareRoots }),
-    [roots, accidentals, qualities, inversions, rareRoots],
+    () => ({ roots: roots as Letter[], accidentals: accidentals as AccidentalKind[], qualities, inversions: inversions.map(Number), rareRoots, doubleAccidentals }),
+    [roots, accidentals, qualities, inversions, rareRoots, doubleAccidentals],
   );
   const pool = useMemo(() => chordPool(pools), [pools]);
   const bassTarget = () => (clef === "treble" ? 60 : clef === "bass" ? 48 : Math.random() < 0.5 ? 48 : 60);
@@ -62,14 +83,26 @@ export function ChordTranslation({ onAttempt }: { onAttempt: (solved: boolean) =
   /** Staff and Name prompts show spelling; Piano and Sound cannot. */
   const spellingKnown = prompt === "staff" || prompt === "name";
 
-  const [chord, setChord] = useState<RenderedChord | null>(() => nextChord(pool, bassTarget(), null));
+  // ---- Source: an opened set, a key, or the random settings mix --------------------------
+  const keySet = useMemo(() => {
+    const tonic = parsePitch(keyTonic, 4);
+    return tonic ? diatonicChords(tonic, keyMode, keySevenths, minorChords) : [];
+  }, [keyTonic, keyMode, keySevenths, minorChords]);
+  const set: SetChord[] | null = opened ? opened.chords : sourceSetting === "key" ? keySet : null;
+  const setKey = opened ? `${opened.kind}:${opened.title}` : sourceSetting === "key" ? `key:${keyTonic}:${keyMode}:${keySevenths}:${minorChords}` : "mix";
+  const [position, setPosition] = useState(0);
+  const [lap, setLap] = useState(0);
+  const draw = (index: number) => (set && set.length ? voiceChord(set[index % set.length].ref, bassTarget()) : null);
+  const [chord, setChord] = useState<RenderedChord | null>(() => (set ? draw(0) : nextChord(pool, bassTarget(), null)));
   const [results, setResults] = useState<Partial<Record<ChordSurface, PanelResult>>>({});
   const [selected, setSelected] = useState<number[]>([]);
   const solved = !!chord && answers.length > 0 && answers.every((s) => results[s]?.ok);
 
   useEffect(() => {
-    setChord(nextChord(pool, bassTarget(), null));
-  }, [pool, clef]);
+    setPosition(0);
+    setLap(0);
+    setChord(set ? draw(0) : nextChord(pool, bassTarget(), null));
+  }, [pool, clef, setKey]);
   // New chord or new roles: answers start over (the chord itself is kept on a role switch).
   useEffect(() => {
     setResults({});
@@ -146,13 +179,65 @@ export function ChordTranslation({ onAttempt }: { onAttempt: (solved: boolean) =
   };
 
   const playChord = () => preview.toggle(() => (chord?.midis ?? []).map((midi) => ({ midi, start: 0, duration: getAppSetting("library.chordPreviewSeconds") })));
-  const next = () => setChord(nextChord(pool, bassTarget(), chord?.ref ?? null));
+  const next = () => {
+    if (!set) return setChord(nextChord(pool, bassTarget(), chord?.ref ?? null));
+    if (!set.length) return;
+    let index = position + 1;
+    if (setOrder === "shuffle" && set.length > 1) {
+      index = position;
+      while (index === position) index = Math.floor(Math.random() * set.length);
+    }
+    if (setOrder === "inOrder" && index >= set.length) {
+      index = 0;
+      setLap((value) => value + 1);
+    }
+    setPosition(index);
+    setChord(draw(index));
+  };
+  const setLabel = set && set.length ? set[position % set.length].label : null;
+
+  const sourceBar = (
+    <div className="pl-row theory-source">
+      {opened ? (
+        <>
+          <span className="theory-source-title">
+            {opened.kind === "song" ? "Song" : "Library chord"}: <strong>{opened.title}</strong>
+            {opened.origin === "notes" && <span className="hint"> · chords read from the written notes (no chord symbols in this score)</span>}
+          </span>
+          {onCloseOpened && <Button variant="ghost" onPress={onCloseOpened}>Back to my chord settings</Button>}
+        </>
+      ) : (
+        <>
+          <Segmented<TheoryChordSource> label="Chords from" value={sourceSetting} options={[{ value: "mix", label: "Settings mix" }, { value: "key", label: "A key" }]} onChange={(v) => setAppSetting("practice.theory.chordSource", v)} />
+          {sourceSetting === "key" && (
+            <>
+              <Field label="Key" className="pl-field">
+                <Select className="pl-input" value={keyTonic} onChange={(v) => setAppSetting("practice.theory.chordKeyTonic", v)} options={KEY_TONICS} />
+              </Field>
+              <Segmented<TheoryKeyMode> label="Mode" value={keyMode} options={[{ value: "major", label: "Major" }, { value: "minor", label: "Minor" }]} onChange={(v) => setAppSetting("practice.theory.chordKeyMode", v)} />
+              <Button variant="toggle" pressed={keySevenths} onPress={() => setAppSetting("practice.theory.chordKeySevenths", !keySevenths)}>Sevenths</Button>
+            </>
+          )}
+        </>
+      )}
+      {set && set.length > 0 && <span className="hint theory-set-progress" role="status">Chord {(position % set.length) + 1} of {set.length}{lap ? ` · lap ${lap + 1}` : ""}</span>}
+    </div>
+  );
 
   if (!chord) {
     return (
-      <div className="theory-prompt">
-        <span>No chords to practise</span>
-        <strong>{emptyPoolReason(pools)} Change the chord settings for Theory.</strong>
+      <div className="chord-translation">
+        {sourceBar}
+        <div className="theory-prompt">
+          <span>No chords to practise</span>
+          <strong>
+            {opened?.kind === "song"
+              ? "No chords found in this song: it has no usable chord symbols, and no written notes stack into a recognisable chord."
+              : set
+                ? "This key has no chords that can be written without double-accidental roots. Try another key."
+                : `${emptyPoolReason(pools)} Change the chord settings for Theory.`}
+          </strong>
+        </div>
       </div>
     );
   }
@@ -168,6 +253,7 @@ export function ChordTranslation({ onAttempt }: { onAttempt: (solved: boolean) =
 
   return (
     <div className="chord-translation">
+      {sourceBar}
       <div className="pl-row theory-roles">
         <Segmented<TheoryChordSurface> label="Show the chord as" value={prompt} options={roleOptions} onChange={(value) => setAppSetting("practice.theory.chordPromptSurface", value)} />
         <Button variant="outline" icon={preview.playing ? "stop" : "play"} onPress={playChord}>{preview.playing ? "Stop" : "Hear chord"}</Button>
@@ -197,7 +283,7 @@ export function ChordTranslation({ onAttempt }: { onAttempt: (solved: boolean) =
         <section className="chord-panel" aria-label="Name panel">
           {panelHead("name", "Name")}
           {reveal("name") || !answers.includes("name") ? (
-            <p className="chord-name-reveal">{reveal("name") ? <><strong>{chord.symbol}</strong><span>{chord.name}, {chordTitle(chord).split(", ").pop()}</span></> : "—"}</p>
+            <p className="chord-name-reveal">{reveal("name") ? <><strong>{chord.symbol}{setLabel && sourceSetting === "key" && !opened ? <span className="theory-numeral"> · {setLabel}</span> : null}</strong><span>{chord.name}, {chordTitle(chord).split(", ").pop()}{setLabel && (opened || sourceSetting !== "key") ? ` · ${setLabel}` : ""}</span></> : "—"}</p>
           ) : (
             <div className="theory-choice-grid" role="group" aria-label="Chord names">
               {nameChoices.map((choice) => {

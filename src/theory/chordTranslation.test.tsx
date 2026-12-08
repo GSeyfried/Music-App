@@ -4,6 +4,7 @@ import App from "../App";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
 import { resetAppSettings, setAppSetting } from "../settings/appSettings";
+import { NavStore } from "../nav/navStore";
 
 beforeEach(() => {
   resetAppSettings();
@@ -53,5 +54,33 @@ describe("chord translation panels", () => {
     setAppSetting("practice.theory.inversions", ["3"]);
     const trainer = await openChords();
     expect(within(trainer).getByText(/four-note quality/)).toBeTruthy();
+  });
+});
+
+describe("chord practice sources", () => {
+  it("a key: Roman numerals in order, with progress", async () => {
+    resetAppSettings();
+    setAppSetting("practice.theory.clef", "treble");
+    setAppSetting("practice.theory.chordSource", "key");
+    setAppSetting("practice.theory.chordPromptSurface", "name");
+    const trainer = await openChords();
+    expect(within(trainer).getByText("Chord 1 of 7")).toBeTruthy();
+    const name = within(trainer).getByRole("region", { name: "Name panel" });
+    expect(within(name).getByText(/· I$/)).toBeTruthy();
+    fireEvent.click(within(trainer).getByRole("button", { name: "Skip" }));
+    expect(within(trainer).getByText("Chord 2 of 7")).toBeTruthy();
+    expect(within(name).getByText(/· ii$/)).toBeTruthy();
+  });
+
+  it("opens a Library song's chords, read from its notes when it has no chord symbols", async () => {
+    resetAppSettings();
+    const nav = new NavStore();
+    render(<App client={createEngine(new MockEngine({ realtime: false }))} nav={nav} />);
+    nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "song", workId: "wpiano" } }]);
+    const trainer = await screen.findByRole("region", { name: "Theory trainer" });
+    expect(await within(trainer).findByText(/chords read from the written notes/)).toBeTruthy();
+    expect(within(trainer).getByText(/Chord 1 of/)).toBeTruthy();
+    fireEvent.click(within(trainer).getByRole("button", { name: "Back to my chord settings" }));
+    expect(await within(trainer).findByRole("radiogroup", { name: "Chords from" })).toBeTruthy();
   });
 });

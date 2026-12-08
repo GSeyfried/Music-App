@@ -10,6 +10,7 @@ import { type TheoryClef, type TheoryListenInput } from "../settings/registry";
 import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { TheoryStaff } from "./TheoryStaff";
 import { ChordTranslation } from "./ChordTranslation";
+import { useOpenedChordSet } from "./useOpenedChordSet";
 import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import {
   INTERVAL_NAMES,
@@ -32,7 +33,12 @@ function Answer({ feedback }: { feedback: Feedback }) {
 }
 
 export function TheoryTrainer() {
-  const [mode, setMode] = useState<TheoryMode>("noteMatch");
+  const openedSet = useOpenedChordSet();
+  // Opening a song or chord from the Library goes straight to chord practice.
+  const [mode, setMode] = useState<TheoryMode>(() => (openedSet.loading || openedSet.opened ? "chordInversions" : "noteMatch"));
+  useEffect(() => {
+    if (openedSet.loading || openedSet.opened) setMode("chordInversions");
+  }, [openedSet.loading, openedSet.opened]);
   const clef = useAppSetting("practice.theory.clef");
   const answerMode = useAppSetting("practice.theory.answerMode");
   const lowSetting = useAppSetting("practice.theory.rangeLowMidi");
@@ -219,7 +225,11 @@ export function TheoryTrainer() {
           </Field>
         )}
 
-        {mode === "chordInversions" ? <ChordTranslation onAttempt={(solved) => setScore((value) => ({ solved: value.solved + (solved ? 1 : 0), tries: value.tries + 1 }))} /> : <TheoryStaff
+        {mode === "chordInversions" ? <>
+          {openedSet.loading && <p className="hint" role="status">Opening chords…</p>}
+          {openedSet.error && <p className="hint" role="status">{openedSet.error}</p>}
+          <ChordTranslation opened={openedSet.opened} onCloseOpened={openedSet.close} onAttempt={(solved) => setScore((value) => ({ solved: value.solved + (solved ? 1 : 0), tries: value.tries + 1 }))} />
+        </> : <TheoryStaff
           midis={notation}
           clef={clef}
           label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`}

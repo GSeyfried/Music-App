@@ -47,6 +47,10 @@ export type TheoryListenInput = "midi" | "microphone";
 export type TheoryEnharmonicAnswers = "contextual" | "strict" | "accept";
 export type TheoryVoicingMatch = "exact" | "inversion";
 export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
+export type TheoryChordSource = "mix" | "key";
+export type TheoryKeyMode = "major" | "minor";
+export type TheoryMinorKeyChords = "natural" | "harmonic";
+export type TheoryChordSetOrder = "inOrder" | "shuffle";
 /** Pitch Glider uses the same named progression as Practice (never Custom). */
 export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
@@ -188,6 +192,14 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.chordPromptSurface": TheoryChordSurface;
   "practice.theory.chordAnswerSurfaces": string[];
   "practice.theory.chordSoundSurface": boolean;
+  "practice.theory.doubleAccidentals": boolean;
+  /** Chord practice source when no song or Library chord was opened: settings mix or a key. */
+  "practice.theory.chordSource": TheoryChordSource;
+  "practice.theory.chordKeyTonic": string;
+  "practice.theory.chordKeyMode": TheoryKeyMode;
+  "practice.theory.chordKeySevenths": boolean;
+  "practice.theory.minorKeyChords": TheoryMinorKeyChords;
+  "practice.theory.chordSetOrder": TheoryChordSetOrder;
   "practice.theory.rareRoots": boolean;
   "practice.theory.choiceCount": number;
   "practice.theory.enharmonicAnswers": TheoryEnharmonicAnswers;
@@ -435,6 +447,13 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.chordPromptSurface": "staff",
   "practice.theory.chordAnswerSurfaces": ["staff", "name", "piano"],
   "practice.theory.chordSoundSurface": false,
+  "practice.theory.doubleAccidentals": false,
+  "practice.theory.chordSource": "mix",
+  "practice.theory.chordKeyTonic": "C",
+  "practice.theory.chordKeyMode": "major",
+  "practice.theory.chordKeySevenths": false,
+  "practice.theory.minorKeyChords": "harmonic",
+  "practice.theory.chordSetOrder": "inOrder",
   "practice.theory.rareRoots": false,
   "practice.theory.choiceCount": 6,
   "practice.theory.enharmonicAnswers": "contextual",
@@ -1092,6 +1111,65 @@ export const SETTINGS: SettingDef[] = [
       { value: "name", label: "Name" },
       { value: "piano", label: "Piano" },
       { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.doubleAccidentals", source: "app", kind: "bool",
+    label: "Double sharps and flats",
+    description: "Allow chords whose notes need a double sharp or flat, such as D♯ major (D♯–F𝄪–A♯) or E♭ diminished 7th (E♭–G♭–B𝄫–D𝄫).",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.chordSource", source: "app", kind: "choice",
+    label: "Chords from",
+    description: "Mix: random chords from your chord settings. Key: the chords of one key with Roman numerals. A song or a Library chord can also be opened from the Library.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "mix", label: "Settings mix" },
+      { value: "key", label: "A key" },
+    ],
+  },
+  {
+    id: "practice.theory.chordKeyTonic", source: "app", kind: "choice",
+    label: "Key",
+    description: "Tonic of the key used when chords come from a key.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: ["C", "G", "D", "A", "E", "B", "F#", "C#", "G#", "D#", "A#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"].map((t) => ({ value: t, label: t.replace("#", "♯").replace("b", "♭") })),
+  },
+  {
+    id: "practice.theory.chordKeyMode", source: "app", kind: "choice",
+    label: "Key mode",
+    description: "Major or minor key.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "major", label: "Major" },
+      { value: "minor", label: "Minor" },
+    ],
+  },
+  {
+    id: "practice.theory.chordKeySevenths", source: "app", kind: "bool",
+    label: "Key chords as sevenths",
+    description: "Use the key's seventh chords (Imaj7, ii7, V7 …) instead of triads.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.minorKeyChords", source: "app", kind: "choice",
+    label: "Minor-key chords",
+    description: "Harmonic: V and vii° use the raised leading note (i ii° III iv V VI vii°), as most textbooks teach. Natural: every chord comes from the natural minor scale (v and VII).",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+    options: [
+      { value: "harmonic", label: "Harmonic (V, vii°)" },
+      { value: "natural", label: "Natural (v, VII)" },
+    ],
+  },
+  {
+    id: "practice.theory.chordSetOrder", source: "app", kind: "choice",
+    label: "Chord set order",
+    description: "Practise a key's, song's or Library chord's set in order, or shuffled.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "inOrder", label: "In order" },
+      { value: "shuffle", label: "Shuffled" },
     ],
   },
   {

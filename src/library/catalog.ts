@@ -74,7 +74,7 @@ export function workItem(work: WorkSummary): LibraryItem {
     group: "Sheet music",
     tags: [...work.tags],
     source: { type: "work", workId: work.id, composer: work.composer, arranger: work.arranger },
-    uses: ["sheet"],
+    uses: ["sheet", "theory"],
   };
 }
 

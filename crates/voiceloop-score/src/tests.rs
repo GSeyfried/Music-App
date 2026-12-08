@@ -144,9 +144,14 @@ fn piano_chords_voices_staves_and_unsupported() {
     assert_eq!((bass.voice, bass.tick, bass.duration, bass.dots), (5, 0, 3 * TICKS_PER_QUARTER, 1));
     assert!(m1.directions.iter().any(|d| d.kind == DirectionKind::Dynamic("mf".into())));
     let kinds: Vec<&str> = s.unsupported.iter().map(|u| u.kind.as_str()).collect();
-    for k in ["graceNote", "chordSymbol", "navigation", "unpitched"] {
+    for k in ["graceNote", "navigation", "unpitched"] {
         assert!(kinds.contains(&k), "missing {k} in {kinds:?}");
     }
+    // Chord symbols are kept now, not reported as unsupported.
+    assert!(!kinds.contains(&"chordSymbol"));
+    let h = &m1.harmonies;
+    assert_eq!(h.len(), 1);
+    assert_eq!((h[0].root, h[0].kind.as_str(), h[0].bass), (PitchName { step: 'F', alter: 0 }, "major", None));
     // Expected sequence: grace notes excluded; simultaneous staves merge into one chord onset.
     let e = seq(s);
     assert_eq!(e.events[0].pitches, vec![72]);
@@ -785,4 +790,29 @@ fn stored_json_round_trips() {
     assert!(json.contains("\"formatVersion\":1"));
     assert!(json.contains("\"tieStart\""));
     assert!(json.contains("\"measureRest\""));
+}
+
+#[test]
+fn lead_sheet_chord_symbols() {
+    let xml = r#"<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Lead</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+<harmony><root><root-step>B</root-step><root-alter>-1</root-alter></root><kind text="m7">minor-seventh</kind></harmony>
+<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>half</type></note>
+<harmony><root><root-step>E</root-step><root-alter>-1</root-alter></root><kind>dominant</kind><degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree></harmony>
+<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>half</type></note></measure>
+<measure number="2"><harmony><root><root-step>C</root-step></root><kind>major</kind><bass><bass-step>E</bass-step></bass></harmony>
+<harmony><function>V</function><kind>dominant</kind></harmony>
+<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>"#;
+    let out = import_str(xml).unwrap();
+    let m = &out.score.parts[0].measures;
+    let h0 = &m[0].harmonies;
+    assert_eq!(h0.len(), 2);
+    assert_eq!(h0[0].root, PitchName { step: 'B', alter: -1 });
+    assert_eq!((h0[0].kind.as_str(), h0[0].text.as_deref()), ("minor-seventh", Some("m7")));
+    assert_eq!(h0[1].tick, 2 * TICKS_PER_QUARTER);
+    assert_eq!(h0[1].degrees, vec![HarmonyDegree { value: 9, alter: -1, kind: "add".into() }]);
+    assert_eq!(m[1].harmonies[0].bass, Some(PitchName { step: 'E', alter: 0 }));
+    // A rootless functional harmony is reported, not invented.
+    assert_eq!(m[1].harmonies.len(), 1);
+    assert!(out.score.unsupported.iter().any(|u| u.kind == "chordFunction"));
 }

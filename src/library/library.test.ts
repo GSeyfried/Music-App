@@ -105,7 +105,7 @@ describe("library ids", () => {
     });
     expect(courseFromReference({ summary: summary("r2", "Empty"), take: { ...take, notes: [] }, attempts: [] } as unknown as ReferenceDetail)).toBeNull();
     const w = workItem(work("w1", "Air", "Bach"));
-    expect(w).toMatchObject({ id: "work:w1", kind: "work", subtitle: "Bach", uses: ["sheet"] });
+    expect(w).toMatchObject({ id: "work:w1", kind: "work", subtitle: "Bach", uses: ["sheet", "theory"] });
     expect(w.notes).toBeUndefined();
     expect(gliderCourse(w)).toBeNull();
   });

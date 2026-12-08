@@ -261,7 +261,10 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
       nav.navigate("games", [{ id: "glider", title: "Pitch Glider" }]);
       return;
     case "theory":
-      nav.navigate("practice", [{ id: "theory", title: "Theory" }]);
+      // A chord opens in every inversion; a song opens its chord progression.
+      if (item.source.type === "chord") nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "chord", root: item.source.root, definitionId: item.source.definitionId } }]);
+      else if (item.source.type === "work") nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "song", workId: item.source.workId } }]);
+      else nav.navigate("practice", [{ id: "theory", title: "Theory" }]);
       return;
     case "play":
       return;
@@ -399,7 +402,7 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
                 <Button variant="outline" disabled={!!why} onPress={() => openItemIn(nav, scoreStore, item, use)}>
                   {USE_LABEL[use]}
                 </Button>
-                <span className="hint">{why ?? USE_VERB[use]}</span>
+                <span className="hint">{why ?? (use === "theory" && item.kind === "work" ? "practise its chords" : USE_VERB[use])}</span>
               </li>
             );
           })}

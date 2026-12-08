@@ -517,6 +517,13 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 
 | `practice.theory.rareRoots` | Unusual chord roots | Allow E♯, B♯, F♭ and C♭ as chord roots. | off | app | Theory settings; chord generation | exists |
 | `practice.theory.chordVoicingMatch` | Staff chord matching | When Staff is the prompt and Piano an answer: Exact needs the written octaves; Inversion accepts any spacing with the right bass. With a Name, Piano or Sound prompt, any voicing with the right bass is accepted. | Exact keys | app | Theory chord grading | exists |
+| `practice.theory.doubleAccidentals` | Double sharps and flats | Allow chords whose tones need 𝄪/𝄫 (D♯ major, E♭dim7). Roots stay single-accidental; distractors are never more altered than the answer. | off | app | Theory chord pool | exists |
+| `practice.theory.chordSource` | Chords from | Settings mix (random from the pools) or a key's diatonic chords. A song or Library chord opened from the Library overrides this while open. | Settings mix | app | Chord exercise source bar | exists |
+| `practice.theory.chordKeyTonic` | Key | Tonic for key-based chord practice (18 spellings, C♭ to C♯ plus G♯/D♯/A♯ for minor keys). | C | app | Chord exercise source bar | exists |
+| `practice.theory.chordKeyMode` | Key mode | Major or minor. | Major | app | Chord exercise source bar | exists |
+| `practice.theory.chordKeySevenths` | Key chords as sevenths | Diatonic seventh chords instead of triads. | off | app | Chord exercise source bar | exists |
+| `practice.theory.minorKeyChords` | Minor-key chords | Harmonic: V and vii° use the raised leading note; Natural: v and VII from natural minor. | Harmonic | app | `diatonicChords()` | exists |
+| `practice.theory.chordSetOrder` | Chord set order | Key, song and Library-chord sets in order (with laps) or shuffled. | In order | app | Chord exercise | exists |
 
 Set-valued curriculum settings use the registry `multi` control kind. Chord exercise panels follow the role model in [music-theory](../music-theory/README.md): one prompt panel, the other enabled panels are answers. Chord tones are
 filtered by the Accidentals pool too (naturals only → white-key chords); double

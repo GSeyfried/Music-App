@@ -14,6 +14,7 @@ import { scoreBand } from "../lib/scoreBand";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { settingById, type AppSettingId } from "../settings/registry";
 import { useScore, useScoreStore } from "./ScoreContext";
+import { useNavStore } from "../nav/NavContext";
 import { ScoreView } from "./ScoreView";
 import { PianoKeyboard } from "./PianoKeyboard";
 import {
@@ -279,6 +280,7 @@ export function ScorePractice() {
   const previousMeasure = currentMeasureIndex > 0 ? practiceMeasures[currentMeasureIndex - 1] : null;
   const firstMeasure = practiceMeasures[0] ?? null;
 
+  const nav = useNavStore();
   if (!work) return null;
   const playing = playbackIndex !== null;
   return (
@@ -290,6 +292,11 @@ export function ScorePractice() {
             {work.title}
             {work.composer && <span className="score-composer"> · {work.composer}</span>}
           </>
+        }
+        trailing={
+          <Button size="sm" variant="outline" disabled={following} onPress={() => nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "song", workId: work.id } }])}>
+            Practise its chords
+          </Button>
         }
       />
       <InputGate needs={{ mic: listen === "microphone", midiOk: true }} purpose="follow your singing or playing" action="Start" />

@@ -30,6 +30,8 @@ export interface ChordPools {
   inversions: number[];
   /** Allow E♯, B♯, F♭ and C♭ as roots. */
   rareRoots: boolean;
+  /** Allow chord tones with double sharps/flats (D♯ major's F𝄪). Roots stay single-accidental. */
+  doubleAccidentals?: boolean;
 }
 
 const RARE_ROOTS = new Set(["E#", "B#", "Fb", "Cb"]);
@@ -49,7 +51,8 @@ export function chordPool(pools: ChordPools): ChordRef[] {
       if (!pools.rareRoots && RARE_ROOTS.has(root)) continue;
       for (const definitionId of pools.qualities) {
         const rendered = renderChord({ root, definitionId, inversion: 0 });
-        if (!rendered || !rendered.tones.every((t) => Math.abs(t.accidental) <= 1 && allowed.has(alterKind(t.accidental)))) continue;
+        const maxAlter = pools.doubleAccidentals ? 2 : 1;
+        if (!rendered || !rendered.tones.every((t) => Math.abs(t.accidental) <= maxAlter && allowed.has(alterKind(t.accidental)))) continue;
         for (const inversion of pools.inversions) if (inversion < rendered.tones.length) out.push({ root, definitionId, inversion });
       }
     }
@@ -65,7 +68,9 @@ export function emptyPoolReason(pools: ChordPools): string {
   if (!pools.accidentals.length) return "Choose naturals, sharps or flats.";
   const maxTones = Math.max(...pools.qualities.map((q) => chordDefinition(q)?.degrees.length ?? 0));
   if (pools.inversions.every((i) => i >= maxTones)) return "Third inversion needs a four-note quality such as a seventh chord.";
-  return "No chord with these roots and qualities can be spelled with only the selected accidentals. Add sharps or flats, or another root.";
+  return pools.doubleAccidentals
+    ? "No chord with these roots and qualities fits the selected accidentals. Add sharps or flats, or another root."
+    : "No chord with these roots and qualities can be spelled with only the selected accidentals. Add sharps or flats, another root, or allow double sharps and flats.";
 }
 
 /** Render a chord with its bass as close as possible to `bassTarget` (MIDI). */
@@ -147,9 +152,9 @@ const NEIGHBOUR_QUALITIES: Record<string, string[]> = {
   "diminished-7": ["half-diminished-7", "dominant-7"],
 };
 
-const playable = (ref: ChordRef) => {
+const playable = (ref: ChordRef, maxAlter: number) => {
   const r = isChordRoot(ref.root) ? renderChord(ref, 4) : null;
-  return !!r && ref.inversion < r.tones.length && r.tones.every((t) => Math.abs(t.accidental) <= 1);
+  return !!r && ref.inversion < r.tones.length && r.tones.every((t) => Math.abs(t.accidental) <= maxAlter);
 };
 
 /**
@@ -160,8 +165,10 @@ const playable = (ref: ChordRef) => {
 export function chordChoices(answer: ChordRef, pool: ChordRef[], count: number, includeEnharmonic: boolean, random = Math.random): ChordRef[] {
   const rendered = renderChord(answer, 4);
   if (!rendered) return [answer];
+  // Distractors may be as heavily altered as the answer itself, never more.
+  const maxAlter = Math.max(1, ...rendered.tones.map((t) => Math.abs(t.accidental)));
   const candidates: ChordRef[] = [];
-  const add = (c: ChordRef) => playable(c) && candidates.push(c);
+  const add = (c: ChordRef) => playable(c, maxAlter) && candidates.push(c);
   for (let i = 0; i < rendered.tones.length; i++) if (i !== answer.inversion) add({ ...answer, inversion: i });
   for (const q of NEIGHBOUR_QUALITIES[answer.definitionId] ?? []) add({ ...answer, definitionId: q });
   if (answer.inversion) {
