@@ -1,33 +1,34 @@
-// Range Finder: sing your lowest, then highest comfortable note; a note counts
-// once it is held clearly and steadily for `voice.rangeFinder.holdMs`. The
-// result is saved as voice.rangeLowMidi / voice.rangeHighMidi for other
-// features (Pitch Glider "My range"; Practice scale octave later).
-// Capture rules are pure functions in ./logic.ts.
+// Practice › Voice check. Today: the Range Finder (moved from Games). Sing
+// your lowest, then highest comfortable note; a note counts once it is held
+// clearly and steadily for `voice.rangeFinder.holdMs`. The result is saved as
+// voice.rangeLowMidi / voice.rangeHighMidi (practice/voiceRange.ts) for other
+// features (Pitch Glider "My range", Scales "Fit my range"). The page always
+// shows; "Find my range" starts input itself. Capture rules are pure
+// functions in games/logic.ts. Later home of voice-progress (profiles, history).
 
 import { useRef, useState } from "react";
 import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
+import { InputGate } from "../components/InputGate";
+import { PageHeader } from "../components/ui/primitives";
 import { noteLabel, STALE_MS } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { getAppSetting } from "../settings/appSettings";
-import { saveVoiceRange, useVoiceRange } from "../practice/voiceRange";
+import { normalizeRange, nudgeRange, saveVoiceRange, useVoiceRange, type MidiRange } from "./voiceRange";
+import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 import {
   holdProgress,
-  normalizeRange,
-  nudgeRange,
   stepHold,
   updateExtreme,
   type Hold,
-  type MidiRange,
   type RangePhase,
-} from "./logic";
+} from "../games/logic";
+import "../games/games.css";
 
 type Step = "idle" | RangePhase | "review";
 
 /** The ladder shows this many semitones around the current range. */
 const LADDER_PAD = 6;
-
-export { useVoiceRange } from "../practice/voiceRange";
 
 function RangeEnd({ label, midi, onNudge }: { label: string; midi: number; onNudge: (d: number) => void }) {
   return (
@@ -49,6 +50,7 @@ function RangeEnd({ label, midi, onNudge }: { label: string; midi: number; onNud
 export function RangeFinder() {
   const live = useLive();
   const saved = useVoiceRange();
+  const ensureInput = useEnsureVoiceInput();
   const [step, setStep] = useState<Step>("idle");
   const [low, setLow] = useState<number | null>(null);
   const [high, setHigh] = useState<number | null>(null);
@@ -101,7 +103,8 @@ export function RangeFinder() {
     }
   });
 
-  const begin = () => {
+  const begin = async () => {
+    if (!(await ensureInput())) return;
     setLow(null);
     setHigh(null);
     captured.current = null;
@@ -200,7 +203,7 @@ export function RangeFinder() {
 
       <div className="games-actions">
         {step === "idle" && (
-          <Button variant="solid" icon="mic" onPress={begin}>
+          <Button variant="solid" icon="mic" onPress={() => void begin()}>
             Find my range
           </Button>
         )}
@@ -221,7 +224,7 @@ export function RangeFinder() {
         )}
         {step !== "idle" && (
           <>
-            <Button variant="ghost" icon="restart" onPress={begin}>
+            <Button variant="ghost" icon="restart" onPress={() => void begin()}>
               Redo
             </Button>
             <Button variant="ghost" onPress={() => setStep("idle")}>
@@ -231,5 +234,15 @@ export function RangeFinder() {
         )}
       </div>
     </section>
+  );
+}
+
+export function VoiceCheck() {
+  return (
+    <>
+      <PageHeader eyebrow="Practice" title="Voice check" />
+      <InputGate needs={{ mic: true }} purpose="find your range" action="Find my range" />
+      <RangeFinder />
+    </>
   );
 }

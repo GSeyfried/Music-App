@@ -1,76 +1,145 @@
-// Practice Lab: three activities.
-//   Melody practice  record a reference, sing it back, see what to work on
-//                    (src/practice; contract: docs/projects/practice-lab/INTERFACE.md).
-//   Sheet music      the music library and score following (src/score;
-//                    contract: docs/projects/score-library/INTERFACE.md).
-// The live tuner stays available below either one.
+// Practice: a hub of activities, each its own nav page
+// (docs/projects/navigation/README.md "Practice hub"). Page ids and params
+// (other tabs link here with store.navigate("practice", [page])):
+//   sing                       Sing it back            { referenceId? }
+//     sing-reference / sing-result                    (practice/singNav.ts)
+//   scales                     Scales                  { scaleId? } library id "scale:<tonic>:<kind>"
+//   sheet                      Sheet music             { workId? }
+//   theory                     Theory
+//   voice                      Voice check
+//   tuner                      Tuner & pitch
+// What each page needs from the engine is in src/nav/pages.ts.
 
-type Activity = "melody" | "sheet" | "theory";
-
-import { useHubView } from "../nav/NavContext";
+import type { ReactNode } from "react";
 import { useEngineState } from "../engine/EngineContext";
-import { Segmented } from "../components/ui/controls";
+import { noteLabel } from "../lib/tuner";
+import { Hub, HubCard, HubContinue } from "../nav/Hub";
+import { useNavPage, useNavStore } from "../nav/NavContext";
+import { useLastActivity } from "../nav/lastActivity";
+import type { NavPage } from "../nav/navStore";
+import { SCALE_ITEMS } from "../library/scales";
 import { SheetMusic } from "../score/SheetMusic";
-import { StartCard } from "../components/InputControls";
-import { PitchCurve } from "../components/PitchCurve";
-import { Tuner } from "../components/Tuner";
-import { ChordReadout } from "../components/ChordReadout";
-import { PracticeProvider } from "../practice/PracticeContext";
-import { PracticePanel } from "../practice/PracticePanel";
-import "../practice/practice.css";
-import { ViewMenu, Widget, WidgetsProvider } from "../components/ui/Widgets";
+import { ScoreProvider, useScore } from "../score/ScoreContext";
+import { useAppSetting } from "../settings/appSettings";
 import { TheoryTrainer } from "../theory/TheoryTrainer";
+import { WidgetsProvider } from "../components/ui/Widgets";
+import { ScoreBadge } from "../components/ui/primitives";
+import { LivePage, LiveWidgets } from "../practice/LivePage";
+import { PracticeProvider, usePractice } from "../practice/PracticeContext";
+import { PracticePanel } from "../practice/PracticePanel";
+import { isSingPage } from "../practice/singNav";
+import { ScalesPage } from "../practice/ScalesPage";
+import { VoiceCheck } from "../practice/VoiceCheck";
+import { useVoiceRange } from "../practice/voiceRange";
+import "../practice/practice.css";
+
+/** The hub cards, in order: page, blurb. */
+export const PRACTICE_PAGES: readonly { page: NavPage; blurb: string }[] = [
+  { page: { id: "sing", title: "Sing it back" }, blurb: "Record a phrase, sing it back, see what to work on." },
+  { page: { id: "scales", title: "Scales" }, blurb: "Any key and scale, fitted to your range." },
+  { page: { id: "sheet", title: "Sheet music" }, blurb: "Follow a score with your voice or a MIDI keyboard." },
+  { page: { id: "theory", title: "Theory" }, blurb: "Read, name and build notes, intervals, scales and chords." },
+  { page: { id: "voice", title: "Voice check" }, blurb: "Find your lowest and highest comfortable notes." },
+  { page: { id: "tuner", title: "Tuner & pitch" }, blurb: "Tuner, live chord and your pitch over time." },
+];
+
+function SingMeta() {
+  const refs = usePractice((s) => s.references);
+  const latest = [...refs].sort((a, b) => b.createdAtMs - a.createdAtMs).find((r) => r.trend.latest !== null);
+  return (
+    <>
+      {refs.length} reference{refs.length === 1 ? "" : "s"}
+      {latest?.trend.latest != null && (
+        <>
+          {" · last "}
+          <ScoreBadge score={latest.trend.latest} label={`Last score on ${latest.name}`} />
+        </>
+      )}
+    </>
+  );
+}
+
+function SheetMeta() {
+  const work = useScore((s) => s.work);
+  const count = useScore((s) => s.works.length);
+  return <>{work ? `Open: ${work.title}` : `${count} piece${count === 1 ? "" : "s"} in Library`}</>;
+}
+
+function VoiceMeta() {
+  const range = useVoiceRange();
+  return <>{`Saved range ${noteLabel(range.low)}–${noteLabel(range.high)}`}</>;
+}
+
+const META: Record<string, () => ReactNode> = {
+  sing: () => <SingMeta />,
+  scales: () => `${SCALE_ITEMS.length} scales in Library`,
+  sheet: () => <SheetMeta />,
+  voice: () => <VoiceMeta />,
+};
+
+function PracticeHub() {
+  const nav = useNavStore();
+  const last = useLastActivity("practice");
+  const showContinue = useAppSetting("nav.showContinueCard");
+  return (
+    <ScoreProvider>
+      <Hub title="Practice">
+        <p className="hint hub-rule">Real music and skills, scored, with history.</p>
+        {showContinue && last && (
+          <HubContinue
+            title={last.title}
+            blurb={last.id === "theory" ? "Opens Theory (questions start fresh)." : undefined}
+            onOpen={() => nav.navigate("practice", [last])}
+          />
+        )}
+        <div className="hub-grid">
+          {PRACTICE_PAGES.map(({ page, blurb }) => (
+            <HubCard key={page.id} title={page.title} blurb={blurb} meta={META[page.id]?.()} onOpen={() => nav.push("practice", page)} />
+          ))}
+        </div>
+      </Hub>
+    </ScoreProvider>
+  );
+}
+
+function PracticePage({ id }: { id: string }) {
+  switch (id) {
+    case "sing":
+    case "sing-reference":
+    case "sing-result":
+      return <PracticePanel />;
+    case "scales":
+      return <ScalesPage />;
+    case "sheet":
+      return <SheetMusic />;
+    case "theory":
+      return <TheoryTrainer />;
+    case "voice":
+      return <VoiceCheck />;
+    case "tuner":
+      return <LivePage />;
+    default:
+      return null;
+  }
+}
 
 export function PracticeLab() {
+  const { page } = useNavPage("practice");
   const capturing = useEngineState((s) => s.status.capturing);
-  // Held in the nav store (Wave 1 bridge) so page needs can see it and it survives tab switches.
-  const [activity, setActivity] = useHubView<Activity>("practice", "melody");
+  const liveWidgets = useAppSetting("nav.practiceLiveWidgets");
+  const id = page && (PRACTICE_PAGES.some((p) => p.page.id === page.id) || isSingPage(page)) ? page.id : "hub";
   return (
     <PracticeProvider>
-      <WidgetsProvider scope="practice">
-      <div className="practice dashboard">
-        <div className="dashboard-bar">
-          <Segmented
-            label="Practice"
-            value={activity}
-            options={[
-              { value: "melody", label: "Melody practice" },
-              { value: "sheet", label: "Sheet music" },
-              { value: "theory", label: "Theory trainer" },
-            ]}
-            onChange={setActivity}
-          />
-          <ViewMenu />
-        </div>
-        {!capturing && activity !== "theory" && (
-          <StartCard
-            purpose={activity === "sheet" ? "Choose a microphone to follow your singing or playing." : "Choose a microphone to record references and attempts."}
-          />
-        )}
-        {activity === "sheet" ? <SheetMusic /> : activity === "theory" ? <TheoryTrainer /> : <PracticePanel />}
-        {capturing && (
-          <>
-            <Widget id="tuner" label="Tuner" className="practice-tuner">
-              <Tuner size="large" />
-            </Widget>
-            <Widget id="chord" label="Live chord">
-              <ChordReadout />
-            </Widget>
-            <Widget id="pitch-curve" label="Live pitch" className="practice-curve" wide>
-              <h2 className="card-title">Live pitch</h2>
-              <PitchCurve windowSeconds={8} span={18} height={220} />
-              <p className="legend">
-                <span className="lg lg-line">Pitch</span>
-                <span className="lg lg-good">Note in tune (±5¢)</span>
-                <span className="lg lg-close">Within ±15¢</span>
-                <span className="lg lg-off">Further off</span>
-                <span className="lg lg-onset">Attack</span>
-              </p>
-            </Widget>
-          </>
-        )}
-      </div>
-      </WidgetsProvider>
+      {id === "hub" ? (
+        <PracticeHub />
+      ) : (
+        <WidgetsProvider scope="practice">
+          <div className="practice dashboard" data-page={id}>
+            <PracticePage id={id} />
+            {liveWidgets && capturing && id !== "tuner" && <LiveWidgets />}
+          </div>
+        </WidgetsProvider>
+      )}
     </PracticeProvider>
   );
 }

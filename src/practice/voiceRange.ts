@@ -3,7 +3,7 @@
 // games/logic.ts (MidiRange/normalizeRange/nudgeRange), practice/range.ts
 // (octaveForRange/octavesToFit) and games/courses.ts (fitCourseToRange).
 // The range is saved as voice.rangeLowMidi / voice.rangeHighMidi by the Range
-// Finder in the Games tab. Everything except the hook is pure and tested.
+// Finder in Practice › Voice check (practice/VoiceCheck.tsx). Everything except the hook is pure and tested.
 
 import type { CourseNote } from "../library/types";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";

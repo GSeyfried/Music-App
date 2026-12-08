@@ -1,0 +1,128 @@
+// Practice hub and its pages as nav pages: cards, Continue, deep links, the
+// Sing it back chain (library › reference › attempt) and input on demand.
+
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import App from "../App";
+import { createEngine } from "../engine/client";
+import { MockEngine } from "../engine/mock";
+import { NavStore } from "../nav/navStore";
+import { getAppSetting, resetAppSettings, setAppSetting } from "../settings/appSettings";
+import { practiceStoreFor } from "./PracticeContext";
+import { scaleReference } from "./scales";
+import { navSingKey, singStack, storeSingKey } from "./singNav";
+import type { PracticeSnapshot } from "./practiceStore";
+import type { AttemptRecord, ReferenceSummary } from "./types";
+
+beforeEach(() => resetAppSettings());
+
+function renderApp() {
+  const mock = new MockEngine({ realtime: false });
+  const client = createEngine(mock);
+  const nav = new NavStore();
+  render(<App client={client} nav={nav} />);
+  return { mock, client, nav };
+}
+
+const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
+
+describe("Practice hub", () => {
+  it("shows the rule line and six activity cards that push their pages", async () => {
+    const { nav } = renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    expect(await screen.findByText("Real music and skills, scored, with history.")).toBeTruthy();
+    const titles = ["Sing it back", "Scales", "Sheet music", "Theory", "Voice check", "Tuner & pitch"];
+    for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}`) })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Practice" })).toBeNull(); // no activity switch
+    expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull(); // nothing opened yet
+    fireEvent.click(screen.getByRole("button", { name: /^Tuner & pitch/ }));
+    expect(nav.current("practice")).toEqual({ id: "tuner", title: "Tuner & pitch" });
+    expect(await screen.findByRole("region", { name: "Tuner" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Live pitch" })).toBeTruthy();
+    expect(crumbs()).toEqual(["Practice", "Tuner & pitch"]);
+  });
+
+  it("Continue reopens the last page, and honours nav.showContinueCard", async () => {
+    setAppSetting("nav.lastActivity", { practice: { id: "voice", title: "Voice check" } });
+    const { nav } = renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Continue\s*Voice check/ }));
+    expect(await screen.findByRole("region", { name: "Range Finder" })).toBeTruthy();
+    expect(crumbs()).toEqual(["Practice", "Voice check"]);
+    // Voice check shows with input off, and Find my range starts input itself.
+    expect(screen.getByRole("status", { name: "Audio input is off" }).textContent).toMatch(/press Find my range/);
+    fireEvent.click(screen.getByRole("button", { name: "Find my range" }));
+    await screen.findByRole("button", { name: "Next: highest note" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to Practice" }));
+    expect(nav.current("practice")).toBeNull();
+    act(() => setAppSetting("nav.showContinueCard", false));
+    expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
+  });
+
+  it("a deep link to Scales selects the linked library scale", async () => {
+    const { nav } = renderApp();
+    act(() => nav.navigate("practice", [{ id: "scales", title: "Scales", params: { scaleId: "scale:9:harmonicMinor" } }]));
+    const card = await screen.findByRole("region", { name: "Scale exercise" });
+    expect(within(card).getByRole("button", { name: "Add A harmonic minor scale" })).toBeTruthy();
+    expect((within(card).getByRole("combobox", { name: "Pick from Library" }) as HTMLSelectElement).value).toBe("scale:9:harmonicMinor");
+    expect((within(card).getByRole("combobox", { name: "Scale" }) as HTMLSelectElement).value).toBe("harmonicMinor");
+    // Picking from the Library changes key and scale.
+    fireEvent.change(within(card).getByRole("combobox", { name: "Pick from Library" }), { target: { value: "scale:2:dorian" } });
+    expect(within(card).getByRole("button", { name: "Add D dorian scale" })).toBeTruthy();
+  });
+
+  it("Theory opens without the microphone; Listen to me with the mic starts it", async () => {
+    const { mock, client } = renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
+    expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
+    expect(screen.getByText("Practice", { selector: ".page-header-eyebrow" })).toBeTruthy();
+    expect(screen.queryByText(/Assess · Theory/)).toBeNull();
+    expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
+    act(() => mock.tick(0.1));
+    expect((await client.status()).capturing).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Listen to me" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Listen with" })).getByRole("radio", { name: "Mic" }));
+    expect(getAppSetting("practice.theory.listenInput")).toBe("microphone");
+    await waitFor(async () => expect((await client.status()).capturing).toBe(true));
+  });
+});
+
+describe("Sing it back as nav pages", () => {
+  it("a Library deep link with referenceId opens the reference under Sing it back", async () => {
+    const { client, nav } = renderApp();
+    const reference = scaleReference({ tonic: 2, kind: "major", octave: 4, direction: "up", noteBeats: 1, bpm: 100, beatsPerBar: 4, beatUnit: 4, noteGate: 0.9 });
+    await client.call("practice_import_library", { library: { formatVersion: 1, references: [reference] }, replace: false });
+    act(() => nav.navigate("practice", [{ id: "sing", title: "Sing it back", params: { referenceId: reference.id } }]));
+    expect(await screen.findByRole("region", { name: `Reference ${reference.name}` })).toBeTruthy();
+    await waitFor(() => expect(crumbs()).toEqual(["Practice", "Sing it back", reference.name]));
+    expect(practiceStoreFor(client)?.getSnapshot().selectedId).toBe(reference.id);
+    // NavBar Back is the way out (no hand-written back buttons).
+    fireEvent.click(screen.getByRole("button", { name: "Back to Sing it back" }));
+    expect(await screen.findByRole("region", { name: "Record a reference" })).toBeTruthy();
+    expect(practiceStoreFor(client)?.getSnapshot().view).toBe("library");
+  });
+
+  const summary = (id: string, name: string) => ({ id, name }) as ReferenceSummary;
+  const snap = (patch: Partial<PracticeSnapshot>) =>
+    ({ view: "library", selectedId: null, result: null, references: [summary("r1", "Verse")], detail: null, ...patch }) as PracticeSnapshot;
+
+  it("keys and stacks follow the store's view", () => {
+    expect(navSingKey({ id: "sing", title: "Sing it back" })).toBe("lib");
+    expect(navSingKey({ id: "sing", title: "Sing it back", params: { referenceId: "r1" } })).toBe("ref:r1");
+    expect(navSingKey({ id: "sing-result", title: "Attempt 2", params: { referenceId: "r1", attemptId: "a2" } })).toBe("res:r1:a2");
+    expect(navSingKey({ id: "scales", title: "Scales" })).toBeNull();
+    const result = { id: "a2", number: 2 } as AttemptRecord;
+    expect(storeSingKey(snap({ view: "result", selectedId: "r1", result }))).toBe("res:r1:a2");
+    expect(storeSingKey(snap({ view: "reference", selectedId: null }))).toBe("lib");
+
+    // From the hub: the root is added.
+    expect(singStack([], snap({ view: "result", selectedId: "r1", result })).map((p) => p.title)).toEqual(["Sing it back", "Verse", "Attempt 2"]);
+    // A reference opened from Scales stays under Scales; back to the library pops to Scales.
+    const scales = { id: "scales", title: "Scales" };
+    const underScales = [scales, { id: "sing-reference", title: "Old", params: { referenceId: "r1" } }];
+    expect(singStack(underScales, snap({ view: "reference", selectedId: "r1" })).map((p) => p.title)).toEqual(["Scales", "Verse"]);
+    expect(singStack(underScales, snap({ view: "library" }))).toEqual([scales]);
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PitchFrame } from "../engine/protocol";
+import { normalizeRange, nudgeRange } from "../practice/voiceRange";
 import {
   CRAFT_X,
   CRAFT_RADIUS,
@@ -13,8 +14,6 @@ import {
   isSteadyPitch,
   makeGate,
   newGame,
-  normalizeRange,
-  nudgeRange,
   openingToleranceCentsFor,
   pitchToHeight,
   pitchViewport,
