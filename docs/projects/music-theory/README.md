@@ -1,0 +1,182 @@
+# Music Theory: exercises and learning material
+
+Status: **chord translation exercise, spelling model and curriculum settings
+implemented (2026-12-08); playback timeline, Learn sections and note-reading
+curriculum PENDING.** Chords come from the shared [chord catalog](CHORD_CATALOG.md).
+
+Built so far:
+
+- `src/music/spelling.ts`: `SpelledPitch` (letter + alteration + octave), degree-based
+  spelling (`spellAbove`, `spellScale`), key signatures, context-free spelling that
+  matches `lib/tuner` `NOTE_NAMES`. `TheoryStaff` and Library chord views draw
+  `SpelledPitch`es, so F♭ stays F♭.
+- `src/theory/chordCurriculum.ts`: chord pools from settings over catalog `ChordRef`s,
+  register-aware voicing, keys comparison (exact / voicing / inversion / different),
+  one-step semantic distractors and enharmonic-aware grading.
+- `src/theory/ChordTranslation.tsx`: the role-based exercise below (Staff, Name,
+  Piano, optional Sound) mounted as Theory's “Chords & inversions”.
+
+This project owns theory pedagogy and exercise behavior. It should reuse the
+shared notation, keyboard, preview playback, Library content and theory model;
+it must not grow separate note-name, piano or staff implementations.
+
+## Chord translation exercise
+
+Do not create a separate top-level mode for every direction. Show the same
+representation panels around one canonical chord and assign their roles. The
+app has exactly one **prompt/output** representation; the other two enabled
+representations are simultaneous **learner input** choices. A quick role toggle
+changes the prompt and therefore swaps the available answer surfaces without
+leaving the exercise or generating a different chord.
+
+The three default representations are:
+
+1. **Staff notes as prompt** → answer on the piano or choose/type the chord name
+   (for example `Cmaj7/G` or `C♯dim`).
+2. **Chord name/symbol as prompt** → answer on the piano or construct/select the
+   written notes.
+3. **Piano voicing as prompt** → answer with staff notes or the chord name. This
+   follows from the same role model even though Staff/Name prompts are the main
+   initial workflows.
+
+All three panels can remain visible: the prompt panel reveals its target, while
+answer panels show their controls without revealing the solution. A single
+toggle/badge on a panel makes it the prompt. Keyboard/MIDI can satisfy Piano;
+the Staff answer can initially be a set of plausible rendered choices before a
+full notation editor exists. Checking distinguishes correct chord but wrong
+inversion from wrong quality, root or spelling.
+
+**Sound** is a fourth representation in the same role system, disabled by
+default. When enabled as the prompt it plays the target for ear-to-piano/name/
+staff work. When enabled as learner input it listens through MIDI or microphone
+and grades only to the confidence supported by the recognition subset. Do not
+make Hear → Play the default Theory workflow, and do not build a separate sound
+exercise state machine.
+
+The staff must correctly place simultaneous notes, accidentals and ledger
+lines. Keyboard input may be mouse/touch or MIDI. Microphone chord answers stay
+informational until polyphonic detection is reliable enough for assessment.
+
+## Playback and keyboard visualization
+
+Whenever the user presses **Play/Hear** for a note, interval, chord, scale,
+example or score passage and a piano keyboard is visible, the sounding keys
+must highlight for their actual note-on/note-off durations. This applies across
+Theory and should be shared by other listening surfaces rather than wired one
+preview at a time.
+
+- Use the shared note-color map when note colors are enabled; otherwise use the
+  keyboard playback color.
+- Chords highlight all sounding keys together; scales and melodies advance key
+  by key; overlapping notes remain highlighted independently.
+- Playback highlighting is visual state only and must not submit an answer.
+- Theme changes and light/dark contrast must work while playback is active.
+- The same playback event/timeline should drive audio, staff cursor/highlight
+  and keyboard keys so they cannot drift apart.
+
+## Learn section below each topic
+
+Every Theory topic gets a **Learn** section beneath the exercise. It should be
+useful as a reference before, during and after practice, not merely a tooltip.
+
+Each topic lesson includes:
+
+- a plain-language definition and why the concept matters;
+- construction rules, notation conventions and vocabulary;
+- several progressively varied examples, not one token example;
+- staff examples paired with piano renderings and synchronized playback;
+- examples in multiple roots, clefs, keys and registers;
+- common confusions and a short explanation of why each answer is right;
+- links that start a focused exercise using that example/topic.
+
+Initial topics: staff notes and accidentals; intervals; scales/modes; triads;
+major/minor/diminished/augmented quality; root position and inversions; seventh
+chords; chord symbols; enharmonic spelling. Content should be structured data
+(lesson blocks plus reusable musical examples), reviewable in source and usable
+offline. Scores/examples must be original or clearly redistributable and follow
+the repository's preinstalled-music rules.
+
+## Curriculum settings
+
+Theory settings must let the learner narrow or expand what can appear without
+editing presets. Required independent pools:
+
+- note spellings/letter names and staff range;
+- naturals, sharps and flats (double accidentals can be a later opt-in level);
+- clefs;
+- chord roots;
+- chord qualities: major, minor, diminished, augmented, suspended and later
+  seventh/extended qualities;
+- allowed inversion positions (root, first, second and, for seventh chords,
+  third);
+- prompt representation (staff, chord name, piano, optional sound) and enabled
+  learner-input representations; exactly one prompt, normally two inputs;
+- number and difficulty of multiple-choice distractors.
+
+Empty or musically impossible combinations must be prevented or explained.
+Difficulty presets may select sensible groups, but the underlying pools remain
+individually editable. Proposed registry rows are in the Theory section of
+[SETTINGS_INDEX.md](../settings/SETTINGS_INDEX.md).
+
+## Accidentals and intelligent enharmonic spelling
+
+The data model must represent a written pitch as a letter step plus alteration
+and octave, not only a MIDI number or pitch class. `F♭` and `E` sound alike in
+equal temperament but are not interchangeable in every theory question.
+
+Default spelling behavior is contextual:
+
+1. Preserve an imported or authored score's spelling.
+2. For generated scales, spell each scale degree with the next letter name;
+   choose its accidental from the interval pattern (for example an F-based
+   scale needs an F of some alteration, not an E substituted for it).
+3. For generated chords, spell root, third, fifth and extensions as chord
+   degrees relative to the named root.
+4. Respect the current key signature and conventional sharp/flat direction;
+   avoid theoretically misleading convenience names.
+5. Use common names only when there is no harmonic/notation context, while
+   still allowing the user to include sharp and flat spellings in drills.
+
+Answer equivalence is exercise-aware. A piano key or sung pitch can prove the
+sounding pitch but cannot distinguish `F♭` from `E`; a notation/name exercise
+can require the exact spelling. Feedback should say “same piano key, different
+spelling” rather than simply “wrong.” Never silently rewrite source notation
+to the app's current `NOTE_NAMES` preference.
+
+Before implementation, introduce one shared `SpelledPitch`/`PitchName` domain
+type and spelling service used by Theory, notation, score/lead-sheet display
+and chord labels. Do not add another local note-name table.
+
+## Relationship to current code
+
+- The former hard-coded `CHORD_INVERSIONS` MIDI arrays now derive from the
+  shared catalog. Expanding them from settings-selected roots, qualities and
+  inversions remains PENDING.
+- `TheoryStaff` should converge with the shared notation renderer, including
+  simultaneous chords and playback highlights.
+- `DigitalKeyboard` remains the shared keyboard; add a reusable playback-state
+  adapter rather than Theory-only highlighting.
+- Extend `voiceloop-analysis/src/theory.rs` (pure theory) and mirror only the
+  domain types needed by the frontend. Keep Tauri as an adapter.
+- Lesson content and example metadata belong outside React component code.
+
+## Reference check
+
+The pre-build comparison of musictheory.net/Tenuto, teoria, ToneSavvy and
+Hookpad is recorded in [REFERENCE_CHECK.md](REFERENCE_CHECK.md), including
+licensing boundaries and recurring enharmonic/search problems. Revisit it
+briefly after implementation per
+[REFERENCE_AUDIT.md](../quality/REFERENCE_AUDIT.md), marking each requirement
+handled, PENDING or not applicable.
+
+## Delivery slices
+
+1. Written-pitch model and contextual spelling tests, including `F♭` versus
+   `E`, `E♯` versus `F`, sharp/flat keys, scales and chord degrees.
+2. Generated chord/inversion curriculum and the role-based Staff/Name/Piano
+   translation exercise; Sound is present but off by default.
+3. Shared synchronized preview highlighting for keyboard and staff.
+4. Partly done — settings-backed chord curriculum filters; difficulty presets and
+   note-reading pools PENDING.
+5. Structured Learn sections with multiple original examples per topic.
+6. Native keyboard/MIDI, screen-reader, light/dark and real-audio verification.

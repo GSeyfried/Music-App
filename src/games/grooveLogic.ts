@@ -7,6 +7,8 @@ export interface RhythmHit {
   beat: number;
   lane: DrumLane;
   accent?: boolean;
+  /** Written/sounding length in quarter-note beats. Scoring still uses the onset. */
+  durationBeats?: number;
 }
 
 export interface RhythmPattern {

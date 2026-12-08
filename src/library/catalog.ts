@@ -7,6 +7,7 @@ import { APP_DEFAULTS } from "../settings/registry";
 import { useMemo } from "react";
 import type { ReferenceDetail, ReferenceSummary, Take } from "../practice/types";
 import type { WorkSummary } from "../score/types";
+import { CHORD_ITEMS, parseChordLibraryId } from "./chords";
 import { MELODY_ITEMS } from "./melodies";
 import { SCALE_ITEMS } from "./scales";
 import type { CourseNote, GliderCourse, LibraryItem, LibraryKind, LibraryUse } from "./types";
@@ -14,11 +15,11 @@ import type { CourseNote, GliderCourse, LibraryItem, LibraryKind, LibraryUse } f
 /** Tempo for a reference course when its take has no grid tempo. */
 export const REFERENCE_DEFAULT_BPM = APP_DEFAULTS["library.referenceBpm"];
 
-/** Built-in content: scale presets then bundled melodies. */
+/** Built-in content, including the searchable generated chord library. */
 export function builtInItems(): readonly LibraryItem[] {
   return BUILT_IN_ITEMS;
 }
-const BUILT_IN_ITEMS: readonly LibraryItem[] = [...SCALE_ITEMS, ...MELODY_ITEMS];
+const BUILT_IN_ITEMS: readonly LibraryItem[] = [...SCALE_ITEMS, ...MELODY_ITEMS, ...CHORD_ITEMS];
 
 // ---- References ---------------------------------------------------------------
 
@@ -73,7 +74,7 @@ export function workItem(work: WorkSummary): LibraryItem {
     group: "Sheet music",
     tags: [...work.tags],
     source: { type: "work", workId: work.id, composer: work.composer, arranger: work.arranger },
-    uses: ["sheet"],
+    uses: ["sheet", "theory"],
   };
 }
 
@@ -88,6 +89,7 @@ export function gliderCourse(item: LibraryItem): GliderCourse | null {
 export type ParsedLibraryId =
   | { kind: "scale"; tonic: number; scale: string }
   | { kind: "melody"; slug: string }
+  | { kind: "chord"; root: string; definitionId: string; inversion: number }
   | { kind: "reference"; referenceId: string }
   | { kind: "work"; workId: string };
 
@@ -106,6 +108,10 @@ export function parseLibraryId(id: string): ParsedLibraryId | null {
     }
     case "melody":
       return { kind: "melody", slug: rest };
+    case "chord": {
+      const chord = parseChordLibraryId(id);
+      return chord ? { kind: "chord", ...chord } : null;
+    }
     case "reference":
       return { kind: "reference", referenceId: rest };
     case "work":

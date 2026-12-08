@@ -199,6 +199,44 @@ pub struct PartMeasure {
     pub events: Vec<ScoreEvent>,
     /// Dynamics, words and other directions.
     pub directions: Vec<Direction>,
+    /// Chord symbols (MusicXML `<harmony>`), sorted by tick.
+    pub harmonies: Vec<Harmony>,
+}
+
+/// A spelled pitch class used by chord symbols (root or bass), no octave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PitchName {
+    /// 'C'..='B'.
+    pub step: char,
+    /// Semitones: −2 ..= 2.
+    pub alter: i8,
+}
+
+/// A `<degree>` modification on a chord symbol (add 9, alter 5 by −1, subtract 3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarmonyDegree {
+    pub value: u8,
+    pub alter: i8,
+    /// "add", "alter" or "subtract".
+    pub kind: String,
+}
+
+/// A chord symbol as written. `kind` is the MusicXML kind value (`"major"`, `"minor-seventh"`,
+/// `"dominant"` …); mapping to the app's chord catalog happens in the frontend.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Harmony {
+    /// Offset within the measure.
+    pub tick: Ticks,
+    pub root: PitchName,
+    pub kind: String,
+    /// The `<kind text>` display text, when the file gives one (e.g. "m7", "Δ").
+    pub text: Option<String>,
+    /// Slash-chord bass, when different from the root.
+    pub bass: Option<PitchName>,
+    pub degrees: Vec<HarmonyDegree>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -28,7 +28,7 @@ describe("Library tab", () => {
     setLibraryBrowseFor(null);
   });
 
-  it("shows sections for sheet music, songs, scales and references", async () => {
+  it("shows sections for sheet music, songs, scales, chords and references", async () => {
     renderLibrary();
     expect(screen.getByRole("heading", { name: "Your music" })).toBeTruthy();
     expect(screen.getByText("Library", { selector: ".page-header-eyebrow" })).toBeTruthy();
@@ -36,9 +36,22 @@ describe("Library tab", () => {
     expect(await within(sheet).findByRole("button", { name: "Open Test Melody" })).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Songs" })).getByRole("button", { name: "Open Ode to Joy" })).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Scales" })).getByRole("button", { name: "Open C major" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Chords" })).getByRole("button", { name: "Open Cmaj7" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Your references" }).textContent).toMatch(/Record a reference/);
     expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
     expect(screen.queryByRole("button", { name: /← Library/ })).toBeNull();
+  });
+
+  it("renders one chord reference as sound, correctly-spelled staff and piano", () => {
+    const { nav } = renderLibrary();
+    fireEvent.change(screen.getByRole("combobox", { name: "Chord root" }), { target: { value: "Fb" } });
+    fireEvent.click(within(screen.getByRole("list", { name: "Chords" })).getByRole("button", { name: "Open F♭" }));
+    expect(nav.current("library")?.params?.itemId).toBe("chord:fb:major:0");
+    expect(screen.getByRole("heading", { name: "F♭" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hear it" })).toBeTruthy();
+    expect(screen.getByText("F♭ · A♭ · C♭")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "F♭ on staff" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "F♭ on piano" })).toBeTruthy();
   });
 
   it("searches across every section", async () => {

@@ -150,3 +150,26 @@ explanations on wrong answers, Enter-for-next, no scroll jump, compact/collapsib
 Scales → “Scales & arpeggios” with a chord picker, and Voice check → a Range tab in Tuner & pitch.
 Files: `src/theory/**`, `src/music/**`, `src/practice/ScalesPage.tsx`, `VoiceCheck.tsx`, `LivePage.tsx`,
 `src/workspaces/PracticeLab.tsx`, registry `practice.theory.*`/`practice.scale.*`, SETTINGS_INDEX Theory section.
+
+## Integration status (Codex, 2026-12-08)
+
+Claude: I merged `feat/theory-spelling-chords` into the clean
+`feat/percussion-integration` worktree and resolved the GROOVE overlap. Beat
+Practice and Beat Lab remain distinct learning views, but now share
+`RhythmPattern`, `kick/snare/hat` lanes, `useDrumInput`, configurable keyboard
+maps, three-note MIDI mapping, scheduling, synthesis and scoring. Your broad
+21-pattern Beat Lab curriculum, latency grading, error boundaries, harmony
+model, chord symbols and arpeggio work are preserved.
+
+I added a shared `BeatNotation` view over that same event model. Both rhythm
+views now engrave percussion clef, meter/tempo, rests, accents, half/quarter/
+eighth/sixteenth and dotted values, triplets, and simultaneous kit hits.
+Canonical combined melody + unpitched-percussion parts remain explicitly
+PENDING a mirrored Rust/TypeScript unpitched score model; no drum pitches are
+being faked. Integrated typecheck, 505 frontend tests, 271 engine tests plus
+the realtime no-allocation tests, production frontend build, native Rust build
+and reference verification pass. `tauri dev` cannot reach a window because
+generated `src-tauri/resources/scores/catalog.json` retriggers its own watcher
+in a rebuild loop; native visual/hardware verification is therefore still
+PENDING. Please continue to avoid games/audio/GROOVE files during theory round
+3.

@@ -9,6 +9,7 @@
 // Engine-owned values from other sources (audio devices, analysis, practice
 // scoring) are still listed in SETTINGS_INDEX.md and join here as they move.
 
+import { CHORD_CATALOG } from "../library/generatedChordCatalog";
 import {
   DEFAULT_TRACK_LOOP,
   LOOP_RATIOS,
@@ -43,6 +44,16 @@ export type ScaleDirection = "up" | "upDown";
 export type TheoryAnswerMode = "both" | "letters" | "piano";
 export type TheoryClef = "grand" | "treble" | "bass";
 export type TheoryListenInput = "midi" | "microphone";
+export type TheoryEnharmonicAnswers = "contextual" | "strict" | "accept";
+export type TheoryVoicingMatch = "exact" | "inversion";
+export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
+export type TheoryChordSource = "mix" | "key";
+export type BeatLabMetronome = "on" | "countIn" | "off";
+export type BeatLabShowPattern = "always" | "beforeStart" | "never";
+export type BeatLabGradeStyle = "letters" | "bands";
+export type TheoryKeyMode = "major" | "minor";
+export type TheoryMinorKeyChords = "natural" | "harmonic";
+export type TheoryChordSetOrder = "inOrder" | "shuffle";
 /** Pitch Glider uses the same named progression as Practice (never Custom). */
 export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
@@ -167,6 +178,9 @@ export interface AppSettings extends EffectParamSettings {
   "library.melodyBpm": number;
   "library.referenceBpm": number;
   "library.recentCap": number;
+  /** Root register and gate used by generated chord previews and diagrams. */
+  "library.chordRootOctave": number;
+  "library.chordPreviewSeconds": number;
   /** Default answer surface for staff-note matching. */
   "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
@@ -177,6 +191,27 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.keyboardNoteColors": boolean;
   "practice.theory.listening": boolean;
   "practice.theory.listenInput": TheoryListenInput;
+  /** Chord curriculum pools (docs/projects/music-theory). Set-valued: string ids. */
+  "practice.theory.chordRoots": string[];
+  "practice.theory.accidentals": string[];
+  "practice.theory.chordQualities": string[];
+  "practice.theory.inversions": string[];
+  /** Chord translation roles: one prompt panel; enabled answer panels. */
+  "practice.theory.chordPromptSurface": TheoryChordSurface;
+  "practice.theory.chordAnswerSurfaces": string[];
+  "practice.theory.chordSoundSurface": boolean;
+  "practice.theory.doubleAccidentals": boolean;
+  /** Chord practice source when no song or Library chord was opened: settings mix or a key. */
+  "practice.theory.chordSource": TheoryChordSource;
+  "practice.theory.chordKeyTonic": string;
+  "practice.theory.chordKeyMode": TheoryKeyMode;
+  "practice.theory.chordKeySevenths": boolean;
+  "practice.theory.minorKeyChords": TheoryMinorKeyChords;
+  "practice.theory.chordSetOrder": TheoryChordSetOrder;
+  "practice.theory.rareRoots": boolean;
+  "practice.theory.choiceCount": number;
+  "practice.theory.enharmonicAnswers": TheoryEnharmonicAnswers;
+  "practice.theory.chordVoicingMatch": TheoryVoicingMatch;
   /** Octave of the tonic for generated scale exercises (4 = middle C's octave). */
   "practice.scale.octave": number;
   "practice.scale.direction": ScaleDirection;
@@ -342,6 +377,23 @@ export interface AppSettings extends EffectParamSettings {
   "groove.successThreshold": number;
   "groove.nextRoundDelayMs": number;
   "groove.bestScores": Record<GrooveDifficulty, number>;
+  /** Subtracted from every play-along hit (input/output latency compensation), ms. */
+  "groove.latencyOffsetMs": number;
+  "groove.beatLab.beatId": string;
+  "groove.beatLab.bpm": number;
+  "groove.beatLab.bars": number;
+  "groove.beatLab.demo": boolean;
+  "groove.beatLab.metronome": BeatLabMetronome;
+  "groove.beatLab.showPattern": BeatLabShowPattern;
+  "groove.beatLab.gradeStyle": BeatLabGradeStyle;
+  "groove.beatLab.gradeA": number;
+  "groove.beatLab.gradeB": number;
+  "groove.beatLab.gradeC": number;
+  "groove.beatLab.gradeD": number;
+  "groove.beatLab.greatMs": number;
+  "groove.beatLab.tempoStep": number;
+  /** Internal data: best score per beat type id. */
+  "groove.beatLab.best": Record<string, number>;
   "score.mode": ScoreMode;
   "score.listen": ScoreListen;
   /** Playback and metronome tempo as a percentage of the score's. */
@@ -409,6 +461,8 @@ export const APP_DEFAULTS: AppSettings = {
   "library.melodyBpm": 92,
   "library.referenceBpm": 80,
   "library.recentCap": 20,
+  "library.chordRootOctave": 4,
+  "library.chordPreviewSeconds": 1.2,
   "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
@@ -416,6 +470,24 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.keyboardNoteColors": true,
   "practice.theory.listening": false,
   "practice.theory.listenInput": "midi",
+  "practice.theory.chordRoots": ["C", "D", "E", "F", "G", "A", "B"],
+  "practice.theory.accidentals": ["natural", "sharp", "flat"],
+  "practice.theory.chordQualities": ["major", "minor", "diminished"],
+  "practice.theory.inversions": ["0", "1", "2"],
+  "practice.theory.chordPromptSurface": "staff",
+  "practice.theory.chordAnswerSurfaces": ["staff", "name", "piano"],
+  "practice.theory.chordSoundSurface": false,
+  "practice.theory.doubleAccidentals": false,
+  "practice.theory.chordSource": "mix",
+  "practice.theory.chordKeyTonic": "C",
+  "practice.theory.chordKeyMode": "major",
+  "practice.theory.chordKeySevenths": false,
+  "practice.theory.minorKeyChords": "harmonic",
+  "practice.theory.chordSetOrder": "inOrder",
+  "practice.theory.rareRoots": false,
+  "practice.theory.choiceCount": 6,
+  "practice.theory.enharmonicAnswers": "contextual",
+  "practice.theory.chordVoicingMatch": "exact",
   "practice.scale.octave": 4,
   "practice.scale.direction": "upDown",
   "practice.scale.noteBeats": 1,
@@ -549,6 +621,21 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.successThreshold": 80,
   "groove.nextRoundDelayMs": 1800,
   "groove.bestScores": { easy: 0, medium: 0, hard: 0 },
+  "groove.latencyOffsetMs": 0,
+  "groove.beatLab.beatId": "pulse",
+  "groove.beatLab.bpm": 80,
+  "groove.beatLab.bars": 4,
+  "groove.beatLab.demo": true,
+  "groove.beatLab.metronome": "on",
+  "groove.beatLab.showPattern": "always",
+  "groove.beatLab.gradeStyle": "letters",
+  "groove.beatLab.gradeA": 90,
+  "groove.beatLab.gradeB": 80,
+  "groove.beatLab.gradeC": 70,
+  "groove.beatLab.gradeD": 60,
+  "groove.beatLab.greatMs": 45,
+  "groove.beatLab.tempoStep": 8,
+  "groove.beatLab.best": {},
   "score.mode": "follow",
   "score.listen": "microphone",
   "score.tempoPercent": 100,
@@ -592,6 +679,8 @@ export type SettingDef =
   | (Base & { id: AppSettingId; source: "app"; kind: "choice"; options: Choice[] })
   | (Base & { id: AppSettingId; source: "app"; kind: "number"; min: number; max: number; step: number; editable?: boolean })
   | (Base & { id: AppSettingId; source: "app"; kind: "pitchClasses"; minSelected: number })
+  /** A set of string ids chosen from `options` (value stored as string[]). */
+  | (Base & { id: AppSettingId; source: "app"; kind: "multi"; options: Choice[]; minSelected: number })
   | (Base & { id: AppSettingId; source: "app"; kind: "colors" })
   | (Base & { id: AppSettingId; source: "app"; kind: "color" })
   | (Base & { id: `transport.${string}`; source: "transport"; key: keyof TransportState; kind: "choice"; options: Choice[] });
@@ -1010,6 +1099,166 @@ export const SETTINGS: SettingDef[] = [
     options: [
       { value: "midi", label: "MIDI keyboard" },
       { value: "microphone", label: "Microphone" },
+    ],
+  },
+  {
+    id: "practice.theory.chordRoots", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord roots",
+    description: "Root letters that may appear in chord and inversion exercises. Sharps and flats on these letters follow the Accidentals setting.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: ["C", "D", "E", "F", "G", "A", "B"].map((l) => ({ value: l, label: l })),
+  },
+  {
+    id: "practice.theory.accidentals", source: "app", kind: "multi", minSelected: 1,
+    label: "Accidentals",
+    description: "Include naturals, sharps and/or flats. Naturals only gives the white-key chords (C, Dm, Em, F, G, Am, B°). Double sharps and flats are never used yet.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "natural", label: "Naturals" },
+      { value: "sharp", label: "Sharps ♯" },
+      { value: "flat", label: "Flats ♭" },
+    ],
+  },
+  {
+    id: "practice.theory.chordQualities", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord qualities",
+    description: "Chord types that can appear as questions and answer choices.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    // Shared chord catalog (data/chords.json): stackable families only.
+    options: CHORD_CATALOG.filter((d) => ["triad", "suspended", "sixth", "seventh"].includes(d.family)).map((d) => ({ value: d.id, label: d.name })),
+  },
+  {
+    id: "practice.theory.inversions", source: "app", kind: "multi", minSelected: 1,
+    label: "Inversions",
+    description: "Which chord positions appear. Third inversion only applies to seventh chords.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "0", label: "Root" },
+      { value: "1", label: "1st" },
+      { value: "2", label: "2nd" },
+      { value: "3", label: "3rd" },
+    ],
+  },
+  {
+    id: "practice.theory.chordPromptSurface", source: "app", kind: "choice",
+    label: "Chord prompt",
+    description: "Which panel shows the chord: the staff, its name, or the piano (or Sound, when enabled). The other panels are where you answer. The same toggle sits on the exercise.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.chordAnswerSurfaces", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord answer panels",
+    description: "Panels you answer in, besides the prompt. A question is solved when every enabled answer panel is right.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.doubleAccidentals", source: "app", kind: "bool",
+    label: "Double sharps and flats",
+    description: "Allow chords whose notes need a double sharp or flat, such as D♯ major (D♯–F𝄪–A♯) or E♭ diminished 7th (E♭–G♭–B𝄫–D𝄫).",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.chordSource", source: "app", kind: "choice",
+    label: "Chords from",
+    description: "Mix: random chords from your chord settings. Key: the chords of one key with Roman numerals. A song or a Library chord can also be opened from the Library.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "mix", label: "Settings mix" },
+      { value: "key", label: "A key" },
+    ],
+  },
+  {
+    id: "practice.theory.chordKeyTonic", source: "app", kind: "choice",
+    label: "Key",
+    description: "Tonic of the key used when chords come from a key.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: ["C", "G", "D", "A", "E", "B", "F#", "C#", "G#", "D#", "A#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"].map((t) => ({ value: t, label: t.replace("#", "♯").replace("b", "♭") })),
+  },
+  {
+    id: "practice.theory.chordKeyMode", source: "app", kind: "choice",
+    label: "Key mode",
+    description: "Major or minor key.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "major", label: "Major" },
+      { value: "minor", label: "Minor" },
+    ],
+  },
+  {
+    id: "practice.theory.chordKeySevenths", source: "app", kind: "bool",
+    label: "Key chords as sevenths",
+    description: "Use the key's seventh chords (Imaj7, ii7, V7 …) instead of triads.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.minorKeyChords", source: "app", kind: "choice",
+    label: "Minor-key chords",
+    description: "Harmonic: V and vii° use the raised leading note (i ii° III iv V VI vii°), as most textbooks teach. Natural: every chord comes from the natural minor scale (v and VII).",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+    options: [
+      { value: "harmonic", label: "Harmonic (V, vii°)" },
+      { value: "natural", label: "Natural (v, VII)" },
+    ],
+  },
+  {
+    id: "practice.theory.chordSetOrder", source: "app", kind: "choice",
+    label: "Chord set order",
+    description: "Practise a key's, song's or Library chord's set in order, or shuffled.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "inOrder", label: "In order" },
+      { value: "shuffle", label: "Shuffled" },
+    ],
+  },
+  {
+    id: "practice.theory.chordSoundSurface", source: "app", kind: "bool",
+    label: "Sound in chord exercises",
+    description: "Add Sound as a prompt (hear the chord) or answer (play it to the microphone). Off by default; microphone answers only count for chord types the analyser recognises reliably.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.rareRoots", source: "app", kind: "bool",
+    label: "Unusual chord roots",
+    description: "Allow E♯, B♯, F♭ and C♭ as chord roots.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.choiceCount", source: "app", kind: "number", min: 2, max: 8, step: 1,
+    label: "Answer choices",
+    description: "How many answers to show in multiple-choice chord questions. Wrong answers are close confusions: another inversion, a similar quality, a nearby root.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.enharmonicAnswers", source: "app", kind: "choice",
+    label: "Enharmonic answers",
+    description: "Contextual: naming exercises need the written spelling (D♭ is not C♯), while piano answers only need the right keys. Strict: also offer same-keys spellings as wrong choices. Accept: a same-keys spelling counts as correct.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+    options: [
+      { value: "contextual", label: "Contextual" },
+      { value: "strict", label: "Strict" },
+      { value: "accept", label: "Accept" },
+    ],
+  },
+  {
+    id: "practice.theory.chordVoicingMatch", source: "app", kind: "choice",
+    label: "Staff chord matching",
+    description: "When playing a chord read from the staff: Exact needs the written octaves; Inversion accepts any octave or spacing with the right bass note.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+    options: [
+      { value: "exact", label: "Exact keys" },
+      { value: "inversion", label: "Right inversion" },
     ],
   },
   // ---- Practice scales -----------------------------------------------------
@@ -1673,14 +1922,70 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
+    id: "groove.latencyOffsetMs", source: "app", kind: "number", min: -200, max: 200, step: 5,
+    label: "Rhythm latency offset",
+    description: "If play-along grades say you are always late (or early) by the same amount, your input or speakers have delay. Set this to that amount (ms) to cancel it. Microphone and Bluetooth usually need 30–150 ms.",
+    category: "Groove", tier: "advanced", scope: "app",
+  },
+  {
+    id: "groove.beatLab.bpm", source: "app", kind: "number", min: 40, max: 220, step: 1,
+    label: "Beat Lab tempo",
+    description: "Metronome tempo for Beat Lab. Choosing a beat type sets its suggested tempo.",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.beatLab.bars", source: "app", kind: "number", min: 1, max: 16, step: 1,
+    label: "Bars per attempt",
+    description: "How many times the pattern repeats in one graded attempt (a two-bar clave counts as one).",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.beatLab.demo", source: "app", kind: "bool",
+    label: "Play a demo first",
+    description: "Hear the beat once before your count-in.",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.beatLab.metronome", source: "app", kind: "choice",
+    label: "Beat Lab metronome",
+    description: "Click through the whole attempt, only during the count-in (keep time yourself), or not at all.",
+    category: "Groove", tier: "daily", scope: "app",
+    options: [
+      { value: "on", label: "Throughout" },
+      { value: "countIn", label: "Count-in only" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "groove.beatLab.showPattern", source: "app", kind: "choice",
+    label: "Show the pattern",
+    description: "Show the beat's grid while you play, only before you start (play from memory), or never (learn it by ear from the demo). It never shows a moving playhead.",
+    category: "Groove", tier: "preferences", scope: "app",
+    options: [
+      { value: "always", label: "Always" },
+      { value: "beforeStart", label: "Before start" },
+      { value: "never", label: "Never" },
+    ],
+  },
+  {
+    id: "groove.beatLab.gradeStyle", source: "app", kind: "choice",
+    label: "Grade style",
+    description: "Letter grades (A–E), or the app's usual Great / Good / Fair / Keep working bands. The score out of 100 is always shown.",
+    category: "Groove", tier: "preferences", scope: "app",
+    options: [
+      { value: "letters", label: "Letters" },
+      { value: "bands", label: "Bands" },
+    ],
+  },
+  {
     id: "groove.timingToleranceMs",
     source: "app",
     kind: "number",
     min: 50,
     max: 250,
     step: 10,
-    label: "Timing window",
-    description: "Maximum early or late distance used to match a performed hit to the remembered phrase.",
+    label: "Rhythm timing window",
+    description: "Maximum early or late distance used to match a played hit to an expected one (Beat Practice, Echo and Beat Lab).",
     category: "Groove",
     tier: "advanced",
     scope: "app",

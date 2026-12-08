@@ -71,13 +71,19 @@ export function buildBeatPattern(courseId: BeatCourseId, layer: BeatLayer): Rhyt
   const course = beatCourse(courseId);
   const hits: RhythmHit[] = [];
   course.cells.forEach((cellId, beat) => {
-    for (const offset of BEAT_CELLS[cellId].offsets) hits.push({ beat: beat + offset, lane: "kick", accent: offset === 0 });
+    const offsets = BEAT_CELLS[cellId].offsets;
+    offsets.forEach((offset, index) => hits.push({
+      beat: beat + offset,
+      lane: "kick",
+      accent: offset === 0,
+      durationBeats: (offsets[index + 1] ?? 1) - offset,
+    }));
   });
   if (layer === "hatPulse" || layer === "backbeat") {
-    for (let beat = 0; beat < course.cells.length; beat += 0.5) hits.push({ beat, lane: "hat", accent: Number.isInteger(beat) });
+    for (let beat = 0; beat < course.cells.length; beat += 0.5) hits.push({ beat, lane: "hat", accent: Number.isInteger(beat), durationBeats: 0.5 });
   }
   if (layer === "backbeat") {
-    for (let beat = 1; beat < course.cells.length; beat += 2) hits.push({ beat, lane: "snare", accent: true });
+    for (let beat = 1; beat < course.cells.length; beat += 2) hits.push({ beat, lane: "snare", accent: true, durationBeats: 1 });
   }
   hits.sort((a, b) => a.beat - b.beat || laneOrder(a.lane) - laneOrder(b.lane));
   return { id: `${course.id}:${layer}`, name: course.title, beats: course.cells.length, hits };

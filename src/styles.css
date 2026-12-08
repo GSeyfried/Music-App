@@ -2553,6 +2553,9 @@ main[data-density="large"] {
 }
 .pitch-class-picker button:focus-visible { outline: none; box-shadow: var(--focus); }
 .pitch-class-picker button:disabled { cursor: not-allowed; opacity: 0.7; }
+/* Generic multi-select (registry kind "multi"): accent instead of per-note colors. */
+.multi-picker { --pitch-class-color: var(--accent); }
+.multi-picker .pitch-class-picker-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
 
 /* Per-layer loudness rings (view.loopRingLayers) and the playing slice */
 .ring-layer {
@@ -2714,3 +2717,4 @@ main[data-density="large"] {
   justify-self: start;
   margin-top: var(--s-2);
 }
+.error-boundary { display: grid; gap: 0.5rem; justify-items: start; padding: 1rem; }

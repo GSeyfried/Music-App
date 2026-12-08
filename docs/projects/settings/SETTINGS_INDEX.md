@@ -309,7 +309,19 @@ tuning; only the first few are likely user-facing.
 | `groove.practiceTiming` | Practice timing | Follow a sounding quarter-note guide at the written tempo or answer freely with tempo-fitted proportional scoring. | Follow the pulse | app | Beat Practice player turn and scoring | exists |
 | `groove.keyboardMap` | Keyboard drum map | Computer keys assigned to kick, snare and hi-hat in that order. | F / J / K | app | Beat Practice/Echo/Free drums keyboard input and pad labels | exists |
 | `groove.bpm` | GROOVE tempo | Tempo of the phrase, count-ins and Beat Practice pulse. | 92 BPM | app | GROOVE Practice/Echo controls | exists |
-| `groove.timingToleranceMs` | Timing window | Maximum early/late match distance; own-tempo modes scale it with the fitted answer tempo. | 140 ms | app | GROOVE Practice/Echo scoring | exists |
+| `groove.timingToleranceMs` | Rhythm timing window | Maximum early/late match distance; own-tempo modes scale it with the fitted answer tempo. | 140 ms | app | GROOVE Practice/Echo/Beat Lab scoring | exists |
+| `groove.latencyOffsetMs` | Rhythm latency offset | Subtracted from every Beat Lab hit to cancel constant input/output delay (mic, Bluetooth). Echo needs none (it times from your first hit). | 0 ms | app | Beat Lab grading | exists |
+| `groove.beatLab.beatId` | Beat type | Last chosen Beat Lab beat type. | Steady quarters | app | Beat Lab picker | internal |
+| `groove.beatLab.bpm` | Beat Lab tempo | Metronome tempo; choosing a beat type sets its suggested tempo. | 80 BPM | app | Beat Lab | exists |
+| `groove.beatLab.bars` | Bars per attempt | Pattern repeats per graded attempt. | 4 | app | Beat Lab | exists |
+| `groove.beatLab.demo` | Play a demo first | Hear the beat once before the count-in. | on | app | Beat Lab | exists |
+| `groove.beatLab.metronome` | Beat Lab metronome | Throughout / count-in only / off. | Throughout | app | Beat Lab | exists |
+| `groove.beatLab.showPattern` | Show the pattern | Static grid always, before start only, or never. No playhead ever. | Always | app | Beat Lab pattern grid | exists |
+| `groove.beatLab.gradeStyle` | Grade style | Letters A–E or the app's score bands; the 0–100 score always shows. | Letters | app | Beat Lab result | exists |
+| `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
+| `groove.beatLab.greatMs` | “On time” window | A hit within this many ms counts as on time in the result timeline; outside it is early/late. | 45 ms | app | Beat Lab timeline | internal |
+| `groove.beatLab.tempoStep` | Tempo step | BPM change for the Slower/Faster buttons. | 8 | app | Beat Lab result | internal |
+| `groove.beatLab.best` | Best per beat | Best score per beat type. | {} | app | Beat Lab picker/result | internal |
 | `groove.micMinLevelDb` | Microphone noise gate | Reject acoustic attacks quieter than this level. Raising toward −6 dB filters more background noise. | −24 dBFS | app | GROOVE microphone input | exists |
 | `groove.micMinRiseDb` | Attack contrast | Reject acoustic sounds that do not rise sharply enough over the recent background. | 18 dB | app | GROOVE microphone input | exists |
 | `groove.midiLowNote` | External kick note | MIDI note mapped to the kick. | 36 (GM kick) | app | GROOVE external MIDI input | exists |
@@ -340,6 +352,8 @@ tuning; only the first few are likely user-facing.
 | `library.melodyBpm` | Melody tempo | Default written tempo of bundled melodies. | 92 BPM | app | `src/library/melodies.ts` | internal |
 | `library.referenceBpm` | Reference tempo | Tempo used for a reference recorded without a click. | 80 BPM | app | `src/library/catalog.ts` | internal |
 | `library.recentCap` | Recent items | How many recently opened library items are kept. | 20 | app | `src/library/recent.ts` | internal |
+| `library.chordRootOctave` | Chord preview register | Written octave used for a root-position chord before inversions are derived. | 4 | app | `src/library/chords.ts`; Library; Theory | internal |
+| `library.chordPreviewSeconds` | Chord preview length | How long simultaneous chord tones sound in Library and Theory previews. | 1.2 s | app | Library; Theory | internal |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 
@@ -495,7 +509,7 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | Tremolo (Movement) | `effects.tremolo.mix` (0..1, 1); `effects.tremolo.rateHz` (0.1..20 Hz, 5); `effects.tremolo.depth` (0..1, 0.6); `effects.tremolo.shape` (sine / triangle / square; sine); `effects.tremolo.sync` (off / 1/4 / 1/8 / 1/16; off) |
 | Ring mod (Movement) | `effects.ringMod.mix` (0..1, 1); `effects.ringMod.freqHz` (1..4000 Hz, 220) |
 
-## Assess theory trainer (exists: `src/theory/`; see [practice-lab](../practice-lab/README.md))
+## Assess theory trainer (exists: `src/theory/`; expansion: [music-theory](../music-theory/README.md))
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -507,6 +521,33 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.listening` | Listen to my playing | Follow notes played onscreen, through connected MIDI, or detected through the microphone in playable theory exercises. | off | app | Theory toolbar; scale and inversion practice | exists |
 | `practice.theory.listenInput` | Theory listening input | Use exact MIDI notes or microphone-detected notes/chords for listening mode. | MIDI keyboard | app | Theory toolbar | exists |
 | — | Session score | Correct and answered counts reset when the Theory trainer is remounted. | 0 / 0 | session | Theory header | internal |
+| `practice.theory.noteLetters` | Included note letters | Letter names A–G that may be used to generate written-note exercises; accidental selection is separate. | A, B, C, D, E, F and G | app | Theory settings; generated note questions | proposed |
+| `practice.theory.accidentals` | Accidentals | Include naturals, sharps and/or flats; double accidentals are a later opt-in. | Naturals, sharps and flats | app | Theory settings; note/chord/scale generation | exists |
+| `practice.theory.chordRoots` | Chord roots | Root spellings that may appear in chord and inversion exercises. | C, D, E, F, G, A and B with contextual accidentals | app | Theory settings; generated chords | exists |
+| `practice.theory.chordQualities` | Chord qualities | Shared chord-catalog definitions (`data/chords.json` ids) that may appear: triads, suspended, sixth and seventh families. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | exists |
+| `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | exists |
+| `practice.theory.chordPromptSurface` | Chord prompt | Which panel reveals the target chord: staff notes, chord name, piano voicing or optional sound. The other enabled panels accept answers. | Staff notes | app | Theory chord translation role toggle | exists |
+| `practice.theory.chordAnswerSurfaces` | Chord answer panels | Learner-input panels enabled alongside the single prompt; the prompt panel is skipped, so normally the other two visual representations answer. | Staff, Name and Piano | app | Theory chord translation panels | exists |
+| `practice.theory.chordSoundSurface` | Sound in chord translation | Add Sound to the same prompt/input role system. Off keeps Hear→Play out of the default workflow. | off | app | Theory chord translation panels | exists |
+| `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | exists |
+| `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | exists |
+
+| `practice.theory.rareRoots` | Unusual chord roots | Allow E♯, B♯, F♭ and C♭ as chord roots. | off | app | Theory settings; chord generation | exists |
+| `practice.theory.chordVoicingMatch` | Staff chord matching | When Staff is the prompt and Piano an answer: Exact needs the written octaves; Inversion accepts any spacing with the right bass. With a Name, Piano or Sound prompt, any voicing with the right bass is accepted. | Exact keys | app | Theory chord grading | exists |
+| `practice.theory.doubleAccidentals` | Double sharps and flats | Allow chords whose tones need 𝄪/𝄫 (D♯ major, E♭dim7). Roots stay single-accidental; distractors are never more altered than the answer. | off | app | Theory chord pool | exists |
+| `practice.theory.chordSource` | Chords from | Settings mix (random from the pools) or a key's diatonic chords. A song or Library chord opened from the Library overrides this while open. | Settings mix | app | Chord exercise source bar | exists |
+| `practice.theory.chordKeyTonic` | Key | Tonic for key-based chord practice (18 spellings, C♭ to C♯ plus G♯/D♯/A♯ for minor keys). | C | app | Chord exercise source bar | exists |
+| `practice.theory.chordKeyMode` | Key mode | Major or minor. | Major | app | Chord exercise source bar | exists |
+| `practice.theory.chordKeySevenths` | Key chords as sevenths | Diatonic seventh chords instead of triads. | off | app | Chord exercise source bar | exists |
+| `practice.theory.minorKeyChords` | Minor-key chords | Harmonic: V and vii° use the raised leading note; Natural: v and VII from natural minor. | Harmonic | app | `diatonicChords()` | exists |
+| `practice.theory.chordSetOrder` | Chord set order | Key, song and Library-chord sets in order (with laps) or shuffled. | In order | app | Chord exercise | exists |
+
+Set-valued curriculum settings use the registry `multi` control kind. Chord exercise panels follow the role model in [music-theory](../music-theory/README.md): one prompt panel, the other enabled panels are answers. Chord tones are
+filtered by the Accidentals pool too (naturals only → white-key chords); double
+accidentals are never generated yet (PENDING opt-in). `noteLetters` is not yet wired
+into note-reading questions (PENDING). `chordQualities` here defaults to major, minor
+and diminished; Contextual vs Strict differ only in whether same-keys spellings are
+offered as wrong choices.
 
 Reusable digital-keyboard colors (registry `keyboard.colors.*`):
 

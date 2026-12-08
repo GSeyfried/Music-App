@@ -1,8 +1,26 @@
 # GROOVE rhythm mini-game family
 
-Status: **Echo implemented 2026-11-18; shared Beat Practice engine and first
-mnemonic/layered course slice implemented 2026-12-08.** Other family members
+Status: **Echo implemented 2026-11-18; shared Beat Practice engine, broad Beat
+Lab curriculum, and percussion engraving implemented 2026-12-08.** Other family members
 remain exploratory/PENDING.
+
+## Implemented: shared written percussion
+
+`BeatNotation` engraves the same `RhythmPattern` consumed by playback and
+grading. It writes a percussion clef, meter, tempo, rests, accents, beamed
+eighths/sixteenths, triplets, and simultaneous kick/snare/hi-hat chords. Beat
+Practice places the score beneath its mnemonic cells; Beat Lab pairs it with
+the accessible step grid. The notation is therefore a view of the beat engine,
+not a second rhythm description that can drift out of sync.
+
+The score renderer and percussion renderer already share the lazy VexFlow font
+and redraw infrastructure. Their content seam is tempo/meter plus timed musical
+events: melody parts and Claude's chord/harmony work remain canonical `Score`
+data, while drum exercises remain `RhythmPattern` data until the canonical
+model can represent unpitched instruments without pretending that drum staff
+positions are sounding pitches. Importing/exporting MusicXML unpitched notes
+and combining a percussion part with a melody staff are **PENDING** that
+mirrored Rust/TypeScript model extension.
 
 ## Implemented: Beat Practice and shared beat engine
 
@@ -36,6 +54,43 @@ normalize to kick/snare/hi-hat events: touch pads, configurable F/J/K, A/S/D or
 or threshold-gated microphone attacks. A microphone cannot distinguish
 simultaneous kit voices reliably, so its scoring view collapses layered events
 at the same instant and scores timing only.
+
+## Implemented: Beat Lab (2026-12-08)
+
+Graded practice of **named beat types**. Code: `src/games/BeatLab.tsx`, curriculum and
+grading in `src/games/beatLabLogic.ts`, audio in `scheduleBeatAttempt` (`src/audio/drums.ts`),
+shared inputs in `src/games/useDrumInput.ts` (Echo uses the same hook).
+
+- **Curriculum (21 beat types, 5 families):** Foundations (quarters, halves, rests,
+  backbeat), Subdivisions (eighths, offbeats, triplets, sixteenths, dotted), Grooves (rock,
+  swing, shuffle, bossa), Syncopation (Charleston, anticipations, tresillo, son clave 3-2 /
+  2-3, rumba clave), Other meters (waltz, 6/8). Original or traditional public-domain figures,
+  each with a suggested tempo and a one-line listening tip.
+- **Attempt:** optional demo bar → one count-in bar → N bars played along with the
+  metronome (throughout / count-in only / off). The attempt always runs to its end; misses
+  and extra hits never stop it. Early first hits just before the downbeat still count.
+- **Grade:** tempo-fixed `scoreRhythm` (coverage, timing, drum choice) → letter A–E (or the
+  app's score bands), plus average early/late tendency, steadiness (spread), right-drum
+  percentage, one line of advice and a per-hit timeline coloured on time / early / late /
+  missed. Best score per beat type is saved; Again, Slower, Faster and Next beat type follow.
+- **Latency:** `groove.latencyOffsetMs` cancels constant input delay (mic, Bluetooth). Echo
+  needs none because it times from the player's first hit.
+- **Pattern display:** a static step grid (always / before start / never). Unlike Echo it is
+  a reading exercise, so the grid may show, but there is never a moving playhead.
+- **Crash safety:** every game and practice page sits in an `ErrorBoundary`; a render
+  error shows a restart card for that page only. Grading errors fall back to an
+  “attempt could not be graded” message.
+
+### Reference check (Beat Lab, 2026-12-08)
+
+| Product | Relevant behaviour | Lesson / status |
+| --- | --- | --- |
+| [Melodics](https://www.melodics.com/support-articles/support-scoring) | Colours hits perfect / early / late; partial credit for early/late, deductions for misses; acoustic drums less precise, [calibration](https://support.melodics.com/en/articles/8641253-guide-to-calibrating-acoustic-drums-with-melodics) recommended | Handled: early/late/on-time timeline and partial timing credit; latency offset setting. PENDING: guided calibration (tap along to clicks and measure the offset automatically) |
+| [Complete Rhythm Trainer](https://apps.apple.com/us/app/id1550799056) | Chapters of drills, stars per drill, customisable tempo/meter | Handled: families, best grade per beat, tempo control. PENDING: chapters that suggest the next beat by grade |
+| [EarMaster forum](https://earmaster.com/forum/viewtopic.php?p=17292) | Users get “off beat” for claps they felt were on time; replies blame mic latency and clap detection | Handled: latency offset, microphone mode grades timing only, advice names a constant early/late tendency instead of just “wrong” |
+
+After-build: all three handled items are implemented and tested. Real-hardware latency on mic
+and MIDI drums, and whether letter E should read differently, remain PENDING.
 
 ## Implemented: Echo
 
@@ -90,6 +145,13 @@ PENDING real-hardware tuning: microphone event-delivery latency, the −24 dBFS 
 noise thresholds for bongos versus hand claps, the 140 ms proportional timing
 window, phrase density, synthesized drum sound, external drum note defaults,
 and whether count-ins should vary by difficulty.
+
+After-build verification (2026-12-08): typecheck, all 505 frontend tests, all
+271 engine tests and realtime no-allocation tests, reference verification,
+production frontend build, and `cargo build -p voiceloop` pass. `tauri dev`
+repeatedly rebuilds because generated `src-tauri/resources/scores/catalog.json`
+triggers its own resource watcher, so a native visual/hardware pass remains
+PENDING rather than being inferred from the successful builds.
 
 GROOVE is a family of short timing exercises for voice, acoustic instruments
 (including bongos and piano), MIDI controllers, and touch. The shared design principle is that visuals reward

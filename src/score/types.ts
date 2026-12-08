@@ -84,6 +84,31 @@ export interface PartMeasure {
   clefs: ClefChange[];
   events: ScoreEvent[];
   directions: Direction[];
+  /** Chord symbols (MusicXML `<harmony>`), sorted by tick. Absent in scores saved before 2026-12-08. */
+  harmonies?: Harmony[];
+}
+
+/** A spelled pitch class used by chord symbols (no octave). */
+export interface PitchName {
+  step: string;
+  alter: number;
+}
+
+export interface HarmonyDegree {
+  value: number;
+  alter: number;
+  /** "add" | "alter" | "subtract" */
+  kind: string;
+}
+
+/** A chord symbol as written; `kind` is the MusicXML kind value ("major", "minor-seventh", "dominant", "none" …). */
+export interface Harmony {
+  tick: number;
+  root: PitchName;
+  kind: string;
+  text: string | null;
+  bass: PitchName | null;
+  degrees: HarmonyDegree[];
 }
 
 export type ClefSign = "g" | "f" | "c" | "percussion" | "tab" | "none";

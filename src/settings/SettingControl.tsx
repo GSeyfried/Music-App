@@ -70,6 +70,34 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
         </fieldset>
       );
     }
+    case "multi": {
+      const selected = value as string[];
+      return (
+        <fieldset className="pitch-class-picker multi-picker">
+          <legend className="stepper-label" title={def.description}>{def.label}</legend>
+          <div className="pitch-class-picker-grid">
+            {def.options.map((option) => {
+              const on = selected.includes(option.value);
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={on && selected.length <= def.minSelected}
+                  onClick={() => {
+                    const next = on ? selected.filter((v) => v !== option.value) : [...selected, option.value];
+                    // Keep registry order so stored values are stable.
+                    set(def.options.map((o) => o.value).filter((v) => next.includes(v)));
+                  }}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      );
+    }
     case "colors": {
       const colors = value as string[];
       return (

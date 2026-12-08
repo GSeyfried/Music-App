@@ -1,19 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { evenNotes, playPreview } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { Button, Segmented } from "../components/ui/controls";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
-import { useLive } from "../engine/EngineContext";
-import { useFrame } from "../lib/useFrame";
 import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import type { TheoryClef, TheoryListenInput } from "../settings/registry";
-import type { ChordEvent } from "../engine/protocol";
+import { type TheoryClef, type TheoryListenInput } from "../settings/registry";
 import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { TheoryStaff } from "./TheoryStaff";
+import { ChordTranslation } from "./ChordTranslation";
+import { useOpenedChordSet } from "./useOpenedChordSet";
+import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import {
-  CHORD_INVERSIONS,
   INTERVAL_NAMES,
   PITCH_CLASS_NAMES,
   SCALE_PRESETS,
@@ -21,61 +20,13 @@ import {
   choicesAround,
   pitchClass,
   randomNote,
-  sameNotes,
   scaleMidi,
+  scaleSpelled,
   type TheoryMode,
 } from "./trainerLogic";
 import "./theory.css";
 
 type Feedback = { complete: boolean; text: string } | null;
-
-function useMidiAnswer(onNote: (midi: number) => void) {
-  const live = useLive();
-  const seen = useRef(live.midiTotal);
-  const callback = useRef(onNote);
-  callback.current = onNote;
-  useFrame(() => {
-    const fresh = live.midiTotal - seen.current;
-    if (fresh <= 0) return;
-    const count = Math.min(fresh, live.midi.length);
-    for (let i = live.midi.length - count; i < live.midi.length; i++) {
-      const event = live.midi.at(i) as { kind?: string; note?: number; velocity?: number } | undefined;
-      if (event?.kind === "noteOn" && (event.velocity ?? 1) > 0 && event.note !== undefined) callback.current(event.note);
-    }
-    seen.current = live.midiTotal;
-  });
-}
-
-function useMicrophoneAnswer(enabled: boolean, onNote: (midi: number) => void, onChord: (chord: ChordEvent) => void) {
-  const live = useLive();
-  const noteCallback = useRef(onNote);
-  const chordCallback = useRef(onChord);
-  const lastNote = useRef<number | null>(null);
-  const chordAt = useRef(live.chordAt);
-  noteCallback.current = onNote;
-  chordCallback.current = onChord;
-  useFrame((now) => {
-    if (!enabled) {
-      lastNote.current = null;
-      chordAt.current = live.chordAt;
-      return;
-    }
-    if (live.chord && live.chordAt > chordAt.current) {
-      chordAt.current = live.chordAt;
-      chordCallback.current(live.chord);
-    }
-    const frame = live.lastPitch;
-    if (!frame || now - live.pitchAt > 180 || frame.midi === null || frame.clarity < 0.7) {
-      lastNote.current = null;
-      return;
-    }
-    const midi = Math.round(frame.midi);
-    if (midi !== lastNote.current) {
-      lastNote.current = midi;
-      noteCallback.current(midi);
-    }
-  });
-}
 
 function Answer({ feedback }: { feedback: Feedback }) {
   if (!feedback) return null;
@@ -83,7 +34,12 @@ function Answer({ feedback }: { feedback: Feedback }) {
 }
 
 export function TheoryTrainer() {
-  const [mode, setMode] = useState<TheoryMode>("noteMatch");
+  const openedSet = useOpenedChordSet();
+  // Opening a song or chord from the Library goes straight to chord practice.
+  const [mode, setMode] = useState<TheoryMode>(() => (openedSet.loading || openedSet.opened ? "chordInversions" : "noteMatch"));
+  useEffect(() => {
+    if (openedSet.loading || openedSet.opened) setMode("chordInversions");
+  }, [openedSet.loading, openedSet.opened]);
   const clef = useAppSetting("practice.theory.clef");
   const answerMode = useAppSetting("practice.theory.answerMode");
   const lowSetting = useAppSetting("practice.theory.rangeLowMidi");
@@ -101,8 +57,6 @@ export function TheoryTrainer() {
   const range: [number, number] = clef === "treble" ? [Math.max(60, lowSetting), highSetting] : clef === "bass" ? [lowSetting, Math.min(60, highSetting)] : [lowSetting, highSetting];
   const [note, setNote] = useState(() => randomNote(range[0], range[1], null));
   const [constructed, setConstructed] = useState(60);
-  const [chordIndex, setChordIndex] = useState(0);
-  const [selected, setSelected] = useState<number[]>([]);
   const [scaleIndex, setScaleIndex] = useState(0);
   const [interval, setInterval] = useState({ root: 60, semitones: 7 });
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -114,9 +68,9 @@ export function TheoryTrainer() {
 
   const scale = SCALE_PRESETS[scaleIndex % SCALE_PRESETS.length];
   const scaleNotes = useMemo(() => scaleMidi(scale), [scale]);
+  const scaleWritten = useMemo(() => scaleSpelled(scale), [scale]);
   const scaleChoices = useMemo(() => choicesAround(SCALE_PRESETS, scale, 4), [scale]);
   const intervalChoices = useMemo(() => choicesAround([...INTERVAL_NAMES], INTERVAL_NAMES[interval.semitones], 6), [interval]);
-  const chord = CHORD_INVERSIONS[chordIndex % CHORD_INVERSIONS.length];
 
   const respond = (complete: boolean, text: string) => {
     if (feedback?.complete) return;
@@ -126,15 +80,12 @@ export function TheoryTrainer() {
 
   const next = () => {
     setFeedback(null);
-    setSelected([]);
     setScaleProgress(0);
     setListenStatus("");
     if (mode === "noteMatch" || mode === "noteConstruct") {
       const nextNote = randomNote(range[0], range[1], note);
       setNote(nextNote);
       setConstructed(nextNote < 60 ? 48 : 60);
-    } else if (mode === "chordInversions") {
-      setChordIndex((value) => (value + 1 + Math.floor(Math.random() * (CHORD_INVERSIONS.length - 1))) % CHORD_INVERSIONS.length);
     } else if (mode === "scaleIdentify") {
       setScaleIndex((value) => (value + 1 + Math.floor(Math.random() * (SCALE_PRESETS.length - 1))) % SCALE_PRESETS.length);
     } else if (mode === "intervalIdentify") {
@@ -146,7 +97,6 @@ export function TheoryTrainer() {
 
   useEffect(() => {
     setFeedback(null);
-    setSelected([]);
     preview.stop();
     setScaleProgress(0);
     setListenStatus("");
@@ -176,32 +126,14 @@ export function TheoryTrainer() {
       if (nextProgress === scaleNotes.length) respond(true, `Complete — you played ${scale.label}.`);
       return;
     }
-    if (mode === "chordInversions") {
-      setSelected((notes) => {
-        const nextNotes = notes.includes(midi) ? notes : [...notes, midi];
-        if (listening && listenInput === source && nextNotes.length === chord.midis.length) {
-          const correct = sameNotes(nextNotes, chord.midis);
-          queueMicrotask(() => {
-            respond(correct, correct ? `You found it — ${chord.label}.` : `Keep going — try ${chord.label} again. Start with ${noteLabel(chord.midis[0])} in the bass.`);
-            if (!correct) setSelected([]);
-          });
-        }
-        return nextNotes;
-      });
-    } else if (mode === "noteConstruct") setConstructed(midi);
+    if (mode === "noteConstruct") setConstructed(midi);
     else answerNote(midi);
   };
   useMidiAnswer((midi) => performedNote(midi, "midi"));
   useMicrophoneAnswer(
     listening && listenInput === "microphone",
     (midi) => performedNote(midi, "microphone"),
-    (event) => {
-      if (mode !== "chordInversions" || feedback?.complete || !event.chord || event.confidence < 0.5) return;
-      const targetPcs = [...new Set(chord.midis.map(pitchClass))].sort((a, b) => a - b);
-      const heardPcs = [...new Set(event.notes.map((note) => note.pitchClass))].sort((a, b) => a - b);
-      const correct = sameNotes(heardPcs, targetPcs) && event.chord.bass === pitchClass(chord.midis[0]);
-      respond(correct, correct ? `You found it — microphone heard ${chord.label}.` : `Keep going — heard ${event.chord.name}. Try ${chord.label}, with ${noteLabel(chord.midis[0])} in the bass.`);
-    },
+    () => undefined,
   );
 
   useEffect(() => {
@@ -216,10 +148,8 @@ export function TheoryTrainer() {
     return () => window.removeEventListener("keydown", key);
   });
 
-  const toggleChordNote = (midi: number) => setSelected((notes) => notes.includes(midi) ? notes.filter((note) => note !== midi) : [...notes, midi]);
   const startAgain = () => {
     setFeedback(null);
-    setSelected([]);
     setScaleProgress(0);
     setListenStatus("");
   };
@@ -230,17 +160,14 @@ export function TheoryTrainer() {
   };
   const pressKeyboard = (midi: number) => {
     playPreview([{ midi, start: 0, duration: 0.7 }]);
-    if (mode === "chordInversions") toggleChordNote(midi);
-    else if (mode === "noteConstruct") setConstructed(midi);
+    if (mode === "noteConstruct") setConstructed(midi);
     else if (mode === "scalePractice") {
       if (listening) performedNote(midi, listenInput);
     } else answerNote(midi);
   };
   const playScale = () => preview.toggle(() => evenNotes(scaleNotes, getAppSetting("practice.scale.defaultBpm"), 1, getAppSetting("practice.scale.noteGate")));
-  const playChord = () => preview.toggle(() => chord.midis.map((midi) => ({ midi, start: 0, duration: 1.2 })));
 
-  const notation = mode === "chordInversions" ? (feedback ? chord.midis : []) : mode === "scalePractice" || mode === "scaleIdentify" ? scaleNotes : mode === "intervalIdentify" ? [interval.root, interval.root + interval.semitones] : [mode === "noteConstruct" ? constructed : note];
-  const simultaneous = mode === "chordInversions";
+  const notation = mode === "scalePractice" || mode === "scaleIdentify" ? scaleNotes : mode === "intervalIdentify" ? [interval.root, interval.root + interval.semitones] : [mode === "noteConstruct" ? constructed : note];
 
   return (
     <section className="theory-trainer" aria-label="Theory trainer">
@@ -287,7 +214,7 @@ export function TheoryTrainer() {
       <div className="theory-card">
         <div className="theory-prompt">
           {mode === "noteMatch" && <><span>Match this note</span><strong>Use a letter, piano key, computer key A–G, or connected MIDI.</strong></>}
-          {mode === "chordInversions" && <><span>Build this chord</span><strong>{chord.label}</strong></>}
+          {mode === "chordInversions" && <><span>Read it, name it, play it</span><strong>One panel shows the chord; answer in the others.</strong></>}
           {mode === "scalePractice" && <><span>Scale preset</span><strong>{scale.label}</strong></>}
           {mode === "scaleIdentify" && <><span>Name this scale</span><strong>Choose the tonic and scale type.</strong></>}
           {mode === "intervalIdentify" && <><span>Name this interval</span><strong>Read from the lower note upward.</strong></>}
@@ -300,7 +227,16 @@ export function TheoryTrainer() {
           </Field>
         )}
 
-        <TheoryStaff midis={notation} simultaneous={simultaneous} clef={clef} label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`} />
+        {mode === "chordInversions" ? <>
+          {openedSet.loading && <p className="hint" role="status">Opening chords…</p>}
+          {openedSet.error && <p className="hint" role="status">{openedSet.error}</p>}
+          <ChordTranslation opened={openedSet.opened} onCloseOpened={openedSet.close} onAttempt={(solved) => setScore((value) => ({ solved: value.solved + (solved ? 1 : 0), tries: value.tries + 1 }))} />
+        </> : <TheoryStaff
+          midis={notation}
+          pitches={mode === "scalePractice" || mode === "scaleIdentify" ? scaleWritten : undefined}
+          clef={clef}
+          label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`}
+        />}
 
         {mode === "noteMatch" && (answerMode === "both" || answerMode === "letters") && (
           <div className="theory-letter-grid" role="group" aria-label="Note letters">
@@ -320,32 +256,32 @@ export function TheoryTrainer() {
           </div>
         )}
 
-        {(mode === "chordInversions" || mode === "noteConstruct" || mode === "scalePractice" || (mode === "noteMatch" && (answerMode === "both" || answerMode === "piano"))) && (
+        {(mode === "noteConstruct" || mode === "scalePractice" || (mode === "noteMatch" && (answerMode === "both" || answerMode === "piano"))) && (
           <DigitalKeyboard
             states={keyStatesFrom({
-              target: mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : [],
-              pressed: mode === "chordInversions" ? selected : mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : [],
+              playback: playing && mode === "scalePractice" ? scaleNotes : [],
+              target: playing ? [] : mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? [note] : [],
+              pressed: mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : [],
             })}
-            low={mode === "chordInversions" ? 48 : 43}
-            high={mode === "chordInversions" ? 76 : 77}
+            low={43}
+            high={77}
             labels="all"
             useNoteColors={keyboardNoteColors}
             onPress={pressKeyboard}
           />
         )}
 
-        {mode === "chordInversions" && <div className="pl-row"><Button variant="outline" icon={playing ? "stop" : "play"} onPress={playChord}>{playing ? "Stop" : "Hear chord"}</Button><Button variant="solid" disabled={selected.length !== chord.midis.length || !!feedback?.complete} onPress={() => respond(sameNotes(selected, chord.midis), sameNotes(selected, chord.midis) ? `You found it — ${chord.label}.` : `Keep going — adjust the highlighted notes to make ${chord.label}, with ${noteLabel(chord.midis[0])} in the bass.`)}>Check chord</Button></div>}
         {mode === "noteConstruct" && <Button variant="solid" disabled={!!feedback?.complete} onPress={() => respond(constructed === note, constructed === note ? `You found it — ${noteLabel(note)}.` : `Keep going — you placed ${noteLabel(constructed)}. Move to ${noteLabel(note)}.`)}>Check note</Button>}
         {mode === "scalePractice" && <Button variant="outline" icon={playing ? "stop" : "play"} onPress={playScale}>{playing ? "Stop" : "Play scale"}</Button>}
 
-        {(mode === "scalePractice" || mode === "chordInversions" || mode === "noteConstruct") && (
+        {(mode === "scalePractice" || mode === "noteConstruct") && (
           <div className="pl-row theory-recovery" aria-label="Practice recovery controls">
             {mode === "scalePractice" && <Button variant="ghost" disabled={scaleProgress === 0} onPress={goBack}>Back one note</Button>}
             <Button variant="ghost" icon="restart" onPress={startAgain}>Start from beginning</Button>
           </div>
         )}
 
-        {listening && (mode === "scalePractice" || mode === "chordInversions") && <p className="hint theory-listen" role="status">{listenStatus || `Listening to your ${listenInput === "midi" ? "MIDI keyboard" : "microphone"}…`}</p>}
+        {listening && mode === "scalePractice" && <p className="hint theory-listen" role="status">{listenStatus || `Listening to your ${listenInput === "midi" ? "MIDI keyboard" : "microphone"}…`}</p>}
 
         <Answer feedback={feedback} />
         {feedback?.complete && <Button variant="solid" onPress={next}>Next question</Button>}

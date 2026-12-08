@@ -112,7 +112,9 @@ Each item has **Use it in…**: Sing it back / Scales (practice it) · Sheet
 music (follow it) · Pitch Glider (fly it) · Play (send to looper, references
 only, PENDING engine support). Each activity's setup also has **Pick from
 Library**, so content is never stuck in one mode. Favorites and global search
-(⌘K) are PENDING.
+(⌘K) are PENDING. Global search must cover destinations, tools, Library
+content, recent projects, settings and the local bug/feature inbox; see the
+[cross-cutting search contract](../product-backlog/README.md#search).
 
 ## Mechanics
 
@@ -252,7 +254,7 @@ Functional Ear Trainer (2026-12-07, before building).
 | Known problem | Status |
 | --- | --- |
 | Overwhelming home | Handled: ≤6 cards per hub, Continue on top |
-| Confusing overlap between similar modes (Missions/Workouts) | Handled: Practice vs Games rule shown on hubs; each activity lives in one place |
+| Confusing overlap between similar modes (Missions/Workouts) | PENDING: entry-point duplication was reduced, but the growing Practice area still needs the [consolidation audit](../product-backlog/README.md#practice-tool-consolidation-audit) |
 | Songs locked to one mode | Handled: "Use it in…" + "Pick from Library" |
 | Separate silos for lessons and exercises | Handled: one catalog |
 | Search harder to reach after redesigns | PENDING: global ⌘K search; Recent in Stage 2, Favorites PENDING |
