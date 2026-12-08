@@ -23,7 +23,7 @@ export type GamePageId = "glider" | "catcher" | "groove";
 export const GAME_PAGES: Record<GamePageId, NavPage> = {
   glider: { id: "glider", title: "Pitch Glider" },
   catcher: { id: "catcher", title: "Pitch Catcher" },
-  groove: { id: "groove", title: "GROOVE · Echo" },
+  groove: { id: "groove", title: "GROOVE" },
 };
 
 /** Best-score key for Pitch Catcher (useBestScore / scores.best). */
@@ -102,8 +102,8 @@ function GamesHub() {
         </HubSection>
         <HubSection title="Rhythm">
           <HubCard
-            title="GROOVE · Echo"
-            blurb="Hear a drum phrase, remember it, and answer on pads or acoustic drums."
+            title="GROOVE · Beat Practice"
+            blurb="Speak Coconut and Watermelon rhythms, then play them on drums, keys, MIDI, or touch."
             meta={bestMeta(grooveBests[grooveDifficulty], grooveDifficulty)}
             onOpen={() => open("groove")}
           />

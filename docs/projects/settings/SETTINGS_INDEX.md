@@ -302,14 +302,19 @@ tuning; only the first few are likely user-facing.
 | `pitchCatcher.notePitchClasses` | Notes to include | Colored pitch classes allowed as heard targets and falling choices; at least two remain selected. | all 12 | app | Pitch Catcher note picker | exists |
 | `pitchCatcher.octaves` | Octaves | Keep each round in one octave or allow different octaves across the saved voice range. | One octave per round | app | Pitch Catcher controls | exists |
 | `groove.difficulty` | Echo difficulty | Controls remembered phrase length, density, and syncopation without displaying future hits. | Easy | app | Games › GROOVE Echo | exists |
-| `groove.mode` | GROOVE mode | Echo plays a phrase for a tempo-flexible answer; Free drums gives unscored visual input feedback. | Echo | app | GROOVE mode dropdown | exists |
-| `groove.inputMode` | Echo input | Play the two pads with touch/F/J, use gated microphone onset detection, or map two notes from an external MIDI drum/controller. | Pads + F/J | app | GROOVE input dropdown, pads and visual trails | exists |
-| `groove.bpm` | Echo tempo | Tempo of the heard phrase and both four-click count-ins. | 92 BPM | app | GROOVE Echo controls | exists |
-| `groove.timingToleranceMs` | Echo timing window | Maximum proportional timing error after the answer is rebased to its first hit and fitted to the player's tempo. | 140 ms | app | GROOVE Echo scoring | exists |
+| `groove.mode` | GROOVE mode | Beat Practice teaches named subdivision phrases; Echo tests memory; Free drums gives unscored input feedback. | Beat Practice | app | GROOVE mode dropdown | exists |
+| `groove.inputMode` | Percussion input | Use three touch pads, a computer-keyboard map, gated microphone onsets, or three MIDI drum notes. Microphone scores combined timing only. | Touch pads | app | GROOVE input dropdown, pads and visual trails | exists |
+| `groove.practicePattern` | Practice phrase | Named rhythm course. Pear = quarter; Lemon = two eighths; Coconut = two sixteenths plus an eighth; Watermelon = four sixteenths. | Coconut coconut | app | GROOVE Beat Practice word cards and phrase generator | exists |
+| `groove.practiceLayer` | Practice parts | Perform the kick phrase alone, with an eighth-note hi-hat, or with hi-hat and snare backbeats. | Kick phrase | app | Beat Practice generator, playback, pads and scoring | exists |
+| `groove.practiceTiming` | Practice timing | Follow a sounding quarter-note guide at the written tempo or answer freely with tempo-fitted proportional scoring. | Follow the pulse | app | Beat Practice player turn and scoring | exists |
+| `groove.keyboardMap` | Keyboard drum map | Computer keys assigned to kick, snare and hi-hat in that order. | F / J / K | app | Beat Practice/Echo/Free drums keyboard input and pad labels | exists |
+| `groove.bpm` | GROOVE tempo | Tempo of the phrase, count-ins and Beat Practice pulse. | 92 BPM | app | GROOVE Practice/Echo controls | exists |
+| `groove.timingToleranceMs` | Timing window | Maximum early/late match distance; own-tempo modes scale it with the fitted answer tempo. | 140 ms | app | GROOVE Practice/Echo scoring | exists |
 | `groove.micMinLevelDb` | Microphone noise gate | Reject acoustic attacks quieter than this level. Raising toward −6 dB filters more background noise. | −24 dBFS | app | GROOVE microphone input | exists |
 | `groove.micMinRiseDb` | Attack contrast | Reject acoustic sounds that do not rise sharply enough over the recent background. | 18 dB | app | GROOVE microphone input | exists |
-| `groove.midiLowNote` | External low-drum note | MIDI note mapped to the low drum. | 36 (GM kick) | app | GROOVE external MIDI input | exists |
-| `groove.midiHighNote` | External high-drum note | MIDI note mapped to the high drum. | 38 (GM snare) | app | GROOVE external MIDI input | exists |
+| `groove.midiLowNote` | External kick note | MIDI note mapped to the kick. | 36 (GM kick) | app | GROOVE external MIDI input | exists |
+| `groove.midiHighNote` | External snare note | MIDI note mapped to the snare. | 38 (GM snare) | app | GROOVE external MIDI input | exists |
+| `groove.midiHatNote` | External hi-hat note | MIDI note mapped to the hi-hat. | 42 (GM closed hi-hat) | app | GROOVE external MIDI input | exists |
 | `groove.autoAdvance` | Adapt challenge | Scores of 80+ get harder, scores below 55 get easier, and the middle band stays unchanged. | on | app | GROOVE Echo progression/result | exists |
 | `groove.continuous` | Keep going | Automatically starts another Echo phrase after each result. | on | app | GROOVE Echo controls | exists |
 | `groove.failureThreshold` | Easier below | Scores below this value make the next round easier. | 55 | app | internal GROOVE progression | exists |

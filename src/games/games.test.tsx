@@ -49,17 +49,21 @@ describe("Games hub", () => {
     expect(screen.getByRole("heading", { name: "Pitch Catcher" })).toBeTruthy();
   });
 
-  it("opens GROOVE Echo without requiring a microphone for touch pads", async () => {
+  it("opens GROOVE Beat Practice with mnemonic courses and three touch pads", async () => {
     renderApp();
-    openGame(/GROOVE · Echo/);
-    expect(await screen.findByRole("heading", { name: "GROOVE · Echo" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Low drum/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /High drum/ })).toBeTruthy();
-    expect(screen.getByText(/answer at any speed/)).toBeTruthy();
+    openGame(/GROOVE · Beat Practice/);
+    expect(await screen.findByRole("heading", { name: "GROOVE · Beat Practice" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kick" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Snare" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hi-hat" })).toBeTruthy();
+    expect(screen.getByLabelText(/Rhythm words: Coconut/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hear phrase" })).toBeTruthy();
     expect(screen.getByText("System")).toBeTruthy();
     expect(screen.getByText("You")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
     const mode = screen.getByRole("combobox", { name: "GROOVE mode" });
+    fireEvent.change(mode, { target: { value: "echo" } });
+    expect(await screen.findByRole("heading", { name: "GROOVE · Echo" })).toBeTruthy();
     fireEvent.change(mode, { target: { value: "freePlay" } });
     expect(await screen.findByRole("heading", { name: "GROOVE · Free drums" })).toBeTruthy();
   });

@@ -32,7 +32,7 @@ Use lowercase-kebab-case folder names (for example `audio-player/`).
 | [track-system](track-system/README.md): unified tracks, tool modes, templates, presets, and voice instruments | Product direction and architecture proposal; MIDI/voice track slices not started |
 | [sound-library](sound-library/README.md): recorded/imported sounds, instruments, kits, sampler articulation, and Ring/Linger controls | Product direction and architecture proposal; preview piano is the only current sampled instrument |
 | [visualization](visualization/README.md): loop-circle histogram/ticks, note colors, pitch-reactive theme | Proposed 2026-11-17; not started |
-| [games](games/README.md): Pitch Glider and Range Finder | Built; requested changes pending |
+| [games](games/README.md): pitch/ear games and GROOVE percussion practice | Pitch Glider, Pitch Catcher, GROOVE Echo and mnemonic Beat Practice built; hardware tuning pending |
 | [voice-progress](voice-progress/README.md): range training (head/chest), local profiles, milestones | Proposed 2026-11-17 |
 | [polyphonic-analysis](polyphonic-analysis/README.md): chords, multi-note detection, instrument separation | Proposed 2026-11-17; research notes only |
 | [score-library](score-library/README.md): canonical score model, MusicXML import, music library, score following, practice sessions | Rust crate, engine session and Tauri commands built and automated-tested (2026-12-03); React workspace in progress; native and real-voice verification pending |

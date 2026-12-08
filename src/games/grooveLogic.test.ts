@@ -13,20 +13,20 @@ const pattern: RhythmPattern = {
   id: "test",
   name: "Test",
   beats: 4,
-  hits: [{ beat: 0, lane: "low" }, { beat: 1, lane: "high" }, { beat: 2, lane: "low" }],
+  hits: [{ beat: 0, lane: "kick" }, { beat: 1, lane: "snare" }, { beat: 2, lane: "kick" }],
 };
 
 describe("GROOVE Echo scoring", () => {
   it("scores an exact remembered phrase at 100", () => {
-    const result = scoreRhythm(pattern, [{ atMs: 0, lane: "low" }, { atMs: 500, lane: "high" }, { atMs: 1000, lane: "low" }], 120, 120);
+    const result = scoreRhythm(pattern, [{ atMs: 0, lane: "kick" }, { atMs: 500, lane: "snare" }, { atMs: 1000, lane: "kick" }], 120, 120);
     expect(result).toMatchObject({ score: 100, matched: 3, missed: 0, extra: 0, meanAbsErrorMs: 0, laneAccuracy: 1 });
   });
 
   it("reports early/late errors, misses, extras, and wrong drum lanes", () => {
     const result = scoreRhythm(pattern, [
-      { atMs: -200, lane: "low" },
-      { atMs: 50, lane: "high" },
-      { atMs: 490, lane: "low" },
+      { atMs: -200, lane: "kick" },
+      { atMs: 50, lane: "snare" },
+      { atMs: 490, lane: "kick" },
     ], 120, 100);
     expect(result).toMatchObject({ matched: 2, missed: 1, extra: 1, laneAccuracy: 0 });
     expect(result.hits[0].errorMs).toBe(50);
@@ -34,7 +34,7 @@ describe("GROOVE Echo scoring", () => {
   });
 
   it("scores microphone onsets without pretending to identify the drum", () => {
-    const result = scoreRhythm(pattern, [{ atMs: 20, lane: "low" }, { atMs: 480, lane: "low" }, { atMs: 1010, lane: "low" }], 120, 100, false);
+    const result = scoreRhythm(pattern, [{ atMs: 20, lane: "kick" }, { atMs: 480, lane: "kick" }, { atMs: 1010, lane: "kick" }], 120, 100, false);
     expect(result.matched).toBe(3);
     expect(result.laneAccuracy).toBeNull();
     expect(result.hits.every((hit) => hit.laneCorrect === null)).toBe(true);
@@ -47,9 +47,9 @@ describe("GROOVE Echo scoring", () => {
 
   it("accepts the same rhythm answered much more slowly", () => {
     const result = scoreRhythmFlexible(pattern, [
-      { atMs: 4_000, lane: "low" },
-      { atMs: 5_250, lane: "high" },
-      { atMs: 6_500, lane: "low" },
+      { atMs: 4_000, lane: "kick" },
+      { atMs: 5_250, lane: "snare" },
+      { atMs: 6_500, lane: "kick" },
     ], 120, 100);
     expect(result.score).toBe(100);
     expect(result.tempoRatio).toBeCloseTo(2.5);
@@ -72,9 +72,26 @@ describe("GROOVE Echo scoring", () => {
     expect(acceptsAcousticHit(-12, 22, -24, 18)).toBe(true);
   });
 
-  it("maps configurable external MIDI notes to low and high drums", () => {
-    expect(drumLaneForMidi(36, 36, 38)).toBe("low");
-    expect(drumLaneForMidi(38, 36, 38)).toBe("high");
+  it("maps configurable external MIDI notes to kick, snare and hi-hat", () => {
+    expect(drumLaneForMidi(36, 36, 38, 42)).toBe("kick");
+    expect(drumLaneForMidi(38, 36, 38, 42)).toBe("snare");
+    expect(drumLaneForMidi(42, 36, 38, 42)).toBe("hat");
     expect(drumLaneForMidi(42, 36, 38)).toBeNull();
+  });
+
+  it("scores simultaneous kit parts independent of key or MIDI event order", () => {
+    const layered: RhythmPattern = {
+      id: "layered",
+      name: "Layered",
+      beats: 1,
+      hits: [{ beat: 0, lane: "kick" }, { beat: 0, lane: "snare" }, { beat: 0, lane: "hat" }],
+    };
+    const result = scoreRhythm(layered, [
+      { atMs: 4, lane: "hat" },
+      { atMs: 7, lane: "kick" },
+      { atMs: 11, lane: "snare" },
+    ], 120, 100);
+    expect(result).toMatchObject({ matched: 3, missed: 0, extra: 0, laneAccuracy: 1 });
+    expect(result.score).toBeGreaterThan(95);
   });
 });

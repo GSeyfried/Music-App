@@ -1,6 +1,6 @@
 import type { GrooveDifficulty } from "../settings/registry";
 
-export type DrumLane = "low" | "high";
+export type DrumLane = "kick" | "snare" | "hat";
 
 export interface RhythmHit {
   /** Beat offset from the start of the phrase. */
@@ -33,9 +33,10 @@ export function acceptsAcousticHit(
 }
 
 /** Map an external MIDI note to a drum lane; unrelated notes are ignored. */
-export function drumLaneForMidi(note: number, lowNote: number, highNote: number): DrumLane | null {
-  if (note === lowNote) return "low";
-  if (note === highNote) return "high";
+export function drumLaneForMidi(note: number, lowNote: number, highNote: number, hatNote = -1): DrumLane | null {
+  if (note === lowNote) return "kick";
+  if (note === highNote) return "snare";
+  if (note === hatNote) return "hat";
   return null;
 }
 
@@ -61,17 +62,17 @@ export interface RhythmScore {
 
 export const RHYTHM_PATTERNS: Record<GrooveDifficulty, readonly RhythmPattern[]> = {
   easy: [
-    { id: "back-and-forth", name: "Back and forth", beats: 4, hits: [{ beat: 0, lane: "low" }, { beat: 1, lane: "high" }, { beat: 2, lane: "low" }, { beat: 3, lane: "high" }] },
-    { id: "answer", name: "Question and answer", beats: 4, hits: [{ beat: 0, lane: "low", accent: true }, { beat: 0.5, lane: "high" }, { beat: 1, lane: "low" }, { beat: 2, lane: "high" }, { beat: 3, lane: "low" }] },
-    { id: "three-one", name: "Three then one", beats: 4, hits: [{ beat: 0, lane: "low" }, { beat: 0.5, lane: "low" }, { beat: 1, lane: "high" }, { beat: 3, lane: "high", accent: true }] },
+    { id: "back-and-forth", name: "Back and forth", beats: 4, hits: [{ beat: 0, lane: "kick" }, { beat: 1, lane: "snare" }, { beat: 2, lane: "kick" }, { beat: 3, lane: "snare" }] },
+    { id: "answer", name: "Question and answer", beats: 4, hits: [{ beat: 0, lane: "kick", accent: true }, { beat: 0.5, lane: "snare" }, { beat: 1, lane: "kick" }, { beat: 2, lane: "snare" }, { beat: 3, lane: "kick" }] },
+    { id: "three-one", name: "Three then one", beats: 4, hits: [{ beat: 0, lane: "kick" }, { beat: 0.5, lane: "kick" }, { beat: 1, lane: "snare" }, { beat: 3, lane: "snare", accent: true }] },
   ],
   medium: [
-    { id: "offbeat-reply", name: "Offbeat reply", beats: 8, hits: [{ beat: 0, lane: "low", accent: true }, { beat: 1, lane: "high" }, { beat: 1.5, lane: "high" }, { beat: 2.5, lane: "low" }, { beat: 4, lane: "low", accent: true }, { beat: 5.5, lane: "high" }, { beat: 6, lane: "low" }, { beat: 7, lane: "high" }] },
-    { id: "tresillo-turn", name: "Tresillo turn", beats: 8, hits: [{ beat: 0, lane: "low", accent: true }, { beat: 1.5, lane: "high" }, { beat: 3, lane: "low" }, { beat: 4, lane: "high", accent: true }, { beat: 5, lane: "low" }, { beat: 5.5, lane: "high" }, { beat: 6.5, lane: "low" }, { beat: 7.5, lane: "high" }] },
+    { id: "offbeat-reply", name: "Offbeat reply", beats: 8, hits: [{ beat: 0, lane: "kick", accent: true }, { beat: 1, lane: "snare" }, { beat: 1.5, lane: "snare" }, { beat: 2.5, lane: "kick" }, { beat: 4, lane: "kick", accent: true }, { beat: 5.5, lane: "snare" }, { beat: 6, lane: "kick" }, { beat: 7, lane: "snare" }] },
+    { id: "tresillo-turn", name: "Tresillo turn", beats: 8, hits: [{ beat: 0, lane: "kick", accent: true }, { beat: 1.5, lane: "snare" }, { beat: 3, lane: "kick" }, { beat: 4, lane: "snare", accent: true }, { beat: 5, lane: "kick" }, { beat: 5.5, lane: "snare" }, { beat: 6.5, lane: "kick" }, { beat: 7.5, lane: "snare" }] },
   ],
   hard: [
-    { id: "syncopation", name: "Hidden syncopation", beats: 8, hits: [{ beat: 0, lane: "low", accent: true }, { beat: 0.75, lane: "high" }, { beat: 1.5, lane: "low" }, { beat: 2.5, lane: "high" }, { beat: 3.25, lane: "low" }, { beat: 4, lane: "high", accent: true }, { beat: 4.5, lane: "low" }, { beat: 5.25, lane: "high" }, { beat: 6.5, lane: "low" }, { beat: 7.25, lane: "high" }] },
-    { id: "cross-current", name: "Cross current", beats: 8, hits: [{ beat: 0, lane: "low", accent: true }, { beat: 0.5, lane: "high" }, { beat: 1.25, lane: "low" }, { beat: 2, lane: "high" }, { beat: 2.75, lane: "high" }, { beat: 3.5, lane: "low" }, { beat: 4.5, lane: "high", accent: true }, { beat: 5, lane: "low" }, { beat: 5.75, lane: "high" }, { beat: 6.25, lane: "low" }, { beat: 7.5, lane: "high" }] },
+    { id: "syncopation", name: "Hidden syncopation", beats: 8, hits: [{ beat: 0, lane: "kick", accent: true }, { beat: 0.75, lane: "snare" }, { beat: 1.5, lane: "kick" }, { beat: 2.5, lane: "snare" }, { beat: 3.25, lane: "kick" }, { beat: 4, lane: "snare", accent: true }, { beat: 4.5, lane: "kick" }, { beat: 5.25, lane: "snare" }, { beat: 6.5, lane: "kick" }, { beat: 7.25, lane: "snare" }] },
+    { id: "cross-current", name: "Cross current", beats: 8, hits: [{ beat: 0, lane: "kick", accent: true }, { beat: 0.5, lane: "snare" }, { beat: 1.25, lane: "kick" }, { beat: 2, lane: "snare" }, { beat: 2.75, lane: "snare" }, { beat: 3.5, lane: "kick" }, { beat: 4.5, lane: "snare", accent: true }, { beat: 5, lane: "kick" }, { beat: 5.75, lane: "snare" }, { beat: 6.25, lane: "kick" }, { beat: 7.5, lane: "snare" }] },
   ],
 };
 
@@ -80,7 +81,11 @@ export function choosePattern(difficulty: GrooveDifficulty, random01: number): R
   return choices[Math.min(choices.length - 1, Math.floor(Math.max(0, Math.min(0.999999, random01)) * choices.length))];
 }
 
-/** Ordered onset alignment. An unmatched expected hit is missed; an unmatched performance hit is extra. */
+/**
+ * Time-window onset alignment. Within a simultaneous kit chord, lane matches
+ * are preferred so key/MIDI event ordering cannot turn a correct chord wrong.
+ * Unmatched expected hits are missed; unmatched performance hits are extra.
+ */
 export function scoreRhythm(
   pattern: RhythmPattern,
   played: readonly PlayedHit[],
@@ -91,32 +96,29 @@ export function scoreRhythm(
   const beatMs = 60_000 / bpm;
   const ordered = [...played].sort((a, b) => a.atMs - b.atMs);
   const hits: ScoredHit[] = [];
-  let expectedIndex = 0;
-  let playedIndex = 0;
-  let extra = 0;
-  while (expectedIndex < pattern.hits.length) {
-    const expected = pattern.hits[expectedIndex];
+  const used = new Set<number>();
+  for (const expected of pattern.hits) {
     const expectedMs = expected.beat * beatMs;
-    const performed = ordered[playedIndex];
-    if (!performed) {
+    const candidates = ordered
+      .map((performed, index) => ({ performed, index, error: performed.atMs - expectedMs }))
+      .filter(({ index, error }) => !used.has(index) && Math.abs(error) <= toleranceMs)
+      .sort((a, b) => {
+        if (scoreLanes) {
+          const aLane = a.performed.lane === expected.lane ? 0 : 1;
+          const bLane = b.performed.lane === expected.lane ? 0 : 1;
+          if (aLane !== bLane) return aLane - bLane;
+        }
+        return Math.abs(a.error) - Math.abs(b.error);
+      });
+    const match = candidates[0];
+    if (!match) {
       hits.push({ expected, played: null, errorMs: null, laneCorrect: null });
-      expectedIndex += 1;
       continue;
     }
-    const error = performed.atMs - expectedMs;
-    if (error < -toleranceMs) {
-      extra += 1;
-      playedIndex += 1;
-    } else if (error > toleranceMs) {
-      hits.push({ expected, played: null, errorMs: null, laneCorrect: null });
-      expectedIndex += 1;
-    } else {
-      hits.push({ expected, played: performed, errorMs: error, laneCorrect: scoreLanes ? performed.lane === expected.lane : null });
-      expectedIndex += 1;
-      playedIndex += 1;
-    }
+    used.add(match.index);
+    hits.push({ expected, played: match.performed, errorMs: match.error, laneCorrect: scoreLanes ? match.performed.lane === expected.lane : null });
   }
-  extra += ordered.length - playedIndex;
+  const extra = ordered.length - used.size;
   const matchedHits = hits.filter((hit) => hit.played !== null);
   const matched = matchedHits.length;
   const missed = hits.length - matched;

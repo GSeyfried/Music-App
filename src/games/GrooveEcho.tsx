@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drums";
+import { playBeatPattern, playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drums";
 import { Button, usePress } from "../components/ui/controls";
 import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
@@ -14,6 +14,7 @@ import {
   acceptsAcousticHit,
   choosePattern,
   drumLaneForMidi,
+  scoreRhythm,
   scoreRhythmFlexible,
   type DrumLane,
   type PlayedHit,
@@ -21,6 +22,15 @@ import {
   type RhythmPattern,
   type RhythmScore,
 } from "./grooveLogic";
+import {
+  BEAT_CELLS,
+  BEAT_KEYBOARD_MAPS,
+  beatCourse,
+  buildBeatPattern,
+  drumLaneForKey,
+  timingOnlyPattern,
+  type BeatCourse,
+} from "./beatEngine";
 
 type EchoPhase = "ready" | "listen" | "remember" | "play" | "result";
 
@@ -37,9 +47,12 @@ function Setting({ id }: { id: string }) {
 
 interface Round {
   pattern: RhythmPattern;
+  scorePattern: RhythmPattern;
   bpm: number;
   difficulty: GrooveDifficulty;
   scoreLanes: boolean;
+  flexible: boolean;
+  mode: GrooveMode;
 }
 
 export function GrooveEcho() {
@@ -48,8 +61,13 @@ export function GrooveEcho() {
   const mode = useAppSetting("groove.mode");
   const difficulty = useAppSetting("groove.difficulty");
   const inputMode = useAppSetting("groove.inputMode");
+  const practicePattern = useAppSetting("groove.practicePattern");
+  const practiceLayer = useAppSetting("groove.practiceLayer");
+  const practiceTiming = useAppSetting("groove.practiceTiming");
+  const keyboardMap = useAppSetting("groove.keyboardMap");
   const midiLowNote = useAppSetting("groove.midiLowNote");
   const midiHighNote = useAppSetting("groove.midiHighNote");
+  const midiHatNote = useAppSetting("groove.midiHatNote");
   const continuous = useAppSetting("groove.continuous");
   const bestScores = useAppSetting("groove.bestScores");
   const [phase, setPhase] = useState<EchoPhase>("ready");
@@ -63,6 +81,7 @@ export function GrooveEcho() {
   const modeRef = useRef(mode);
   const playedRef = useRef<PlayedHit[]>([]);
   const schedule = useRef<EchoSchedule | null>(null);
+  const preview = useRef<{ stop(): void } | null>(null);
   const round = useRef<Round | null>(null);
   const freeStartMs = useRef(0);
   const timers = useRef<number[]>([]);
@@ -74,6 +93,8 @@ export function GrooveEcho() {
 
   const clearRound = useCallback(() => {
     schedule.current?.stop();
+    preview.current?.stop();
+    preview.current = null;
     schedule.current = null;
     round.current = null;
     for (const timer of timers.current) window.clearTimeout(timer);
@@ -82,6 +103,7 @@ export function GrooveEcho() {
 
   useEffect(() => () => {
     schedule.current?.stop();
+    preview.current?.stop();
     for (const timer of timers.current) window.clearTimeout(timer);
   }, []);
 
@@ -102,12 +124,13 @@ export function GrooveEcho() {
     const hit = { lane, atMs: atMs - origin };
     playedRef.current = [...playedRef.current, hit];
     setPlayed(playedRef.current);
-    if (getAppSetting("groove.inputMode") === "pads") playDrumHit(lane);
+    if (["pads", "keyboard"].includes(getAppSetting("groove.inputMode"))) playDrumHit(lane);
   };
   const recordHitRef = useRef(recordHit);
   recordHitRef.current = recordHit;
-  const lowPress = usePress(() => recordHitRef.current("low"), phase !== "play" || inputMode !== "pads");
-  const highPress = usePress(() => recordHitRef.current("high"), phase !== "play" || inputMode !== "pads");
+  const kickPress = usePress(() => recordHitRef.current("kick"), phase !== "play" || inputMode !== "pads");
+  const snarePress = usePress(() => recordHitRef.current("snare"), phase !== "play" || inputMode !== "pads");
+  const hatPress = usePress(() => recordHitRef.current("hat"), phase !== "play" || inputMode !== "pads");
 
   useFrame(() => {
     const selectedInput = getAppSetting("groove.inputMode");
@@ -119,7 +142,7 @@ export function GrooveEcho() {
         onset.riseDb,
         getAppSetting("groove.micMinLevelDb"),
         getAppSetting("groove.micMinRiseDb"),
-      )) recordHitRef.current("low");
+      )) recordHitRef.current("kick");
     }
     if (live.midiTotal !== lastMidiTotal.current) {
       const count = Math.max(0, live.midiTotal - lastMidiTotal.current);
@@ -131,6 +154,7 @@ export function GrooveEcho() {
             event.note,
             getAppSetting("groove.midiLowNote"),
             getAppSetting("groove.midiHighNote"),
+            getAppSetting("groove.midiHatNote"),
           );
           if (lane) recordHitRef.current(lane);
         }
@@ -140,9 +164,9 @@ export function GrooveEcho() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || inputMode !== "pads" || phaseRef.current !== "play") return;
-      if (event.key.toLowerCase() === "f") recordHitRef.current("low");
-      if (event.key.toLowerCase() === "j") recordHitRef.current("high");
+      if (event.repeat || inputMode !== "keyboard" || phaseRef.current !== "play") return;
+      const lane = drumLaneForKey(event.key, getAppSetting("groove.keyboardMap"));
+      if (lane) recordHitRef.current(lane);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -151,19 +175,18 @@ export function GrooveEcho() {
   const finish = () => {
     const current = round.current;
     if (!current) return;
-    const scored = scoreRhythmFlexible(
-      current.pattern,
-      playedRef.current,
-      current.bpm,
-      getAppSetting("groove.timingToleranceMs"),
-      current.scoreLanes,
-    );
+    const scorer = current.flexible ? scoreRhythmFlexible : scoreRhythm;
+    const scored = scorer(current.scorePattern, playedRef.current, current.bpm, getAppSetting("groove.timingToleranceMs"), current.scoreLanes);
     setResult(scored);
     setPhase("result");
     const bests = getAppSetting("groove.bestScores");
-    const beat = scored.score > bests[current.difficulty];
+    const beat = current.mode === "echo" && scored.score > bests[current.difficulty];
     setNewBest(beat);
     if (beat) setAppSetting("groove.bestScores", { ...bests, [current.difficulty]: scored.score });
+    if (current.mode !== "echo") {
+      setAdvanceMessage(current.flexible ? "Phrase fitted to your tempo — keep the subdivisions even." : `Compared with the ${current.bpm} BPM pulse.`);
+      return;
+    }
     const next = advanceChallenge(
       current.difficulty,
       current.bpm,
@@ -193,12 +216,17 @@ export function GrooveEcho() {
     clearRound();
     const roundDifficulty = getAppSetting("groove.difficulty");
     const roundBpm = getAppSetting("groove.bpm");
+    const selectedMode = getAppSetting("groove.mode");
+    const roundPattern = selectedMode === "practice"
+      ? buildBeatPattern(getAppSetting("groove.practicePattern"), getAppSetting("groove.practiceLayer"))
+      : choosePattern(roundDifficulty, Math.random());
     const scoreLanes = getAppSetting("groove.inputMode") !== "microphone";
-    const roundPattern = choosePattern(roundDifficulty, Math.random());
-    const roundSchedule = scheduleEchoRound(roundPattern, roundBpm);
+    const scorePattern = scoreLanes ? roundPattern : timingOnlyPattern(roundPattern);
+    const flexible = selectedMode === "echo" || (selectedMode === "practice" && getAppSetting("groove.practiceTiming") === "ownTempo");
+    const roundSchedule = scheduleEchoRound(roundPattern, roundBpm, { playerClick: selectedMode === "practice" && !flexible });
     const beatMs = 60_000 / roundBpm;
     schedule.current = roundSchedule;
-    round.current = { pattern: roundPattern, bpm: roundBpm, difficulty: roundDifficulty, scoreLanes };
+    round.current = { pattern: roundPattern, scorePattern, bpm: roundBpm, difficulty: roundDifficulty, scoreLanes, flexible, mode: selectedMode };
     playedRef.current = [];
     setPlayed([]);
     setPattern(roundPattern);
@@ -231,27 +259,45 @@ export function GrooveEcho() {
   // Acoustic drums need the microphone: the Start button starts input first.
   const start = async () => {
     if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
-    (modeRef.current === "echo" ? startEcho : startFree)();
+    (modeRef.current === "freePlay" ? startFree : startEcho)();
   };
   const best = bestScores[difficulty];
-  const phaseTitle = phase === "listen" ? "Listen" : phase === "remember" ? "Count in — remember it" : phase === "play" ? "Your turn" : null;
-  const title = mode === "echo" ? "GROOVE · Echo" : "GROOVE · Free drums";
+  const phaseTitle = phase === "listen" ? "Listen" : phase === "remember" ? (mode === "practice" ? "Count in — say the words" : "Count in — remember it") : phase === "play" ? "Your turn" : null;
+  const title = mode === "practice" ? "GROOVE · Beat Practice" : mode === "echo" ? "GROOVE · Echo" : "GROOVE · Free drums";
+  const selectedCourse = beatCourse(practicePattern);
+  const keys = BEAT_KEYBOARD_MAPS[keyboardMap];
+
+  const hearPractice = () => {
+    preview.current?.stop();
+    preview.current = playBeatPattern(buildBeatPattern(practicePattern, practiceLayer), getAppSetting("groove.bpm"));
+  };
 
   return (
     <section className="card groove-echo" aria-label={title}>
       <PageHeader title={title} trailing={mode === "echo" ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
       <p className="hint">
-        {mode === "echo"
+        {mode === "practice"
+          ? "Say the fruit words evenly, hear the beat, then play it on drums, keys, MIDI, microphone, or touch."
+          : mode === "echo"
           ? "Hear a phrase, then answer at any speed. Strong rounds get harder, failed rounds get easier, and steady rounds stay put."
-          : "Play freely and see every accepted low/high drum input."}
+          : "Play freely and see every accepted kick, snare, and hi-hat input."}
       </p>
+
+      {mode === "practice" && <MnemonicCourse course={selectedCourse} />}
 
       <div className={`groove-stage is-${phase}`}>
         {phase === "ready" && (
           <div className="groove-message">
-            <h3>{mode === "echo" ? "Listen. Remember. Answer." : "Visual drum input"}</h3>
-            <p>{mode === "echo" ? "Your answer begins with its first hit. Take it as slowly as you need, then press Done." : "Use the pads, F/J, microphone, or external MIDI drums."}</p>
-            <Button size="lg" icon="play" onPress={() => void start()}>{mode === "echo" ? "Start echo" : "Start free drums"}</Button>
+            <h3>{mode === "practice" ? selectedCourse.title : mode === "echo" ? "Listen. Remember. Answer." : "Visual drum input"}</h3>
+            <p>
+              {mode === "practice"
+                ? `${selectedCourse.description} Hear it once, count in, then play.`
+                : mode === "echo"
+                  ? "Your answer begins with its first hit. Take it as slowly as you need, then press Done."
+                  : "Use touch pads, mapped computer keys, a microphone, or external MIDI drums."}
+            </p>
+            {mode === "practice" && <Button variant="ghost" icon="play" onPress={hearPractice}>Hear phrase</Button>}
+            <Button size="lg" icon="play" onPress={() => void start()}>{mode === "practice" ? "Start practice" : mode === "echo" ? "Start echo" : "Start free drums"}</Button>
           </div>
         )}
         {phaseTitle && (
@@ -264,10 +310,10 @@ export function GrooveEcho() {
                 : phase === "listen"
                   ? "Watch and hear the system's accepted beats."
                   : phase === "remember"
-                    ? "Keep the pattern in memory. Your turn follows four clicks."
-                    : `${played.length} hits played · answer at your own tempo`}
+                    ? mode === "practice" ? "Speak each word with the count. Your turn follows four clicks." : "Keep the pattern in memory. Your turn follows four clicks."
+                    : `${played.length} hits played · ${mode === "practice" && practiceTiming === "pulse" ? `follow ${getAppSetting("groove.bpm")} BPM` : "answer at your own tempo"}`}
             </p>
-            {phase === "play" && mode === "echo" && <Button size="lg" onPress={finish}>Done answering</Button>}
+            {phase === "play" && mode !== "freePlay" && <Button size="lg" onPress={finish}>{mode === "practice" ? "Finish practice" : "Done answering"}</Button>}
             {phase === "play" && mode === "freePlay" && <Button variant="ghost" onPress={() => setPhase("ready")}>Stop</Button>}
           </div>
         )}
@@ -282,46 +328,71 @@ export function GrooveEcho() {
                 {` · answered near ${Math.round(result.responseBpm)} BPM`}
                 {result.laneAccuracy === null ? " · microphone timing mode" : ` · drum choice ${Math.round(result.laneAccuracy * 100)}%`}
               </p>
-              {newBest && <p className="glider-best">New {round.current?.difficulty ?? difficulty} best!</p>}
+              {newBest && mode === "echo" && <p className="glider-best">New {round.current?.difficulty ?? difficulty} best!</p>}
               {advanceMessage && <p className="groove-advance">{advanceMessage}</p>}
             </div>
             <ResultTimeline pattern={pattern} result={result} />
-            <Button size="lg" icon="restart" onPress={() => void start()}>{continuous ? "Next now" : "New phrase"}</Button>
+            <Button size="lg" icon="restart" onPress={() => void start()}>{mode === "practice" ? "Practice again" : continuous ? "Next now" : "New phrase"}</Button>
           </div>
         )}
       </div>
 
-      <BeatInputs system={systemSeen} player={played} showSystem={mode === "echo"} />
+      <BeatInputs system={systemSeen} player={played} showSystem={mode !== "freePlay"} />
 
       <div className="groove-pads" aria-label="Drum pads">
-        <button type="button" className="groove-pad is-low" disabled={phase !== "play" || inputMode !== "pads"} {...lowPress}>
-          <span>Low drum</span><kbd>F</kbd>
+        <button type="button" className="groove-pad is-kick" disabled={phase !== "play" || inputMode !== "pads"} {...kickPress}>
+          <span>Kick</span>{inputMode === "keyboard" && <kbd>{keys.kick.toUpperCase()}</kbd>}
         </button>
-        <button type="button" className="groove-pad is-high" disabled={phase !== "play" || inputMode !== "pads"} {...highPress}>
-          <span>High drum</span><kbd>J</kbd>
+        <button type="button" className="groove-pad is-snare" disabled={phase !== "play" || inputMode !== "pads"} {...snarePress}>
+          <span>Snare</span>{inputMode === "keyboard" && <kbd>{keys.snare.toUpperCase()}</kbd>}
+        </button>
+        <button type="button" className="groove-pad is-hat" disabled={phase !== "play" || inputMode !== "pads"} {...hatPress}>
+          <span>Hi-hat</span>{inputMode === "keyboard" && <kbd>{keys.hat.toUpperCase()}</kbd>}
         </button>
       </div>
-      {inputMode === "microphone" && <p className="hint groove-mic-note">Acoustic mode accepts only attacks above both noise thresholds and scores timing only.</p>}
-      {inputMode === "midi" && <p className="hint groove-mic-note">External drums use MIDI note {midiLowNote} for Low and {midiHighNote} for High. Open the device in Settings › MIDI input.</p>}
+      {inputMode === "keyboard" && <p className="hint groove-mic-note">Computer keyboard: {keys.kick.toUpperCase()} kick · {keys.snare.toUpperCase()} snare · {keys.hat.toUpperCase()} hi-hat.</p>}
+      {inputMode === "microphone" && <p className="hint groove-mic-note">Acoustic mode accepts attacks above both noise thresholds. It scores one combined timing line, not individual drum parts.</p>}
+      {inputMode === "midi" && <p className="hint groove-mic-note">External drums: note {midiLowNote} kick · {midiHighNote} snare · {midiHatNote} hi-hat. Open the device in Settings › MIDI input.</p>}
 
       {(phase === "ready" || phase === "result") && (
         <div className="glider-settings">
           <Field label="GROOVE mode" className="glider-course-control">
             <Select<GrooveMode> value={mode} onChange={(value) => setAppSetting("groove.mode", value)} options={GROOVE_MODE_OPTIONS} />
           </Field>
+          {mode === "practice" && <Setting id="groove.practicePattern" />}
+          {mode === "practice" && <Setting id="groove.practiceLayer" />}
+          {mode === "practice" && <Setting id="groove.practiceTiming" />}
           {mode === "echo" && <Setting id="groove.difficulty" />}
           <Setting id="groove.inputMode" />
-          {mode === "echo" && <Setting id="groove.bpm" />}
+          {mode !== "freePlay" && <Setting id="groove.bpm" />}
           {mode === "echo" && <Setting id="groove.autoAdvance" />}
           {mode === "echo" && <Setting id="groove.continuous" />}
-          {mode === "echo" && <Setting id="groove.timingToleranceMs" />}
+          {mode !== "freePlay" && <Setting id="groove.timingToleranceMs" />}
+          {inputMode === "keyboard" && <Setting id="groove.keyboardMap" />}
           {inputMode === "microphone" && <Setting id="groove.micMinLevelDb" />}
           {inputMode === "microphone" && <Setting id="groove.micMinRiseDb" />}
           {inputMode === "midi" && <Setting id="groove.midiLowNote" />}
           {inputMode === "midi" && <Setting id="groove.midiHighNote" />}
+          {inputMode === "midi" && <Setting id="groove.midiHatNote" />}
         </div>
       )}
     </section>
+  );
+}
+
+function MnemonicCourse({ course }: { course: BeatCourse }) {
+  return (
+    <div className="groove-words" aria-label={`Rhythm words: ${course.cells.map((id) => BEAT_CELLS[id].word).join(", ")}`}>
+      {course.cells.map((cellId, index) => {
+        const cell = BEAT_CELLS[cellId];
+        return (
+          <div key={`${cellId}-${index}`} className={`groove-word is-${cellId}`}>
+            <strong>{cell.word}</strong>
+            <span>{cell.syllables.map((syllable, syllableIndex) => <i key={`${syllable}-${syllableIndex}`}>{syllable}</i>)}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -340,7 +411,7 @@ function BeatTrail({ label, hits }: { label: string; hits: DrumLane[] }) {
       <strong>{label}</strong>
       <div className="groove-beat-events">
         {hits.length === 0 ? <span className="groove-no-beats">No accepted beats yet</span> : hits.map((lane, index) => (
-          <span key={`${index}-${lane}`} className={`groove-beat-dot is-${lane}`} title={`${index + 1}: ${lane} drum`}><span className="sr-only">{lane} drum</span></span>
+          <span key={`${index}-${lane}`} className={`groove-beat-dot is-${lane}`} title={`${index + 1}: ${lane}`}><span className="sr-only">{lane}</span></span>
         ))}
       </div>
     </div>

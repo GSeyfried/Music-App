@@ -457,6 +457,40 @@
   color: var(--text-dim);
 }
 
+.groove-words {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: var(--s-2);
+  margin: var(--s-3) 0;
+}
+
+.groove-word {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  text-align: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.groove-word strong { font-family: var(--font-display); }
+
+.groove-word > span {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.groove-word i {
+  padding-top: 5px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  border-top: 4px solid var(--accent);
+}
+
 .groove-pulse {
   width: 86px;
   height: 86px;
@@ -482,7 +516,7 @@
 
 .groove-pads {
   display: grid;
-  grid-template-columns: repeat(2, minmax(150px, 1fr));
+  grid-template-columns: repeat(3, minmax(120px, 1fr));
   gap: var(--s-3);
   margin-top: var(--s-3);
 }
@@ -573,16 +607,23 @@
   box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px var(--border-strong);
 }
 
-.groove-beat-dot.is-low {
+.groove-beat-dot.is-kick {
   width: 24px;
   height: 24px;
   background: var(--accent);
 }
 
-.groove-beat-dot.is-high {
+.groove-beat-dot.is-snare {
   transform: rotate(45deg);
   border-radius: 4px;
   background: var(--viz-onset);
+}
+
+.groove-beat-dot.is-hat {
+  width: 22px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--warn);
 }
 
 .groove-advance {
@@ -624,14 +665,17 @@
   border: 2px solid var(--surface-2);
 }
 
-.groove-timeline-hit.is-low { transform: translateY(9px); }
-.groove-timeline-hit.is-high { transform: translateY(-9px); }
+.groove-timeline-hit.is-kick { transform: translateY(12px); }
+.groove-timeline-hit.is-snare { transform: translateY(-2px); }
+.groove-timeline-hit.is-hat { height: 10px; margin-top: -24px; }
 .groove-timeline-hit.is-great { background: var(--good); }
 .groove-timeline-hit.is-missed { background: var(--bad); opacity: 0.55; }
 
 @media (max-width: 560px) {
   .groove-stage { min-height: 260px; padding: var(--s-4); }
   .groove-pad { min-height: 88px; font-size: var(--fs-md); }
+  .groove-pads { grid-template-columns: 1fr; }
+  .groove-words { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Touch: header controls grow to --hit on coarse pointers. */

@@ -48,8 +48,12 @@ export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
 export type GameSpeed = "slow" | "normal" | "fast";
 export type GrooveDifficulty = "easy" | "medium" | "hard";
-export type GrooveInputMode = "pads" | "microphone" | "midi";
-export type GrooveMode = "echo" | "freePlay";
+export type GrooveInputMode = "pads" | "keyboard" | "microphone" | "midi";
+export type GrooveMode = "practice" | "echo" | "freePlay";
+export type GroovePracticePattern = "coconut-coconut" | "watermelon" | "watermelon-lemon" | "fruit-mix";
+export type GroovePracticeLayer = "single" | "hatPulse" | "backbeat";
+export type GroovePracticeTiming = "pulse" | "ownTempo";
+export type GrooveKeyboardMap = "homeRow" | "leftHand" | "numberRow";
 export type PocketSubdivision = "1/4" | "1/8" | "1/8T" | "1/16";
 export type PitchCatcherOctaves = "single" | "range";
 // PRODUCE (docs/projects/produce/README.md)
@@ -65,6 +69,7 @@ export const PRODUCE_SNAP_OPTIONS: { value: ProduceSnap; label: string }[] = [
 ];
 
 export const GROOVE_MODE_OPTIONS: { value: GrooveMode; label: string }[] = [
+  { value: "practice", label: "Beat Practice" },
   { value: "echo", label: "Echo" },
   { value: "freePlay", label: "Free drums" },
 ];
@@ -320,12 +325,17 @@ export interface AppSettings extends EffectParamSettings {
   "groove.difficulty": GrooveDifficulty;
   "groove.mode": GrooveMode;
   "groove.inputMode": GrooveInputMode;
+  "groove.practicePattern": GroovePracticePattern;
+  "groove.practiceLayer": GroovePracticeLayer;
+  "groove.practiceTiming": GroovePracticeTiming;
+  "groove.keyboardMap": GrooveKeyboardMap;
   "groove.bpm": number;
   "groove.timingToleranceMs": number;
   "groove.micMinLevelDb": number;
   "groove.micMinRiseDb": number;
   "groove.midiLowNote": number;
   "groove.midiHighNote": number;
+  "groove.midiHatNote": number;
   "groove.autoAdvance": boolean;
   "groove.continuous": boolean;
   "groove.failureThreshold": number;
@@ -520,14 +530,19 @@ export const APP_DEFAULTS: AppSettings = {
   "pitchCatcher.notePitchClasses": Array.from({ length: 12 }, (_, index) => index),
   "pitchCatcher.octaves": "single",
   "groove.difficulty": "easy",
-  "groove.mode": "echo",
+  "groove.mode": "practice",
   "groove.inputMode": "pads",
+  "groove.practicePattern": "coconut-coconut",
+  "groove.practiceLayer": "single",
+  "groove.practiceTiming": "pulse",
+  "groove.keyboardMap": "homeRow",
   "groove.bpm": 92,
   "groove.timingToleranceMs": 140,
   "groove.micMinLevelDb": -24,
   "groove.micMinRiseDb": 18,
   "groove.midiLowNote": 36,
   "groove.midiHighNote": 38,
+  "groove.midiHatNote": 42,
   "groove.autoAdvance": true,
   "groove.continuous": true,
   "groove.failureThreshold": 55,
@@ -1562,7 +1577,7 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "choice",
     label: "GROOVE mode",
-    description: "Echo plays a phrase for you to answer from memory. Free drums gives you unscored visual input feedback.",
+    description: "Beat Practice teaches named subdivision phrases, Echo tests memory, and Free drums gives unscored input feedback.",
     category: "Groove",
     tier: "daily",
     scope: "app",
@@ -1572,15 +1587,76 @@ export const SETTINGS: SettingDef[] = [
     id: "groove.inputMode",
     source: "app",
     kind: "choice",
-    label: "Echo input",
-    description: "Use the two screen pads or F/J keys, or detect acoustic drum attacks from the selected microphone. Microphone mode scores timing only.",
+    label: "Percussion input",
+    description: "Use screen pads, a computer-keyboard map, acoustic attacks from the microphone, or an external MIDI drum/controller. Microphone mode scores timing only.",
     category: "Groove",
     tier: "daily",
     scope: "app",
     options: [
-      { value: "pads", label: "Pads + F/J" },
+      { value: "pads", label: "Touch pads" },
+      { value: "keyboard", label: "Computer keyboard" },
       { value: "microphone", label: "Microphone" },
       { value: "midi", label: "External MIDI drums" },
+    ],
+  },
+  {
+    id: "groove.practicePattern",
+    source: "app",
+    kind: "choice",
+    label: "Practice phrase",
+    description: "Choose a spoken rhythm course: Pear is one quarter, Lemon two eighths, Coconut two sixteenths plus an eighth, and Watermelon four sixteenths.",
+    category: "Groove",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "coconut-coconut", label: "Coconut coconut" },
+      { value: "watermelon", label: "Watermelon" },
+      { value: "watermelon-lemon", label: "Watermelon lemon" },
+      { value: "fruit-mix", label: "Fruit mix" },
+    ],
+  },
+  {
+    id: "groove.practiceLayer",
+    source: "app",
+    kind: "choice",
+    label: "Practice parts",
+    description: "Practice the kick phrase alone, add an eighth-note hi-hat pulse, or add both hi-hat and snare backbeats for coordination.",
+    category: "Groove",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "single", label: "Kick phrase" },
+      { value: "hatPulse", label: "Kick + hi-hat" },
+      { value: "backbeat", label: "Kick + hi-hat + snare" },
+    ],
+  },
+  {
+    id: "groove.practiceTiming",
+    source: "app",
+    kind: "choice",
+    label: "Practice timing",
+    description: "Follow the sounding quarter-note pulse at the written tempo, or answer at your own tempo while preserving the phrase's proportions.",
+    category: "Groove",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "pulse", label: "Follow the pulse" },
+      { value: "ownTempo", label: "My own tempo" },
+    ],
+  },
+  {
+    id: "groove.keyboardMap",
+    source: "app",
+    kind: "choice",
+    label: "Keyboard drum map",
+    description: "Computer keys assigned in kick, snare, hi-hat order. The pads show the active keys.",
+    category: "Groove",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "homeRow", label: "F / J / K" },
+      { value: "leftHand", label: "A / S / D" },
+      { value: "numberRow", label: "1 / 2 / 3" },
     ],
   },
   {
@@ -1590,8 +1666,8 @@ export const SETTINGS: SettingDef[] = [
     min: 50,
     max: 180,
     step: 2,
-    label: "Echo tempo",
-    description: "Tempo for the heard phrase and the count-in before your turn.",
+    label: "GROOVE tempo",
+    description: "Tempo for the heard phrase, count-in, and Beat Practice pulse.",
     category: "Groove",
     tier: "daily",
     scope: "app",
@@ -1603,7 +1679,7 @@ export const SETTINGS: SettingDef[] = [
     min: 50,
     max: 250,
     step: 10,
-    label: "Echo timing window",
+    label: "Timing window",
     description: "Maximum early or late distance used to match a performed hit to the remembered phrase.",
     category: "Groove",
     tier: "advanced",
@@ -1642,8 +1718,8 @@ export const SETTINGS: SettingDef[] = [
     min: 0,
     max: 127,
     step: 1,
-    label: "External low-drum note",
-    description: "MIDI note number used for the low drum. General MIDI kick is 36.",
+    label: "External kick note",
+    description: "MIDI note number used for the kick. General MIDI kick is 36.",
     category: "Groove",
     tier: "daily",
     scope: "app",
@@ -1655,8 +1731,21 @@ export const SETTINGS: SettingDef[] = [
     min: 0,
     max: 127,
     step: 1,
-    label: "External high-drum note",
-    description: "MIDI note number used for the high drum. General MIDI snare is 38.",
+    label: "External snare note",
+    description: "MIDI note number used for the snare. General MIDI snare is 38.",
+    category: "Groove",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "groove.midiHatNote",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 127,
+    step: 1,
+    label: "External hi-hat note",
+    description: "MIDI note number used for the hi-hat. General MIDI closed hi-hat is 42.",
     category: "Groove",
     tier: "daily",
     scope: "app",
