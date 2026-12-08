@@ -1,0 +1,33 @@
+/* One-line "microphone off" strip (InputGate.tsx). Tokens only. */
+.input-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+.input-gate-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.input-gate-text strong {
+  color: var(--text);
+}
+.input-gate-choose > summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.input-gate-choose[open] {
+  flex-basis: 100%;
+}
+.input-gate-devices {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}

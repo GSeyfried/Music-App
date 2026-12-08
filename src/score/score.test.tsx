@@ -232,7 +232,7 @@ describe("sheet music UI in Practice Lab", () => {
     const mock = new MockEngine({ realtime: false });
     vi.spyOn(projectDialogs, "openScores").mockResolvedValue(["/tmp/New Piece.musicxml", "/tmp/Original.pdf"]);
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     // The existing melody practice is still the default.
     expect(await screen.findByRole("region", { name: "Record a reference" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Sheet music" }));
@@ -297,7 +297,7 @@ describe("sheet music UI in Practice Lab", () => {
   it("opens library works by double-click and keyboard, with accessible context actions", async () => {
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(screen.getByRole("radio", { name: "Sheet music" }));
     const library = await screen.findByRole("region", { name: "Music library" });
 

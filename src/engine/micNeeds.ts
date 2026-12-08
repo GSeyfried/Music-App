@@ -12,8 +12,10 @@ export type MicMode = "whenNeeded" | "alwaysOn";
 
 export interface MicNeedInputs {
   micMode: MicMode;
-  /** The open workspace ("studio", "practice", "games"). */
-  workspace: string;
+  /** The active tab ("studio", "produce", "practice", "games", "library"). */
+  tab: string;
+  /** The active page needs the mic (src/nav/pages.ts). */
+  pageNeedsMic: boolean;
   /** Studio's live pitch panel is shown (view.livePitchPanel). */
   livePitchPanel: boolean;
   /** Colors follow the sung pitch (theme.pitchReactive). */
@@ -24,9 +26,8 @@ export interface MicNeedInputs {
 export function micReasons(i: MicNeedInputs): InputReason[] {
   const out = new Set<InputReason>();
   if (i.micMode === "alwaysOn") out.add("alwaysOn");
-  if (i.workspace === "practice") out.add("practice");
-  if (i.workspace === "games") out.add("game");
-  if ((i.workspace === "studio" && i.livePitchPanel) || i.pitchReactive) out.add("pitch");
+  if (i.pageNeedsMic) out.add(i.tab === "games" ? "game" : "practice");
+  if ((i.tab === "studio" && i.livePitchPanel) || i.pitchReactive) out.add("pitch");
   return [...out].sort();
 }
 

@@ -240,6 +240,7 @@ export interface AppSettings extends EffectParamSettings {
   "audio.previewThroughEngine": boolean;
   /** Mic only when needed: "whenNeeded" opens the microphone only for recording, tuner, live pitch, Practice. */
   "audio.micMode": "whenNeeded" | "alwaysOn";
+  "input.autoStartOnAction": boolean;
   "audio.micIdleCloseSeconds": number;
   // ---- Noise reduction (src/noise, crates/voiceloop-engine/src/noise.rs) ----
   "noise.learnMode": NoiseLearnMode;
@@ -463,6 +464,7 @@ export const APP_DEFAULTS: AppSettings = {
   "audio.previewTuningA4": 440,
   "audio.previewThroughEngine": true,
   "audio.micMode": "whenNeeded",
+  "input.autoStartOnAction": true,
   "audio.micIdleCloseSeconds": 10,
   "noise.learnMode": DEFAULT_NOISE_CONFIG.learnMode,
   "noise.learnSeconds": DEFAULT_NOISE_CONFIG.learnSeconds,
@@ -1785,6 +1787,17 @@ export const SETTINGS: SettingDef[] = [
     label: "Microphone",
     description:
       "Only when needed: the microphone opens for recording, the tuner, live pitch, Practice Lab and games, and closes again afterwards, so the system's mic indicator stays off while you just listen to loops or previews. Always on: it stays open while audio runs.",
+    category: "Audio input",
+    tier: "preferences",
+    scope: "app",
+  },
+  {
+    id: "input.autoStartOnAction",
+    source: "app",
+    kind: "bool",
+    label: "Start input when needed",
+    description:
+      "Pressing something that needs the microphone (Record, Start a game, Listen, Follow) starts audio input by itself. Off: input starts only from the Start input button, and pages show a one-line reminder.",
     category: "Audio input",
     tier: "preferences",
     scope: "app",

@@ -4,7 +4,7 @@ import { MockEngine } from "./mock";
 import { createMicNeedsSync, describeMic, holdMsFromSeconds, micReasons, type MicNeedInputs } from "./micNeeds";
 import type { InputNeeds, InputStatus } from "./protocol";
 
-const base: MicNeedInputs = { micMode: "whenNeeded", workspace: "studio", livePitchPanel: false, pitchReactive: false };
+const base: MicNeedInputs = { micMode: "whenNeeded", tab: "studio", pageNeedsMic: false, livePitchPanel: false, pitchReactive: false };
 
 describe("mic reasons", () => {
   it("needs nothing while only listening in the Studio", () => {
@@ -14,9 +14,9 @@ describe("mic reasons", () => {
   it("opens for live pitch, pitch colors, Practice Lab, games and always-on", () => {
     expect(micReasons({ ...base, livePitchPanel: true })).toEqual(["pitch"]);
     expect(micReasons({ ...base, pitchReactive: true })).toEqual(["pitch"]);
-    expect(micReasons({ ...base, workspace: "practice" })).toEqual(["practice"]);
-    expect(micReasons({ ...base, workspace: "games" })).toEqual(["game"]);
-    expect(micReasons({ ...base, micMode: "alwaysOn", workspace: "practice", pitchReactive: true })).toEqual([
+    expect(micReasons({ ...base, tab: "practice", pageNeedsMic: true })).toEqual(["practice"]);
+    expect(micReasons({ ...base, tab: "games", pageNeedsMic: true })).toEqual(["game"]);
+    expect(micReasons({ ...base, micMode: "alwaysOn", tab: "practice", pageNeedsMic: true, pitchReactive: true })).toEqual([
       "alwaysOn",
       "pitch",
       "practice",
@@ -24,7 +24,13 @@ describe("mic reasons", () => {
   });
 
   it("ignores the Studio live pitch panel in other workspaces", () => {
-    expect(micReasons({ ...base, workspace: "practice", livePitchPanel: true })).toEqual(["practice"]);
+    expect(micReasons({ ...base, tab: "practice", pageNeedsMic: true, livePitchPanel: true })).toEqual(["practice"]);
+  });
+
+  it("follows the active page's needs, not just the tab", () => {
+    expect(micReasons({ ...base, tab: "practice", pageNeedsMic: false })).toEqual([]);
+    expect(micReasons({ ...base, tab: "library", pageNeedsMic: false })).toEqual([]);
+    expect(micReasons({ ...base, tab: "games", pageNeedsMic: false, pitchReactive: true })).toEqual(["pitch"]);
   });
 
   it("converts the hold setting to bounded milliseconds", () => {

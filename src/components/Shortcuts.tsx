@@ -5,17 +5,39 @@ import { useEngineActions, useEngineStore } from "../engine/EngineContext";
 import { mainAction, pauseCommand, playStopCommand, trackControls } from "../lib/looperControls";
 import { SHORTCUTS, isTypingTarget, resolveShortcut, type ShortcutDef } from "../lib/shortcuts";
 import { PRODUCE_SHORTCUTS } from "../produce/shortcuts";
+import { useNavStore } from "../nav/NavContext";
+import type { NavStore } from "../nav/navStore";
+import { getAppSetting } from "../settings/appSettings";
 import { Kbd, Sheet } from "./ui/controls";
 import { useUi } from "./UiContext";
 
+/** Open things that own Escape but don't cancel it (Widgets' expanded view, AdvancedOptions, menus). */
+const ESC_CLAIMERS = ".widget-backdrop, [role='dialog'], [role='menu'], [aria-modal='true']";
+
 /**
- * "live": the looper keys (PLAY, ASSESS, GAMES). "app": only Escape, ? and D
+ * Esc goes Back (`nav.escGoesBack`) only when nothing else claims it: no
+ * overlay or menu (checked by the caller), no nested handler that cancelled the
+ * key, not typing, no fullscreen, and no open popover/expanded widget.
+ */
+export function escGoesBack(e: KeyboardEvent, nav: NavStore): boolean {
+  if (!getAppSetting("nav.escGoesBack") || e.defaultPrevented) return false;
+  if (typeof document !== "undefined" && (document.fullscreenElement || document.querySelector(ESC_CLAIMERS))) return false;
+  if (!nav.current()) return false;
+  nav.back();
+  return true;
+}
+
+/**
+ * "live": the looper keys (PLAY, PRACTICE, GAMES, LIBRARY). "app": only Escape, ?, D and ⌘[
  * (PRODUCE owns Space, S, Z and the rest; see useProduceShortcuts in src/produce/Produce.tsx).
+ * ⌘[ goes Back in both; Esc goes Back only in "live" (PRODUCE has no pages, and its Esc deselects).
+ * The listener runs in the bubble phase on window, so nested Escape handlers run first.
  */
 export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
   const store = useEngineStore();
   const actions = useEngineActions();
   const ui = useUi();
+  const nav = useNavStore();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -23,7 +45,10 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
       if (scope === "app") {
         if (ui.menu) return;
         const appHit = resolveShortcut(e);
-        if (appHit?.id === "close") {
+        if (appHit?.id === "back") {
+          e.preventDefault();
+          if (!ui.overlay) nav.back();
+        } else if (appHit?.id === "close") {
           if (ui.overlay) ui.setOverlay(null);
         } else if (appHit?.id === "help" || appHit?.id === "settings") {
           e.preventDefault();
@@ -45,6 +70,12 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
 
       if (hit.id === "close") {
         if (ui.overlay) ui.setOverlay(null);
+        else if (escGoesBack(e, nav)) e.preventDefault();
+        return;
+      }
+      if (hit.id === "back") {
+        e.preventDefault();
+        if (!ui.overlay) nav.back();
         return;
       }
       // Shift+F10 / the context-menu key are handled by the focused track card.
@@ -119,7 +150,7 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [store, actions, ui, scope]);
+  }, [store, actions, ui, scope, nav]);
 }
 
 export function ShortcutSheet() {
