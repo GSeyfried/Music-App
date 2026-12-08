@@ -2,6 +2,11 @@
 // and add it to your references to sing back. Nav params: { scaleId? }, a
 // library scale id "scale:<tonic>:<scaleKind>" (src/library/scales.ts).
 
+import { renderChord } from "../library/chords";
+import { pitchNameId, scaleTonicName } from "../music/spelling";
+import { CURRICULUM_QUALITIES } from "../theory/chordCurriculum";
+import { arpeggioNotes, arpeggioReference } from "./arpeggio";
+import { useVoiceRange } from "./voiceRange";
 import { useEffect, useRef, useState } from "react";
 import { Button, Segmented } from "../components/ui/controls";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
@@ -201,14 +206,59 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   );
 }
 
+/** Chord arpeggios to sing (shares the arpeggio builder with Theory › Chords). */
+function ArpeggioExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: string) => void }) {
+  const store = usePracticeStore();
+  const busy = usePractice((s) => s.busy);
+  const phase = usePractice((s) => s.status?.phase ?? "idle");
+  const range = useVoiceRange();
+  const [rootPc, setRootPc] = useState(0);
+  const [definitionId, setDefinitionId] = useState("major");
+  const root = pitchNameId(scaleTonicName(rootPc, /minor|dim|half/.test(definitionId) ? "minor" : "major"));
+  const chord = renderChord({ root, definitionId, inversion: 0 }, 4);
+  const notes = chord ? arpeggioNotes(chord, range) : [];
+  const { playing, toggle: play } = usePreviewToggle(
+    () => evenNotes(notes, getAppSetting("practice.scale.defaultBpm"), getAppSetting("practice.scale.noteBeats"), getAppSetting("practice.scale.noteGate")),
+    () => getAppSetting("practice.scale.instrument"),
+  );
+  const add = async () => {
+    if (!chord) return;
+    const reference = arpeggioReference(chord, range);
+    await store.addReference(reference);
+    if (store.getSnapshot().selectedId === reference.id) onAdded(reference.id, reference.name);
+  };
+  return (
+    <Widget id="arpeggio-exercise" label="Arpeggio exercise" className="pl-scale">
+      <div className="pl-head">
+        <h2 className="card-title">Arpeggio exercise</h2>
+        <span className="spacer" />
+      </div>
+      <p className="hint">Pick a chord. Its arpeggio goes up to the octave and back, fitted to your voice range.</p>
+      <div className="pl-scale-tonic">
+        <Segmented<number> label="Root" value={rootPc} options={TONIC_NAMES.map((n, i) => ({ value: i, label: n }))} onChange={setRootPc} />
+      </div>
+      <Field label="Chord" className="pl-field">
+        <Select className="pl-input" value={definitionId} onChange={setDefinitionId} options={CURRICULUM_QUALITIES.map((d) => ({ value: d.id, label: d.name }))} />
+      </Field>
+      <p className="hint pl-small">{chord ? `${chord.name}: ${notes.map((m) => noteLabel(m)).join(" ")}` : ""}</p>
+      <div className="pl-row">
+        <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>{playing ? "Stop" : "Play arpeggio"}</Button>
+        <Button variant="solid" icon="plus" disabled={!chord || busy || phase !== "idle"} onPress={() => void add()}>
+          Add {chord ? `${chord.symbol} arpeggio` : "arpeggio"}
+        </Button>
+      </div>
+    </Widget>
+  );
+}
+
 export function ScalesPage() {
   const nav = useNavStore();
+  const onAdded = (referenceId: string, name: string) => nav.push("practice", { id: "sing-reference", title: name, params: { referenceId } });
   return (
     <>
-      <PageHeader eyebrow="Practice" title="Scales" />
-      <ScaleExerciseCard
-        onAdded={(referenceId, name) => nav.push("practice", { id: "sing-reference", title: name, params: { referenceId } })}
-      />
+      <PageHeader eyebrow="Practice" title="Scales & arpeggios" />
+      <ScaleExerciseCard onAdded={onAdded} />
+      <ArpeggioExerciseCard onAdded={onAdded} />
     </>
   );
 }

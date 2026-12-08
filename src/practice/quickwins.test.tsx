@@ -1,7 +1,7 @@
 // Practice quick wins: difficulty presets, scale exercises, stopping Studio on entering Practice.
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
@@ -168,7 +168,7 @@ describe("Practice Lab UI: difficulty and scales", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add A harmonic minor scale" }));
     await screen.findByRole("region", { name: "Reference A harmonic minor scale" });
     const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
-    expect(crumbs).toEqual(["Practice", "Scales", "A harmonic minor scale"]);
+    expect(crumbs).toEqual(["Practice", "Scales & arpeggios", "A harmonic minor scale"]);
 
     // A hand edit of a tolerance switches to Custom.
     fireEvent.click(await screen.findByRole("button", { name: "Ignore octave" }));
@@ -176,52 +176,7 @@ describe("Practice Lab UI: difficulty and scales", () => {
   });
 });
 
-describe("Practice › Theory", () => {
-  it("opens grand-staff drills with letter and piano answers", async () => {
-    const mock = new MockEngine({ realtime: false });
-    render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
-    expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
-    expect(screen.getByRole("radiogroup", { name: "Staff" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Note letters" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Piano keyboard" })).toBeTruthy();
-  });
-
-  it("offers the requested named scale presets", async () => {
-    const mock = new MockEngine({ realtime: false });
-    render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Exercise" }), { target: { value: "scalePractice" } });
-    const preset = screen.getByRole("combobox", { name: "Preset" });
-    expect(within(preset).getByRole("option", { name: "C Major" })).toBeTruthy();
-    expect(within(preset).getByRole("option", { name: "G Major" })).toBeTruthy();
-    expect(within(preset).getByRole("option", { name: "C Harmonic minor" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Listen to me" }));
-    expect(screen.getByRole("radiogroup", { name: "Listen with" })).toBeTruthy();
-    expect(getAppSetting("practice.theory.listening")).toBe(true);
-  });
-
-  it("nudges after a missed note and keeps accepting answers", async () => {
-    const random = vi.spyOn(Math, "random").mockReturnValue(0);
-    const mock = new MockEngine({ realtime: false });
-    render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
-
-    fireEvent.click(screen.getByRole("button", { name: "C" }));
-    expect(await screen.findByText(/Keep going/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Next question" })).toBeNull();
-    expect((screen.getByRole("button", { name: "A♭" }) as HTMLButtonElement).disabled).toBe(false);
-
-    // The range effect deliberately avoids repeating the initial G2, so the
-    // deterministic next prompt is A♭2.
-    fireEvent.click(screen.getByRole("button", { name: "A♭" }));
-    expect(await screen.findByRole("button", { name: "Next question" })).toBeTruthy();
-    random.mockRestore();
-  });
-});
+// Theory UI tests live in src/theory/theoryTrainer.test.tsx.
 
 describe("Practice Lab UI: clef mode", () => {
   it("Staff view shows the reference on a staff instead of the piano roll", async () => {

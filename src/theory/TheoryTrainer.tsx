@@ -1,290 +1,157 @@
-import { useEffect, useMemo, useState } from "react";
-import { evenNotes, playPreview } from "../audio/instruments";
-import { usePreviewToggle } from "../audio/usePreviewToggle";
+// Theory: four topics (Notes, Intervals, Scales, Chords) on one shared exercise
+// (docs/projects/practice-lab/CONSOLIDATION.md). Compact for small screens: the topic tabs
+// and score share one header row, and every option lives in a drawer that collapses to a
+// one-line summary once chosen.
+
+import { useEffect, useState } from "react";
 import { Button, Segmented } from "../components/ui/controls";
-import { Field, PageHeader, Select } from "../components/ui/primitives";
+import { Field, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
-import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { type TheoryClef, type TheoryListenInput } from "../settings/registry";
-import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
-import { TheoryStaff } from "./TheoryStaff";
-import { ChordTranslation } from "./ChordTranslation";
+import { SETTINGS, settingById, type AppSettingId, type SettingDef, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
+import { SettingControl } from "../settings/SettingControl";
+import { TheoryExercise } from "./TheoryExercise";
 import { useOpenedChordSet } from "./useOpenedChordSet";
-import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
-import {
-  INTERVAL_NAMES,
-  PITCH_CLASS_NAMES,
-  SCALE_PRESETS,
-  THEORY_MODES,
-  choicesAround,
-  pitchClass,
-  randomNote,
-  scaleMidi,
-  scaleSpelled,
-  type TheoryMode,
-} from "./trainerLogic";
+import { LEVELS, TOPIC_ANSWERS_ID, applyLevel, currentLevel, useTheoryTopic } from "./useTheoryTopic";
 import "./theory.css";
 
-type Feedback = { complete: boolean; text: string } | null;
+const TOPICS: { value: TheoryTopic; label: string }[] = [
+  { value: "notes", label: "Notes" },
+  { value: "intervals", label: "Intervals" },
+  { value: "scales", label: "Scales" },
+  { value: "chords", label: "Chords" },
+];
 
-function Answer({ feedback }: { feedback: Feedback }) {
-  if (!feedback) return null;
-  return <p className="theory-feedback" data-complete={feedback.complete} role="status">{feedback.text}</p>;
+/** Pool settings shown first in each topic's options; everything else is under “More”. */
+const TOPIC_POOLS: Record<TheoryTopic, AppSettingId[]> = {
+  notes: ["practice.theory.notes.names", "practice.theory.notes.maxLedger", "practice.theory.rangeLowMidi", "practice.theory.rangeHighMidi", "practice.theory.notes.pianoOctave"],
+  intervals: ["practice.theory.intervals.set", "practice.theory.intervals.directions", "practice.theory.intervals.roots", "practice.theory.rangeLowMidi", "practice.theory.rangeHighMidi", "practice.theory.doubleAccidentals"],
+  scales: ["practice.theory.scales.kinds", "practice.theory.scales.tonics", "practice.theory.scales.maxAccidentals", "practice.theory.scales.direction"],
+  chords: ["practice.theory.chordRoots", "practice.theory.accidentals", "practice.theory.chordQualities", "practice.theory.inversions", "practice.theory.rareRoots", "practice.theory.doubleAccidentals", "practice.theory.chordVoicingMatch", "practice.theory.chordSetOrder"],
+};
+const COMMON: AppSettingId[] = ["practice.theory.choiceCount", "practice.theory.enharmonicAnswers", "practice.theory.explainOnMistake", "practice.theory.autoNextMs", "practice.theory.soundPanel", "practice.theory.keyboardNoteColors"];
+
+const KEY_TONICS = (SETTINGS.find((d) => d.id === "practice.theory.chordKeyTonic") as { options: { value: string; label: string }[] }).options;
+const LABEL: Record<string, string> = { staff: "Staff", name: "Name", piano: "Piano", sound: "Sound" };
+
+function Setting({ id }: { id: AppSettingId }) {
+  const def = settingById(id);
+  return def ? <SettingControl def={def as SettingDef} /> : null;
 }
 
 export function TheoryTrainer() {
   const openedSet = useOpenedChordSet();
-  // Opening a song or chord from the Library goes straight to chord practice.
-  const [mode, setMode] = useState<TheoryMode>(() => (openedSet.loading || openedSet.opened ? "chordInversions" : "noteMatch"));
+  const topicSetting = useAppSetting("practice.theory.topic");
+  // Opening a song or chord from the Library goes straight to Chords.
   useEffect(() => {
-    if (openedSet.loading || openedSet.opened) setMode("chordInversions");
+    if (openedSet.loading || openedSet.opened) setAppSetting("practice.theory.topic", "chords");
   }, [openedSet.loading, openedSet.opened]);
+  const topic: TheoryTopic = openedSet.loading || openedSet.opened ? "chords" : topicSetting;
+
   const clef = useAppSetting("practice.theory.clef");
-  const answerMode = useAppSetting("practice.theory.answerMode");
-  const lowSetting = useAppSetting("practice.theory.rangeLowMidi");
-  const highSetting = useAppSetting("practice.theory.rangeHighMidi");
-  const keyboardNoteColors = useAppSetting("practice.theory.keyboardNoteColors");
   const listening = useAppSetting("practice.theory.listening");
   const listenInput = useAppSetting("practice.theory.listenInput");
-  // Opening Theory never starts the mic; "Listen to me" with the mic does (input.autoStartOnAction).
+  const soundOn = useAppSetting("practice.theory.soundPanel");
+  const optionsOpen = useAppSetting("practice.theory.optionsOpen");
+  const source = useAppSetting("practice.theory.chordSource");
+  const keyTonic = useAppSetting("practice.theory.chordKeyTonic");
+  const keyMode = useAppSetting("practice.theory.chordKeyMode");
+  const keySevenths = useAppSetting("practice.theory.chordKeySevenths");
   const ensureInput = useEnsureInput();
+  const [score, setScore] = useState({ solved: 0, tries: 0 });
+  const runtime = useTheoryTopic(topic, openedSet.opened);
+  useAppSetting(TOPIC_ANSWERS_ID[topic]); // re-render when answer panels change
+  // Level shown in the summary/presets (recomputed on every render from the live settings).
+  const level = currentLevel(topic, getAppSetting);
+
   const listenWith = (on: boolean, input: TheoryListenInput) => {
     setAppSetting("practice.theory.listening", on);
     setAppSetting("practice.theory.listenInput", input);
     if (on && input === "microphone") void ensureInput();
   };
-  const range: [number, number] = clef === "treble" ? [Math.max(60, lowSetting), highSetting] : clef === "bass" ? [lowSetting, Math.min(60, highSetting)] : [lowSetting, highSetting];
-  const [note, setNote] = useState(() => randomNote(range[0], range[1], null));
-  const [constructed, setConstructed] = useState(60);
-  const [scaleIndex, setScaleIndex] = useState(0);
-  const [interval, setInterval] = useState({ root: 60, semitones: 7 });
-  const [feedback, setFeedback] = useState<Feedback>(null);
-  const [score, setScore] = useState({ solved: 0, tries: 0 });
-  const preview = usePreviewToggle();
-  const playing = preview.playing;
-  const [scaleProgress, setScaleProgress] = useState(0);
-  const [listenStatus, setListenStatus] = useState("");
 
-  const scale = SCALE_PRESETS[scaleIndex % SCALE_PRESETS.length];
-  const scaleNotes = useMemo(() => scaleMidi(scale), [scale]);
-  const scaleWritten = useMemo(() => scaleSpelled(scale), [scale]);
-  const scaleChoices = useMemo(() => choicesAround(SCALE_PRESETS, scale, 4), [scale]);
-  const intervalChoices = useMemo(() => choicesAround([...INTERVAL_NAMES], INTERVAL_NAMES[interval.semitones], 6), [interval]);
-
-  const respond = (complete: boolean, text: string) => {
-    if (feedback?.complete) return;
-    setFeedback({ complete, text });
-    setScore((value) => ({ solved: value.solved + (complete ? 1 : 0), tries: value.tries + 1 }));
-  };
-
-  const next = () => {
-    setFeedback(null);
-    setScaleProgress(0);
-    setListenStatus("");
-    if (mode === "noteMatch" || mode === "noteConstruct") {
-      const nextNote = randomNote(range[0], range[1], note);
-      setNote(nextNote);
-      setConstructed(nextNote < 60 ? 48 : 60);
-    } else if (mode === "scaleIdentify") {
-      setScaleIndex((value) => (value + 1 + Math.floor(Math.random() * (SCALE_PRESETS.length - 1))) % SCALE_PRESETS.length);
-    } else if (mode === "intervalIdentify") {
-      const semitones = Math.floor(Math.random() * 13);
-      const root = 48 + Math.floor(Math.random() * (72 - 48 - semitones));
-      setInterval({ root, semitones });
-    }
-  };
-
-  useEffect(() => {
-    setFeedback(null);
-    preview.stop();
-    setScaleProgress(0);
-    setListenStatus("");
-  }, [mode]);
-
-  useEffect(() => {
-    setNote((previous) => randomNote(range[0], range[1], previous));
-    setFeedback(null);
-  }, [range[0], range[1]]);
-
-  const answerNote = (midi: number, pitchOnly = false) => {
-    if (mode !== "noteMatch" || feedback?.complete) return;
-    const correct = pitchOnly ? pitchClass(midi) === pitchClass(note) : midi === note;
-    respond(correct, correct ? `You found it — ${noteLabel(note)}.` : `Keep going — that was ${noteLabel(midi)}. Aim for ${noteLabel(note)}.`);
-  };
-  const performedNote = (midi: number, source: TheoryListenInput) => {
-    if (feedback?.complete) return;
-    if (mode === "scalePractice" && listening && listenInput === source) {
-      const expected = scaleNotes[scaleProgress];
-      if (midi !== expected) {
-        setListenStatus(`Heard ${noteLabel(midi)} — try ${noteLabel(expected)}.`);
-        return;
-      }
-      const nextProgress = scaleProgress + 1;
-      setScaleProgress(nextProgress);
-      setListenStatus(nextProgress === scaleNotes.length ? `Complete — ${scale.label}.` : `${nextProgress} of ${scaleNotes.length} · next ${noteLabel(scaleNotes[nextProgress])}`);
-      if (nextProgress === scaleNotes.length) respond(true, `Complete — you played ${scale.label}.`);
-      return;
-    }
-    if (mode === "noteConstruct") setConstructed(midi);
-    else answerNote(midi);
-  };
-  useMidiAnswer((midi) => performedNote(midi, "midi"));
-  useMicrophoneAnswer(
-    listening && listenInput === "microphone",
-    (midi) => performedNote(midi, "microphone"),
-    () => undefined,
-  );
-
-  useEffect(() => {
-    const key = (event: globalThis.KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
-      const index = ["c", "d", "e", "f", "g", "a", "b"].indexOf(event.key.toLowerCase());
-      if (index < 0 || mode !== "noteMatch") return;
-      const naturalPc = [0, 2, 4, 5, 7, 9, 11][index];
-      answerNote(naturalPc, true);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
-
-  const startAgain = () => {
-    setFeedback(null);
-    setScaleProgress(0);
-    setListenStatus("");
-  };
-  const goBack = () => {
-    setFeedback(null);
-    setScaleProgress((value) => Math.max(0, value - 1));
-    setListenStatus("");
-  };
-  const pressKeyboard = (midi: number) => {
-    playPreview([{ midi, start: 0, duration: 0.7 }]);
-    if (mode === "noteConstruct") setConstructed(midi);
-    else if (mode === "scalePractice") {
-      if (listening) performedNote(midi, listenInput);
-    } else answerNote(midi);
-  };
-  const playScale = () => preview.toggle(() => evenNotes(scaleNotes, getAppSetting("practice.scale.defaultBpm"), 1, getAppSetting("practice.scale.noteGate")));
-
-  const notation = mode === "scalePractice" || mode === "scaleIdentify" ? scaleNotes : mode === "intervalIdentify" ? [interval.root, interval.root + interval.semitones] : [mode === "noteConstruct" ? constructed : note];
+  const levelLabel = LEVELS[topic].find((l) => l.id === level)?.label ?? "Custom";
+  const sourceText = topic !== "chords" ? "" : openedSet.opened ? ` · ${openedSet.opened.kind === "song" ? "song" : "chord"}: ${openedSet.opened.title}` : source === "key" ? ` · key of ${keyTonic.replace("#", "♯").replace("b", "♭")} ${keyMode}${keySevenths ? " (7ths)" : ""}` : "";
+  const summary = `${levelLabel}${sourceText} · ${LABEL[runtime.prompt]} → ${runtime.answers.filter((a) => a !== runtime.prompt && (a !== "sound" || soundOn)).map((a) => LABEL[a]).join(", ") || "—"} · ${clef} staff`;
 
   return (
     <section className="theory-trainer" aria-label="Theory trainer">
-      <PageHeader
-        className="theory-header"
-        eyebrow="Practice"
-        title="Read it. Name it. Build it."
-        trailing={
-          <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
-            <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
-          </div>
-        }
-      />
+      <div className="theory-topbar">
+        <h2 className="theory-title">Theory</h2>
+        <Segmented<TheoryTopic> label="Topic" value={topic} options={TOPICS} onChange={(v) => { if (openedSet.opened) openedSet.close(); setAppSetting("practice.theory.topic", v); }} />
+        <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
+          <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
+        </div>
+      </div>
+
       <InputGate needs={{ mic: listening && listenInput === "microphone" }} purpose="hear your answers" action="Listen to me" />
 
-      <div className="theory-toolbar">
-        <Field label="Exercise" className="pl-field">
-          <Select<TheoryMode> className="pl-input" value={mode} onChange={setMode} options={THEORY_MODES} />
-        </Field>
-        <Segmented<TheoryClef>
-          label="Staff"
-          value={clef}
-          options={[{ value: "grand", label: "Grand" }, { value: "treble", label: "Treble" }, { value: "bass", label: "Bass" }]}
-          onChange={(value) => setAppSetting("practice.theory.clef", value)}
-        />
-        <Button
-          variant="toggle"
-          pressed={listening}
-          icon="mic"
-          onPress={() => listenWith(!listening, listenInput)}
-        >
-          Listen to me
-        </Button>
-        {listening && (
-          <Segmented<TheoryListenInput>
-            label="Listen with"
-            value={listenInput}
-            options={[{ value: "midi", label: "MIDI" }, { value: "microphone", label: "Mic" }]}
-            onChange={(value) => listenWith(true, value)}
-          />
+      <div className="theory-options" data-open={optionsOpen}>
+        <button type="button" className="theory-options-toggle" aria-expanded={optionsOpen} onClick={() => setAppSetting("practice.theory.optionsOpen", !optionsOpen)}>
+          <span className="theory-options-caret" aria-hidden="true">{optionsOpen ? "▾" : "▸"}</span>
+          <strong>Options</strong>
+          <span className="theory-options-summary">{summary}</span>
+        </button>
+        {openedSet.loading && <p className="hint" role="status">Opening chords…</p>}
+        {openedSet.error && <p className="hint" role="status">{openedSet.error}</p>}
+        {openedSet.opened && (
+          <div className="pl-row theory-source">
+            <span>
+              {openedSet.opened.kind === "song" ? "Song" : "Library chord"}: <strong>{openedSet.opened.title}</strong>
+              {openedSet.opened.origin === "notes" && <span className="hint"> · chords read from the written notes (no chord symbols in this score)</span>}
+            </span>
+            <Button size="sm" variant="ghost" onPress={openedSet.close}>Back to my chord settings</Button>
+          </div>
+        )}
+        {optionsOpen && (
+          <div className="theory-options-body">
+            <div className="pl-row theory-options-row">
+              <Segmented<string> label="Level" value={level} options={[...LEVELS[topic].map((l) => ({ value: l.id, label: l.label })), { value: "custom", label: "Custom" }]} onChange={(id) => id !== "custom" && applyLevel(topic, id)} />
+              <Segmented<TheoryClef> label="Staff" value={clef} options={[{ value: "grand", label: "Grand" }, { value: "treble", label: "Treble" }, { value: "bass", label: "Bass" }]} onChange={(v) => setAppSetting("practice.theory.clef", v)} />
+              <Button size="sm" variant="toggle" pressed={listening} icon="mic" onPress={() => listenWith(!listening, listenInput)}>Listen to me</Button>
+              {listening && <Segmented<TheoryListenInput> label="Listen with" value={listenInput} options={[{ value: "midi", label: "MIDI" }, { value: "microphone", label: "Mic" }]} onChange={(v) => listenWith(true, v)} />}
+            </div>
+            {topic === "chords" && !openedSet.opened && (
+              <div className="pl-row theory-options-row">
+                <Segmented<TheoryChordSource> label="Chords from" value={source} options={[{ value: "mix", label: "Settings mix" }, { value: "key", label: "A key" }]} onChange={(v) => setAppSetting("practice.theory.chordSource", v)} />
+                {source === "key" && (
+                  <>
+                    <Field label="Key" className="pl-field">
+                      <Select className="pl-input" value={keyTonic} onChange={(v) => setAppSetting("practice.theory.chordKeyTonic", v)} options={KEY_TONICS} />
+                    </Field>
+                    <Segmented<TheoryKeyMode> label="Mode" value={keyMode} options={[{ value: "major", label: "Major" }, { value: "minor", label: "Minor" }]} onChange={(v) => setAppSetting("practice.theory.chordKeyMode", v)} />
+                    <Button size="sm" variant="toggle" pressed={keySevenths} onPress={() => setAppSetting("practice.theory.chordKeySevenths", !keySevenths)}>Sevenths</Button>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="theory-options-grid">
+              {TOPIC_POOLS[topic].map((id) => <Setting key={id} id={id} />)}
+              <Setting id={TOPIC_ANSWERS_ID[topic]} />
+            </div>
+            <details className="theory-options-more">
+              <summary>More options</summary>
+              <div className="theory-options-grid">
+                {COMMON.map((id) => <Setting key={id} id={id} />)}
+                {topic === "chords" && <Setting id="practice.theory.minorKeyChords" />}
+              </div>
+            </details>
+            <Button size="sm" variant="ghost" onPress={() => setAppSetting("practice.theory.optionsOpen", false)}>Done</Button>
+          </div>
         )}
       </div>
 
       <div className="theory-card">
-        <div className="theory-prompt">
-          {mode === "noteMatch" && <><span>Match this note</span><strong>Use a letter, piano key, computer key A–G, or connected MIDI.</strong></>}
-          {mode === "chordInversions" && <><span>Read it, name it, play it</span><strong>One panel shows the chord; answer in the others.</strong></>}
-          {mode === "scalePractice" && <><span>Scale preset</span><strong>{scale.label}</strong></>}
-          {mode === "scaleIdentify" && <><span>Name this scale</span><strong>Choose the tonic and scale type.</strong></>}
-          {mode === "intervalIdentify" && <><span>Name this interval</span><strong>Read from the lower note upward.</strong></>}
-          {mode === "noteConstruct" && <><span>Construct this note</span><strong>{noteLabel(note)}</strong></>}
-        </div>
-
-        {mode === "scalePractice" && (
-          <Field label="Preset" className="pl-field theory-preset">
-            <Select className="pl-input" value={String(scaleIndex)} onChange={(v) => setScaleIndex(Number(v))} options={SCALE_PRESETS.map((item, index) => ({ value: String(index), label: item.label }))} />
-          </Field>
-        )}
-
-        {mode === "chordInversions" ? <>
-          {openedSet.loading && <p className="hint" role="status">Opening chords…</p>}
-          {openedSet.error && <p className="hint" role="status">{openedSet.error}</p>}
-          <ChordTranslation opened={openedSet.opened} onCloseOpened={openedSet.close} onAttempt={(solved) => setScore((value) => ({ solved: value.solved + (solved ? 1 : 0), tries: value.tries + 1 }))} />
-        </> : <TheoryStaff
-          midis={notation}
-          pitches={mode === "scalePractice" || mode === "scaleIdentify" ? scaleWritten : undefined}
-          clef={clef}
-          label={`${THEORY_MODES.find((item) => item.value === mode)?.label} notation`}
-        />}
-
-        {mode === "noteMatch" && (answerMode === "both" || answerMode === "letters") && (
-          <div className="theory-letter-grid" role="group" aria-label="Note letters">
-            {PITCH_CLASS_NAMES.map((name, pc) => <Button key={name} variant="outline" onPress={() => answerNote(pc, true)}>{name}</Button>)}
-          </div>
-        )}
-
-        {mode === "scaleIdentify" && (
-          <div className="theory-choice-grid">
-            {scaleChoices.map((choice) => <Button key={choice.label} variant="outline" disabled={!!feedback?.complete} onPress={() => respond(choice === scale, choice === scale ? `You found it — ${scale.label}.` : `Keep looking — compare the tonic and the notes that make this ${scale.kind === "major" ? "major" : "minor or modal"}.`)}>{choice.label}</Button>)}
-          </div>
-        )}
-
-        {mode === "intervalIdentify" && (
-          <div className="theory-choice-grid">
-            {intervalChoices.map((choice) => <Button key={choice} variant="outline" disabled={!!feedback?.complete} onPress={() => respond(choice === INTERVAL_NAMES[interval.semitones], choice === INTERVAL_NAMES[interval.semitones] ? `You found it — ${choice}.` : "Keep looking — count the staff steps from the lower note, then check whether the upper note makes it major, minor, or perfect.")}>{choice}</Button>)}
-          </div>
-        )}
-
-        {(mode === "noteConstruct" || mode === "scalePractice" || (mode === "noteMatch" && (answerMode === "both" || answerMode === "piano"))) && (
-          <DigitalKeyboard
-            states={keyStatesFrom({
-              playback: playing && mode === "scalePractice" ? scaleNotes : [],
-              target: playing ? [] : mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? [note] : [],
-              pressed: mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : [],
-            })}
-            low={43}
-            high={77}
-            labels="all"
-            useNoteColors={keyboardNoteColors}
-            onPress={pressKeyboard}
-          />
-        )}
-
-        {mode === "noteConstruct" && <Button variant="solid" disabled={!!feedback?.complete} onPress={() => respond(constructed === note, constructed === note ? `You found it — ${noteLabel(note)}.` : `Keep going — you placed ${noteLabel(constructed)}. Move to ${noteLabel(note)}.`)}>Check note</Button>}
-        {mode === "scalePractice" && <Button variant="outline" icon={playing ? "stop" : "play"} onPress={playScale}>{playing ? "Stop" : "Play scale"}</Button>}
-
-        {(mode === "scalePractice" || mode === "noteConstruct") && (
-          <div className="pl-row theory-recovery" aria-label="Practice recovery controls">
-            {mode === "scalePractice" && <Button variant="ghost" disabled={scaleProgress === 0} onPress={goBack}>Back one note</Button>}
-            <Button variant="ghost" icon="restart" onPress={startAgain}>Start from beginning</Button>
-          </div>
-        )}
-
-        {listening && mode === "scalePractice" && <p className="hint theory-listen" role="status">{listenStatus || `Listening to your ${listenInput === "midi" ? "MIDI keyboard" : "microphone"}…`}</p>}
-
-        <Answer feedback={feedback} />
-        {feedback?.complete && <Button variant="solid" onPress={next}>Next question</Button>}
+        <TheoryExercise
+          adapter={runtime.adapter}
+          adapterKey={runtime.adapterKey}
+          prompt={runtime.prompt}
+          onPrompt={runtime.setPrompt}
+          answers={runtime.answers}
+          soundOn={soundOn}
+          afterSolve={runtime.afterSolve}
+          onAttempt={(solved) => setScore((v) => ({ solved: v.solved + (solved ? 1 : 0), tries: v.tries + 1 }))}
+        />
       </div>
     </section>
   );

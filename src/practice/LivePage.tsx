@@ -8,6 +8,9 @@ import { PitchCurve } from "../components/PitchCurve";
 import { Tuner } from "../components/Tuner";
 import { PageHeader } from "../components/ui/primitives";
 import { ViewMenu, Widget } from "../components/ui/Widgets";
+import { Segmented } from "../components/ui/controls";
+import { useEffect, useState } from "react";
+import { VoiceCheck } from "./VoiceCheck";
 
 export function LiveWidgets() {
   return (
@@ -33,12 +36,32 @@ export function LiveWidgets() {
   );
 }
 
-export function LivePage() {
+export type LiveTab = "tuner" | "range";
+
+/** Practice › Tuner & range: the live tuner/pitch widgets, and the voice-range finder (formerly Voice check). */
+export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
+  const [tab, setTab] = useState<LiveTab>(initial);
+  useEffect(() => setTab(initial), [initial]);
   return (
     <>
-      <PageHeader eyebrow="Practice" title="Tuner & pitch" trailing={<ViewMenu />} />
-      <InputGate needs={{ mic: true }} purpose="see your pitch" />
-      <LiveWidgets />
+      <PageHeader
+        eyebrow="Practice"
+        title="Tuner & range"
+        trailing={
+          <div className="pl-row">
+            <Segmented<LiveTab> label="View" value={tab} options={[{ value: "tuner", label: "Tuner" }, { value: "range", label: "Range" }]} onChange={setTab} />
+            {tab === "tuner" && <ViewMenu />}
+          </div>
+        }
+      />
+      {tab === "tuner" ? (
+        <>
+          <InputGate needs={{ mic: true }} purpose="see your pitch" />
+          <LiveWidgets />
+        </>
+      ) : (
+        <VoiceCheck />
+      )}
     </>
   );
 }

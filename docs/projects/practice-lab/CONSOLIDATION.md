@@ -58,10 +58,18 @@ everything marked *built* is additive and already in the app.
 - Theory chord → Sing it back (arpeggio fitted to the saved voice range).
 - Theory scale presets drawn with correct spelling (B major shows A♯).
 
-## PENDING (needs the user's yes, then a real-user walkthrough)
+## Built 2026-12-08 (user approved all three)
 
-- Rename Scales → “Scales & arpeggios” and add a chord picker.
-- Fold Voice check into Tuner & pitch as a Range tab (keep nav aliases for saved Continue
-  cards and deep links; no history to migrate — the range is one setting).
-- Replace Theory's six modes with four role-model topics (Notes, Intervals, Scales, Chords).
-  Session score is not persisted, so there is no data migration.
+- **Scales & arpeggios** (`ScalesPage.tsx`): the scale card plus an Arpeggio card (root +
+  chord quality → arpeggio fitted to the saved voice range → Sing it back). Page id stays `scales`.
+- **Tuner & range** (`LivePage.tsx`): Tuner and Range tabs; the range finder (formerly Voice
+  check) is the Range tab. The old `voice` page id still opens the Range tab, so saved Continue
+  cards, the Games hub link and deep links keep working.
+- **Theory: four topics** (Notes, Intervals, Scales, Chords) on one shared exercise
+  (`TheoryExercise.tsx` + `src/theory/topics/*`). See the music-theory README.
+
+## PENDING
+
+- Real-user walkthrough of all three on the small Mac screen (native launch done only for build).
+- Hub card for Voice check removed; if the range deserves a hub shortcut again, add it as a
+  Tuner & range blurb link rather than a separate page.

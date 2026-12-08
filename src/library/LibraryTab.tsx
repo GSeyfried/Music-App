@@ -251,7 +251,7 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
       if (item.source.type === "reference") nav.navigate("practice", [{ id: "sing", title: "Sing it back", params: { referenceId: item.source.referenceId } }]);
       return;
     case "scales":
-      nav.navigate("practice", [{ id: "scales", title: "Scales", params: { scaleId: item.id } }]);
+      nav.navigate("practice", [{ id: "scales", title: "Scales & arpeggios", params: { scaleId: item.id } }]);
       return;
     case "sheet":
       if (item.source.type === "work") void followWork(nav, scoreStore, item.source.workId);

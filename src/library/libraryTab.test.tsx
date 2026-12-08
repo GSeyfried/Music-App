@@ -94,7 +94,7 @@ describe("Library tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open C major" }));
     fireEvent.click(within(screen.getByRole("region", { name: "Use it in…" })).getByRole("button", { name: "Scales" }));
     expect(nav.getSnapshot().active).toBe("practice");
-    expect(nav.current("practice")).toEqual({ id: "scales", title: "Scales", params: { scaleId: "scale:0:major" } });
+    expect(nav.current("practice")).toEqual({ id: "scales", title: "Scales & arpeggios", params: { scaleId: "scale:0:major" } });
   });
 
   it("follows a work in Practice › Sheet music", async () => {

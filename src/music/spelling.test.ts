@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spellScaleFromPc, enharmonic, formatName, formatPitch, keyFifthsOf, midiOf, parsePitch, samePitch, scaleTonicName, spellAbove, spellMidi, spellScale } from "./spelling";
+import { intervalAbove, intervalName, intervalSemitones, spelledInterval, spellScaleFromPc, enharmonic, formatName, formatPitch, keyFifthsOf, midiOf, parsePitch, samePitch, scaleTonicName, spellAbove, spellMidi, spellScale } from "./spelling";
 
 const P = (s: string) => parsePitch(s)!;
 const names = (ps: { letter: string; alter: number }[]) => ps.map((p) => formatName(p as never)).join(" ");
@@ -58,5 +58,24 @@ describe("written pitch", () => {
     expect(names(spellScaleFromPc(70, "major", major))).toBe("B♭ C D E♭ F G A B♭");
     expect(names(spellScaleFromPc(66, "dorian", [0, 2, 3, 5, 7, 9, 10]))).toBe("F♯ G♯ A B C♯ D♯ E F♯");
     expect(spellScaleFromPc(71, "major", major)[7].octave).toBe(5);
+  });
+});
+
+describe("spelled intervals", () => {
+  it("letters decide the number, semitones the quality", () => {
+    const P = (s: string) => parsePitch(s)!;
+    expect(spelledInterval(P("C4"), P("G4"))?.name).toBe("Perfect 5th");
+    expect(spelledInterval(P("C4"), P("G#4"))?.short).toBe("A5");
+    expect(spelledInterval(P("C4"), P("Ab4"))?.short).toBe("m6"); // same keys as A5, different interval
+    expect(spelledInterval(P("F4"), P("B4"))?.short).toBe("A4");
+    expect(spelledInterval(P("B3"), P("F4"))?.short).toBe("d5");
+    expect(spelledInterval(P("E4"), P("E5"))?.name).toBe("Perfect octave");
+  });
+
+  it("builds intervals above a written note", () => {
+    expect(formatPitch(intervalAbove(parsePitch("Eb4")!, "M3")!)).toBe("G4");
+    expect(formatPitch(intervalAbove(parsePitch("F#4")!, "m6")!)).toBe("D5");
+    expect(intervalSemitones("d7")).toBe(9);
+    expect(intervalName("A4")).toBe("Augmented 4th");
   });
 });

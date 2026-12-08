@@ -118,3 +118,60 @@
 .theory-staff-compact { min-height: 0; }
 .theory-panel-status { margin: 0; color: var(--text); }
 .theory-panel-status[data-ok="true"] { color: var(--accent); }
+
+/* ---- Compact Theory layout (2026-12-08): fits a small laptop screen ---- */
+.theory-trainer { gap: 10px; }
+.theory-topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.theory-title { margin: 0; font-size: 1.15rem; }
+.theory-topbar .theory-score { margin-left: auto; padding: 4px 10px; min-width: 0; border-radius: 10px; }
+.theory-topbar .theory-score strong { font-size: 1.1rem; }
+.theory-card { padding: 12px; gap: 10px; justify-items: stretch; }
+
+.theory-options { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.theory-options-toggle {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: var(--hit, 44px);
+  padding: 6px 12px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.theory-options-toggle:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 12px; }
+.theory-options-summary { color: var(--text-dim); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.theory-options-caret { color: var(--text-dim); width: 1em; }
+.theory-options-body { display: grid; gap: 10px; padding: 0 12px 12px; }
+.theory-options-row { flex-wrap: wrap; gap: 10px; align-items: end; }
+.theory-options-grid { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.theory-options-more summary, .theory-learn summary { cursor: pointer; color: var(--text-dim); min-height: 32px; display: flex; align-items: center; }
+.theory-source { padding: 0 12px 8px; gap: 8px; flex-wrap: wrap; }
+
+.theory-exercise { display: grid; gap: 10px; }
+.theory-roles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Reserved heights: the page must not jump when a new question appears. */
+.theory-panel-staff, .theory-panel-name { min-height: 230px; }
+.theory-exercise .theory-staff { min-height: 150px; }
+.chord-panel { padding: 10px; }
+.chord-panel[data-role="prompt"] { border-color: var(--accent); }
+.theory-panel-status { min-height: 1.5em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.theory-panel-status[data-ok="false"] { color: var(--caution, var(--text)); }
+.theory-choice-number {
+  display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; margin-right: 6px;
+  border-radius: 4px; font-size: 0.75em; color: var(--text-dim); border: 1px solid var(--border);
+}
+.theory-staff-choice { position: relative; }
+.theory-staff-choice .theory-choice-number { position: absolute; top: 4px; left: 4px; z-index: 1; background: var(--surface-2); }
+.theory-staff-choice .theory-staff { border: 0; }
+
+.theory-explain {
+  padding: 8px 10px; border-radius: 8px; font-size: 0.92rem;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+.theory-explain ul { margin: 4px 0 0; padding-left: 1.2em; }
+.theory-explain li { margin: 2px 0; }
+.theory-next-row { align-items: center; gap: 10px; flex-wrap: wrap; min-height: var(--hit, 44px); }
+.theory-next-row kbd { margin-left: 6px; font-size: 0.75em; opacity: 0.8; }
+.theory-shortcuts { margin-left: auto; font-size: 0.8rem; }
+.theory-piano-actions { min-height: 2.2em; }
+.theory-learn { border-top: 1px solid var(--border); padding-top: 6px; }
+
+@media (max-height: 820px) {
+  .theory-panel-staff, .theory-panel-name { min-height: 200px; }
+  .theory-exercise .theory-staff { min-height: 130px; }
+}

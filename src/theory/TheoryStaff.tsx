@@ -23,6 +23,8 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
     let cancelled = false;
     const el = host.current;
     if (!el) return;
+    // Hold the current height while redrawing so the page never jumps.
+    if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
     el.replaceChildren();
     loadVexFlow()
       .then((vf) => {
@@ -34,6 +36,7 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
         const height = grand ? 250 : 150;
         const renderer = new Renderer(host.current, Renderer.Backends.SVG);
         renderer.resize(width, height);
+        host.current.style.minHeight = `${height + 2}px`;
         const context = renderer.getContext();
         const styles = getComputedStyle(host.current);
         const ink = styles.getPropertyValue("--text").trim() || styles.color || "#000";
