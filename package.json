@@ -16,6 +16,8 @@
     "app:install": "node scripts/install-app.mjs",
     "engine:test": "cargo test -p voiceloop-engine",
     "engine:meter": "cargo run -p voiceloop-engine --example meter",
+    "chords:generate": "node scripts/generate-chord-catalog.mjs",
+    "chords:verify": "node scripts/generate-chord-catalog.mjs --check",
     "refs:fetch": "node scripts/reference-packages.mjs fetch",
     "refs:lock": "node scripts/reference-packages.mjs lock",
     "refs:verify": "node scripts/reference-packages.mjs verify",

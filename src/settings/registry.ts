@@ -9,6 +9,7 @@
 // Engine-owned values from other sources (audio devices, analysis, practice
 // scoring) are still listed in SETTINGS_INDEX.md and join here as they move.
 
+import { CHORD_CATALOG } from "../library/generatedChordCatalog";
 import {
   DEFAULT_TRACK_LOOP,
   LOOP_RATIOS,
@@ -45,6 +46,7 @@ export type TheoryClef = "grand" | "treble" | "bass";
 export type TheoryListenInput = "midi" | "microphone";
 export type TheoryEnharmonicAnswers = "contextual" | "strict" | "accept";
 export type TheoryVoicingMatch = "exact" | "inversion";
+export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
 /** Pitch Glider uses the same named progression as Practice (never Custom). */
 export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
@@ -164,6 +166,9 @@ export interface AppSettings extends EffectParamSettings {
   "library.melodyBpm": number;
   "library.referenceBpm": number;
   "library.recentCap": number;
+  /** Root register and gate used by generated chord previews and diagrams. */
+  "library.chordRootOctave": number;
+  "library.chordPreviewSeconds": number;
   /** Default answer surface for staff-note matching. */
   "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
@@ -179,7 +184,10 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.accidentals": string[];
   "practice.theory.chordQualities": string[];
   "practice.theory.inversions": string[];
-  "practice.theory.exerciseDirections": string[];
+  /** Chord translation roles: one prompt panel; enabled answer panels. */
+  "practice.theory.chordPromptSurface": TheoryChordSurface;
+  "practice.theory.chordAnswerSurfaces": string[];
+  "practice.theory.chordSoundSurface": boolean;
   "practice.theory.rareRoots": boolean;
   "practice.theory.choiceCount": number;
   "practice.theory.enharmonicAnswers": TheoryEnharmonicAnswers;
@@ -411,6 +419,8 @@ export const APP_DEFAULTS: AppSettings = {
   "library.melodyBpm": 92,
   "library.referenceBpm": 80,
   "library.recentCap": 20,
+  "library.chordRootOctave": 4,
+  "library.chordPreviewSeconds": 1.2,
   "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
@@ -422,7 +432,9 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.accidentals": ["natural", "sharp", "flat"],
   "practice.theory.chordQualities": ["major", "minor", "diminished"],
   "practice.theory.inversions": ["0", "1", "2"],
-  "practice.theory.exerciseDirections": ["staffToKeyboard", "staffToName"],
+  "practice.theory.chordPromptSurface": "staff",
+  "practice.theory.chordAnswerSurfaces": ["staff", "name", "piano"],
+  "practice.theory.chordSoundSurface": false,
   "practice.theory.rareRoots": false,
   "practice.theory.choiceCount": 6,
   "practice.theory.enharmonicAnswers": "contextual",
@@ -1043,19 +1055,8 @@ export const SETTINGS: SettingDef[] = [
     label: "Chord qualities",
     description: "Chord types that can appear as questions and answer choices.",
     category: "Theory trainer", tier: "preferences", scope: "app",
-    options: [
-      { value: "major", label: "Major" },
-      { value: "minor", label: "Minor" },
-      { value: "diminished", label: "Diminished" },
-      { value: "augmented", label: "Augmented" },
-      { value: "sus2", label: "Sus2" },
-      { value: "sus4", label: "Sus4" },
-      { value: "dominant7", label: "Dominant 7th" },
-      { value: "major7", label: "Major 7th" },
-      { value: "minor7", label: "Minor 7th" },
-      { value: "halfDiminished7", label: "Half-dim 7th" },
-      { value: "diminished7", label: "Diminished 7th" },
-    ],
+    // Shared chord catalog (data/chords.json): stackable families only.
+    options: CHORD_CATALOG.filter((d) => ["triad", "suspended", "sixth", "seventh"].includes(d.family)).map((d) => ({ value: d.id, label: d.name })),
   },
   {
     id: "practice.theory.inversions", source: "app", kind: "multi", minSelected: 1,
@@ -1070,15 +1071,34 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
-    id: "practice.theory.exerciseDirections", source: "app", kind: "multi", minSelected: 1,
-    label: "Chord exercise directions",
-    description: "Read a chord from the staff and play it, read it and name it, or build a named chord. Each question picks one of the selected directions.",
+    id: "practice.theory.chordPromptSurface", source: "app", kind: "choice",
+    label: "Chord prompt",
+    description: "Which panel shows the chord: the staff, its name, or the piano (or Sound, when enabled). The other panels are where you answer. The same toggle sits on the exercise.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.chordAnswerSurfaces", source: "app", kind: "multi", minSelected: 1,
+    label: "Chord answer panels",
+    description: "Panels you answer in, besides the prompt. A question is solved when every enabled answer panel is right.",
     category: "Theory trainer", tier: "preferences", scope: "app",
     options: [
-      { value: "staffToKeyboard", label: "Staff → keys" },
-      { value: "staffToName", label: "Staff → name" },
-      { value: "nameToKeyboard", label: "Name → keys" },
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
     ],
+  },
+  {
+    id: "practice.theory.chordSoundSurface", source: "app", kind: "bool",
+    label: "Sound in chord exercises",
+    description: "Add Sound as a prompt (hear the chord) or answer (play it to the microphone). Off by default; microphone answers only count for chord types the analyser recognises reliably.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
   },
   {
     id: "practice.theory.rareRoots", source: "app", kind: "bool",

@@ -70,28 +70,25 @@ enum Chords {
             case (4, 8): quality = "aug"
             default: quality = "min"
             }
-            var intervals: [Int]
-            var suffix: String
+            let definitionId: String
             switch variant {
             case .triad:
-                intervals = [0, third, fifth]
-                suffix = quality == "maj" ? "" : quality == "min" ? "m" : quality == "dim" ? "dim" : "aug"
+                definitionId = quality == "maj" ? "major" : quality == "min" ? "minor" : quality == "dim" ? "diminished" : "augmented"
             case .seventh:
-                intervals = [0, third, fifth, seventh]
                 switch (quality, seventh) {
-                case ("maj", 11): suffix = "maj7"
-                case ("maj", _): suffix = "7"
-                case ("dim", 10): suffix = "m7♭5"
-                case ("dim", _): suffix = "dim7"
-                default: suffix = "m7"
+                case ("maj", 11): definitionId = "major-7"
+                case ("maj", _): definitionId = "dominant-7"
+                case ("dim", 10): definitionId = "half-diminished-7"
+                case ("dim", _): definitionId = "diminished-7"
+                default: definitionId = "minor-7"
                 }
-            case .sus2:
-                intervals = [0, 2, 7]
-                suffix = "sus2"
-            case .sus4:
-                intervals = [0, 5, 7]
-                suffix = "sus4"
+            case .sus2: definitionId = "sus2"
+            case .sus4: definitionId = "sus4"
             }
+            // The desktop Library, recognizer and Pocket strips share these formulas.
+            let definition = GeneratedChordCatalog.byId[definitionId]!
+            let intervals = definition.semitoneIntervals
+            let suffix = definition.symbolSuffix.replacingOccurrences(of: "b", with: "♭")
             var numeral = numerals[d]
             if quality == "maj" || quality == "aug" { numeral = numeral.uppercased() }
             if quality == "dim" { numeral += "°" }

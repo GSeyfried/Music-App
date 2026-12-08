@@ -13,7 +13,7 @@ function vexKey(p: SpelledPitch) {
  * Draws written pitches. Pass `pitches` to keep an exact spelling (F♭ vs E); plain `midis`
  * use the app's common context-free spelling.
  */
-export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "grand", label = "Theory notation" }: { midis?: number[]; pitches?: SpelledPitch[]; simultaneous?: boolean; clef?: TheoryClef; label?: string }) {
+export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "grand", label = "Theory notation", compact = false }: { midis?: number[]; pitches?: SpelledPitch[]; simultaneous?: boolean; clef?: TheoryClef; label?: string; compact?: boolean }) {
   const written = pitches ?? (midis ?? []).map((midi) => spellMidi(midi));
   const writtenKey = written.map(formatPitch).join(",");
   const host = useRef<HTMLDivElement>(null);
@@ -28,8 +28,9 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
       .then((vf) => {
         if (cancelled || !host.current) return;
         const { Renderer, Stave, StaveConnector, StaveNote, Voice, Formatter, Accidental } = vf;
-        const width = Math.max(520, Math.min(820, host.current.clientWidth || 720));
-        const grand = clef === "grand";
+        const width = compact ? Math.max(150, Math.min(260, host.current.clientWidth || 200)) : Math.max(520, Math.min(820, host.current.clientWidth || 720));
+        // Compact staffs (answer choices) show one clef picked by register.
+        const grand = clef === "grand" && !compact;
         const height = grand ? 250 : 150;
         const renderer = new Renderer(host.current, Renderer.Backends.SVG);
         renderer.resize(width, height);
@@ -43,8 +44,9 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
         const bass = new Stave(18, grand ? 126 : 18, width - 36);
         treble.setStyle({ fillStyle: ink, strokeStyle: lines });
         bass.setStyle({ fillStyle: ink, strokeStyle: lines });
-        if (clef !== "bass") treble.addClef("treble").setContext(context).draw();
-        if (clef !== "treble") bass.addClef("bass").setContext(context).draw();
+        const compactClef = compact && written.length ? (clef === "bass" || (clef !== "treble" && written.map(midiOf).reduce((a, b) => a + b, 0) / written.length < 60) ? "bass" : "treble") : null;
+        if (compactClef ? compactClef === "treble" : clef !== "bass") treble.addClef("treble").setContext(context).draw();
+        if (compactClef ? compactClef === "bass" : clef !== "treble") bass.addClef("bass").setContext(context).draw();
         if (grand) {
           new StaveConnector(treble, bass).setType("brace").setContext(context).draw();
           new StaveConnector(treble, bass).setType("singleLeft").setContext(context).draw();
@@ -52,7 +54,7 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
         }
         if (!written.length) return;
         const sounding = written.map(midiOf);
-        const chosenClef = clef === "bass" || (clef === "grand" && sounding.reduce((a, b) => a + b, 0) / sounding.length < 60) ? "bass" : "treble";
+        const chosenClef = clef === "bass" || ((clef === "grand" || compact) && clef !== "treble" && sounding.reduce((a, b) => a + b, 0) / sounding.length < 60) ? "bass" : "treble";
         const stave = chosenClef === "bass" ? bass : treble;
         const groups = simultaneous ? [written] : written.map((pitch) => [pitch]);
         const notes = groups.map((group) => {
@@ -64,7 +66,7 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
           return note;
         });
         const voice = new Voice({ numBeats: Math.max(4, notes.length), beatValue: 4 }).setStrict(false).addTickables(notes);
-        new Formatter().joinVoices([voice]).format([voice], width - 130);
+        new Formatter().joinVoices([voice]).format([voice], compact ? width - 90 : width - 130);
         voice.draw(context, stave);
         setError(false);
       })
@@ -72,6 +74,6 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
     return () => {
       cancelled = true;
     };
-  }, [writtenKey, simultaneous, clef, redraw]);
-  return <div className="theory-staff" ref={host} role="img" aria-label={label}>{error ? <p className="hint">Notation could not be drawn.</p> : null}</div>;
+  }, [writtenKey, simultaneous, clef, compact, redraw]);
+  return <div className={compact ? "theory-staff theory-staff-compact" : "theory-staff"} ref={host} role="img" aria-label={label}>{error ? <p className="hint">Notation could not be drawn.</p> : null}</div>;
 }

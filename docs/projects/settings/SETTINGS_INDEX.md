@@ -335,6 +335,8 @@ tuning; only the first few are likely user-facing.
 | `library.melodyBpm` | Melody tempo | Default written tempo of bundled melodies. | 92 BPM | app | `src/library/melodies.ts` | internal |
 | `library.referenceBpm` | Reference tempo | Tempo used for a reference recorded without a click. | 80 BPM | app | `src/library/catalog.ts` | internal |
 | `library.recentCap` | Recent items | How many recently opened library items are kept. | 20 | app | `src/library/recent.ts` | internal |
+| `library.chordRootOctave` | Chord preview register | Written octave used for a root-position chord before inversions are derived. | 4 | app | `src/library/chords.ts`; Library; Theory | internal |
+| `library.chordPreviewSeconds` | Chord preview length | How long simultaneous chord tones sound in Library and Theory previews. | 1.2 s | app | Library; Theory | internal |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 
@@ -505,16 +507,18 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.noteLetters` | Included note letters | Letter names A–G that may be used to generate written-note exercises; accidental selection is separate. | A, B, C, D, E, F and G | app | Theory settings; generated note questions | proposed |
 | `practice.theory.accidentals` | Accidentals | Include naturals, sharps and/or flats; double accidentals are a later opt-in. | Naturals, sharps and flats | app | Theory settings; note/chord/scale generation | exists |
 | `practice.theory.chordRoots` | Chord roots | Root spellings that may appear in chord and inversion exercises. | C, D, E, F, G, A and B with contextual accidentals | app | Theory settings; generated chords | exists |
-| `practice.theory.chordQualities` | Chord qualities | Include major, minor, diminished, augmented, suspended and later seventh/extended chord qualities. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | exists |
+| `practice.theory.chordQualities` | Chord qualities | Shared chord-catalog definitions (`data/chords.json` ids) that may appear: triads, suspended, sixth and seventh families. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | exists |
 | `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | exists |
-| `practice.theory.exerciseDirections` | Exercise directions | Include staff→keyboard, staff→name, name→keyboard and later sound-based questions. | Staff→keyboard and staff→name | app | Theory settings; exercise selector/generator | exists |
+| `practice.theory.chordPromptSurface` | Chord prompt | Which panel reveals the target chord: staff notes, chord name, piano voicing or optional sound. The other enabled panels accept answers. | Staff notes | app | Theory chord translation role toggle | exists |
+| `practice.theory.chordAnswerSurfaces` | Chord answer panels | Learner-input panels enabled alongside the single prompt; the prompt panel is skipped, so normally the other two visual representations answer. | Staff, Name and Piano | app | Theory chord translation panels | exists |
+| `practice.theory.chordSoundSurface` | Sound in chord translation | Add Sound to the same prompt/input role system. Off keeps Hear→Play out of the default workflow. | off | app | Theory chord translation panels | exists |
 | `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | exists |
 | `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | exists |
 
 | `practice.theory.rareRoots` | Unusual chord roots | Allow E♯, B♯, F♭ and C♭ as chord roots. | off | app | Theory settings; chord generation | exists |
-| `practice.theory.chordVoicingMatch` | Staff chord matching | Staff→keys: Exact needs written octaves; Inversion accepts any spacing with the right bass. Name→keys always accepts any voicing with the right bass. | Exact keys | app | Theory chord grading | exists |
+| `practice.theory.chordVoicingMatch` | Staff chord matching | When Staff is the prompt and Piano an answer: Exact needs the written octaves; Inversion accepts any spacing with the right bass. With a Name, Piano or Sound prompt, any voicing with the right bass is accepted. | Exact keys | app | Theory chord grading | exists |
 
-Set-valued curriculum settings use the registry `multi` control kind. Chord tones are
+Set-valued curriculum settings use the registry `multi` control kind. Chord exercise panels follow the role model in [music-theory](../music-theory/README.md): one prompt panel, the other enabled panels are answers. Chord tones are
 filtered by the Accidentals pool too (naturals only → white-key chords); double
 accidentals are never generated yet (PENDING opt-in). `noteLetters` is not yet wired
 into note-reading questions (PENDING). `chordQualities` here defaults to major, minor

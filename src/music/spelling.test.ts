@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { chordSymbol, chordToneNames, compareChord, identifyPcs, voiceChord } from "./chords";
 import { enharmonic, formatName, formatPitch, keyFifthsOf, midiOf, parsePitch, samePitch, scaleTonicName, spellAbove, spellMidi, spellScale } from "./spelling";
 
 const P = (s: string) => parsePitch(s)!;
@@ -51,37 +50,5 @@ describe("written pitch", () => {
     expect(names(spellScale(P("A4"), "harmonicMinor", [0, 2, 3, 5, 7, 8, 11]))).toBe("A B C D E F G♯");
     expect(names(spellScale(P("E4"), "minorPentatonic", [0, 3, 5, 7, 10]))).toBe("E G A B D");
     expect(names(spellScale(P("A4"), "blues", [0, 3, 5, 6, 7, 10]))).toBe("A C D E♭ E G");
-  });
-});
-
-describe("spelled chords", () => {
-  it("spells chord degrees from the root", () => {
-    expect(names(chordToneNames(P("Eb4"), "minor"))).toBe("E♭ G♭ B♭");
-    expect(names(chordToneNames(P("F#4"), "major"))).toBe("F♯ A♯ C♯");
-    expect(names(chordToneNames(P("B4"), "diminished"))).toBe("B D F");
-    expect(names(chordToneNames(P("C4"), "augmented"))).toBe("C E G♯");
-    expect(names(chordToneNames(P("G4"), "dominant7"))).toBe("G B D F");
-  });
-
-  it("voices inversions in closed position near the bass target", () => {
-    expect(voiceChord({ root: P("C4"), quality: "major", inversion: 0 }, 60).midis).toEqual([60, 64, 67]);
-    expect(voiceChord({ root: P("C4"), quality: "major", inversion: 1 }, 64).midis).toEqual([64, 67, 72]);
-    expect(voiceChord({ root: P("C4"), quality: "major", inversion: 2 }, 55).midis).toEqual([55, 60, 64]);
-    expect(voiceChord({ root: P("G4"), quality: "dominant7", inversion: 3 }, 53).midis).toEqual([53, 55, 59, 62]);
-  });
-
-  it("names chords with slash symbols", () => {
-    expect(chordSymbol({ root: P("C4"), quality: "major", inversion: 1 })).toBe("C/E");
-    expect(chordSymbol({ root: P("Eb4"), quality: "minor", inversion: 2 })).toBe("E♭m/B♭");
-    expect(chordSymbol({ root: P("B4"), quality: "diminished", inversion: 0 })).toBe("B°");
-  });
-
-  it("tells exact, voicing, inversion and different chords apart", () => {
-    const target = voiceChord({ root: P("C4"), quality: "major", inversion: 1 }, 64); // E G C
-    expect(compareChord([64, 67, 72], target)).toEqual({ kind: "exact" });
-    expect(compareChord([52, 67, 72], target)).toEqual({ kind: "voicing" });
-    expect(compareChord([60, 64, 67], target)).toEqual({ kind: "inversion" });
-    expect(compareChord([60, 63, 67], target)).toEqual({ kind: "different", heard: { rootPc: 0, quality: "minor", bassPc: 0 } });
-    expect(identifyPcs([64, 67, 72])).toEqual({ rootPc: 0, quality: "major", bassPc: 4 });
   });
 });

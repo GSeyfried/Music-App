@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHORD_INVERSIONS, SCALE_PRESETS, choicesAround, randomNote, sameNotes, scaleMidi, scalePitchClasses } from "./trainerLogic";
+import { SCALE_PRESETS, choicesAround, randomNote, scaleMidi, scalePitchClasses } from "./trainerLogic";
 
 describe("theory trainer logic", () => {
   it("reuses the scale library for named presets", () => {
@@ -7,16 +7,6 @@ describe("theory trainer logic", () => {
     const cHarmonicMinor = SCALE_PRESETS.find((preset) => preset.label === "C Harmonic minor");
     expect(cMajor && scaleMidi(cMajor)).toEqual([60, 62, 64, 65, 67, 69, 71, 72]);
     expect(cHarmonicMinor && scalePitchClasses(cHarmonicMinor)).toEqual([0, 2, 3, 5, 7, 8, 11]);
-  });
-
-  it("contains exact root, first, and second inversion drills", () => {
-    expect(CHORD_INVERSIONS.filter((chord) => chord.label.startsWith("C major"))).toEqual([
-      { label: "C major · root position", midis: [60, 64, 67] },
-      { label: "C major · 1st inversion", midis: [64, 67, 72] },
-      { label: "C major · 2nd inversion", midis: [67, 72, 76] },
-    ]);
-    expect(sameNotes([72, 64, 67], [64, 67, 72])).toBe(true);
-    expect(sameNotes([60, 64, 68], [60, 64, 67])).toBe(false);
   });
 
   it("keeps generated notes in range and avoids an immediate repeat", () => {

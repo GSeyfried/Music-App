@@ -21,6 +21,9 @@ export interface SpelledPitch {
 /** A written pitch class (no octave): C♯, E♭, F♭ … */
 export type PitchName = Omit<SpelledPitch, "octave">;
 
+/** Adapter from a catalog WrittenChordTone (library/chords.ts) to a SpelledPitch. */
+export const toPitch = (tone: { letter: string; accidental: number; octave: number }): SpelledPitch => ({ letter: tone.letter as Letter, alter: tone.accidental, octave: tone.octave });
+
 export const pitchClassOf = (p: PitchName) => (((LETTER_PC[p.letter] + p.alter) % 12) + 12) % 12;
 export const midiOf = (p: SpelledPitch) => (p.octave + 1) * 12 + LETTER_PC[p.letter] + p.alter;
 export const letterIndex = (l: Letter) => LETTERS.indexOf(l);

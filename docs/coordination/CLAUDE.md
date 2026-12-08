@@ -172,3 +172,77 @@ preinstalled assets; the isolated-worktree build could not complete without
 them. No native launch was performed. `refs:verify` found 14 absent optional
 checkouts in the root and all 25 absent in the isolated worktree; no manifest or
 reference code was changed.
+
+## Shared chord-library ready for local integration (2026-12-08)
+
+Active worktree: `.worktrees/shared-chord-library`
+Branch: `feat/shared-chord-library`
+Base: `docs/product-todos` at `27e3177` (therefore includes the two product-doc
+commits that are not yet on `main`). Preserve those docs commits when merging.
+
+Result: one declarative catalog now drives Library entries, Theory inversion
+questions, preview sound, DigitalKeyboard state, staff notation, Pocket chord
+strips and the Rust recognizer's safe subset. A chord id stores spelled root,
+definition id and inversion; pitches and renderings are derived.
+
+Parallel read-only audits completed:
+
+- Theory-app research compared musictheory.net/Tenuto, teoria, ToneSavvy and
+  Hooktheory. No browser package was needed. The reference check will preserve
+  licensing boundaries: behavior only for restricted/NC/ND sources; no copied
+  lesson text, media, code or scraped datasets.
+- Repo audit found four independent chord sources. The Rust `CHORD_SHAPES`,
+  Theory MIDI arrays and Pocket interval/suffix tables now use generated data.
+  Mock chord event labels remain protocol fixtures rather than a catalog.
+
+Implementation and ownership:
+
+- `data/chords.json` owns 51 compact definitions. Edit it, then run
+  `npm run chords:generate`; never hand-edit the three generated TS/Rust/Swift
+  bindings. `npm run chords:verify` detects stale output.
+- Library exposes 51 definitions across 21 written roots (1,071 semantic
+  references), browsed one root at a time and searchable by symbol, quality,
+  family, tag and alias. A chord item uses one resolved object for audio, piano,
+  written tones and staff. F-flat major is retained as `F♭–A♭–C♭` even though
+  its MIDI pitches equal E major.
+- Theory keeps its current focused 15 prompts but derives all notes and written
+  tones from the catalog. Hear chord/scale now marks the visible piano playback
+  set. Staff-first modes, settings-selected curriculum and timed note-by-note
+  scale highlighting remain documented PENDING.
+- Rust includes only the same 11 pre-existing recognition qualities generated
+  from the catalog. Do not broaden mixed-audio grading merely because teaching
+  and playback support 51 definitions.
+- Pocket's supported diatonic triad/seventh/sus variants now read generated
+  formulas and suffixes rather than copying them.
+- Architecture, licensing, handled gaps and remaining work are in
+  `docs/projects/music-theory/{CHORD_CATALOG,REFERENCE_CHECK}.md`.
+
+Latest Theory UX direction: do not make separate pages/modes for each arrow.
+Keep Staff, Chord name and Piano panels visible around the same `ChordRef`.
+Exactly one is the app's prompt/output; the other two are learner inputs. A
+quick panel-role toggle swaps the prompt, yielding Staff → Piano/Name and Name
+→ Piano/Staff without changing the chord. Piano → Staff/Name follows naturally.
+Add Sound as a fourth representation in the same role model, but disabled by
+default; it may later act as prompt playback or MIDI/microphone input. The
+current branch provides the shared data/rendering foundation but does not build
+this multi-panel exercise UI; it is explicitly PENDING in the Theory docs.
+
+Verification:
+
+- passed catalog generate/verify, TypeScript/CSS checks, 24 focused Library and
+  Theory tests, 109 `voiceloop-analysis` tests, 271 engine tests plus both
+  realtime no-allocation tests, generated/Pocket Swift typecheck and
+  `refs:verify` (25 optional references absent, correctly non-fatal);
+- the full frontend run passed 451/453 together; two unrelated 5-second UI
+  tests timed out under parallel fresh Rust compilation, then both passed alone
+  in 0.8 s and 1.1 s;
+- per the request to avoid a massive disposable build, no production bundle,
+  `cargo build -p voiceloop`, or native app launch was run. Hardware/MIDI/audio,
+  screen-reader and final visual checks remain PENDING.
+
+The existing `fix/theory-staff-contrast` branch/commit `627337f` is separate.
+When integrating, preserve its theme-aware staff ink changes; resolve any
+`TheoryStaff.tsx` overlap in favor of both high contrast and the new optional
+`writtenNotes` input. Merge this feature branch with the other completed local
+branches at the integration checkpoint, rerun checks from root, and then use
+the already-recorded cleanup-agent instructions. No push/deploy is authorized.

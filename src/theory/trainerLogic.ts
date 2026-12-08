@@ -7,7 +7,7 @@ export type TheoryMode = "noteMatch" | "chordInversions" | "scalePractice" | "sc
 
 export const THEORY_MODES: { value: TheoryMode; label: string }[] = [
   { value: "noteMatch", label: "Match notes" },
-  { value: "chordInversions", label: "Chord inversions" },
+  { value: "chordInversions", label: "Chords & inversions" },
   { value: "scalePractice", label: "Scale presets" },
   { value: "scaleIdentify", label: "Identify scales" },
   { value: "intervalIdentify", label: "Identify intervals" },
@@ -25,29 +25,6 @@ export interface ScalePreset {
 }
 /** A compact, useful starting library; all other tonic/kind combinations remain available in Practice scales. Defined in src/library/scales.ts. */
 export const SCALE_PRESETS: ScalePreset[] = THEORY_SCALE_PRESETS;
-
-export interface ChordInversionPreset {
-  label: string;
-  midis: number[];
-}
-
-export const CHORD_INVERSIONS: ChordInversionPreset[] = [
-  ["C major · root position", [60, 64, 67]],
-  ["C major · 1st inversion", [64, 67, 72]],
-  ["C major · 2nd inversion", [67, 72, 76]],
-  ["G major · root position", [55, 59, 62]],
-  ["G major · 1st inversion", [59, 62, 67]],
-  ["G major · 2nd inversion", [62, 67, 71]],
-  ["F major · root position", [53, 57, 60]],
-  ["F major · 1st inversion", [57, 60, 65]],
-  ["F major · 2nd inversion", [60, 65, 69]],
-  ["A minor · root position", [57, 60, 64]],
-  ["A minor · 1st inversion", [60, 64, 69]],
-  ["A minor · 2nd inversion", [64, 69, 72]],
-  ["E minor · root position", [52, 55, 59]],
-  ["E minor · 1st inversion", [55, 59, 64]],
-  ["E minor · 2nd inversion", [59, 64, 67]],
-].map(([label, midis]) => ({ label: label as string, midis: midis as number[] }));
 
 export const pitchClass = (midi: number) => ((midi % 12) + 12) % 12;
 export const sameNotes = (a: number[], b: number[]) => a.length === b.length && [...a].sort((x, y) => x - y).every((n, i) => n === [...b].sort((x, y) => x - y)[i]);
