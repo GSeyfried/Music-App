@@ -123,3 +123,22 @@ Ranked by what the user sees:
    headers. Fix: extend the coarse-pointer rule to them.
 
 Missing icons: back, minus, check (text glyphs stand in today).
+
+## Input rule (user feedback 2026-12-07)
+
+"Having to click record to even access a page is annoying … duplicative
+record/listen buttons … jumbled and confusing."
+
+- A page never waits for input to start. Play no longer swaps itself for a
+  StartCard, and Games no longer hides Glider or Range Finder.
+- An action that needs the mic (Record, Start, Listen, Follow) starts input
+  itself (`input.autoStartOnAction`, default on, via `useEnsureInput()`). With
+  the setting off, a one-line inline prompt appears instead.
+- There is at most one compact input prompt per page. The top-bar input cluster is
+  the only persistent input control, so second Start/Listen-input buttons are
+  removed in Wave 2.
+- **Keep every audio in/out option** (the user: "very powerful and i love it").
+  That covers devices, routing, monitoring, channels, MIDI, and per-page
+  source choices: Theory mic/MIDI, GROOVE pads/mic, Score follow mic/MIDI. The
+  inline prompt may offer "Choose input ▾" to reach them. Only redundant
+  start/listen buttons and page gating are removed.
