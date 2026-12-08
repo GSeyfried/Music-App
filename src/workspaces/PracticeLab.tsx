@@ -7,7 +7,7 @@
 
 type Activity = "melody" | "sheet" | "theory";
 
-import { useState } from "react";
+import { useHubView } from "../nav/NavContext";
 import { useEngineState } from "../engine/EngineContext";
 import { Segmented } from "../components/ui/controls";
 import { SheetMusic } from "../score/SheetMusic";
@@ -23,7 +23,8 @@ import { TheoryTrainer } from "../theory/TheoryTrainer";
 
 export function PracticeLab() {
   const capturing = useEngineState((s) => s.status.capturing);
-  const [activity, setActivity] = useState<Activity>("melody");
+  // Held in the nav store (Wave 1 bridge) so page needs can see it and it survives tab switches.
+  const [activity, setActivity] = useHubView<Activity>("practice", "melody");
   return (
     <PracticeProvider>
       <WidgetsProvider scope="practice">

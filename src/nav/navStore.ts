@@ -5,8 +5,16 @@
 // tab's stack. `tabOpensTo` decides what switching back to a tab shows:
 //   "resume"  the page you left it on
 //   "hub"     its hub (the stack is cleared on switch)
-// Re-selecting the tab that is already active always returns to its hub.
-// The value will come from the `nav.tabOpensTo` setting once registered.
+// Re-selecting the tab that is already active returns to its hub (App.tsx
+// skips the call when `nav.retapTabGoesToHub` is off). App.tsx passes a getter
+// for the `nav.tabOpensTo` setting.
+//
+// Cross-tab links (the only calls that would become deep links if the app
+// were ever split, COHESION.md):
+//   store.navigate("practice", [{ id: "sheet", title: "Sheet music", params: { workId } }]);
+//   store.selectTab("studio");
+// A page reads its params with useNavPage(tab).page?.params. Keep params
+// JSON-serialisable: practice/games pages are saved as nav.lastActivity.
 
 export type NavTab = "studio" | "produce" | "practice" | "games" | "library";
 export const NAV_TABS: readonly NavTab[] = ["studio", "produce", "practice", "games", "library"];
@@ -42,6 +50,7 @@ export class NavStore {
   private snapshot: NavSnapshot;
   private listeners = new Set<() => void>();
   private opensTo: TabOpensTo | (() => TabOpensTo);
+  private views: Partial<Record<NavTab, string>> = {};
 
   constructor(options: NavStoreOptions = {}) {
     this.snapshot = { active: options.initialTab ?? "studio", stacks: emptyStacks() };
@@ -104,6 +113,21 @@ export class NavStore {
   /** Cross-tab deep link: activate `tab` and replace its stack with `pages`. */
   navigate(tab: NavTab, pages: readonly NavPage[]): void {
     this.commit({ active: tab, stacks: { ...this.snapshot.stacks, [tab]: [...pages] } });
+  }
+
+  /**
+   * Wave 1 bridge: which sub-view a tab's root shows while it is still one
+   * page with an in-page switch (Practice Lab's activity). Read by the page
+   * needs table; kept across tab switches. Removed once Practice has a hub.
+   */
+  hubView(tab: NavTab): string | undefined {
+    return this.views[tab];
+  }
+
+  setHubView(tab: NavTab, view: string): void {
+    if (this.views[tab] === view) return;
+    this.views = { ...this.views, [tab]: view };
+    for (const listener of this.listeners) listener();
   }
 
   private setStack(tab: NavTab, stack: readonly NavPage[]): void {

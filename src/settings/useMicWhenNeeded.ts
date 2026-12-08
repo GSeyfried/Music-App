@@ -1,5 +1,5 @@
-// Mic only when needed: tell the engine what the open workspace and visible
-// panels need the microphone for (src/engine/micNeeds.ts). Recording,
+// Mic only when needed: tell the engine what the active page (its needs come
+// from src/nav/pages.ts) and visible panels need the microphone for (src/engine/micNeeds.ts). Recording,
 // monitoring, calibration and Practice takes are held by the engine itself.
 
 import { useEffect, useMemo } from "react";
@@ -7,7 +7,8 @@ import { useEngineClient, useEngineStore } from "../engine/EngineContext";
 import { createMicNeedsSync, holdMsFromSeconds, micReasons } from "../engine/micNeeds";
 import { useAppSetting } from "./appSettings";
 
-export function useMicWhenNeeded(workspace: string) {
+/** `tab`: the active tab; `pageNeedsMic`: the active page's `mic` need. */
+export function useMicWhenNeeded(tab: string, pageNeedsMic: boolean) {
   const micMode = useAppSetting("audio.micMode");
   const holdSeconds = useAppSetting("audio.micIdleCloseSeconds");
   const livePitchPanel = useAppSetting("view.livePitchPanel");
@@ -23,7 +24,7 @@ export function useMicWhenNeeded(workspace: string) {
       ),
     [client, store],
   );
-  const reasons = micReasons({ micMode, workspace, livePitchPanel, pitchReactive }).join(",");
+  const reasons = micReasons({ micMode, tab, pageNeedsMic, livePitchPanel, pitchReactive }).join(",");
   const holdMs = holdMsFromSeconds(holdSeconds);
   useEffect(() => {
     if (client.kind === "unavailable") return;
