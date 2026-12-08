@@ -172,3 +172,10 @@
   margin: 0 var(--s-1);
   background: var(--border-strong);
 }
+
+/* One-line "what this tab is for" under a hub title (Practice, Games). */
+.hub-rule {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+}

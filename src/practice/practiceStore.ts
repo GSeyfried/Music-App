@@ -245,7 +245,12 @@ export class PracticeStore {
 
   async loadDetail(id: string): Promise<void> {
     const detail = await this.client.call("practice_get_reference", { referenceId: id }).catch(() => undefined);
-    if (detail && this.snapshot.selectedId === id) this.set({ detail });
+    if (this.snapshot.selectedId !== id) return;
+    // A reference that no longer exists (deleted, or a stale Continue/deep
+    // link) falls back to the list instead of loading forever; the nav stack
+    // follows the store (singNav.ts).
+    if (detail) this.set({ detail });
+    else this.set({ selectedId: null, detail: null, view: "library", result: null });
   }
 
   async select(id: string | null): Promise<void> {

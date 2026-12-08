@@ -84,7 +84,7 @@ function PracticeHub() {
   return (
     <ScoreProvider>
       <Hub title="Practice">
-        <p className="hint hub-rule">Real music and skills, scored, with history.</p>
+        <p className="hub-rule">Real music and skills, scored, with history.</p>
         {showContinue && last && (
           <HubContinue
             title={last.title}

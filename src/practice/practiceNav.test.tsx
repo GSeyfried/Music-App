@@ -104,6 +104,14 @@ describe("Sing it back as nav pages", () => {
     expect(practiceStoreFor(client)?.getSnapshot().view).toBe("library");
   });
 
+  it("a stale link to a deleted reference falls back to the reference list", async () => {
+    const { client, nav } = renderApp();
+    act(() => nav.navigate("practice", [{ id: "sing", title: "Sing it back", params: { referenceId: "gone" } }]));
+    expect(await screen.findByRole("region", { name: "Record a reference" })).toBeTruthy();
+    await waitFor(() => expect(crumbs()).toEqual(["Practice", "Sing it back"]));
+    expect(practiceStoreFor(client)?.getSnapshot().selectedId).toBeNull();
+  });
+
   const summary = (id: string, name: string) => ({ id, name }) as ReferenceSummary;
   const snap = (patch: Partial<PracticeSnapshot>) =>
     ({ view: "library", selectedId: null, result: null, references: [summary("r1", "Verse")], detail: null, ...patch }) as PracticeSnapshot;

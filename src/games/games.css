@@ -9,11 +9,6 @@
   margin: 0 auto;
 }
 
-.hub-rule {
-  margin: 0;
-  color: var(--text-dim);
-}
-
 .games-hub-link {
   align-self: flex-start;
 }
