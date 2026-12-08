@@ -13,10 +13,10 @@ import { LearnRoomControls } from "../noise/NoiseControls";
 export function Studio() {
   const livePitch = useAppSetting("view.livePitchPanel");
   // The page is always shown (no Start screen). While input is off, one strip
-  // says so; the looper needs audio running, so it carries Start input.
+  // says so, and the empty looper's Record button starts input itself.
   return (
     <div className="studio">
-      <InputGate needs={{ mic: true }} purpose="use the looper, tuner and pitch curve" />
+      <InputGate needs={{ mic: true }} action="Record" purpose="loop, tune and see your pitch" />
       <TransportBar />
       <div className="studio-view-row">
         <LearnRoomControls />

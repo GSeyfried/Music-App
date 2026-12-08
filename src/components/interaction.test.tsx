@@ -31,7 +31,9 @@ describe("lifecycles: input, transport and playback are separate", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop input" }));
     const bar = await screen.findByRole("status", { name: "Audio input is off" });
     expect(screen.queryByText("Start listening")).toBeNull();
-    fireEvent.click(within(bar).getByRole("button", { name: /Start input/ }));
+    expect(within(bar).queryByRole("button", { name: /Start input/ })).toBeNull();
+    // Record restarts input in place and records the first track.
+    fireEvent.click(screen.getByRole("button", { name: "Record track 1" }));
     await screen.findByRole("region", { name: "Track 1" });
   });
 

@@ -33,7 +33,10 @@ describe("App with the simulated engine", () => {
     mockApp();
     // The page is shown at once; one strip says input is off and offers the same device choices.
     const strip = await screen.findByRole("status", { name: "Audio input is off" });
-    expect(within(strip).getByRole("button", { name: /Start input/ })).toBeTruthy();
+    // Record starts input itself, so the strip carries no second Start button.
+    expect(within(strip).queryByRole("button", { name: /Start input/ })).toBeNull();
+    expect(within(strip).getByText(/starts when you press Record/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Record track 1" })).toBeTruthy();
     fireEvent.click(within(strip).getByText("Choose input"));
     const input = screen.getByRole("combobox", { name: /Input device/ });
     expect(input.getAttribute("aria-describedby")).toBe("input-device-hint");

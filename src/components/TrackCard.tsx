@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useAppSetting } from "../settings/appSettings";
 import { framesPerBeat, loopTicks } from "../lib/loopTicks";
 import { PLAYHEAD_SCALE, PLAYHEAD_TRAIL_BINS, binAt, layerBands, radialAreaPath } from "../lib/layerRings";
-import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
-import type { LooperView } from "../engine/store";
+import { useEngineActions, useEngineState, useEngineStore, useLive } from "../engine/EngineContext";
+import type { EngineStore, LooperView } from "../engine/store";
+import { useEnsureInput } from "./InputGate";
 import { formatGain } from "../lib/format";
 import { ringProgress } from "../lib/loopProgress";
 import { mainAction, trackControls, trackLoopSummary, trackStateLabel } from "../lib/looperControls";
@@ -414,7 +415,7 @@ export function TrackGrid() {
     return (
       <div className="empty-state">
         <Icon name="overdub" size={32} />
-        <p>{capturing ? "The looper has no audio output. See the warning above." : "Start audio input to use the looper."}</p>
+        {capturing ? <p>The looper has no audio output. See the warning above.</p> : <FirstRecord />}
       </div>
     );
   }
@@ -448,4 +449,55 @@ function useSelection() {
     if (count > 0 && selectedTrack >= count) selectTrack(0);
   }, [count, selectedTrack, selectTrack]);
   return { selectedTrack, selectTrack };
+}
+
+/**
+ * Empty looper while input is off: one Record action that starts input
+ * (input.autoStartOnAction) and then records track 1, so Play never needs a
+ * separate Start step (docs/projects/navigation/COHESION.md, input rule).
+ */
+function FirstRecord() {
+  const ensureInput = useEnsureInput();
+  const store = useEngineStore();
+  const { sendLooper } = useEngineActions();
+  const [busy, setBusy] = useState(false);
+  const record = async () => {
+    setBusy(true);
+    try {
+      if (!(await ensureInput())) return;
+      const view = await waitFor(store, (s) => s.looper, 3000);
+      if (!view) return;
+      const action = mainAction(view, 0);
+      if (action.enabled) sendLooper(action.command);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <p>Record a first loop. Input starts when you press Record.</p>
+      <Button variant="record" icon="record" disabled={busy} onPress={() => void record()}>
+        Record track 1
+      </Button>
+    </>
+  );
+}
+
+function waitFor<T>(store: EngineStore, pick: (s: ReturnType<EngineStore["getSnapshot"]>) => T | null | undefined, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const now = pick(store.getSnapshot());
+    if (now) return resolve(now);
+    const timer = setTimeout(() => {
+      unsub();
+      resolve(null);
+    }, ms);
+    const unsub = store.subscribe(() => {
+      const v = pick(store.getSnapshot());
+      if (v) {
+        clearTimeout(timer);
+        unsub();
+        resolve(v);
+      }
+    });
+  });
 }
