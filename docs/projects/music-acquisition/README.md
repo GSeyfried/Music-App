@@ -173,3 +173,14 @@ Time-boxed from memory, no web access this session; confidence is marked. Study 
 | Generic recurring problems (forums, from memory, medium confidence) | Score sites change URLs; downloads are HTML login pages disguised as files; encoding BOMs; huge uploads | Handled: content sniffing, BOM stripping, size caps, `Unavailable` status |
 
 Handled/PENDING summary: handled by design (not yet built): sniffing, BOM, dedup, provenance, SSRF. PENDING: ABC, iReal, PDF OMR, scanner integration, MuseScore version flags. Post-build re-check of this table is required before closing M-A.
+
+## PENDING: bundled lead sheets lost their chord symbols (found 2026-12-08)
+
+All 862 `<harmony>` elements in the 18 Freed Jazz lead sheets under `music/preinstalled/scores/`
+are `<root-step>C</root-step><kind text="">none</kind>`, i.e. “no chord” on C. The real chord
+names were lost in the MuseScore → MusicXML conversion. The importer now keeps chord symbols
+(`PartMeasure.harmonies`) and Theory can practise a song's chords, but these files offer none
+(Theory falls back to chords read from the notes, which lead sheets mostly don't have).
+Fix: re-export from the publisher's MuseScore sources with a converter that writes chord
+symbols, then rebuild the catalog (`node scripts/build-preinstalled-score-catalog.mjs`). Do not
+hand-edit or invent chords.
