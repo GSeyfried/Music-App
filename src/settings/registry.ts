@@ -115,6 +115,8 @@ export type EffectsBoxLayout = "below" | "side";
 export type EffectsControlStyle = "knob" | "slider";
 
 /** Values owned by the frontend ("app" source), with their types. */
+export type UiDensity = "compact" | "comfortable" | "large";
+
 export interface AppSettings extends EffectParamSettings {
   "keyboard.octave": number;
   "keyboard.noteLabels": boolean;
@@ -135,6 +137,19 @@ export interface AppSettings extends EffectParamSettings {
   "pocket.quantizeStrength": number;
   "practice.difficulty": Difficulty;
   "practice.stopStudioOnEnter": boolean;
+  /** What a top tab shows when you switch back to it (docs/projects/navigation). */
+  "nav.tabOpensTo": "resume" | "hub";
+  "nav.retapTabGoesToHub": boolean;
+  "nav.escGoesBack": boolean;
+  "nav.showContinueCard": boolean;
+  "nav.practiceLiveWidgets": boolean;
+  /** Density profile per tab group (docs/projects/navigation/COHESION.md). */
+  "ui.density.make": UiDensity;
+  "ui.density.train": UiDensity;
+  /** Shared score bands (0–100) used by scoreBand() everywhere. */
+  "scores.bandGreat": number;
+  "scores.bandGood": number;
+  "scores.bandFair": number;
   /** Default answer surface for staff-note matching. */
   "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
@@ -353,6 +368,16 @@ export const APP_DEFAULTS: AppSettings = {
   "pocket.quantizeStrength": 0.65,
   "practice.difficulty": "medium",
   "practice.stopStudioOnEnter": true,
+  "nav.tabOpensTo": "resume",
+  "nav.retapTabGoesToHub": true,
+  "nav.escGoesBack": true,
+  "nav.showContinueCard": true,
+  "nav.practiceLiveWidgets": false,
+  "ui.density.make": "compact",
+  "ui.density.train": "comfortable",
+  "scores.bandGreat": 85,
+  "scores.bandGood": 65,
+  "scores.bandFair": 40,
   "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
@@ -784,6 +809,69 @@ export const SETTINGS: SettingDef[] = [
       { value: "hard", label: "Hard" },
       { value: "custom", label: "Custom" },
     ],
+  },
+  {
+    id: "nav.tabOpensTo", source: "app", kind: "choice",
+    label: "Tabs open to",
+    description: "What a top tab shows when you switch back to it: the page you left, or its home page. Clicking the tab you are already on can always take you home (see the next setting).",
+    category: "Navigation", tier: "preferences", scope: "app",
+    options: [{ value: "resume", label: "Where I left off" }, { value: "hub", label: "Home page" }],
+  },
+  {
+    id: "nav.retapTabGoesToHub", source: "app", kind: "bool",
+    label: "Click a tab again to go home",
+    description: "Clicking the tab you are already on returns to its home page.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "nav.escGoesBack", source: "app", kind: "bool",
+    label: "Esc goes back",
+    description: "Esc goes back one page when no panel, menu, editor, selection or full-screen view is open. ⌘[ always goes back.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "nav.showContinueCard", source: "app", kind: "bool",
+    label: "Show Continue card",
+    description: "Show a Continue card for your last activity at the top of the Practice and Games home pages.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "nav.practiceLiveWidgets", source: "app", kind: "bool",
+    label: "Live tuner on every Practice page",
+    description: "Also show the tuner, live chord and live pitch panels under Practice activities. They always have their own Tuner & pitch page.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "ui.density.make", source: "app", kind: "choice",
+    label: "Density: Play and Produce",
+    description: "Spacing and control size on the Play and Produce tabs.",
+    category: "Appearance", tier: "preferences", scope: "app",
+    options: [{ value: "compact", label: "Compact" }, { value: "comfortable", label: "Comfortable" }, { value: "large", label: "Large" }],
+  },
+  {
+    id: "ui.density.train", source: "app", kind: "choice",
+    label: "Density: Practice, Games and Library",
+    description: "Spacing and control size on the Practice, Games and Library tabs.",
+    category: "Appearance", tier: "preferences", scope: "app",
+    options: [{ value: "compact", label: "Compact" }, { value: "comfortable", label: "Comfortable" }, { value: "large", label: "Large" }],
+  },
+  {
+    id: "scores.bandGreat", source: "app", kind: "number", min: 50, max: 100, step: 1,
+    label: "Score: great from",
+    description: "Scores at or above this (out of 100) show as Great everywhere: practice attempts, sheet music measures and games.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "scores.bandGood", source: "app", kind: "number", min: 30, max: 99, step: 1,
+    label: "Score: good from",
+    description: "Scores at or above this (and below Great) show as Good.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "scores.bandFair", source: "app", kind: "number", min: 0, max: 98, step: 1,
+    label: "Score: fair from",
+    description: "Scores at or above this (and below Good) show as Fair; lower scores show as Work on it.",
+    category: "Practice", tier: "advanced", scope: "app",
   },
   {
     id: "practice.stopStudioOnEnter",

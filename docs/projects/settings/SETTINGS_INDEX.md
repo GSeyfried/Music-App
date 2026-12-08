@@ -316,6 +316,21 @@ tuning; only the first few are likely user-facing.
 | `groove.nextRoundDelayMs` | Next-round pause | Time the result remains visible before continuous Echo starts again. | 1800 ms | app | internal GROOVE timing | exists |
 | `groove.bestScores` | Echo best scores | Best GROOVE Echo score for Easy, Medium, and Hard. Stored value, not a control. | 0 / 0 / 0 | app | GROOVE Echo result | exists |
 
+## Navigation, layout density and score bands (see [navigation](../navigation/README.md), [COHESION.md](../navigation/COHESION.md))
+
+| Setting | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nav.tabOpensTo` | Tabs open to | What a top tab shows when you switch back to it: the page you left, or its home page. | Where I left off | app | `src/nav/navStore.ts` (`tabOpensTo` getter), top tabs | registered |
+| `nav.retapTabGoesToHub` | Click a tab again to go home | Clicking the tab you are already on returns to its home page. | on | app | Top tabs (`src/App.tsx`), `NavStore.selectTab` | registered |
+| `nav.escGoesBack` | Esc goes back | Esc goes back one page when no panel, menu, editor, selection or full-screen view is open. ⌘[ always goes back. | on | app | `src/components/Shortcuts.tsx`, `back` in `src/lib/shortcuts.ts` | registered |
+| `nav.showContinueCard` | Show Continue card | Continue card for the last activity on the Practice and Games home pages. | on | app | `HubContinue` (`src/nav/Hub.tsx`) | registered |
+| `nav.practiceLiveWidgets` | Live tuner on every Practice page | Also show the tuner, live chord and live pitch panels under Practice activities. | off | app | Practice pages; Tuner & pitch page | registered |
+| `ui.density.make` | Density: Play and Produce | Spacing and control size on Play and Produce. | Compact | app | `data-density` on the workspace root; tokens in `src/styles.css` | registered |
+| `ui.density.train` | Density: Practice, Games and Library | Spacing and control size on Practice, Games and Library. | Comfortable | app | `data-density` on the workspace root; tokens in `src/styles.css` | registered |
+| `scores.bandGreat` | Score: great from | Scores at or above this show as Great everywhere (practice, sheet music, games). Replaces the separate 85 / 90 / 90 cut-offs. | 85 | app | `scoreBand()` (`src/lib/scoreBand.ts`), `ScoreBadge` | registered |
+| `scores.bandGood` | Score: good from | Scores at or above this (below Great) show as Good. Replaces 65 / 60 / 70. | 65 | app | `scoreBand()`, `ScoreBadge` | registered |
+| `scores.bandFair` | Score: fair from | Scores at or above this (below Good) show as Fair; lower shows as Work on it. | 40 | app | `scoreBand()`, `ScoreBadge` | registered |
+
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 
 | ID | Label | Description | Default | Scope | Connected element | Status |

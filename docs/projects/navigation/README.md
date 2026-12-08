@@ -1,0 +1,234 @@
+# Navigation: hubs, per-tab stacks, shared library
+
+Status: **Stage 1 (plan) 2026-12-07.** Stage 2 (implementation) starts after
+Codex lands the Theory trainer (`src/theory/`, `PracticeLab.tsx`,
+`registry.ts` are owned by that work until it is committed).
+
+## Problem
+
+The app grew to four flat tabs. Each tab shows one long page, sub-activities
+are switched with a segmented control or tile strip, nothing says where you
+are, and there is no Back. The same material (scales, songs, references)
+exists under different names in Games and Assess, Range Finder is a "game"
+but is really a voice check, and planned work (voice progress, lead sheets,
+imported music) has nowhere to go.
+
+## Target
+
+```
+ PLAY  PRODUCE │ PRACTICE  GAMES │ LIBRARY   (top tabs, grouped Make │ Train │ shared; see COHESION.md)
+ ‹ Back   Practice › Sing it back › Verse 2 › Attempt 4  (sub-bar, hidden at a hub)
+```
+
+| Tab | Opens on | Pages under it |
+| --- | --- | --- |
+| **PLAY** (`studio`) | The looper (no hub) | — |
+| **PRODUCE** (`produce`) | The timeline (no hub) | — |
+| **PRACTICE** (`practice`, was Assess) | Hub | Sing it back › reference › attempt · Scales · Sheet music › piece · Theory · Voice check · Tuner & pitch |
+| **GAMES** (`games`) | Hub grouped by skill | Pitch: Pitch Glider · Ear: Pitch Catcher · Rhythm: GROOVE Echo |
+| **LIBRARY** (`library`, new) | Library browser | Item › "Use it in…" |
+
+Play and Produce keep no hub: they are single tools, and roughly 50 tests
+assume Play opens straight onto the looper.
+
+**Rule shown on the hubs:** *Practice is real music and skills, scored against a
+target, with history. Games are short, replayable challenges grouped by skill.*
+Each activity lives in one tab; other tabs may link to it, never duplicate it.
+
+### Practice hub (6 cards + Continue)
+
+```
+┌ Continue: "Verse 2" · attempt 4 ──────────────┐
+│ Sing it back   │ Scales        │ Sheet music  │
+│ Theory         │ Voice check   │ Tuner & pitch│
+```
+
+- **Sing it back**: today's `PracticePanel` minus the scale card. Its views
+  (`library | reference | result`) become nav pages; the hand-written
+  "‹ All references" / "‹ {name}" buttons are removed.
+- **Scales**: the scale exercise card, extracted from `PracticePanel`.
+- **Sheet music**: `ScorePractice` only. Browsing scores moves to LIBRARY;
+  "← Library" is removed (Back does it).
+- **Theory**: Codex's `TheoryTrainer`, unchanged except shared keyboard/notes.
+- **Voice check**: Range Finder moved from Games. Later home of
+  [voice-progress](../voice-progress/README.md) (profiles, range history).
+- **Tuner & pitch**: tuner, live chord and pitch curve, today shown under every
+  Practice activity as widgets. They become their own page. Whether they also
+  stay as widgets on other pages is `nav.practiceLiveWidgets` (default off).
+
+### Games hub
+
+Three cards in skill sections, each with best score and "Continue". The Glider
+course `<select>` becomes "Pick from Library" (with the current list as its
+quick options).
+
+### Library tab
+
+`LibraryPanel` ("Your music": search, import, edit) promoted to a tab and
+extended with sections from one catalog (`src/library/`):
+
+| Section | Source today |
+| --- | --- |
+| Sheet music | score library (engine) |
+| Songs | Glider's 4 bundled melodies (`games/courses.ts`), moved into the catalog |
+| Scales | `practice/scales.ts` + one merged preset list (Glider 6 ⊂ Theory 14) |
+| Your references | practice store (engine) |
+| Recent | last-opened items (nav history) |
+
+Each item has **Use it in…**: Sing it back / Scales (practice it) · Sheet
+music (follow it) · Pitch Glider (fly it) · Play (send to looper, references
+only, PENDING engine support). Each activity's setup also has **Pick from
+Library**, so content is never stuck in one mode. Favorites and global search
+(⌘K) are PENDING.
+
+## Mechanics
+
+- **Nav store** (`src/nav/`): active tab + per-tab stack of
+  `{id, title, params}`. `selectTab`, `push`, `back`, `reset`, and
+  `navigate(tab, pages)` for cross-tab links. Built in Stage 1 as unwired
+  components (see "Stage 1 components").
+- **Resume.** Tabs unmount when you switch today, losing Practice and Score
+  state. Fix: hold `PracticeStore` and `ScoreStore` in a module `WeakMap`
+  keyed by the engine client, as `produce/ProduceContext.tsx` already does,
+  and keep stacks in the nav store. Games in progress end when you leave (an
+  accepted loss). Rejected: keeping every tab mounted but hidden. Glider and
+  Produce install global key listeners and animation loops that would keep
+  running.
+- **Page needs.** Each page declares `{mic, analysis}` in one table
+  (`src/nav/pages.ts`). `useMicWhenNeeded`/`useAnalysisWhenNeeded` read the
+  active page instead of the workspace, so the Theory trainer, Pitch Catcher,
+  hubs and Library stop opening the mic. One `<NeedsMic purpose>` wrapper
+  replaces the three hand-written `StartCard` conditions.
+- **Back.** Sub-bar button; ⌘[ always; Esc only when no overlay, menu,
+  inline editor, Produce selection or fullscreen is active
+  (`nav.escGoesBack`). `resolveShortcut` ignores ⌘ chords, so ⌘[ needs a
+  check ahead of it. Re-clicking the active tab returns to its hub
+  (`nav.retapTabGoesToHub`). The Back button stays visible on touch.
+- **Depth.** At most hub › activity › item › detail.
+- **Cross-links become `navigate()`:** Produce "Change tempo in PLAY",
+  stop-Studio-on-entering-Practice (moves to the Practice page needs),
+  "Fly this in Glider" from a reference, and Library "Use it in…".
+
+## Settings (new, `nav.*`)
+
+| id | Kind | Default | Notes |
+| --- | --- | --- | --- |
+| `nav.tabOpensTo` | choice `resume`/`hub` | `resume` | What a tab shows when you switch back to it |
+| `nav.retapTabGoesToHub` | bool | true | Clicking the active tab returns to its hub |
+| `nav.escGoesBack` | bool | true | Esc pops the stack when nothing else claims it |
+| `nav.showContinueCard` | bool | true | Continue card on hubs |
+| `nav.practiceLiveWidgets` | bool | false | Also show tuner/chord/pitch widgets on Practice pages |
+| `ui.density.make` / `ui.density.train` | choice `compact`/`comfortable`/`large` | `compact` / `comfortable` | Density profile per tab group (COHESION.md) |
+| `practice.scoreBands` | thresholds | one set, replacing 85/65/40, 90/60, 90/70 | Shared by `scoreBand()` everywhere |
+
+The coordinator adds these to `src/settings/registry.ts` and
+`SETTINGS_INDEX.md` (one owner, to avoid merge conflicts).
+
+## Duplication to trim (Stage 2)
+
+From the Stage 1 audit. Pick one, delete the other.
+
+| Cluster | Keep | Trim | Size |
+| --- | --- | --- | --- |
+| Launcher tiles | `games-tile` → shared `HubCard` | Practice `Segmented` activity switch | S |
+| Back buttons | nav sub-bar | "‹ All references", "‹ {name}", "← Library" | S |
+| Mic gating | `<NeedsMic>` | 3 `capturing &&` StartCard conditions | S |
+| Note-name tables (×6) | `lib/tuner.ts` (`noteLabel`), exported | copies in `score/keyboard.ts`, `practice/scales.ts`, `PracticePanel.tsx`, `theory/trainerLogic.ts` | S |
+| Keyboards | `components/DigitalKeyboard` (Codex's shared interactive keyboard), colours from theme tokens | rebuild `score/PianoKeyboard` on it; `theory/TheoryKeyboard` stays a thin wrapper or goes | S–M |
+| Undefined CSS vars, score bands, titles, selects, mic-off | see [COHESION.md](COHESION.md) | aliases + lint, `scoreBand()`/`ScoreBadge`, `PageHeader`, `Select`/`Field`, `InputGate` (= `NeedsMic`, MIDI-aware) | S each |
+| VexFlow font loader + redraw hook | `notation/vexflow.ts` | copies in `notation/Staff.tsx`, `score/ScoreView.tsx` | S |
+| Preview playback (×4) | `usePreviewToggle(notes)` | PracticePanel ×2, PitchGlider, TheoryTrainer | S |
+| Game bests | `useBestScore(key)` | ad-hoc settings writes; adds bests to Catcher/Theory | S |
+| Scale presets (×2) and bundled melodies | `src/library/` catalog (`GliderCourse` shape) | `games/courses.ts` presets/melodies, `theory` preset list | M |
+| Range helpers | `practice/voiceRange.ts` | `useVoiceRange`/`saveVoiceRange` in RangeFinder, `logic.ts` range helpers, `fitCourseToRange` (rebuilt on `octavesToFit`) | M |
+
+Keep `games.courseId` ids stable (`scale:…`, `melody:…`, `reference:…`).
+
+**PENDING (not Stage 2):** fold `TheoryStaff` into `notation/Staff` (grand
+staff and chords); merge the three hold-a-note detectors (`stepHold`,
+`stepVoiceStart`, `stepStartNote`); unify Practice and Glider difficulty
+types. Each is medium risk with tests pinning current behaviour.
+
+## Stage 2 delegation
+
+The coordinator owns `registry.ts`, `SETTINGS_INDEX.md`, `src/lib/shortcuts.ts`
+and the merges. Each agent works in its own worktree on the files listed and
+runs `npm run typecheck` plus vitest for its folders.
+
+**Wave 0 (coordinator, once Codex has committed):** merge the Stage 1 nav
+worktree; add the `nav.*` settings and the `back` shortcut; add `chevron-left`
+to `Icon.tsx`.
+
+**Wave 1 (parallel, little file overlap):**
+
+| Agent | Owns | Delivers |
+| --- | --- | --- |
+| **Shell** | `App.tsx`, `src/nav/*`, `engine/micNeeds.ts`, `settings/useMic*/useAnalysis*`, `PracticeContext.tsx`, `ScoreContext.tsx`, `components/Shortcuts.tsx` | Tabs renamed and Library added; sub-bar; nav store wired; page-needs table; stores lifted to WeakMaps; Back/Esc/⌘[; `NeedsMic`; tab-name tests updated |
+| **Shared trims + design system** | `styles.css` tokens, `components/ui/*` (new `PageHeader`, `EmptyState`, `ScoreBadge`, `Select`/`Field`), `lib/scoreBand.ts`, `lib/tuner.ts`, `score/PianoKeyboard.tsx` → `DigitalKeyboard`, `notation/*`, `score/ScoreView.tsx`, `audio/` preview hook, `useBestScore`, a CSS undefined-var check script | The S-tier trims and the COHESION.md primitives, the undefined-var aliases and `data-density` tokens. Adoption in each page happens in Wave 2 |
+| **Catalog** | new `src/library/` (data + types + tests), `practice/voiceRange.ts` | Catalog (scales, melodies, adapters for references and scores), merged presets, range module; no UI |
+
+**Wave 2 (after Wave 1 merges):**
+
+| Agent | Owns | Delivers |
+| --- | --- | --- |
+| **Practice** | `workspaces/PracticeLab.tsx`, `practice/PracticePanel.tsx` (split), `score/SheetMusic.tsx`, `ScorePractice.tsx`, `games/RangeFinder.tsx` (move), `theory/TheoryTrainer.tsx` (imports only) | Practice hub; Sing it back / Scales / Sheet music / Theory / Voice check / Tuner pages; old back buttons removed; Practice tests updated |
+| **Library & Games** | `score/LibraryPanel.tsx` → `src/library/LibraryTab.tsx`, `games/GamesWorkspace.tsx`, `games/PitchGlider.tsx` (picker), `courses.ts` (trim) | Library tab with sections, Recent, "Use it in…"; Games hub; Glider "Pick from Library"; Games tests updated |
+
+**Wave 3 (coordinator):** merge, then run `npm run engine:test`,
+`npm run typecheck`, `cargo build -p voiceloop`, `npm run refs:verify`.
+Launch natively, check every hub, Back path and tab resume, then quit the app
+(no mic apps left running). Update `docs/projects/README.md`, the
+[games](../games/README.md) and [practice-lab](../practice-lab/README.md) docs, and
+the reference check below.
+
+Why this split: Wave 1 agents touch separate files, and Wave 2 builds on the
+shell, catalog and trims instead of re-deriving them. Two agents per wave keeps
+merges small. Shell is the critical path.
+
+## Stage 1 components
+
+Built unwired in the worktree `.claude/worktrees/agent-a1d9d499529da013b`
+(branch `worktree-agent-a1d9d499529da013b`, uncommitted). `npx vitest run
+src/nav` passes (6 tests) and `npm run typecheck` is clean. 544 lines.
+
+| File | Provides |
+| --- | --- |
+| `src/nav/navStore.ts` | `NavStore`: `selectTab`, `push`, `back`, `popTo(tab, depth)`, `reset`, `navigate(tab, pages)`, `current(tab)`; `tabOpensTo` accepts a value or a getter (reads the live setting). Notifies only on change. `NavTab` includes `library`. |
+| `src/nav/NavContext.tsx` | `NavProvider`, `useNavStore`, `useNav`, `useNavPage(tab)` → `{stack, page, atHub}` |
+| `src/nav/NavBar.tsx` | Back (ghost `Button`, hidden at the hub, "Back to {page}") and a breadcrumb (`<nav aria-label="Breadcrumb">`, clickable earlier crumbs, `aria-current`); `NAV_TAB_LABELS` |
+| `src/nav/Hub.tsx` + `nav.css` | `Hub`, `HubContinue`, `HubSection`, `HubCard` (generalised `games-tile` look, responsive grid, taller on touch) |
+
+Not built (shared files Wave 0 owns): the `back` shortcut and a `chevron-left`
+icon. The builder suggested Backspace or Alt+← instead of Esc for Back,
+because Esc is already "Close panel". The plan keeps ⌘[ always and Esc behind
+`nav.escGoesBack`, firing only when no overlay or editor claims it.
+
+## Reference check
+
+Compared Yousician, Melodics, Simply Piano/Sing, Tenuto/musictheory.net and
+Functional Ear Trainer (2026-12-07, before building).
+
+| App | Structure | Lesson |
+| --- | --- | --- |
+| Yousician | Moved to a Home of shortcuts in 2024; Path / Songs / Workouts | Hub-first is the current norm; reviewers found the home overwhelming |
+| Melodics | Home + Guided path + Explore list | A lesson is reachable from several places |
+| Simply Piano/Sing | Courses / Songs; songs unlocked after basics | Content locked inside one mode frustrates users |
+| Tenuto / musictheory.net | Lessons and exercises in separate apps | Silos split the user's material |
+| Functional Ear Trainer | One linear list; options behind "advanced mode" | Simple wins; hidden options get missed |
+
+| Known problem | Status |
+| --- | --- |
+| Overwhelming home | Handled: ≤6 cards per hub, Continue on top |
+| Confusing overlap between similar modes (Missions/Workouts) | Handled: Practice vs Games rule shown on hubs; each activity lives in one place |
+| Songs locked to one mode | Handled: "Use it in…" + "Pick from Library" |
+| Separate silos for lessons and exercises | Handled: one catalog |
+| Search harder to reach after redesigns | PENDING: global ⌘K search; Recent in Stage 2, Favorites PENDING |
+| Navigation becoming a maze as features grow | Handled: depth cap of 3 below the hub, breadcrumb |
+| Losing your place | Handled: resume + Continue card |
+
+Sources: support.yousician.com (main tabs), yousician.com/blog (update 4.14),
+americansongwriter.com (Yousician and Simply Sing reviews), melodics.com
+(lessons, progress), musicradar.com (Simply Piano review), App Store pages for
+Sing Sharp, Tenuto and Ultimate Guitar, musictheory.net/faq.
+
+After-build check: PENDING (Wave 3).

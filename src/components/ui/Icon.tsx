@@ -22,7 +22,11 @@ export type IconName =
   | "refresh"
   | "more"
   | "plus"
-  | "info";
+  | "info"
+  | "back"
+  | "forward"
+  | "minus"
+  | "check";
 
 const PATHS: Record<IconName, JSX.Element> = {
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
@@ -117,6 +121,10 @@ const PATHS: Record<IconName, JSX.Element> = {
     </g>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  back: <path d="m14.5 6-6 6 6 6" />,
+  forward: <path d="m9.5 6 6 6-6 6" />,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />
