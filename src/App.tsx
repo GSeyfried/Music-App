@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { onAppMenu } from "./engine/bridge";
 import { useThemeEffects } from "./settings/useThemeEffects";
 import { useAnalysisWhenNeeded } from "./settings/useAnalysisWhenNeeded";
@@ -21,22 +21,34 @@ import { GamesWorkspace } from "./games/GamesWorkspace";
 import { PracticeLab } from "./workspaces/PracticeLab";
 import { Studio } from "./workspaces/Studio";
 import { Produce } from "./produce/Produce";
+import { LibraryTemp } from "./nav/LibraryTemp";
+import { NavBar } from "./nav/NavBar";
+import { NavProvider, useNav } from "./nav/NavContext";
+import type { NavStore, NavTab } from "./nav/navStore";
+import { persistLastActivity } from "./nav/lastActivity";
+import { useActivePage } from "./nav/usePageNeeds";
+import { useAppSetting } from "./settings/appSettings";
 import { ProjectProvider, useProject } from "./project/ProjectContext";
 import { ProjectPanel } from "./project/ProjectPanel";
 
 // Internal ids stay as they were (saved layouts and settings keep working);
-// only the labels changed (docs/projects/produce/README.md "Tabs"). The tab
-// text is drawn in capitals by CSS (.tab), so the accessible names stay
-// readable words ("Play", not "P-L-A-Y").
+// only the labels changed (docs/projects/navigation/README.md). The tab text
+// is drawn in capitals by CSS (.tab), so the accessible names stay readable
+// words ("Play", not "P-L-A-Y"). Tabs are grouped Make │ Train │ shared
+// (docs/projects/navigation/COHESION.md); the separators are decorative.
 // Pocket is its own iOS app (src/PocketApp.tsx), not a desktop workspace.
-type WorkspaceId = "studio" | "produce" | "practice" | "games";
+type TabGroup = "make" | "train" | "shared";
 
-const WORKSPACES: { id: WorkspaceId; label: string }[] = [
-  { id: "studio", label: "Play" },
-  { id: "produce", label: "Produce" },
-  { id: "practice", label: "Assess" },
-  { id: "games", label: "Games" },
+const TABS: { id: NavTab; label: string; group: TabGroup }[] = [
+  { id: "studio", label: "Play", group: "make" },
+  { id: "produce", label: "Produce", group: "make" },
+  { id: "practice", label: "Practice", group: "train" },
+  { id: "games", label: "Games", group: "train" },
+  { id: "library", label: "Library", group: "shared" },
 ];
+
+/** Tabs that are one tool with no pages (never show the sub-bar). */
+const NO_PAGES: readonly NavTab[] = ["studio", "produce"];
 
 function EngineBadge() {
   const kind = useEngineState((s) => s.transportKind);
@@ -49,25 +61,40 @@ function EngineBadge() {
 }
 
 function Shell() {
-  const [workspace, setWorkspace] = useState<WorkspaceId>("studio");
+  const { store: nav, snapshot } = useNav();
+  const workspace = snapshot.active;
   const engineStore = useEngineStore();
   const { sendLooper } = useEngineActions();
-  const selectWorkspace = (id: WorkspaceId) => {
-    if (id === "practice" && workspace !== "practice") {
+  const active = useActivePage();
+  const selectTab = (id: NavTab) => {
+    if (id === workspace && !getAppSetting("nav.retapTabGoesToHub")) return;
+    nav.selectTab(id);
+  };
+  // Entering a page that says stopStudio (any Practice page) from one that doesn't.
+  const stopStudio = active.needs.stopStudio;
+  const wasStopping = useRef(stopStudio);
+  useEffect(() => {
+    if (stopStudio && !wasStopping.current) {
       const stop = studioStopOnEnter(engineStore.getSnapshot().looper, getAppSetting("practice.stopStudioOnEnter"));
       if (stop) sendLooper(stop);
     }
-    setWorkspace(id);
-  };
+    wasStopping.current = stopStudio;
+  }, [stopStudio, engineStore, sendLooper]);
+  useEffect(() => persistLastActivity(nav), [nav]);
+  const group = TABS.find((t) => t.id === workspace)?.group ?? "make";
+  const densityMake = useAppSetting("ui.density.make");
+  const densityTrain = useAppSetting("ui.density.train");
+  const density = group === "make" ? densityMake : densityTrain;
+  const showNavBar = !NO_PAGES.includes(workspace) && snapshot.stacks[workspace].length > 0;
   const ui = useUi();
   const project = useProject((state) => state.project);
   const projectName = project?.name || "Untitled";
   const projectLabel = project?.unsavedChanges ? `${projectName} · Unsaved` : projectName;
   // PRODUCE has its own keyboard map (useProduceShortcuts in src/produce/Produce.tsx).
-  useLiveShortcuts(workspace === "produce" ? "app" : "live");
+  useLiveShortcuts(active.needs.liveKeys);
   useThemeEffects();
-  useAnalysisWhenNeeded(workspace === "practice" || workspace === "games");
-  useMicWhenNeeded(workspace);
+  useAnalysisWhenNeeded(active.needs.analysis);
+  useMicWhenNeeded(workspace, active.needs.mic);
   useNoiseConfigSync();
   const { setOverlay } = ui;
   useEffect(() => onAppMenu((id) => id === "settings" && setOverlay("settings")), [setOverlay]);
@@ -79,17 +106,20 @@ function Shell() {
           VoiceLoop
         </span>
         <nav role="tablist" aria-label="Workspace" className="tabs">
-          {WORKSPACES.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              role="tab"
-              aria-selected={workspace === w.id}
-              className={workspace === w.id ? "tab is-on" : "tab"}
-              onClick={() => selectWorkspace(w.id)}
-            >
-              {w.label}
-            </button>
+          {TABS.map((w, i) => (
+            <Fragment key={w.id}>
+              {i > 0 && TABS[i - 1].group !== w.group && <span className="tab-sep" aria-hidden="true" />}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workspace === w.id}
+                className={workspace === w.id ? "tab is-on" : "tab"}
+                data-group={w.group}
+                onClick={() => selectTab(w.id)}
+              >
+                {w.label}
+              </button>
+            </Fragment>
           ))}
         </nav>
         <div className="topbar-end">
@@ -125,15 +155,18 @@ function Shell() {
       <EngineModeBanner />
       <MicPermissionBanner />
       <Alerts />
-      <main>
+      {showNavBar && <NavBar tab={workspace} />}
+      <main data-group={group === "make" ? "make" : "train"} data-density={density}>
         {workspace === "studio" ? (
           <Studio />
         ) : workspace === "produce" ? (
-          <Produce onOpenPlay={() => selectWorkspace("studio")} />
+          <Produce onOpenPlay={() => nav.selectTab("studio")} />
         ) : workspace === "practice" ? (
           <PracticeLab />
-        ) : (
+        ) : workspace === "games" ? (
           <GamesWorkspace />
+        ) : (
+          <LibraryTemp />
         )}
       </main>
       <Toasts />
@@ -145,12 +178,15 @@ function Shell() {
   );
 }
 
-export default function App({ client }: { client?: EngineClient }) {
+/** `nav`: an outside nav store (tests); by default App makes its own. */
+export default function App({ client, nav }: { client?: EngineClient; nav?: NavStore }) {
   return (
     <EngineProvider client={client}>
       <ProjectProvider>
         <UiProvider>
-          <Shell />
+          <NavProvider store={nav} options={{ tabOpensTo: () => getAppSetting("nav.tabOpensTo") }}>
+            <Shell />
+          </NavProvider>
         </UiProvider>
       </ProjectProvider>
     </EngineProvider>

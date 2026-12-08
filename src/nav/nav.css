@@ -163,3 +163,12 @@
     padding: var(--s-4);
   }
 }
+
+/* Top-tab group separator (App.tsx): PLAY PRODUCE │ PRACTICE GAMES │ LIBRARY. */
+.tab-sep {
+  align-self: center;
+  width: 1px;
+  height: 1.1em;
+  margin: 0 var(--s-1);
+  background: var(--border-strong);
+}

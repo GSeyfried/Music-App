@@ -132,14 +132,14 @@ describe("stop Studio when entering Practice", () => {
 
   it("sends Stop when switching to Practice Lab", async () => {
     const mock = await playingApp();
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     await waitFor(() => expect(mock.looperState().run).toBe("stopped"));
   });
 
   it("leaves Studio playing when the setting is off", async () => {
     setAppSetting("practice.stopStudioOnEnter", false);
     const mock = await playingApp();
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     act(() => mock.tick(0.1));
     expect(mock.looperState().run).not.toBe("stopped");
   });
@@ -149,7 +149,7 @@ describe("Practice Lab UI: difficulty and scales", () => {
   it("shows Easy/Medium/Hard, applies a mode, and adds a scale exercise", async () => {
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     const group = await screen.findByRole("radiogroup", { name: "Difficulty" });
     expect(within(group).queryByRole("radio", { name: "Custom" })).toBeNull();
     await waitFor(() => expect(within(group).getByRole("radio", { name: "Medium" }).getAttribute("aria-checked")).toBe("true"));
@@ -174,7 +174,7 @@ describe("Assess theory trainer", () => {
   it("opens grand-staff drills with letter and piano answers", async () => {
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
     expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Staff" })).toBeTruthy();
@@ -185,7 +185,7 @@ describe("Assess theory trainer", () => {
   it("offers the requested named scale presets", async () => {
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Exercise" }), { target: { value: "scalePractice" } });
     const preset = screen.getByRole("combobox", { name: "Preset" });
@@ -203,7 +203,7 @@ describe("Practice Lab UI: clef mode", () => {
     setAppSetting("notation.view", "staff");
     const mock = new MockEngine({ realtime: false });
     render(<App client={createEngine(mock)} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     const card = await screen.findByRole("region", { name: "Scale exercise" });
     fireEvent.click(within(card).getByRole("button", { name: /^Add C major scale/ }));
     const ref = await screen.findByRole("region", { name: "Reference C major scale" });
