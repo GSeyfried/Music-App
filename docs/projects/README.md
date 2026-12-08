@@ -40,6 +40,7 @@ Use lowercase-kebab-case folder names (for example `audio-player/`).
 | [lead-sheets](lead-sheets/README.md): chord-symbol model, harmony UI, lead-sheet practice modes, accompaniment | Planned |
 | [navigation](navigation/README.md): tab hubs, per-tab Back/breadcrumb stacks, Library tab, duplication trims | Built 2026-12-07 (hubs, Back, Library tab, cohesion pass); native/hardware checks in progress |
 | [product-backlog](product-backlog/README.md): in-app bug/feature inbox, settings/global search, theme coverage, saved-work deletion, practice-tool consolidation | PENDING — documented from user feedback 2026-12-08 |
+| [music-theory](music-theory/README.md): staff/keyboard theory exercises, inversions, synchronized examples, lessons, curriculum filters and enharmonic spelling | PENDING product expansion documented 2026-12-08 |
 
 Individual project files preserve detailed historical checkpoints. Use
 [ROADMAP.md](../ROADMAP.md) and the

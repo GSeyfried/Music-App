@@ -490,7 +490,7 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | Tremolo (Movement) | `effects.tremolo.mix` (0..1, 1); `effects.tremolo.rateHz` (0.1..20 Hz, 5); `effects.tremolo.depth` (0..1, 0.6); `effects.tremolo.shape` (sine / triangle / square; sine); `effects.tremolo.sync` (off / 1/4 / 1/8 / 1/16; off) |
 | Ring mod (Movement) | `effects.ringMod.mix` (0..1, 1); `effects.ringMod.freqHz` (1..4000 Hz, 220) |
 
-## Assess theory trainer (exists: `src/theory/`; see [practice-lab](../practice-lab/README.md))
+## Assess theory trainer (exists: `src/theory/`; expansion: [music-theory](../music-theory/README.md))
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -502,6 +502,18 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.listening` | Listen to my playing | Follow notes played onscreen, through connected MIDI, or detected through the microphone in playable theory exercises. | off | app | Theory toolbar; scale and inversion practice | exists |
 | `practice.theory.listenInput` | Theory listening input | Use exact MIDI notes or microphone-detected notes/chords for listening mode. | MIDI keyboard | app | Theory toolbar | exists |
 | — | Session score | Correct and answered counts reset when the Theory trainer is remounted. | 0 / 0 | session | Theory header | internal |
+| `practice.theory.noteLetters` | Included note letters | Letter names A–G that may be used to generate written-note exercises; accidental selection is separate. | A, B, C, D, E, F and G | app | Theory settings; generated note questions | proposed |
+| `practice.theory.accidentals` | Accidentals | Include naturals, sharps and/or flats; double accidentals are a later opt-in. | Naturals, sharps and flats | app | Theory settings; note/chord/scale generation | proposed |
+| `practice.theory.chordRoots` | Chord roots | Root spellings that may appear in chord and inversion exercises. | C, D, E, F, G, A and B with contextual accidentals | app | Theory settings; generated chords | proposed |
+| `practice.theory.chordQualities` | Chord qualities | Include major, minor, diminished, augmented, suspended and later seventh/extended chord qualities. | Major, minor and diminished triads | app | Theory settings; generated chords and answer choices | proposed |
+| `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | proposed |
+| `practice.theory.exerciseDirections` | Exercise directions | Include staff→keyboard, staff→name, name→keyboard and later sound-based questions. | Staff→keyboard and staff→name | app | Theory settings; exercise selector/generator | proposed |
+| `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | proposed |
+| `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | proposed |
+
+Proposed set-valued curriculum settings need a registry control type before
+implementation; they are indexed now so the curriculum does not become another
+set of component constants.
 
 Reusable digital-keyboard colors (registry `keyboard.colors.*`):
 

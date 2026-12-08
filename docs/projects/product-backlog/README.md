@@ -131,3 +131,6 @@ remain genuine long-term behaviors rather than temporary migration paths.
 Owners: [Navigation cohesion](../navigation/COHESION.md),
 [Practice Lab](../practice-lab/README.md), [Games](../games/README.md), and
 [Score Library](../score-library/README.md).
+
+Detailed Theory exercise and teaching requirements live in
+[Music Theory](../music-theory/README.md).
