@@ -17,7 +17,8 @@ import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSett
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS, settingById, type SettingDef } from "../settings/registry";
 import { NOTE_NAMES, noteColor } from "../settings/noteColors";
 import { SettingControl } from "../settings/SettingControl";
-import { playPreview, stopPreview, type PreviewNote } from "../audio/instruments";
+import { stopPreview, type PreviewNote } from "../audio/instruments";
+import { usePreviewToggle } from "../audio/usePreviewToggle";
 import type { ReferenceDetail, ReferenceSummary } from "../practice/types";
 import { BUNDLED_COURSES, courseFromReference, fitCourseToRange, rangeForCourse, type GliderCourse } from "./courses";
 import {
@@ -261,8 +262,8 @@ export function PitchGlider() {
     setAppSetting("games.rangeHighMidi", n.high);
   };
 
-  const previewCourse = () => {
-    if (!selectedCourse) return;
+  const coursePreview = usePreviewToggle(() => {
+    if (!selectedCourse) return [];
     const secondsPerBeat = 60 / selectedCourse.bpm / courseSpeedFactor;
     let beat = 0;
     const notes: PreviewNote[] = selectedCourse.notes.map((note) => {
@@ -270,8 +271,8 @@ export function PitchGlider() {
       beat += note.beats;
       return preview;
     });
-    playPreview(notes);
-  };
+    return notes;
+  });
 
   return (
     <section className="card pitch-glider" aria-label="Pitch Glider">
@@ -356,7 +357,7 @@ export function PitchGlider() {
             )}
           </select>
         </label>
-        {selectedCourse && <Button variant="ghost" size="sm" icon="play" onPress={previewCourse}>Hear course</Button>}
+        {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
         {selectedCourse && <Setting id="games.courseSpeedFactor" />}
         <Setting id="games.difficulty" />
         <Setting id="games.speed" />

@@ -16,6 +16,8 @@ import {
   whiteIndex,
 } from "./keyboard";
 import { PianoKeyboard } from "./PianoKeyboard";
+import { DigitalKeyboard, type DigitalKeyState } from "../components/DigitalKeyboard";
+import { resetAppSettings, setAppSetting } from "../settings/appSettings";
 import { EngineProvider } from "../engine/EngineContext";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
@@ -121,16 +123,18 @@ describe("PianoKeyboard", () => {
     const { container, getByRole } = mount(
       <PianoKeyboard setting="61" partRange={[60, 72]} targets={[64, 67]} next={[65]} playback={[]} input={null} labels="c" scroll="fit" />,
     );
-    expect(container.querySelectorAll(".piano-key")).toHaveLength(61);
+    expect(container.querySelectorAll(".digital-key")).toHaveLength(61);
     expect(getByRole("img").getAttribute("aria-label")).toBe("Press E4 and G4");
     expect(container.querySelectorAll('[data-state="target"]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-state="next"]')).toHaveLength(1);
-    expect(container.querySelectorAll(".piano-label")).toHaveLength(6); // C2..C7
+    expect(container.querySelectorAll(".digital-key-dot")).toHaveLength(2);
+    const labels = [...container.querySelectorAll(".digital-key-label")].map((t) => t.textContent);
+    expect(labels).toEqual(["C2", "C3", "C4", "C5", "C6", "C7"]);
   });
 
   it("picks a size automatically and hides when off", () => {
     const auto = mount(<PianoKeyboard setting="auto" partRange={[60, 72]} targets={[]} next={[]} playback={[]} input={null} labels="off" scroll="fit" />);
-    expect(auto.container.querySelectorAll(".piano-key")).toHaveLength(25);
+    expect(auto.container.querySelectorAll(".digital-key")).toHaveLength(25);
     const off = mount(<PianoKeyboard setting="off" partRange={[60, 72]} targets={[]} next={[]} playback={[]} input={null} labels="off" scroll="fit" />);
     expect(off.container.querySelector(".piano-keyboard")).toBeNull();
   });
@@ -142,23 +146,38 @@ describe("PianoKeyboard", () => {
     expect(getByText("C6 is outside this keyboard.")).toBeTruthy();
   });
 
-  it("maps the global note palette onto keys when pressed-note colors are enabled", () => {
+  it("maps the note palette onto played keys only when pressed-note colors are enabled", () => {
     const palette = ["#110000", "#220000", "#330000", "#440000", "#550000", "#660000", "#770000"];
-    const { container } = mount(
-      <PianoKeyboard
-        setting="25"
-        partRange={[60, 72]}
-        targets={[]}
-        next={[]}
-        playback={[]}
-        input={null}
-        labels="off"
-        scroll="fit"
-        pressedNoteColors={palette}
-      />,
-    );
-    const c4 = container.querySelector('.piano-key[style*="--pressed-note-color"]');
-    expect(c4?.getAttribute("data-note-colors")).toBe("on");
-    expect(c4?.getAttribute("style")).toContain("--pressed-note-color");
+    const states = new Map<number, DigitalKeyState>([
+      [60, "correct"],
+      [62, "wrong"],
+      [64, "target"],
+    ]);
+    const { container } = render(<DigitalKeyboard low={60} high={72} states={states} useNoteColors="played" palette={palette} />);
+    const key = (m: number) => container.querySelector(`.digital-key[data-midi="${m}"]`)!;
+    expect(key(60).getAttribute("data-note-color")).toBe("on");
+    expect(key(60).getAttribute("style")).toContain("--dk-note");
+    expect(key(62).getAttribute("data-note-color")).toBe("on");
+    expect(key(64).getAttribute("style")).toBeNull();
+  });
+
+  it("is one image when display-only, and buttons when playable", () => {
+    const display = render(<DigitalKeyboard low={60} high={64} label="Chord" />);
+    expect(display.getByRole("img", { name: "Chord" })).toBeTruthy();
+    expect(display.queryAllByRole("button")).toHaveLength(0);
+    const pressed: number[] = [];
+    const play = render(<DigitalKeyboard low={60} high={64} onPress={(m) => pressed.push(m)} />);
+    play.getByRole("button", { name: "E4" }).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(pressed).toEqual([64]);
+  });
+
+  it("follows the theme while colour settings are at their defaults", () => {
+    const { container, unmount } = render(<DigitalKeyboard low={60} high={64} />);
+    expect(container.querySelector(".digital-keyboard")?.getAttribute("style") ?? "").not.toContain("--dk-white");
+    unmount();
+    setAppSetting("keyboard.colors.whiteKey", "#abcdef");
+    const custom = render(<DigitalKeyboard low={60} high={64} />);
+    expect(custom.container.querySelector(".digital-keyboard")?.getAttribute("style")).toContain("--dk-white: #abcdef");
+    resetAppSettings();
   });
 });

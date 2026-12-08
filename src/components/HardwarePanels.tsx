@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
 import { DEFAULT_AUDIO_CONFIG, type AudioConfig, type OutputRoute } from "../engine/protocol";
 import { formatGain } from "../lib/format";
+import { readToken, themeVersion } from "../lib/theme";
+import { Field, Select } from "./ui/primitives";
 import {
   applyMidi,
   bufferSizeOptions,
@@ -118,53 +120,32 @@ export function OutputSection() {
 
   return (
     <>
-      <label className="field">
-        <span className="stepper-label">Output device</span>
-        <select
+      <Field label="Output device">
+        <Select
           value={draft.outputDevice ?? ""}
           disabled={busy}
-          onChange={(e) => setDraft({ ...draft, outputDevice: e.currentTarget.value || null })}
-        >
-          <option value="">System default</option>
-          {list.outputs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} · {d.maxChannels} ch
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={(v) => setDraft({ ...draft, outputDevice: v || null })}
+          options={[{ value: "", label: "System default" }, ...list.outputs.map((d) => ({ value: d.id, label: `${d.name} · ${d.maxChannels} ch` }))]}
+        />
+      </Field>
       <MissingDeviceHint direction="output" />
       <div className="format-row">
-        <label className="field">
-          <span className="stepper-label">Sample rate</span>
-          <select
-            value={draft.sampleRate ?? ""}
+        <Field label="Sample rate">
+          <Select
+            value={draft.sampleRate == null ? "" : String(draft.sampleRate)}
             disabled={busy}
-            onChange={(e) => setDraft({ ...draft, sampleRate: e.currentTarget.value ? Number(e.currentTarget.value) : null })}
-          >
-            <option value="">Automatic</option>
-            {rates.map((r) => (
-              <option key={r} value={r}>
-                {formatRate(r)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="stepper-label">Buffer size</span>
-          <select
-            value={draft.bufferSize ?? ""}
+            onChange={(v) => setDraft({ ...draft, sampleRate: v ? Number(v) : null })}
+            options={[{ value: "", label: "Automatic" }, ...rates.map((r) => ({ value: String(r), label: formatRate(r) }))]}
+          />
+        </Field>
+        <Field label="Buffer size">
+          <Select
+            value={draft.bufferSize == null ? "" : String(draft.bufferSize)}
             disabled={busy}
-            onChange={(e) => setDraft({ ...draft, bufferSize: e.currentTarget.value ? Number(e.currentTarget.value) : null })}
-          >
-            <option value="">Device default</option>
-            {buffers.map((b) => (
-              <option key={b} value={b}>
-                {b} frames
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(v) => setDraft({ ...draft, bufferSize: v ? Number(v) : null })}
+            options={[{ value: "", label: "Device default" }, ...buffers.map((b) => ({ value: String(b), label: `${b} frames` }))]}
+          />
+        </Field>
       </div>
       <Segmented
         label="If a saved device is missing"
@@ -366,7 +347,7 @@ export function MidiActivity() {
   const held = useRef(new Map<string, HeldNote>());
   const seen = useRef(live.midiTotal);
   const dirty = useRef(true);
-  const color = useRef<string | null>(null);
+  const palette = useRef<{ version: number; midi: string; white: string; black: string } | null>(null);
 
   useFrame(() => {
     const fresh = Math.min(live.midiTotal - seen.current, live.midi.length);
@@ -379,11 +360,20 @@ export function MidiActivity() {
     seen.current = live.midiTotal;
     setText(count.current, `${live.midiTotal} events${live.midiDropped ? ` · ${live.midiDropped} dropped` : ""}`);
     const c = canvas.current;
+    if (palette.current && palette.current.version !== themeVersion()) dirty.current = true;
     if (!dirty.current || !c) return;
     const ctx = c.getContext("2d");
     if (!ctx) return;
     dirty.current = false;
-    color.current ??= getComputedStyle(c).getPropertyValue("--midi").trim() || "#e879f9";
+    if (palette.current?.version !== themeVersion()) {
+      palette.current = {
+        version: themeVersion(),
+        midi: readToken("--midi", "#e879f9", c),
+        white: readToken("--kb-white", "#f4f1e8", c),
+        black: readToken("--kb-black", "#151820", c),
+      };
+    }
+    const keyColors = palette.current;
     const { width, height, dpr } = fitCanvas(c);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -394,7 +384,7 @@ export function MidiActivity() {
     for (const h of held.current.values()) notes.set(h.note, Math.max(notes.get(h.note) ?? 0, h.velocity));
     whites.forEach((n, i) => {
       const v = notes.get(n);
-      ctx.fillStyle = v ? color.current! : "#d9dce6";
+      ctx.fillStyle = v ? keyColors.midi : keyColors.white;
       ctx.globalAlpha = v ? 0.45 + (v / 127) * 0.55 : 1;
       ctx.fillRect(i * w + 0.5, 0, w - 1, height);
     });
@@ -403,7 +393,7 @@ export function MidiActivity() {
       const b = n + 1;
       if (b > KEY_HI || !BLACK.has(b % 12)) return;
       const v = notes.get(b);
-      ctx.fillStyle = v ? color.current! : "#1b1e27";
+      ctx.fillStyle = v ? keyColors.midi : keyColors.black;
       ctx.fillRect(i * w + w * 0.65, 0, w * 0.7, height * 0.6);
     });
   });

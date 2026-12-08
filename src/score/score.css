@@ -295,14 +295,17 @@
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
-.score-strip-cell[data-level="good"] {
-  border-color: var(--good);
+.score-strip-cell[data-band="great"] {
+  border-color: var(--status-great);
 }
-.score-strip-cell[data-level="ok"] {
-  border-color: var(--caution);
+.score-strip-cell[data-band="good"] {
+  border-color: var(--status-good);
 }
-.score-strip-cell[data-level="poor"] {
-  border-color: var(--bad);
+.score-strip-cell[data-band="fair"] {
+  border-color: var(--status-fair);
+}
+.score-strip-cell[data-band="work"] {
+  border-color: var(--status-work);
   border-width: 2px;
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { evenNotes, playPreview, stopPreview } from "../audio/instruments";
+import { evenNotes, playPreview } from "../audio/instruments";
+import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { Button, Segmented } from "../components/ui/controls";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
@@ -7,7 +8,7 @@ import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import type { TheoryClef, TheoryListenInput } from "../settings/registry";
 import type { ChordEvent } from "../engine/protocol";
-import { TheoryKeyboard } from "./TheoryKeyboard";
+import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { TheoryStaff } from "./TheoryStaff";
 import {
   CHORD_INVERSIONS,
@@ -97,7 +98,8 @@ export function TheoryTrainer() {
   const [interval, setInterval] = useState({ root: 60, semitones: 7 });
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [score, setScore] = useState({ correct: 0, answered: 0 });
-  const [playing, setPlaying] = useState(false);
+  const preview = usePreviewToggle();
+  const playing = preview.playing;
   const [scaleProgress, setScaleProgress] = useState(0);
   const [listenStatus, setListenStatus] = useState("");
 
@@ -136,8 +138,7 @@ export function TheoryTrainer() {
   useEffect(() => {
     setFeedback(null);
     setSelected([]);
-    stopPreview();
-    setPlaying(false);
+    preview.stop();
     setScaleProgress(0);
     setListenStatus("");
   }, [mode]);
@@ -211,29 +212,8 @@ export function TheoryTrainer() {
       if (listening) performedNote(midi, listenInput);
     } else answerNote(midi);
   };
-  const playScale = () => {
-    if (playing) {
-      stopPreview();
-      setPlaying(false);
-      return;
-    }
-    const handle = playPreview(evenNotes(scaleNotes, getAppSetting("practice.scale.defaultBpm"), 1, getAppSetting("practice.scale.noteGate")));
-    if (!handle) return;
-    setPlaying(true);
-    window.setTimeout(() => setPlaying(false), handle.seconds * 1000);
-  };
-
-  const playChord = () => {
-    if (playing) {
-      stopPreview();
-      setPlaying(false);
-      return;
-    }
-    const handle = playPreview(chord.midis.map((midi) => ({ midi, start: 0, duration: 1.2 })));
-    if (!handle) return;
-    setPlaying(true);
-    window.setTimeout(() => setPlaying(false), handle.seconds * 1000);
-  };
+  const playScale = () => preview.toggle(() => evenNotes(scaleNotes, getAppSetting("practice.scale.defaultBpm"), 1, getAppSetting("practice.scale.noteGate")));
+  const playChord = () => preview.toggle(() => chord.midis.map((midi) => ({ midi, start: 0, duration: 1.2 })));
 
   const notation = mode === "chordInversions" ? (feedback ? chord.midis : []) : mode === "scalePractice" || mode === "scaleIdentify" ? scaleNotes : mode === "intervalIdentify" ? [interval.root, interval.root + interval.semitones] : [mode === "noteConstruct" ? constructed : note];
   const simultaneous = mode === "chordInversions";
@@ -321,12 +301,15 @@ export function TheoryTrainer() {
         )}
 
         {(mode === "chordInversions" || mode === "noteConstruct" || mode === "scalePractice" || (mode === "noteMatch" && (answerMode === "both" || answerMode === "piano"))) && (
-          <TheoryKeyboard
-            selected={mode === "chordInversions" ? selected : mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : []}
-            target={mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : []}
+          <DigitalKeyboard
+            states={keyStatesFrom({
+              target: mode === "scalePractice" && listening && scaleProgress < scaleNotes.length ? [scaleNotes[scaleProgress]] : feedback ? (mode === "chordInversions" ? chord.midis : [note]) : [],
+              pressed: mode === "chordInversions" ? selected : mode === "noteConstruct" ? [constructed] : mode === "scalePractice" ? scaleNotes.slice(0, scaleProgress) : [],
+            })}
             low={mode === "chordInversions" ? 48 : 43}
             high={mode === "chordInversions" ? 76 : 77}
-            noteColors={keyboardNoteColors}
+            labels="all"
+            useNoteColors={keyboardNoteColors}
             onPress={pressKeyboard}
           />
         )}

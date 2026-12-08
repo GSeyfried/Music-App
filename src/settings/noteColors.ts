@@ -4,8 +4,10 @@
 // CSS both accept.
 
 import type { AccuracyEncoding } from "./registry";
+import { SHARP_NOTE_NAMES } from "../lib/tuner";
 
-export const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"] as const;
+/** Swatch labels use all-sharp names (the shared table in lib/tuner.ts). */
+export const NOTE_NAMES = SHARP_NOTE_NAMES;
 
 /** Pitch class (0 = C) of a MIDI note number, which may be fractional. */
 export const pitchClass = (midi: number) => ((Math.round(midi) % 12) + 12) % 12;

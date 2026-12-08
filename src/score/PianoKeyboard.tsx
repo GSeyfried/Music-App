@@ -1,28 +1,17 @@
 // Piano keyboard under the score: where to press now (accent, with a dot),
 // what comes next (faint), the notes being played back, and what the player
 // actually plays (held MIDI keys, or the microphone's nearest note) marked
-// right or wrong. Geometry is in keyboard.ts.
+// right or wrong. Geometry is in keyboard.ts; the keys are drawn by the shared
+// components/DigitalKeyboard (display-only, so one role="img" named with what
+// to press). This wrapper owns sizing, follow-scroll and live input.
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DigitalKeyboard, type DigitalKeyState } from "../components/DigitalKeyboard";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
-import { noteColor } from "../settings/noteColors";
-import {
-  applyMidi,
-  BLACK_HEIGHT,
-  followWindow,
-  keyName,
-  keyStates,
-  layoutKeys,
-  pressLabel,
-  resolveRange,
-  whiteCount,
-  type KeyboardSetting,
-} from "./keyboard";
+import { applyMidi, followWindow, keyName, keyStates, pressLabel, resolveRange, type KeyboardSetting, type KeyState } from "./keyboard";
 import "./pianoKeyboard.css";
 
-/** White key height in white-key widths. */
-const WHITE_HEIGHT = 4.6;
 /** The microphone's note counts as "played" only this long after the last pitch frame. */
 const MIC_FRESH_MS = 150;
 /** Below this container width, "follow" scrolling shows a two-octave window. */
@@ -97,6 +86,14 @@ function useWidth(el: React.RefObject<HTMLElement | null>) {
   return w;
 }
 
+const SCORE_STATE: Record<KeyState, DigitalKeyState> = {
+  target: "target",
+  next: "next",
+  playback: "playback",
+  right: "correct",
+  wrong: "wrong",
+};
+
 export function PianoKeyboard(props: PianoKeyboardProps) {
   const { setting, partRange, targets, next, playback, input, labels, scroll, pressedNoteColors, octaveTolerant } = props;
   const wrap = useRef<HTMLDivElement>(null);
@@ -113,45 +110,22 @@ export function PianoKeyboard(props: PianoKeyboardProps) {
   }, [full?.[0], full?.[1], scroll, width, targets.join(","), playback.join(","), next.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!range) return null;
   const [lo, hi] = range;
-  const keys = layoutKeys(lo, hi);
-  const states = keyStates({ targets, next, playback, played, octaveTolerant });
-  const W = whiteCount(lo, hi);
-  const label = pressLabel(targets);
+  const states = new Map<number, DigitalKeyState>();
+  for (const [midi, st] of keyStates({ targets, next, playback, played, octaveTolerant })) states.set(midi, SCORE_STATE[st]);
   const outside = targets.filter((t) => t < lo || t > hi);
   return (
     <div className="piano-keyboard" ref={wrap}>
-      <svg
-        viewBox={`-0.05 -0.05 ${W + 0.1} ${WHITE_HEIGHT + 0.1}`}
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-label={label}
-        className="piano-svg"
-      >
-        {keys.map((k) => {
-          const state = states.get(k.midi);
-          const h = k.black ? WHITE_HEIGHT * BLACK_HEIGHT : WHITE_HEIGHT;
-          const showLabel = !k.black && (labels === "all" || (labels === "c" && k.midi % 12 === 0));
-          const dot = state === "target" || state === "right";
-          return (
-            <g
-              key={k.midi}
-              className="piano-key"
-              data-black={k.black}
-              data-state={state ?? "idle"}
-              data-note-colors={pressedNoteColors ? "on" : "off"}
-              style={pressedNoteColors ? ({ "--pressed-note-color": noteColor(pressedNoteColors, k.midi) } as CSSProperties) : undefined}
-            >
-              <rect x={k.x} y={0} width={k.width} height={h} rx={k.black ? 0.06 : 0.08} />
-              {dot && <circle cx={k.x + k.width / 2} cy={h - (k.black ? 0.45 : 0.6)} r={k.black ? 0.16 : 0.2} className="piano-dot" />}
-              {showLabel && (
-                <text x={k.x + 0.5} y={WHITE_HEIGHT - 0.18} textAnchor="middle" className="piano-label">
-                  {labels === "all" ? keyName(k.midi).replace(/\d+$/, "") : keyName(k.midi)}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+      <DigitalKeyboard
+        className="piano-digital"
+        low={lo}
+        high={hi}
+        states={states}
+        labels={labels === "all" ? "white" : labels}
+        useNoteColors={pressedNoteColors ? "played" : false}
+        palette={pressedNoteColors}
+        dots
+        label={pressLabel(targets)}
+      />
       {outside.length > 0 && (
         <p className="hint">
           {outside.map(keyName).join(", ")} {outside.length === 1 ? "is" : "are"} outside this keyboard.

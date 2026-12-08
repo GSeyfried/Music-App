@@ -9,7 +9,7 @@ import { SettingControl } from "../settings/SettingControl";
 import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
 import { nativeAvailable, projectDialogs } from "../engine/bridge";
 import { Button, ConfirmButton, Segmented, Stepper } from "../components/ui/controls";
-import { noteLabel } from "../lib/tuner";
+import { noteLabel, pitchClassName } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { LiveOverlay, ReferenceCurve, ResultRoll } from "./canvas";
 import { displayOctaveShift } from "./geometry";
@@ -23,16 +23,17 @@ import {
   namerFor,
   phraseFeedback,
   phraseLimitation,
-  scoreBand,
   trendText,
   verdictLabel,
   type Tone,
 } from "./text";
 import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, ReferenceSummary, ScaleKind, Scores, Take, TakeGrid, Trend } from "./types";
 import { AdvancedOptions } from "../settings/AdvancedOptions";
+import { scoreBand } from "../lib/scoreBand";
 import { Widget } from "../components/ui/Widgets";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { evenNotes, playPreview } from "../audio/instruments";
+import { evenNotes } from "../audio/instruments";
+import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { octaveForRange, octavesToFit } from "./range";
 import { START_NOTE_IDLE, stepStartNote, tonicAndOctave, type StartNoteState } from "./startNote";
 import { settingById, type Difficulty } from "../settings/registry";
@@ -58,14 +59,12 @@ function range(summary: ReferenceSummary): string {
   return lo === hi ? noteLabel(lo) : `${noteLabel(lo)}–${noteLabel(hi)}`;
 }
 
-const KEY_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-
 /** The key, only when the estimate is clear (margin ≥ 0.1). */
 export function keyText(summary: ReferenceSummary): string | null {
   const k = summary.take.key;
   if (!k || k.margin < 0.1) return null;
   const kind = k.scale.kind === "major" ? "major" : k.scale.kind === "naturalMinor" ? "minor" : k.scale.kind;
-  return `${KEY_NAMES[k.scale.tonic]} ${kind}`;
+  return `${pitchClassName(k.scale.tonic)} ${kind}`;
 }
 
 function Score({ label, value, big = false }: { label: string; value: number | null; big?: boolean }) {
@@ -293,26 +292,14 @@ function RecordReferenceCard({ ready }: { ready: boolean }) {
 
 /** Hear a reference's notes on the preview instrument (practice.scale.instrument). */
 function PlayTakeButton({ take }: { take: Take }) {
-  const [playing, setPlaying] = useState<{ stop(): void } | null>(null);
-  if (take.notes.length === 0) return null;
-  const toggle = () => {
-    if (playing) {
-      playing.stop();
-      setPlaying(null);
-      return;
-    }
+  const { playing, toggle } = usePreviewToggle(() => {
     const sr = take.sampleRate || 48_000;
     const t0 = take.notes[0].startFrame;
-    const h = playPreview(
-      take.notes.map((n) => ({ midi: n.note, start: (n.startFrame - t0) / sr, duration: (n.endFrame - n.startFrame) / sr })),
-      getAppSetting("practice.scale.instrument"),
-    );
-    if (!h) return;
-    setPlaying(h);
-    window.setTimeout(() => setPlaying((cur) => (cur === h ? null : cur)), h.seconds * 1000);
-  };
+    return take.notes.map((n) => ({ midi: n.note, start: (n.startFrame - t0) / sr, duration: (n.endFrame - n.startFrame) / sr }));
+  }, () => getAppSetting("practice.scale.instrument"));
+  if (take.notes.length === 0) return null;
   return (
-    <Button variant="outline" size="sm" icon={playing ? "stop" : "play"} onPress={toggle}>
+    <Button variant="outline" size="sm" icon={playing ? "stop" : "play"} onPress={() => toggle()}>
       {playing ? "Stop" : "Play"}
     </Button>
   );
@@ -423,19 +410,10 @@ function ScaleExerciseCard() {
     setTonic(t);
     if (followRange) fitOctave(t);
   };
-  const [playing, setPlaying] = useState<{ stop(): void } | null>(null);
-  const play = () => {
-    if (playing) {
-      playing.stop();
-      setPlaying(null);
-      return;
-    }
-    const notes = evenNotes(scaleNotes(tonic, kind, octave, direction), bpm, noteBeats, getAppSetting("practice.scale.noteGate"));
-    const h = playPreview(notes, getAppSetting("practice.scale.instrument"));
-    if (!h) return;
-    setPlaying(h);
-    window.setTimeout(() => setPlaying((cur) => (cur === h ? null : cur)), h.seconds * 1000);
-  };
+  const { playing, toggle: play } = usePreviewToggle(
+    () => evenNotes(scaleNotes(tonic, kind, octave, direction), bpm, noteBeats, getAppSetting("practice.scale.noteGate")),
+    () => getAppSetting("practice.scale.instrument"),
+  );
   const add = () => {
     const d = scaleDefaults();
     void store.addReference(
@@ -494,7 +472,7 @@ function ScaleExerciseCard() {
         {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
       </p>
       <div className="pl-row">
-        <Button variant="outline" icon={playing ? "stop" : "play"} onPress={play}>
+        <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
           {playing ? "Stop" : "Play scale"}
         </Button>
         <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={add}>

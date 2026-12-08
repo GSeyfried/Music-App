@@ -3,6 +3,7 @@ import { playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drum
 import { Button, usePress } from "../components/ui/controls";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
+import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GROOVE_MODE_OPTIONS, settingById, type GrooveDifficulty, type GrooveMode, type SettingDef } from "../settings/registry";
 import { SettingControl } from "../settings/SettingControl";
@@ -20,6 +21,13 @@ import {
 } from "./grooveLogic";
 
 type EchoPhase = "ready" | "listen" | "remember" | "play" | "result";
+
+const GROOVE_HEADLINE: Record<ScoreBand, string> = {
+  great: "Locked in",
+  good: "Groove found",
+  fair: "Try the shape again",
+  work: "Try the shape again",
+};
 
 function Setting({ id }: { id: string }) {
   return <SettingControl def={settingById(id) as SettingDef} />;
@@ -263,9 +271,9 @@ export function GrooveEcho() {
         )}
         {phase === "result" && result && pattern && (
           <div className="groove-result">
-            <div className="groove-score num">{result.score}</div>
+            <div className="groove-score num" data-band={scoreBand(result.score)}>{result.score}</div>
             <div>
-              <h3>{result.score >= 90 ? "Locked in" : result.score >= 70 ? "Groove found" : "Try the shape again"}</h3>
+              <h3>{GROOVE_HEADLINE[scoreBand(result.score)]}</h3>
               <p>{pattern.name} · {result.matched} matched · {result.missed} missed · {result.extra} extra</p>
               <p>
                 {result.meanAbsErrorMs === null ? "No matched timing yet" : `Mean proportional timing error ${Math.round(result.meanAbsErrorMs)} ms`}

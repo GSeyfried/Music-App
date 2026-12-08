@@ -8,7 +8,23 @@
 import type { PitchFrame, Unpitched } from "../engine/protocol";
 import { describeUnpitched } from "../engine/messages";
 
-const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"] as const;
+/**
+ * The app's one note-name table (pitch class 0 = C). Common spelling: sharps
+ * for C♯/F♯, flats for E♭/A♭/B♭. Everything that names notes imports from
+ * here; Theory's trainer relies on these exact spellings.
+ */
+export const NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"] as const;
+/** All-sharp spelling (note-colour swatches, sheet-music note names). */
+export const SHARP_NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"] as const;
+export type NoteSpelling = "common" | "sharp";
+
+const NAMES = NOTE_NAMES;
+
+/** Name of a pitch class (any integer; wrapped to 0–11). */
+export function pitchClassName(pc: number, spelling: NoteSpelling = "common"): string {
+  const table = spelling === "sharp" ? SHARP_NOTE_NAMES : NOTE_NAMES;
+  return table[((Math.round(pc) % 12) + 12) % 12];
+}
 
 /** A frame older than this is treated as "no data" rather than shown. */
 export const STALE_MS = 250;

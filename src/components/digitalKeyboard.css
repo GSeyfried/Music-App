@@ -1,9 +1,15 @@
+/* The one onscreen piano (DigitalKeyboard.tsx). Each colour is
+   var(--dk-*) — set inline only when the user changed that keyboard.colors.*
+   setting — falling back to the theme's --kb-* token (src/styles.css). */
+
 .digital-keyboard {
+  --dk-w: var(--dk-white, var(--kb-white));
+  --dk-b: var(--dk-black, var(--kb-black));
   width: min(860px, 100%);
   overflow-x: auto;
   padding: 4px;
   border-radius: 10px;
-  background: var(--dk-background, #0e1118);
+  background: var(--dk-background, var(--kb-bg));
 }
 
 .digital-keyboard svg {
@@ -14,21 +20,43 @@
 }
 
 .digital-key rect {
-  stroke: var(--dk-border, #596174);
+  stroke: var(--dk-border, var(--kb-border));
   stroke-width: 0.045;
   transition: fill 80ms linear, stroke 80ms linear;
 }
 
-.digital-key[data-black="false"] rect { fill: var(--dk-white, #f4f1e8); }
-.digital-key[data-black="true"] rect { fill: var(--dk-black, #151820); }
+.digital-key[data-black="false"] rect { fill: var(--dk-w); }
+.digital-key[data-black="true"] rect { fill: var(--dk-b); }
 
-.digital-key[data-state="pressed"] rect { fill: var(--dk-note, var(--dk-pressed, #6ee7d2)); }
-.digital-key[data-state="target"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, #f2c94c)) 72%, var(--dk-white)); }
-.digital-key[data-black="true"][data-state="target"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, #f2c94c)) 78%, var(--dk-black)); }
-.digital-key[data-state="correct"] rect { fill: var(--dk-note, var(--dk-correct, #4ade80)); }
-.digital-key[data-state="wrong"] rect { fill: var(--dk-note, var(--dk-wrong, #fb7185)); }
-.digital-key[data-state="playback"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-pressed, #6ee7d2)) 62%, var(--dk-white)); }
-.digital-key[data-black="true"][data-state="playback"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-pressed, #6ee7d2)) 72%, var(--dk-black)); }
+.digital-key[data-state="pressed"] rect { fill: var(--dk-note, var(--dk-pressed, var(--kb-pressed))); }
+.digital-key[data-state="target"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, var(--kb-target))) 72%, var(--dk-w)); }
+.digital-key[data-black="true"][data-state="target"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, var(--kb-target))) 78%, var(--dk-b)); }
+.digital-key[data-state="next"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, var(--kb-target))) 22%, var(--dk-w)); }
+.digital-key[data-black="true"][data-state="next"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, var(--kb-target))) 35%, var(--dk-b)); }
+.digital-key[data-state="correct"] rect { fill: var(--dk-note, var(--dk-correct, var(--kb-correct))); }
+.digital-key[data-state="wrong"] rect {
+  fill: var(--dk-note, var(--dk-wrong, var(--kb-wrong)));
+  animation: digital-key-wrong-flash 320ms ease-out 1;
+}
+/* With note colours on, a wrong key keeps its note colour and gets a red edge. */
+.digital-key[data-note-color="on"][data-state="wrong"] rect {
+  stroke: var(--dk-wrong, var(--kb-wrong));
+  stroke-width: 0.1;
+}
+.digital-key[data-state="playback"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-pressed, var(--kb-pressed))) 62%, var(--dk-w)); }
+.digital-key[data-black="true"][data-state="playback"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-pressed, var(--kb-pressed))) 72%, var(--dk-b)); }
+
+@keyframes digital-key-wrong-flash {
+  from {
+    fill: var(--dk-wrong, var(--kb-wrong));
+  }
+}
+
+.digital-key-dot {
+  fill: var(--dk-active-label, var(--kb-label-active));
+  stroke: var(--dk-w);
+  stroke-width: 0.04;
+}
 
 .digital-key text {
   pointer-events: none;
@@ -38,23 +66,24 @@
 }
 
 .digital-key[data-black="false"] text {
-  fill: var(--dk-white-label, #20242c);
-  stroke: color-mix(in srgb, var(--dk-white, #f4f1e8) 80%, transparent);
+  fill: var(--dk-white-label, var(--kb-label-white));
+  stroke: color-mix(in srgb, var(--dk-w) 80%, transparent);
 }
 
 .digital-key[data-black="true"] text {
-  fill: var(--dk-black-label, #f7f8fb);
-  stroke: color-mix(in srgb, var(--dk-black, #151820) 80%, transparent);
+  fill: var(--dk-black-label, var(--kb-label-black));
+  stroke: color-mix(in srgb, var(--dk-b) 80%, transparent);
 }
 
 .digital-key:not([data-state="idle"]) text {
-  fill: var(--dk-active-label, #0b0e14);
+  fill: var(--dk-active-label, var(--kb-label-active));
   stroke: color-mix(in srgb, #ffffff 20%, transparent);
 }
 
 .digital-key[role="button"] { cursor: pointer; }
-.digital-key:focus-visible rect { stroke: #ffffff; stroke-width: 0.13; }
+.digital-key:focus-visible rect { stroke: var(--accent); stroke-width: 0.13; }
 
 @media (prefers-reduced-motion: reduce) {
   .digital-key rect { transition: none; }
+  .digital-key[data-state="wrong"] rect { animation: none; }
 }

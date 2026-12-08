@@ -7,6 +7,7 @@
 // Intervals match crates/voiceloop-analysis/src/theory.rs (ScaleKind::intervals).
 
 import { getAppSetting } from "../settings/appSettings";
+import { NOTE_NAMES } from "../lib/tuner";
 import type { ScaleDirection } from "../settings/registry";
 import type { NoteEvent } from "../engine/protocol";
 import type { PitchPoint, Reference, ScaleKind, Take } from "./types";
@@ -54,7 +55,8 @@ export const SCALE_LABELS: Record<ScaleKind, string> = {
 /** Picker order: the four first-class exercises, then the rest. */
 export const SCALE_KINDS = Object.keys(SCALE_LABELS) as ScaleKind[];
 
-export const TONIC_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+/** Tonic names; the shared table from lib/tuner.ts. */
+export const TONIC_NAMES = NOTE_NAMES;
 
 export interface ScaleOptions {
   /** Pitch class 0..11, C = 0. */

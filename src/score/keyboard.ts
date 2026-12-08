@@ -6,6 +6,8 @@
 // a real keyboard is (C♯/D♯ lean outward from the C–E group, F♯/A♯ from the
 // F–B group, G♯ centred).
 
+import { pitchClassName } from "../lib/tuner";
+
 export type KeyboardSize = "25" | "37" | "49" | "61" | "76" | "88";
 export type KeyboardSetting = "off" | "auto" | KeyboardSize;
 
@@ -111,10 +113,8 @@ export function followWindow(range: [number, number], targets: number[], octaves
   return [start, end];
 }
 
-const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-
 export function keyName(midi: number): string {
-  return `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+  return `${pitchClassName(midi)}${Math.floor(midi / 12) - 1}`;
 }
 
 /** Accessible description of what to press, e.g. "Press E4 and G4". */

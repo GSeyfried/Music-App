@@ -100,7 +100,7 @@
 
 .pl .btn-record {
   background: var(--record);
-  color: #fff;
+  color: var(--record-ink);
 }
 
 .pl .btn-play {
@@ -255,19 +255,19 @@
 
 [data-band="great"] .pl-score-value,
 .pl-ref-score[data-band="great"] {
-  color: var(--good);
+  color: var(--status-great);
 }
 [data-band="good"] .pl-score-value,
 .pl-ref-score[data-band="good"] {
-  color: var(--accent);
+  color: var(--status-good);
 }
 [data-band="fair"] .pl-score-value,
 .pl-ref-score[data-band="fair"] {
-  color: var(--caution);
+  color: var(--status-fair);
 }
 [data-band="work"] .pl-score-value,
 .pl-ref-score[data-band="work"] {
-  color: var(--bad);
+  color: var(--status-work);
 }
 
 .pl-trend {

@@ -5,6 +5,7 @@
 // display options change. Cursor, marks and selection restyle what is drawn.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
 import { planPart } from "./layout";
 import { renderPlan, type RenderResult } from "./render";
 import type { Score } from "./types";
@@ -30,53 +31,6 @@ export interface ScoreViewProps {
   autoScroll?: boolean;
   colorCorrect?: boolean;
   label?: string;
-}
-
-type VF = typeof import("vexflow");
-
-let vexflow: Promise<VF> | null = null;
-function loadVexFlow(): Promise<VF> {
-  vexflow ??= import("vexflow/bravura").then(async (mod) => {
-    try {
-      await document.fonts?.load?.("30px Bravura");
-    } catch {
-      // Draw anyway; spacing may be slightly off.
-    }
-    return mod as unknown as VF;
-  });
-  return vexflow;
-}
-
-/** Bumps on theme changes and on container width changes (≥ 16 px). */
-function useRedrawTriggers(el: React.RefObject<HTMLDivElement | null>) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const bump = () => setTick((t) => t + 1);
-    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(bump) : null;
-    mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    mq?.addEventListener?.("change", bump);
-    let lastW = el.current?.clientWidth ?? 0;
-    let raf = 0;
-    const ro =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            const w = el.current?.clientWidth ?? 0;
-            if (Math.abs(w - lastW) < 16) return;
-            lastW = w;
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(bump);
-          })
-        : null;
-    if (el.current) ro?.observe(el.current);
-    return () => {
-      mo?.disconnect();
-      mq?.removeEventListener?.("change", bump);
-      ro?.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [el]);
-  return tick;
 }
 
 const MARK_CLASSES = ["mark-correct", "mark-wrong", "mark-skipped", "mark-missed", "mark-current", "mark-cursor"];
