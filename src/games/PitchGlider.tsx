@@ -8,6 +8,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEngineClient, useLive } from "../engine/EngineContext";
 import { Button, Stepper } from "../components/ui/controls";
+import { useEnsureInput } from "../components/InputGate";
+import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useUi } from "../components/UiContext";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
 import { noteLabel, STALE_MS } from "../lib/tuner";
@@ -20,14 +22,17 @@ import { SettingControl } from "../settings/SettingControl";
 import { stopPreview, type PreviewNote } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import type { ReferenceDetail, ReferenceSummary } from "../practice/types";
-import { BUNDLED_COURSES, courseFromReference, fitCourseToRange, rangeForCourse, type GliderCourse } from "./courses";
+import { courseFromReference, findLibraryItem, gliderCourse } from "../library/catalog";
+import { setLibraryBrowseFor } from "../library/browse";
+import type { GliderCourse } from "../library/types";
+import { useNavStore } from "../nav/NavContext";
+import { normalizeRange, nudgeRange, useVoiceRange, type MidiRange } from "../practice/voiceRange";
+import { BUNDLED_COURSES, fitCourseToRange, rangeForCourse } from "./courses";
 import {
   CRAFT_RADIUS,
   CRAFT_X,
   gameConfig,
   newGame,
-  normalizeRange,
-  nudgeRange,
   pitchToHeight,
   pitchViewport,
   randomStartPitchClass,
@@ -39,11 +44,9 @@ import {
   togglePlay,
   type GamePhase,
   type GameState,
-  type MidiRange,
   type VoiceStartState,
   VOICE_START_IDLE,
 } from "./logic";
-import { useVoiceRange } from "./RangeFinder";
 
 /** Trail samples kept behind the glider (one per frame). */
 const TRAIL = 90;
@@ -65,6 +68,8 @@ export function PitchGlider() {
   const client = useEngineClient();
   const live = useLive();
   const ui = useUi();
+  const nav = useNavStore();
+  const ensureInput = useEnsureInput();
   const baseRange = useGameRange();
   const rangeSource = useAppSetting("games.range");
   const difficulty = useAppSetting("games.difficulty");
@@ -112,8 +117,10 @@ export function PitchGlider() {
   const selectedCourse = useMemo<GliderCourse | null>(() => {
     if (courseId === "free") return null;
     const bundled = BUNDLED_COURSES.find((item) => item.id === courseId);
+    // Any other built-in picked in the Library (e.g. a Theory-only scale).
+    const library = bundled ? null : findLibraryItem(courseId);
     const referenceId = courseId.startsWith("reference:") ? courseId.slice("reference:".length) : null;
-    const raw = bundled ?? (referenceDetail?.summary.id === referenceId ? courseFromReference(referenceDetail) : null);
+    const raw = bundled ?? (library ? gliderCourse(library) : null) ?? (referenceDetail?.summary.id === referenceId ? courseFromReference(referenceDetail) : null);
     return raw ? fitCourseToRange(raw, baseRange) : null;
   }, [baseRange.high, baseRange.low, courseId, referenceDetail]);
   const range = useMemo(() => rangeForCourse(selectedCourse, baseRange), [baseRange, selectedCourse]);
@@ -144,8 +151,13 @@ export function PitchGlider() {
     lastNow.current = null;
     setPhase(game.current.phase);
   };
-  const toggleRef = useRef(toggle);
-  toggleRef.current = toggle;
+  // Start/Resume/Play again starts input first (input.autoStartOnAction); Pause never waits.
+  const press = async () => {
+    if (game.current.phase !== "playing" && !(await ensureInput())) return;
+    toggle();
+  };
+  const toggleRef = useRef(press);
+  toggleRef.current = press;
 
   // Space starts/pauses the game here instead of the looper's play/stop. The
   // capture-phase listener on window runs before the global shortcut handler.
@@ -158,7 +170,7 @@ export function PitchGlider() {
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!e.repeat) toggleRef.current();
+      if (!e.repeat) void toggleRef.current();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === "Space" || e.key === " ") e.preventDefault();
@@ -262,6 +274,10 @@ export function PitchGlider() {
     setAppSetting("games.rangeHighMidi", n.high);
   };
 
+  // A course chosen in the Library that is not one of the quick options above.
+  const quick = courseId === "free" || BUNDLED_COURSES.some((c) => c.id === courseId) || references.some((r) => `reference:${r.id}` === courseId);
+  const pickedElsewhere = quick ? null : (selectedCourse?.title ?? findLibraryItem(courseId)?.title ?? "Library course");
+
   const coursePreview = usePreviewToggle(() => {
     if (!selectedCourse) return [];
     const secondsPerBeat = 60 / selectedCourse.bpm / courseSpeedFactor;
@@ -276,26 +292,30 @@ export function PitchGlider() {
 
   return (
     <section className="card pitch-glider" aria-label="Pitch Glider">
-      <div className="games-head">
-        <h2 className="card-title">Pitch Glider</h2>
-        <div className="glider-hud num" aria-live="off">
-          <span>
-            Note <strong ref={noteEl}>–</strong>
-          </span>
-          <span>
-            Score <strong ref={scoreEl}>0</strong>
-            {selectedCourse && ` / ${selectedCourse.notes.length}`}
-          </span>
-          <span>
-            Best <strong>{bestHere}</strong>
-          </span>
-        </div>
-        {(phase === "playing" || phase === "paused") && (
-          <Button variant="ghost" size="sm" icon={phase === "playing" ? "pause" : "play"} shortcut={["Space"]} onPress={toggle}>
-            {phase === "playing" ? "Pause" : "Resume"}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Pitch Glider"
+        trailing={
+          <>
+            <div className="glider-hud num" aria-live="off">
+              <span>
+                Note <strong ref={noteEl}>–</strong>
+              </span>
+              <span>
+                Score <strong ref={scoreEl}>0</strong>
+                {selectedCourse && ` / ${selectedCourse.notes.length}`}
+              </span>
+              <span>
+                Best <strong>{bestHere}</strong>
+              </span>
+            </div>
+            {(phase === "playing" || phase === "paused") && (
+              <Button variant="ghost" size="sm" icon={phase === "playing" ? "pause" : "play"} shortcut={["Space"]} onPress={() => void press()}>
+                {phase === "playing" ? "Pause" : "Resume"}
+              </Button>
+            )}
+          </>
+        }
+      />
       <div ref={stage} className="glider-stage">
         <Button variant="ghost" size="sm" onPress={toggleFullscreen}>Fullscreen</Button>
         <canvas ref={canvas} className="glider-canvas" role="img" aria-label="Pitch Glider play field" />
@@ -333,16 +353,15 @@ export function PitchGlider() {
                 <p>You flew the complete melody. Replay it, speed it up, or choose another course.</p>
               </>
             )}
-            <Button variant="solid" size="lg" icon={phase === "over" || phase === "won" ? "restart" : "play"} shortcut={["Space"]} onPress={toggle}>
+            <Button variant="solid" size="lg" icon={phase === "over" || phase === "won" ? "restart" : "play"} shortcut={["Space"]} onPress={() => void press()}>
               {phase === "ready" ? "Start" : phase === "paused" ? "Resume" : "Play again"}
             </Button>
           </div>
         )}
       </div>
       <div className="glider-settings">
-        <label className="glider-course-control">
-          <span>Course</span>
-          <select value={courseId} onChange={(event) => setAppSetting("games.courseId", event.currentTarget.value)}>
+        <Field label="Course" className="glider-course-control">
+          <Select value={courseId} onChange={(value) => setAppSetting("games.courseId", value)}>
             <option value="free">Free flight</option>
             <optgroup label="Scales">
               {BUNDLED_COURSES.filter((course) => course.group === "Scales").map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
@@ -355,8 +374,23 @@ export function PitchGlider() {
                 {references.map((reference) => <option key={reference.id} value={`reference:${reference.id}`}>{reference.name}</option>)}
               </optgroup>
             )}
-          </select>
-        </label>
+            {pickedElsewhere && (
+              <optgroup label="From the Library">
+                <option value={courseId}>{pickedElsewhere}</option>
+              </optgroup>
+            )}
+          </Select>
+        </Field>
+        <Button
+          variant="ghost"
+          size="sm"
+          onPress={() => {
+            setLibraryBrowseFor("glider");
+            nav.navigate("library", []);
+          }}
+        >
+          Browse library…
+        </Button>
         {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
         {selectedCourse && <Setting id="games.courseSpeedFactor" />}
         <Setting id="games.difficulty" />

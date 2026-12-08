@@ -1,52 +1,121 @@
-// Games workspace: a small launcher for voice tools and games. Pitch analysis
-// runs while this tab is open (useAnalysisWhenNeeded in App.tsx).
+// GAMES tab (docs/projects/navigation/README.md "Games hub"). The hub groups
+// the games by skill; each card pushes games › glider | catcher | groove.
+// Pages always render: a game that needs the microphone shows one InputGate
+// strip and its Start button starts input itself (useEnsureInput). Range
+// Finder moved to Practice › Voice check; the hub links there.
 
-import { useState } from "react";
-import { useEngineState } from "../engine/EngineContext";
-import { StartCard } from "../components/InputControls";
-import { noteLabel } from "../lib/tuner";
-import { PitchGlider } from "./PitchGlider";
-import { RangeFinder, useVoiceRange } from "./RangeFinder";
+import { InputGate } from "../components/InputGate";
+import { Button } from "../components/ui/controls";
+import { useBestScore } from "../lib/useBestScore";
+import { Hub, HubCard, HubContinue, HubSection } from "../nav/Hub";
+import { useNavPage, useNavStore } from "../nav/NavContext";
+import type { NavPage } from "../nav/navStore";
+import { useLastActivity } from "../nav/lastActivity";
+import { useAppSetting } from "../settings/appSettings";
 import { GrooveEcho } from "./GrooveEcho";
 import { PitchCatcher } from "./PitchCatcher";
-import { useAppSetting } from "../settings/appSettings";
+import { PitchGlider } from "./PitchGlider";
 import "./games.css";
 
-type ToolId = "glider" | "catcher" | "groove" | "range";
+export type GamePageId = "glider" | "catcher" | "groove";
 
-const TOOLS: { id: ToolId; title: string; blurb: string }[] = [
-  { id: "glider", title: "Pitch Glider", blurb: "Steer a glider with your voice through openings in drifting walls." },
-  { id: "catcher", title: "Pitch Catcher", blurb: "Hear one pitch and catch its colored note as two, three, or four choices fall." },
-  { id: "groove", title: "GROOVE · Echo", blurb: "Hear a drum phrase, remember it, and answer on pads or acoustic drums." },
-  { id: "range", title: "Range Finder", blurb: "Find your lowest and highest comfortable notes." },
-];
+/** Nav pages for the games (titles match the cards). */
+export const GAME_PAGES: Record<GamePageId, NavPage> = {
+  glider: { id: "glider", title: "Pitch Glider" },
+  catcher: { id: "catcher", title: "Pitch Catcher" },
+  groove: { id: "groove", title: "GROOVE · Echo" },
+};
+
+/** Best-score key for Pitch Catcher (useBestScore / scores.best). */
+export const CATCHER_BEST_KEY = "catcher";
+
+const DIFFICULTY_LABEL: Record<string, string> = { superEasy: "super easy", easy: "easy", medium: "medium", hard: "hard" };
 
 export function GamesWorkspace() {
-  const capturing = useEngineState((s) => s.status.capturing);
-  const [tool, setTool] = useState<ToolId>("glider");
-  const range = useVoiceRange();
+  const { page } = useNavPage("games");
   const grooveInput = useAppSetting("groove.inputMode");
+  switch (page?.id) {
+    case "glider":
+      return (
+        <div className="games">
+          <InputGate needs={{ mic: true }} purpose="steer the glider with your voice" action="Start">
+            <PitchGlider />
+          </InputGate>
+        </div>
+      );
+    case "catcher":
+      return (
+        <div className="games">
+          <PitchCatcher />
+        </div>
+      );
+    case "groove":
+      return (
+        <div className="games">
+          <InputGate needs={{ mic: grooveInput === "microphone" }} purpose="hear acoustic drum attacks" action="Start">
+            <GrooveEcho />
+          </InputGate>
+        </div>
+      );
+    default:
+      return <GamesHub />;
+  }
+}
+
+function bestMeta(best: number | null | undefined, on?: string): string {
+  if (!best) return "No best score yet";
+  return on ? `Best ${best} on ${on}` : `Best ${best}`;
+}
+
+function GamesHub() {
+  const nav = useNavStore();
+  const showContinue = useAppSetting("nav.showContinueCard");
+  const last = useLastActivity("games");
+  const gliderBests = useAppSetting("games.bestScores");
+  const gliderDifficulty = useAppSetting("games.difficulty");
+  const grooveBests = useAppSetting("groove.bestScores");
+  const grooveDifficulty = useAppSetting("groove.difficulty");
+  const [catcherBest] = useBestScore(CATCHER_BEST_KEY);
+  const open = (id: GamePageId) => nav.push("games", GAME_PAGES[id]);
+  const continuable = showContinue && last && last.id in GAME_PAGES ? last : null;
   return (
     <div className="games">
-      {!capturing && (tool === "glider" || tool === "range") && <StartCard purpose="Choose a microphone. The games and Range Finder follow your singing." />}
-      {!capturing && tool === "groove" && grooveInput === "microphone" && <StartCard purpose="Choose a microphone so GROOVE can hear acoustic drum attacks." />}
-      <nav className="games-launcher" aria-label="Games and tools">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={tool === t.id ? "games-tile is-on" : "games-tile"}
-            aria-pressed={tool === t.id}
-            onClick={() => setTool(t.id)}
-          >
-            <span className="games-tile-title">{t.title}</span>
-            <span className="games-tile-blurb">
-              {t.id === "range" ? `${t.blurb} Now ${noteLabel(range.low)}–${noteLabel(range.high)}.` : t.blurb}
-            </span>
-          </button>
-        ))}
-      </nav>
-      {tool === "catcher" ? <PitchCatcher /> : tool === "groove" ? <GrooveEcho /> : capturing && (tool === "glider" ? <PitchGlider /> : <RangeFinder />)}
+      <Hub title="Games">
+        <p className="hub-rule">Short, replayable challenges grouped by skill.</p>
+        {continuable && <HubContinue title={continuable.title} onOpen={() => nav.navigate("games", [continuable])} />}
+        <HubSection title="Pitch">
+          <HubCard
+            title="Pitch Glider"
+            blurb="Steer a glider with your voice through openings in drifting walls."
+            meta={bestMeta(gliderBests[gliderDifficulty], DIFFICULTY_LABEL[gliderDifficulty] ?? gliderDifficulty)}
+            onOpen={() => open("glider")}
+          />
+        </HubSection>
+        <HubSection title="Ear">
+          <HubCard
+            title="Pitch Catcher"
+            blurb="Hear one pitch and catch its colored note as two, three, or four choices fall."
+            meta={bestMeta(catcherBest)}
+            onOpen={() => open("catcher")}
+          />
+        </HubSection>
+        <HubSection title="Rhythm">
+          <HubCard
+            title="GROOVE · Echo"
+            blurb="Hear a drum phrase, remember it, and answer on pads or acoustic drums."
+            meta={bestMeta(grooveBests[grooveDifficulty], grooveDifficulty)}
+            onOpen={() => open("groove")}
+          />
+        </HubSection>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="games-hub-link"
+          onPress={() => nav.navigate("practice", [{ id: "voice", title: "Voice check" }])}
+        >
+          Find your range in Practice › Voice check
+        </Button>
+      </Hub>
     </div>
   );
 }

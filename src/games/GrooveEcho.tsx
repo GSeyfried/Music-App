@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drums";
 import { Button, usePress } from "../components/ui/controls";
+import { useEnsureInput } from "../components/InputGate";
+import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
@@ -42,6 +44,7 @@ interface Round {
 
 export function GrooveEcho() {
   const live = useLive();
+  const ensureInput = useEnsureInput();
   const mode = useAppSetting("groove.mode");
   const difficulty = useAppSetting("groove.difficulty");
   const inputMode = useAppSetting("groove.inputMode");
@@ -225,31 +228,30 @@ export function GrooveEcho() {
     setPhase("play");
   };
 
-  const start = mode === "echo" ? startEcho : startFree;
+  // Acoustic drums need the microphone: the Start button starts input first.
+  const start = async () => {
+    if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
+    (modeRef.current === "echo" ? startEcho : startFree)();
+  };
   const best = bestScores[difficulty];
   const phaseTitle = phase === "listen" ? "Listen" : phase === "remember" ? "Count in — remember it" : phase === "play" ? "Your turn" : null;
   const title = mode === "echo" ? "GROOVE · Echo" : "GROOVE · Free drums";
 
   return (
     <section className="card groove-echo" aria-label={title}>
-      <div className="games-head">
-        <div>
-          <h2 className="card-title">{title}</h2>
-          <p className="hint">
-            {mode === "echo"
-              ? "Hear a phrase, then answer at any speed. Strong rounds get harder, failed rounds get easier, and steady rounds stay put."
-              : "Play freely and see every accepted low/high drum input."}
-          </p>
-        </div>
-        {mode === "echo" && <div className="groove-best num">Best <strong>{best}</strong></div>}
-      </div>
+      <PageHeader title={title} trailing={mode === "echo" ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
+      <p className="hint">
+        {mode === "echo"
+          ? "Hear a phrase, then answer at any speed. Strong rounds get harder, failed rounds get easier, and steady rounds stay put."
+          : "Play freely and see every accepted low/high drum input."}
+      </p>
 
       <div className={`groove-stage is-${phase}`}>
         {phase === "ready" && (
           <div className="groove-message">
             <h3>{mode === "echo" ? "Listen. Remember. Answer." : "Visual drum input"}</h3>
             <p>{mode === "echo" ? "Your answer begins with its first hit. Take it as slowly as you need, then press Done." : "Use the pads, F/J, microphone, or external MIDI drums."}</p>
-            <Button size="lg" icon="play" onPress={start}>{mode === "echo" ? "Start echo" : "Start free drums"}</Button>
+            <Button size="lg" icon="play" onPress={() => void start()}>{mode === "echo" ? "Start echo" : "Start free drums"}</Button>
           </div>
         )}
         {phaseTitle && (
@@ -284,7 +286,7 @@ export function GrooveEcho() {
               {advanceMessage && <p className="groove-advance">{advanceMessage}</p>}
             </div>
             <ResultTimeline pattern={pattern} result={result} />
-            <Button size="lg" icon="restart" onPress={startEcho}>{continuous ? "Next now" : "New phrase"}</Button>
+            <Button size="lg" icon="restart" onPress={() => void start()}>{continuous ? "Next now" : "New phrase"}</Button>
           </div>
         )}
       </div>
@@ -304,16 +306,9 @@ export function GrooveEcho() {
 
       {(phase === "ready" || phase === "result") && (
         <div className="glider-settings">
-          <label className="glider-course-control">
-            <span>GROOVE mode</span>
-            <select
-              aria-label="GROOVE mode"
-              value={mode}
-              onChange={(event) => setAppSetting("groove.mode", event.currentTarget.value as GrooveMode)}
-            >
-              {GROOVE_MODE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
+          <Field label="GROOVE mode" className="glider-course-control">
+            <Select<GrooveMode> value={mode} onChange={(value) => setAppSetting("groove.mode", value)} options={GROOVE_MODE_OPTIONS} />
+          </Field>
           {mode === "echo" && <Setting id="groove.difficulty" />}
           <Setting id="groove.inputMode" />
           {mode === "echo" && <Setting id="groove.bpm" />}
