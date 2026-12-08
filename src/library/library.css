@@ -1,0 +1,127 @@
+/* LIBRARY tab (src/library/LibraryTab.tsx). Section headers reuse
+   .hub-section-title (src/nav/nav.css); the sheet music rows reuse
+   src/score/library.css. Tokens from src/styles.css. */
+
+.library-home,
+.library-item-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.library-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.library-browse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  font-size: var(--fs-sm);
+}
+
+.library-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-items.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+}
+
+.library-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--s-2) var(--s-3);
+  text-align: left;
+  font: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.library-item:hover {
+  border-color: var(--border-strong);
+}
+
+.library-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.library-item-title {
+  font-weight: 600;
+}
+
+.library-item-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.library-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+}
+
+.library-details dt {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.library-details dd {
+  margin: 0;
+}
+
+.library-use {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.library-use-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-use-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.library-use-list .btn {
+  min-width: 10rem;
+}
+
+.library-use-list .hint {
+  margin: 0;
+}
