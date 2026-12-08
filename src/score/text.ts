@@ -1,14 +1,14 @@
 // Pure phrasing and mapping for sheet music practice (unit-tested).
 
+import { pitchClassName } from "../lib/tuner";
 import type { NoteMark } from "./ScoreView";
 import type { EventOutcome, ExpectedEvent, LiveMark, MeasureInfo, MeasureResult, PerformedNote, Score } from "./types";
 
-const SHARP_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
 /** "F♯4" style name of a MIDI note. */
 export function noteName(midi: number, octave = true): string {
   const m = Math.round(midi);
-  const name = SHARP_NAMES[((m % 12) + 12) % 12];
+  const name = pitchClassName(m, "sharp");
   return octave ? `${name}${Math.floor(m / 12) - 1}` : name;
 }
 

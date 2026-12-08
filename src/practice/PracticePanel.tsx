@@ -9,7 +9,7 @@ import { SettingControl } from "../settings/SettingControl";
 import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
 import { nativeAvailable, projectDialogs } from "../engine/bridge";
 import { Button, ConfirmButton, Segmented, Stepper } from "../components/ui/controls";
-import { noteLabel } from "../lib/tuner";
+import { noteLabel, pitchClassName } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { LiveOverlay, ReferenceCurve, ResultRoll } from "./canvas";
 import { displayOctaveShift } from "./geometry";
@@ -58,14 +58,12 @@ function range(summary: ReferenceSummary): string {
   return lo === hi ? noteLabel(lo) : `${noteLabel(lo)}–${noteLabel(hi)}`;
 }
 
-const KEY_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
-
 /** The key, only when the estimate is clear (margin ≥ 0.1). */
 export function keyText(summary: ReferenceSummary): string | null {
   const k = summary.take.key;
   if (!k || k.margin < 0.1) return null;
   const kind = k.scale.kind === "major" ? "major" : k.scale.kind === "naturalMinor" ? "minor" : k.scale.kind;
-  return `${KEY_NAMES[k.scale.tonic]} ${kind}`;
+  return `${pitchClassName(k.scale.tonic)} ${kind}`;
 }
 
 function Score({ label, value, big = false }: { label: string; value: number | null; big?: boolean }) {

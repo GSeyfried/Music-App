@@ -1,5 +1,6 @@
 import { SCALE_LABELS, SCALE_INTERVALS, scaleNotes, TONIC_NAMES } from "../practice/scales";
 import type { ScaleKind } from "../practice/types";
+import { NOTE_NAMES } from "../lib/tuner";
 
 export type TheoryMode = "noteMatch" | "chordInversions" | "scalePractice" | "scaleIdentify" | "intervalIdentify" | "noteConstruct";
 
@@ -12,7 +13,8 @@ export const THEORY_MODES: { value: TheoryMode; label: string }[] = [
   { value: "noteConstruct", label: "Construct notes" },
 ];
 
-export const PITCH_CLASS_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"] as const;
+/** Theory's display names: deliberately the shared common spelling (C♯ F♯, E♭ A♭ B♭). */
+export const PITCH_CLASS_NAMES = NOTE_NAMES;
 export const INTERVAL_NAMES = ["Perfect unison", "Minor 2nd", "Major 2nd", "Minor 3rd", "Major 3rd", "Perfect 4th", "Tritone", "Perfect 5th", "Minor 6th", "Major 6th", "Minor 7th", "Major 7th", "Perfect octave"] as const;
 
 export interface ScalePreset {
