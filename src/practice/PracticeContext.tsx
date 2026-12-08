@@ -1,16 +1,33 @@
-// React binding for the PracticeStore: one store per engine, connected while
-// Practice Lab is mounted.
+// React binding for the PracticeStore: one store per engine client
+// (kept across tab switches), connected while Practice Lab is mounted.
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useEngineClient, useEngineStore } from "../engine/EngineContext";
+import type { EngineClient } from "../engine/client";
 import { PracticeStore, type PracticeSnapshot } from "./practiceStore";
+
+// One store per engine client, kept across tab switches (as in
+// produce/ProduceContext.tsx) so the practice view state survives leaving the tab.
+// A new client (each test's fresh MockEngine) gets a fresh store.
+const stores = new WeakMap<EngineClient, PracticeStore>();
+
+/** The store already made for this client (tests and debugging). */
+export const practiceStoreFor = (client: EngineClient): PracticeStore | undefined => stores.get(client);
 
 const Ctx = createContext<PracticeStore | null>(null);
 
 export function PracticeProvider({ children, store: given }: { children: ReactNode; store?: PracticeStore }) {
   const client = useEngineClient();
   const engineStore = useEngineStore();
-  const store = useMemo(() => given ?? new PracticeStore(client, engineStore), [given, client, engineStore]);
+  const store = useMemo(() => {
+    if (given) return given;
+    let s = stores.get(client);
+    if (!s) {
+      s = new PracticeStore(client, engineStore);
+      stores.set(client, s);
+    }
+    return s;
+  }, [given, client, engineStore]);
   useEffect(() => {
     let off: (() => void) | undefined;
     let disposed = false;
