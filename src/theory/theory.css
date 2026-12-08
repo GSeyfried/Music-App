@@ -59,6 +59,10 @@
   min-height: 150px;
   overflow-x: auto;
   color: var(--text);
+  background: var(--viz-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: var(--s-2);
 }
 
 .theory-staff svg { display: block; margin: 0 auto; }

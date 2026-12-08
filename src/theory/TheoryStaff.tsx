@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TheoryClef } from "../settings/registry";
-import { loadVexFlow } from "../notation/vexflow";
+import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
 
 const NAMES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"];
 
@@ -11,6 +11,7 @@ function vexKey(midi: number) {
 export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label = "Theory notation" }: { midis: number[]; simultaneous?: boolean; clef?: TheoryClef; label?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
+  const redraw = useRedrawTriggers(host);
   useEffect(() => {
     let cancelled = false;
     const el = host.current;
@@ -26,8 +27,15 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
         const renderer = new Renderer(host.current, Renderer.Backends.SVG);
         renderer.resize(width, height);
         const context = renderer.getContext();
+        const styles = getComputedStyle(host.current);
+        const ink = styles.getPropertyValue("--text").trim() || styles.color || "#000";
+        const lines = styles.getPropertyValue("--text-dim").trim() || ink;
+        context.setFillStyle(ink);
+        context.setStrokeStyle(ink);
         const treble = new Stave(18, 18, width - 36);
         const bass = new Stave(18, grand ? 126 : 18, width - 36);
+        treble.setStyle({ fillStyle: ink, strokeStyle: lines });
+        bass.setStyle({ fillStyle: ink, strokeStyle: lines });
         if (clef !== "bass") treble.addClef("treble").setContext(context).draw();
         if (clef !== "treble") bass.addClef("bass").setContext(context).draw();
         if (grand) {
@@ -43,6 +51,8 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
           const keys = group.map(vexKey);
           const note = new StaveNote({ clef: chosenClef, keys: keys.map((item) => item.key), duration: simultaneous ? "w" : "q" });
           keys.forEach((item, index) => item.accidental && note.addModifier(new Accidental(item.accidental), index));
+          note.setStyle({ fillStyle: ink, strokeStyle: ink });
+          note.setLedgerLineStyle({ fillStyle: lines, strokeStyle: lines });
           return note;
         });
         const voice = new Voice({ numBeats: Math.max(4, notes.length), beatValue: 4 }).setStrict(false).addTickables(notes);
@@ -54,6 +64,6 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
     return () => {
       cancelled = true;
     };
-  }, [midis.join(","), simultaneous, clef]);
+  }, [midis.join(","), simultaneous, clef, redraw]);
   return <div className="theory-staff" ref={host} role="img" aria-label={label}>{error ? <p className="hint">Notation could not be drawn.</p> : null}</div>;
 }
