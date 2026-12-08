@@ -470,6 +470,35 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | Tremolo (Movement) | `effects.tremolo.mix` (0..1, 1); `effects.tremolo.rateHz` (0.1..20 Hz, 5); `effects.tremolo.depth` (0..1, 0.6); `effects.tremolo.shape` (sine / triangle / square; sine); `effects.tremolo.sync` (off / 1/4 / 1/8 / 1/16; off) |
 | Ring mod (Movement) | `effects.ringMod.mix` (0..1, 1); `effects.ringMod.freqHz` (1..4000 Hz, 220) |
 
+## Assess theory trainer (exists: `src/theory/`; see [practice-lab](../practice-lab/README.md))
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `practice.theory.answerMode` | Theory answer controls | Show note-letter buttons, an onscreen piano, or both. Connected MIDI remains available. | Letters and piano | app | Match notes answer surface | exists |
+| `practice.theory.clef` | Theory staff | Default to a grand staff, or focus generated questions on treble or bass. | Grand staff | app | Theory toolbar and notation | exists |
+| `practice.theory.rangeLowMidi` | Theory low note | Inclusive lowest generated note for note reading/construction. | 43 (G2) | app | Question generator | exists |
+| `practice.theory.rangeHighMidi` | Theory high note | Inclusive highest generated note for note reading/construction. | 77 (F5) | app | Question generator | exists |
+| `practice.theory.keyboardNoteColors` | Color theory piano notes | Use the saved global C–B note palette for target, pressed, and played keys; off uses keyboard state colors. | on | app | Theory digital keyboard | exists |
+| `practice.theory.listening` | Listen to my playing | Follow notes played onscreen, through connected MIDI, or detected through the microphone in playable theory exercises. | off | app | Theory toolbar; scale and inversion practice | exists |
+| `practice.theory.listenInput` | Theory listening input | Use exact MIDI notes or microphone-detected notes/chords for listening mode. | MIDI keyboard | app | Theory toolbar | exists |
+| — | Session score | Correct and answered counts reset when the Theory trainer is remounted. | 0 / 0 | session | Theory header | internal |
+
+Reusable digital-keyboard colors (registry `keyboard.colors.*`):
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `keyboard.colors.whiteKey` | Unpressed white keys | Base color of unpressed white piano keys. | `#f4f1e8` | app | Digital keyboard | exists |
+| `keyboard.colors.blackKey` | Unpressed black keys | Base color of unpressed black piano keys. | `#151820` | app | Digital keyboard | exists |
+| `keyboard.colors.pressed` | Pressed keys | Fallback pressed color when per-note colors are off. | `#6ee7d2` | app | Digital keyboard | exists |
+| `keyboard.colors.target` | Target keys | Next expected key. | `#f2c94c` | app | Digital keyboard | exists |
+| `keyboard.colors.correct` | Correct keys | Correct-answer feedback. | `#4ade80` | app | Digital keyboard | exists |
+| `keyboard.colors.wrong` | Wrong keys | Incorrect-answer feedback. | `#fb7185` | app | Digital keyboard | exists |
+| `keyboard.colors.border` | Key outlines | Separates adjacent keys in both themes. | `#596174` | app | Digital keyboard | exists |
+| `keyboard.colors.whiteLabel` | White-key labels | Note-name text on white keys. | `#20242c` | app | Digital keyboard | exists |
+| `keyboard.colors.blackLabel` | Black-key labels | Note-name text on black keys. | `#f7f8fb` | app | Digital keyboard | exists |
+| `keyboard.colors.activeLabel` | Active-key labels | Note-name text on pressed, target, correct, wrong, and playback keys. | `#0b0e14` | app | Digital keyboard | exists |
+| `keyboard.colors.background` | Keyboard background | Color behind and around the digital keyboard. | `#0e1118` | app | Digital keyboard | exists |
+
 
 ## Sheet music (score library) (exists: `src/score/`, `crates/voiceloop-score`, `engine/src/score_follow.rs`; see [score-library](../score-library/README.md))
 

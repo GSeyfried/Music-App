@@ -170,6 +170,34 @@ describe("Practice Lab UI: difficulty and scales", () => {
   });
 });
 
+describe("Assess theory trainer", () => {
+  it("opens grand-staff drills with letter and piano answers", async () => {
+    const mock = new MockEngine({ realtime: false });
+    render(<App client={createEngine(mock)} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
+    expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Staff" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Note letters" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Piano keyboard" })).toBeTruthy();
+  });
+
+  it("offers the requested named scale presets", async () => {
+    const mock = new MockEngine({ realtime: false });
+    render(<App client={createEngine(mock)} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Assess" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Theory trainer" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Exercise" }), { target: { value: "scalePractice" } });
+    const preset = screen.getByRole("combobox", { name: "Preset" });
+    expect(within(preset).getByRole("option", { name: "C Major" })).toBeTruthy();
+    expect(within(preset).getByRole("option", { name: "G Major" })).toBeTruthy();
+    expect(within(preset).getByRole("option", { name: "C Harmonic minor" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listen to me" }));
+    expect(screen.getByRole("radiogroup", { name: "Listen with" })).toBeTruthy();
+    expect(getAppSetting("practice.theory.listening")).toBe(true);
+  });
+});
+
 describe("Practice Lab UI: clef mode", () => {
   it("Staff view shows the reference on a staff instead of the piano roll", async () => {
     setAppSetting("notation.view", "staff");

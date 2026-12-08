@@ -249,8 +249,8 @@ Expected results are in brackets.
 
 ## UI (Practice Lab workspace)
 
-**Status: typechecks, unit and component tests pass (`npm test`), builds.
-Not run inside Tauri or against the native engine.**
+**Status: melody, sheet-music, and theory-training activities are implemented.
+Automated checks pass; the theory trainer still needs native visual and MIDI-hardware verification.**
 
 | File | Role |
 | --- | --- |
@@ -263,6 +263,7 @@ Not run inside Tauri or against the native engine.**
 | `src/practice/mockPractice.ts` | Simulated Practice Lab for the browser (`MockEngine` delegates `practice_*` to it) |
 | `src/practice/practice.css` | Styles (design tokens only, container queries down to 320 px) |
 | `src/practice/practice.test.tsx` | 14 tests: phrasing, geometry, protocol, simulated flow, store race, full UI flow |
+| `src/theory/` | Grand-staff theory trainer: note matching, chord inversions, scale presets/identification, interval identification, and note construction |
 
 Flow:
 1. **Library.** Record a reference with a name. *Free* stops on Stop. *With
@@ -292,6 +293,68 @@ Flow:
 Honesty in the UI: uncertain pitch reads "unclear" or "pitch unclear", never
 wrong. Trends are claimed only when the engine says `improving` or
 `declining`. Relative timing always carries its limitation sentence.
+
+### Theory trainer (2026-12-07)
+
+Assess now has a third activity alongside Melody practice and Sheet music. It
+uses the existing VexFlow notation, piano geometry, MIDI event stream, sampled
+preview piano, and `practice/scales.ts` mirror of the Rust theory library.
+
+- **Match notes:** grand staff by default; answer with chromatic letter buttons,
+  the onscreen piano, computer keys A–G, or a connected MIDI keyboard. Piano and
+  MIDI answers require the written octave; letter answers test pitch class.
+- **Chord inversions:** prebuilt major/minor root-position, first-inversion and
+  second-inversion drills. The player constructs the exact voicing on the piano,
+  can hear it, or enables listening for MIDI/microphone assessment.
+- **Scale presets:** C/G/F/D major, natural/harmonic/melodic minors, modes,
+  pentatonics and blues, drawn on the staff and playable through the existing
+  preview piano. Listening mode follows the scale one note at a time from an
+  onscreen, MIDI, or acoustic keyboard.
+- **Identification:** multiple-choice scale and simple-interval reading.
+- **Note construction:** choose the requested exact note on the piano and see it
+  move on the staff before checking.
+
+The default answer surface, clef focus and generated-note range are global
+registry settings (`practice.theory.*`). Correct/answered totals are deliberately
+session-only. PENDING: saved progress, adaptive difficulty, enharmonic spelling
+in key signatures, seventh-chord inversions, and direct drag-to-place on the
+staff. Direct staff dragging is deferred because doing it accessibly with
+ledger-line hit testing and accidental editing would roughly triple this slice;
+the keyboard construction surface is complete and keyboard accessible.
+
+The piano surface is now the reusable `components/DigitalKeyboard`: explicit
+high-contrast white/black key and label defaults stay legible in dark mode.
+Unpressed white/black, pressed, target, correct, wrong, outline, and both label
+colors are individually saved registry settings (`keyboard.colors.*`). The
+saved global 12-note palette (`notes.colorMap`) can color active musical states
+and is enabled by default in the theory trainer.
+
+## Reference check (2026-12-07)
+
+Compared with: [Notation Training](https://www.notationtraining.com/) (web,
+behaviour/UI only), [musictheory.net exercises](https://www.musictheory.net/exercises)
+(web, behaviour/UI only), [Tenuto](https://apps.apple.com/us/app/tenuto/id459313476)
+(commercial app), and [EarMaster](https://www.earmaster.com/products/ear-training-sight-singing/earmaster-software.html)
+(commercial app). The interactive browser was unavailable during the check, so
+the comparison used public exercise pages, FAQs, product documentation, and
+searchable support material rather than click-through inspection.
+
+| Gap or known problem | Source | Us | Action |
+| --- | --- | --- | --- |
+| Fast note drills need direct letter keys and MIDI, not pointer-only answers | Notation Training; musictheory.net FAQ | Handled: A–G shortcuts, onscreen piano and live MIDI note-on answers | Native MIDI verification PENDING |
+| Learners need to narrow clef and pitch range instead of being thrown across the whole staff | musictheory.net customizer/FAQ | Handled: grand/treble/bass setting plus registered low/high range | Add an in-exercise visual range picker later |
+| Identification and construction reinforce different skills | musictheory.net and Tenuto exercise catalogs | Handled: separate Match, Identify and Construct modes | Direct staff dragging PENDING; keyboard construction ships now |
+| Chord inversion practice needs the bass/voicing to be exact | EarMaster chord-inversion material | Handled: explicit root/first/second inversion prompts and exact keys | Seventh-chord inversions PENDING |
+| Scale drills become unwieldy when every tonic/type appears at once | Tenuto customization; EarMaster courses | Handled: curated named presets first, while the existing scale library retains all combinations | Adaptive preset progression PENDING |
+| Audio/MIDI delay can make time-scored exercises feel unfair | EarMaster support; recurring trainer complaints | Not applicable to this slice: answers are untimed and pitch-only | Add challenge timing only after MIDI latency/hardware checks |
+| Answer controls must remain usable without color or a mouse | musictheory.net accessibility FAQ | Handled: real labels/roles, focus states, text feedback, keyboard activation | VoiceOver pass PENDING |
+| Dark themes can collapse the contrast between white keys, black keys and labels | User test in VoiceLoop dark mode | Handled: explicit registry-backed key, outline and label colors with high-contrast defaults | Native light/dark visual pass remains PENDING |
+
+Deliberately different: this trainer defaults to a single uncluttered grand-staff
+card and lets one exercise accept letters, onscreen piano, computer keyboard and
+MIDI. The references tend to split those surfaces into separate exercises; the
+combined surface makes it quicker to switch from naming a note to finding it on
+the instrument.
 
 Demo in a browser: `npm run dev`, open the app (add `?autostart=1` to start the
 simulated microphone), open **Practice Lab**, and record a reference (free).
@@ -327,6 +390,9 @@ UI PENDING:
   (`practice_set_config.latencyOverrideMs`).
 - Library persistence across launches waits for the project save/open
   integration (`practice_export_library` / `practice_import_library`).
+- Theory trainer: native font/layout pass, VoiceOver pass, and physical MIDI
+  keyboard verification. Timed challenge mode and saved/adaptive progress are
+  not yet implemented.
 
 ## PENDING
 

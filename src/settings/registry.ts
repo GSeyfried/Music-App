@@ -40,6 +40,9 @@ export type ScoreKeyboardLabels = "off" | "c" | "all";
 export type ScoreKeyboardScroll = "fit" | "follow";
 export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
 export type ScaleDirection = "up" | "upDown";
+export type TheoryAnswerMode = "both" | "letters" | "piano";
+export type TheoryClef = "grand" | "treble" | "bass";
+export type TheoryListenInput = "midi" | "microphone";
 /** Pitch Glider uses the same named progression as Practice (never Custom). */
 export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
@@ -115,12 +118,33 @@ export type EffectsControlStyle = "knob" | "slider";
 export interface AppSettings extends EffectParamSettings {
   "keyboard.octave": number;
   "keyboard.noteLabels": boolean;
+  "keyboard.colors.whiteKey": string;
+  "keyboard.colors.blackKey": string;
+  "keyboard.colors.pressed": string;
+  "keyboard.colors.target": string;
+  "keyboard.colors.correct": string;
+  "keyboard.colors.wrong": string;
+  "keyboard.colors.border": string;
+  "keyboard.colors.whiteLabel": string;
+  "keyboard.colors.blackLabel": string;
+  "keyboard.colors.activeLabel": string;
+  "keyboard.colors.background": string;
   "pocket.songBpm": number;
   "pocket.quantizeSubdivision": PocketSubdivision;
   /** 0 keeps natural timing; 1 moves events fully to the selected grid. */
   "pocket.quantizeStrength": number;
   "practice.difficulty": Difficulty;
   "practice.stopStudioOnEnter": boolean;
+  /** Default answer surface for staff-note matching. */
+  "practice.theory.answerMode": TheoryAnswerMode;
+  /** Staff used when a theory exercise can choose its clef. */
+  "practice.theory.clef": TheoryClef;
+  /** Inclusive MIDI bounds for generated note-reading questions. */
+  "practice.theory.rangeLowMidi": number;
+  "practice.theory.rangeHighMidi": number;
+  "practice.theory.keyboardNoteColors": boolean;
+  "practice.theory.listening": boolean;
+  "practice.theory.listenInput": TheoryListenInput;
   /** Octave of the tonic for generated scale exercises (4 = middle C's octave). */
   "practice.scale.octave": number;
   "practice.scale.direction": ScaleDirection;
@@ -313,11 +337,29 @@ export type AppSettingId = keyof AppSettings;
 export const APP_DEFAULTS: AppSettings = {
   "keyboard.octave": 4,
   "keyboard.noteLabels": true,
+  "keyboard.colors.whiteKey": "#f4f1e8",
+  "keyboard.colors.blackKey": "#151820",
+  "keyboard.colors.pressed": "#6ee7d2",
+  "keyboard.colors.target": "#f2c94c",
+  "keyboard.colors.correct": "#4ade80",
+  "keyboard.colors.wrong": "#fb7185",
+  "keyboard.colors.border": "#596174",
+  "keyboard.colors.whiteLabel": "#20242c",
+  "keyboard.colors.blackLabel": "#f7f8fb",
+  "keyboard.colors.activeLabel": "#0b0e14",
+  "keyboard.colors.background": "#0e1118",
   "pocket.songBpm": 100,
   "pocket.quantizeSubdivision": "1/8",
   "pocket.quantizeStrength": 0.65,
   "practice.difficulty": "medium",
   "practice.stopStudioOnEnter": true,
+  "practice.theory.answerMode": "both",
+  "practice.theory.clef": "grand",
+  "practice.theory.rangeLowMidi": 43,
+  "practice.theory.rangeHighMidi": 77,
+  "practice.theory.keyboardNoteColors": true,
+  "practice.theory.listening": false,
+  "practice.theory.listenInput": "midi",
   "practice.scale.octave": 4,
   "practice.scale.direction": "upDown",
   "practice.scale.noteBeats": 1,
@@ -487,6 +529,7 @@ export type SettingDef =
   | (Base & { id: AppSettingId; source: "app"; kind: "number"; min: number; max: number; step: number; editable?: boolean })
   | (Base & { id: AppSettingId; source: "app"; kind: "pitchClasses"; minSelected: number })
   | (Base & { id: AppSettingId; source: "app"; kind: "colors" })
+  | (Base & { id: AppSettingId; source: "app"; kind: "color" })
   | (Base & { id: `transport.${string}`; source: "transport"; key: keyof TransportState; kind: "choice"; options: Choice[] });
 
 // ---- Per-track loop choices (PER_TRACK_LOOPS.md; also used by the transport bar) ----
@@ -751,6 +794,96 @@ export const SETTINGS: SettingDef[] = [
     category: "Practice",
     tier: "preferences",
     scope: "app",
+  },
+  {
+    id: "practice.theory.answerMode",
+    source: "app",
+    kind: "choice",
+    label: "Theory answer controls",
+    description: "Show note-letter buttons, a piano keyboard, or both in note-matching exercises. Connected MIDI always remains available.",
+    category: "Theory trainer",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "both", label: "Letters and piano" },
+      { value: "letters", label: "Letters" },
+      { value: "piano", label: "Piano" },
+    ],
+  },
+  {
+    id: "practice.theory.clef",
+    source: "app",
+    kind: "choice",
+    label: "Theory staff",
+    description: "Use a grand staff by default, or focus generated questions on treble or bass clef.",
+    category: "Theory trainer",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "grand", label: "Grand staff" },
+      { value: "treble", label: "Treble" },
+      { value: "bass", label: "Bass" },
+    ],
+  },
+  {
+    id: "practice.theory.rangeLowMidi",
+    source: "app",
+    kind: "number",
+    min: 36,
+    max: 60,
+    step: 1,
+    label: "Theory low note",
+    description: "Lowest note used for grand-staff note-reading questions (MIDI note number).",
+    category: "Theory trainer",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.theory.rangeHighMidi",
+    source: "app",
+    kind: "number",
+    min: 60,
+    max: 84,
+    step: 1,
+    label: "Theory high note",
+    description: "Highest note used for grand-staff note-reading questions (MIDI note number).",
+    category: "Theory trainer",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.theory.keyboardNoteColors",
+    source: "app",
+    kind: "bool",
+    label: "Color theory piano notes",
+    description: "Use the saved global C–B note colors for selected, target, and played keys. Off uses the neutral accent color.",
+    category: "Theory trainer",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "practice.theory.listening",
+    source: "app",
+    kind: "bool",
+    label: "Listen to my playing",
+    description: "Let theory exercises follow notes played on a connected MIDI keyboard or heard through the microphone.",
+    category: "Theory trainer",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "practice.theory.listenInput",
+    source: "app",
+    kind: "choice",
+    label: "Theory listening input",
+    description: "Use exact MIDI notes from a connected keyboard, or detected notes and chords from an acoustic instrument through the microphone.",
+    category: "Theory trainer",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "midi", label: "MIDI keyboard" },
+      { value: "microphone", label: "Microphone" },
+    ],
   },
   // ---- Practice scales -----------------------------------------------------
   {
@@ -2180,6 +2313,30 @@ export const SETTINGS: SettingDef[] = [
     ),
   ]),
   // ---- Appearance -----------------------------------------------------------
+  ...([
+    ["keyboard.colors.whiteKey", "Unpressed white keys", "Base color of unpressed white piano keys."],
+    ["keyboard.colors.blackKey", "Unpressed black keys", "Base color of unpressed black piano keys."],
+    ["keyboard.colors.pressed", "Pressed keys", "Fallback color for a key you press when per-note colors are off."],
+    ["keyboard.colors.target", "Target keys", "Color marking the next key an exercise expects."],
+    ["keyboard.colors.correct", "Correct keys", "Feedback color for a correctly played key."],
+    ["keyboard.colors.wrong", "Wrong keys", "Feedback color for an incorrect key."],
+    ["keyboard.colors.border", "Key outlines", "Outline color separating adjacent piano keys."],
+    ["keyboard.colors.whiteLabel", "White-key labels", "Text color for note names on white piano keys."],
+    ["keyboard.colors.blackLabel", "Black-key labels", "Text color for note names on black piano keys."],
+    ["keyboard.colors.activeLabel", "Active-key labels", "Text color for note names on pressed, target, correct, wrong, and playback keys."],
+    ["keyboard.colors.background", "Keyboard background", "Color behind and around the digital keyboard."],
+  ] as const).map(
+    ([id, label, description]): SettingDef => ({
+      id,
+      source: "app",
+      kind: "color",
+      label,
+      description,
+      category: "Digital keyboard colors",
+      tier: "preferences",
+      scope: "app",
+    }),
+  ),
   {
     id: "theme.mode",
     source: "app",

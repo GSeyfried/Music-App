@@ -1,11 +1,11 @@
-// Practice Lab: two activities.
+// Practice Lab: three activities.
 //   Melody practice  record a reference, sing it back, see what to work on
 //                    (src/practice; contract: docs/projects/practice-lab/INTERFACE.md).
 //   Sheet music      the music library and score following (src/score;
 //                    contract: docs/projects/score-library/INTERFACE.md).
 // The live tuner stays available below either one.
 
-type Activity = "melody" | "sheet";
+type Activity = "melody" | "sheet" | "theory";
 
 import { useState } from "react";
 import { useEngineState } from "../engine/EngineContext";
@@ -19,6 +19,7 @@ import { PracticeProvider } from "../practice/PracticeContext";
 import { PracticePanel } from "../practice/PracticePanel";
 import "../practice/practice.css";
 import { ViewMenu, Widget, WidgetsProvider } from "../components/ui/Widgets";
+import { TheoryTrainer } from "../theory/TheoryTrainer";
 
 export function PracticeLab() {
   const capturing = useEngineState((s) => s.status.capturing);
@@ -34,17 +35,18 @@ export function PracticeLab() {
             options={[
               { value: "melody", label: "Melody practice" },
               { value: "sheet", label: "Sheet music" },
+              { value: "theory", label: "Theory trainer" },
             ]}
             onChange={setActivity}
           />
           <ViewMenu />
         </div>
-        {!capturing && (
+        {!capturing && activity !== "theory" && (
           <StartCard
             purpose={activity === "sheet" ? "Choose a microphone to follow your singing or playing." : "Choose a microphone to record references and attempts."}
           />
         )}
-        {activity === "sheet" ? <SheetMusic /> : <PracticePanel />}
+        {activity === "sheet" ? <SheetMusic /> : activity === "theory" ? <TheoryTrainer /> : <PracticePanel />}
         {capturing && (
           <>
             <Widget id="tuner" label="Tuner" className="practice-tuner">

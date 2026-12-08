@@ -95,6 +95,13 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
         </fieldset>
       );
     }
+    case "color":
+      return (
+        <label className="note-color single-color" title={def.description}>
+          <input type="color" value={toHex(String(value))} aria-label={def.label} onChange={(event) => set(event.currentTarget.value)} />
+          <span>{def.label}</span>
+        </label>
+      );
   }
 }
 

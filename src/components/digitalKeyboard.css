@@ -1,0 +1,60 @@
+.digital-keyboard {
+  width: min(860px, 100%);
+  overflow-x: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--dk-background, #0e1118);
+}
+
+.digital-keyboard svg {
+  display: block;
+  width: 100%;
+  min-width: 420px;
+  max-height: 220px;
+}
+
+.digital-key rect {
+  stroke: var(--dk-border, #596174);
+  stroke-width: 0.045;
+  transition: fill 80ms linear, stroke 80ms linear;
+}
+
+.digital-key[data-black="false"] rect { fill: var(--dk-white, #f4f1e8); }
+.digital-key[data-black="true"] rect { fill: var(--dk-black, #151820); }
+
+.digital-key[data-state="pressed"] rect { fill: var(--dk-note, var(--dk-pressed, #6ee7d2)); }
+.digital-key[data-state="target"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, #f2c94c)) 72%, var(--dk-white)); }
+.digital-key[data-black="true"][data-state="target"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-target, #f2c94c)) 78%, var(--dk-black)); }
+.digital-key[data-state="correct"] rect { fill: var(--dk-note, var(--dk-correct, #4ade80)); }
+.digital-key[data-state="wrong"] rect { fill: var(--dk-note, var(--dk-wrong, #fb7185)); }
+.digital-key[data-state="playback"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-pressed, #6ee7d2)) 62%, var(--dk-white)); }
+.digital-key[data-black="true"][data-state="playback"] rect { fill: color-mix(in srgb, var(--dk-note, var(--dk-pressed, #6ee7d2)) 72%, var(--dk-black)); }
+
+.digital-key text {
+  pointer-events: none;
+  font: 600 0.31px/1 system-ui, sans-serif;
+  paint-order: stroke;
+  stroke-width: 0.025px;
+}
+
+.digital-key[data-black="false"] text {
+  fill: var(--dk-white-label, #20242c);
+  stroke: color-mix(in srgb, var(--dk-white, #f4f1e8) 80%, transparent);
+}
+
+.digital-key[data-black="true"] text {
+  fill: var(--dk-black-label, #f7f8fb);
+  stroke: color-mix(in srgb, var(--dk-black, #151820) 80%, transparent);
+}
+
+.digital-key:not([data-state="idle"]) text {
+  fill: var(--dk-active-label, #0b0e14);
+  stroke: color-mix(in srgb, #ffffff 20%, transparent);
+}
+
+.digital-key[role="button"] { cursor: pointer; }
+.digital-key:focus-visible rect { stroke: #ffffff; stroke-width: 0.13; }
+
+@media (prefers-reduced-motion: reduce) {
+  .digital-key rect { transition: none; }
+}

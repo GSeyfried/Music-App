@@ -34,4 +34,12 @@ describe("note colors", () => {
     expect(DEFAULT_NOTE_COLORS).toHaveLength(12);
     expect(DEFAULT_NOTE_COLORS.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
   });
+
+  it("ships a legible, customizable digital-keyboard palette", () => {
+    expect(APP_DEFAULTS["keyboard.colors.whiteKey"]).not.toBe(APP_DEFAULTS["keyboard.colors.blackKey"]);
+    expect(APP_DEFAULTS["keyboard.colors.whiteLabel"]).not.toBe(APP_DEFAULTS["keyboard.colors.whiteKey"]);
+    expect(APP_DEFAULTS["keyboard.colors.blackLabel"]).not.toBe(APP_DEFAULTS["keyboard.colors.blackKey"]);
+    expect(APP_DEFAULTS["keyboard.colors.pressed"]).not.toBe(APP_DEFAULTS["keyboard.colors.whiteKey"]);
+    expect(APP_DEFAULTS["practice.theory.keyboardNoteColors"]).toBe(true);
+  });
 });

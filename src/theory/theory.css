@@ -1,0 +1,96 @@
+.theory-trainer {
+  display: grid;
+  gap: 18px;
+  max-width: 1060px;
+  margin: 0 auto;
+}
+
+.theory-header,
+.theory-toolbar,
+.theory-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.theory-header h1 {
+  margin: 3px 0 0;
+  font-size: clamp(1.55rem, 3vw, 2.35rem);
+}
+
+.theory-score {
+  min-width: 92px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.theory-score strong { color: var(--text); font-size: 1.45rem; }
+
+.theory-toolbar {
+  flex-wrap: wrap;
+}
+
+.theory-toolbar .pl-field { min-width: 240px; }
+
+.theory-card {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: clamp(16px, 3vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.theory-prompt {
+  width: 100%;
+  align-items: baseline;
+}
+
+.theory-prompt span { color: var(--text-dim); }
+.theory-prompt strong { font-size: 1.05rem; text-align: right; }
+.theory-preset { width: min(360px, 100%); }
+
+.theory-staff {
+  width: 100%;
+  min-height: 150px;
+  overflow-x: auto;
+  color: var(--text);
+}
+
+.theory-staff svg { display: block; margin: 0 auto; }
+
+.theory-letter-grid,
+.theory-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.theory-choice-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+.theory-feedback {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  text-align: center;
+}
+
+.theory-feedback[data-correct="true"] {
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+  color: var(--good);
+}
+
+@media (max-width: 620px) {
+  .theory-prompt { align-items: flex-start; flex-direction: column; }
+  .theory-prompt strong { text-align: left; }
+  .theory-toolbar .segmented { width: 100%; }
+}
