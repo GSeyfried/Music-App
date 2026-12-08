@@ -21,7 +21,7 @@ import { GamesWorkspace } from "./games/GamesWorkspace";
 import { PracticeLab } from "./workspaces/PracticeLab";
 import { Studio } from "./workspaces/Studio";
 import { Produce } from "./produce/Produce";
-import { LibraryTemp } from "./nav/LibraryTemp";
+import { LibraryTab } from "./library/LibraryTab";
 import { NavBar } from "./nav/NavBar";
 import { NavProvider, useNav } from "./nav/NavContext";
 import type { NavStore, NavTab } from "./nav/navStore";
@@ -166,7 +166,7 @@ function Shell() {
         ) : workspace === "games" ? (
           <GamesWorkspace />
         ) : (
-          <LibraryTemp />
+          <LibraryTab />
         )}
       </main>
       <Toasts />

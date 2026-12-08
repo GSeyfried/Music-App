@@ -1,11 +1,14 @@
-// Music library: search, import (MusicXML; PDFs, images, audio and MIDI are
+// Music library pieces: import (MusicXML; PDFs, images, audio and MIDI are
 // kept as source files), edit details, remove (moves to the library's trash),
-// open a work for practice.
+// open a work. The Library tab (src/library/LibraryTab.tsx) builds its "Sheet
+// music" section from SheetMusicList + useImportScores; LibraryPanel is the
+// stand-alone version (own search box) kept for callers that still embed it.
 
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { projectDialogs } from "../engine/bridge";
 import { Button } from "../components/ui/controls";
 import { ContextMenu, type MenuItem } from "../components/ui/ContextMenu";
+import { PageHeader } from "../components/ui/primitives";
 import { useScore, useScoreStore } from "./ScoreContext";
 import type { AssetKind, ImportReport, WorkSummary } from "./types";
 
@@ -19,7 +22,7 @@ const KIND_LABEL: Record<AssetKind, string> = {
   other: "File",
 };
 
-function ImportResults({ reports, onClose }: { reports: ImportReport[]; onClose: () => void }) {
+export function ImportResults({ reports, onClose }: { reports: ImportReport[]; onClose: () => void }) {
   return (
     <section className="score-card score-import-report" aria-label="Import results">
       <div className="score-row">
@@ -111,16 +114,36 @@ function WorkEditor({ work, onDone }: { work: WorkSummary; onDone: () => void })
   );
 }
 
-function WorkRow({ work }: { work: WorkSummary }) {
+/** Human labels for a work's attached file kinds, deduplicated. */
+export function workKindLabels(work: WorkSummary): string[] {
+  return [...new Set(work.assetKinds.map((k) => KIND_LABEL[k]))];
+}
+
+export interface WorkActions {
+  /** The row's main action (title click, double-click, Enter). Default: open the work for practice. */
+  onOpen?: (work: WorkSummary) => void;
+  /** "Open for practice" in the actions menu. Default: open the work in the score store. */
+  onFollow?: (work: WorkSummary) => void;
+}
+
+function WorkRow({ work, onOpen, onFollow }: { work: WorkSummary } & WorkActions) {
   const store = useScoreStore();
   const [editing, setEditing] = useState(false);
   const [confirmRemoving, setConfirmRemoving] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const rowRef = useRef<HTMLLIElement>(null);
   const playable = work.arrangements > 0;
-  const kinds = [...new Set(work.assetKinds.map((k) => KIND_LABEL[k]))];
+  // With a custom main action (the Library item page) every row opens; it explains source-only works.
+  const openable = playable || !!onOpen;
+  const kinds = workKindLabels(work);
+  const follow = () => {
+    if (!playable) return;
+    if (onFollow) onFollow(work);
+    else void store.openWork(work.id);
+  };
   const open = () => {
-    if (playable) void store.openWork(work.id);
+    if (onOpen) onOpen(work);
+    else follow();
   };
   const openMenu = (x: number, y: number) => setMenu({ x, y });
   const menuItems: MenuItem[] = [
@@ -136,7 +159,7 @@ function WorkRow({ work }: { work: WorkSummary }) {
   ];
   const chooseMenuItem = (id: string) => {
     setMenu(null);
-    if (id === "open") open();
+    if (id === "open") follow();
     if (id === "edit") {
       setConfirmRemoving(false);
       setEditing(true);
@@ -151,7 +174,7 @@ function WorkRow({ work }: { work: WorkSummary }) {
       event.preventDefault();
       const rect = rowRef.current?.getBoundingClientRect();
       openMenu((rect?.right ?? 24) - 24, (rect?.top ?? 24) + 24);
-    } else if (event.key === "Enter" && event.target === event.currentTarget && playable) {
+    } else if (event.key === "Enter" && event.target === event.currentTarget && openable) {
       event.preventDefault();
       open();
     }
@@ -166,15 +189,15 @@ function WorkRow({ work }: { work: WorkSummary }) {
       ref={rowRef}
       className="score-work"
       tabIndex={0}
-      aria-label={`${work.title}. ${playable ? "Press Enter or double-click to open. Press Shift F10 for actions." : "Source file only. Press Shift F10 for actions."}`}
+      aria-label={`${work.title}. ${openable ? "Press Enter or double-click to open." : "Source file only."} Press Shift F10 for actions.`}
       onKeyDown={keyboardMenu}
       onDoubleClick={(event) => {
-        if (!(event.target as Element).closest("button, input, textarea")) open();
+        if (openable && !(event.target as Element).closest("button, input, textarea")) open();
       }}
       onContextMenu={contextMenu}
     >
       <div className="score-work-main">
-        <button type="button" className="score-work-open" disabled={!playable} onClick={open} aria-label={`Open ${work.title}`}>
+        <button type="button" className="score-work-open" disabled={!openable} onClick={open} aria-label={`Open ${work.title}`}>
           <span className="score-work-title">{work.title}</span>
           <span className="score-work-meta">
             {[work.composer, work.parts.join(", "), work.measures ? `${work.measures} measures` : null, kinds.join(" · ")].filter(Boolean).join(" · ")}
@@ -234,13 +257,9 @@ function WorkRow({ work }: { work: WorkSummary }) {
   );
 }
 
-export function LibraryPanel() {
+/** Import button state: pick files with the native dialog and import them. */
+export function useImportScores(): { pick: () => Promise<void>; importing: boolean } {
   const store = useScoreStore();
-  const works = useScore((s) => s.works);
-  const query = useScore((s) => s.query);
-  const reports = useScore((s) => s.importReports);
-  const unsupported = useScore((s) => s.unsupported);
-  const busy = useScore((s) => s.busy);
   const [importing, setImporting] = useState(false);
   const pick = async () => {
     setImporting(true);
@@ -251,21 +270,76 @@ export function LibraryPanel() {
       setImporting(false);
     }
   };
+  return { pick, importing };
+}
+
+export function ImportHelp() {
+  return (
+    <details className="score-library-help">
+      <summary>What can I import?</summary>
+      <p>
+        MusicXML (.musicxml, .xml, .mxl) is readable and can follow your playing. PDFs, images, recordings and MIDI files stay attached as source files, but cannot be followed yet.
+      </p>
+      <p>Open a title, double-click its row, or focus the row and press Enter. Right-click or use the … button for details and removal.</p>
+    </details>
+  );
+}
+
+/** Import results, then the works (or an empty state). Reads the score store's current (searched) list. */
+export function SheetMusicList({ onOpen, onFollow, onImport, importing }: WorkActions & { onImport: () => void; importing: boolean }) {
+  const store = useScoreStore();
+  const works = useScore((s) => s.works);
+  const query = useScore((s) => s.query);
+  const reports = useScore((s) => s.importReports);
+  const busy = useScore((s) => s.busy);
+  return (
+    <>
+      {reports && <ImportResults reports={reports} onClose={() => store.dismissImport()} />}
+      {works.length === 0 ? (
+        <div className="score-library-empty">
+          <strong>{query ? "No matches" : "No sheet music yet"}</strong>
+          <p>{query ? "Try a title, composer, tag or part name." : "Import a MusicXML score to start practising."}</p>
+          {!query && (
+            <Button size="sm" variant="outline" icon="plus" onPress={onImport} disabled={importing || busy}>
+              Import score
+            </Button>
+          )}
+        </div>
+      ) : (
+        <ul className="score-list" aria-label="Works">
+          {works.map((w) => (
+            <WorkRow key={w.id} work={w} onOpen={onOpen} onFollow={onFollow} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Stand-alone score library with its own search box. */
+export function LibraryPanel(actions: WorkActions = {}) {
+  const store = useScoreStore();
+  const works = useScore((s) => s.works);
+  const query = useScore((s) => s.query);
+  const unsupported = useScore((s) => s.unsupported);
+  const busy = useScore((s) => s.busy);
+  const { pick, importing } = useImportScores();
   if (unsupported) {
     return <p className="inline-warning">This engine build has no music library. Update VoiceLoop to use sheet music.</p>;
   }
   return (
     <section className="score-card score-library" aria-label="Music library">
-      <header className="score-library-intro">
-        <div>
-          <p className="score-eyebrow">Assess · Sheet music</p>
-          <h2 className="card-title">Your music</h2>
-          <p className="hint">Choose a readable score to practise with live note following.</p>
-        </div>
-        <Button icon="plus" onPress={() => void pick()} disabled={importing || busy}>
-          {importing ? "Importing…" : "Import…"}
-        </Button>
-      </header>
+      <PageHeader
+        className="score-library-intro"
+        eyebrow="Library"
+        title="Your music"
+        trailing={
+          <Button icon="plus" onPress={() => void pick()} disabled={importing || busy}>
+            {importing ? "Importing…" : "Import…"}
+          </Button>
+        }
+      />
+      <p className="hint">Choose a readable score to practise with live note following.</p>
       <div className="score-library-tools">
         <input
           type="search"
@@ -279,31 +353,8 @@ export function LibraryPanel() {
           {works.length} {works.length === 1 ? "piece" : "pieces"}
         </span>
       </div>
-      <details className="score-library-help">
-        <summary>What can I import?</summary>
-        <p>
-          MusicXML (.musicxml, .xml, .mxl) is readable and can follow your playing. PDFs, images, recordings and MIDI files stay attached as source files, but cannot be followed yet.
-        </p>
-        <p>Open a title, double-click its row, or focus the row and press Enter. Right-click or use the … button for details and removal.</p>
-      </details>
-      {reports && <ImportResults reports={reports} onClose={() => store.dismissImport()} />}
-      {works.length === 0 ? (
-        <div className="score-library-empty">
-          <strong>{query ? "No matches" : "No sheet music yet"}</strong>
-          <p>{query ? "Try a title, composer, tag or part name." : "Import a MusicXML score to start practising."}</p>
-          {!query && (
-            <Button size="sm" variant="outline" icon="plus" onPress={() => void pick()} disabled={importing || busy}>
-              Import score
-            </Button>
-          )}
-        </div>
-      ) : (
-        <ul className="score-list" aria-label="Works">
-          {works.map((w) => (
-            <WorkRow key={w.id} work={w} />
-          ))}
-        </ul>
-      )}
+      <ImportHelp />
+      <SheetMusicList {...actions} onImport={() => void pick()} importing={importing} />
     </section>
   );
 }

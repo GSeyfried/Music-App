@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Take } from "../practice/types";
-import { BUNDLED_COURSES, courseNotesFromTake, fitCourseToRange, MELODY_COURSES, rangeForCourse } from "./courses";
+import { courseNotesFromTake } from "../library/catalog";
+import { MELODY_COURSES } from "../library/melodies";
+import { BUNDLED_COURSES, fitCourseToRange, rangeForCourse } from "./courses";
 
 describe("Pitch Glider courses", () => {
   it("ships complete, rhythmic public-domain melodies", () => {

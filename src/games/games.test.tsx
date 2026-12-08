@@ -1,41 +1,86 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
-import { getAppSetting, resetAppSettings } from "../settings/appSettings";
+import { libraryBrowseFor, setLibraryBrowseFor } from "../library/browse";
+import { NavStore } from "../nav/navStore";
+import { getAppSetting, resetAppSettings, setAppSetting } from "../settings/appSettings";
 
 function renderApp() {
   const mock = new MockEngine({ realtime: false });
-  render(<App client={createEngine(mock)} />);
-  return mock;
+  const nav = new NavStore();
+  render(<App client={createEngine(mock)} nav={nav} />);
+  return { mock, nav };
 }
 
-describe("Games workspace", () => {
-  beforeEach(() => resetAppSettings());
+function openGame(name: RegExp) {
+  fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+describe("Games hub", () => {
+  beforeEach(() => {
+    resetAppSettings();
+    setLibraryBrowseFor(null);
+  });
+
+  it("groups the games by skill with best scores, and links Range Finder to Practice", () => {
+    setAppSetting("games.bestScores", { superEasy: 0, easy: 0, medium: 7, hard: 0 });
+    const { nav } = renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    expect(screen.getByRole("heading", { name: "Games" })).toBeTruthy();
+    expect(screen.getByText("Short, replayable challenges grouped by skill.")).toBeTruthy();
+    for (const skill of ["Pitch", "Ear", "Rhythm"]) expect(screen.getByRole("heading", { name: skill })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Pitch Glider.*Best 7 on medium/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Pitch Catcher.*No best score yet/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Range Finder/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Find your range in Practice › Voice check" }));
+    expect(nav.getSnapshot().active).toBe("practice");
+    expect(nav.current("practice")?.id).toBe("voice");
+  });
+
+  it("offers Continue to the last game", () => {
+    const { nav } = renderApp();
+    act(() => nav.navigate("games", [{ id: "catcher", title: "Pitch Catcher" }]));
+    act(() => nav.reset("games"));
+    fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
+    expect(nav.current("games")?.id).toBe("catcher");
+    expect(screen.getByRole("heading", { name: "Pitch Catcher" })).toBeTruthy();
+  });
 
   it("opens GROOVE Echo without requiring a microphone for touch pads", async () => {
     renderApp();
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
-    fireEvent.click(screen.getByRole("button", { name: /GROOVE · Echo/ }));
+    openGame(/GROOVE · Echo/);
     expect(await screen.findByRole("heading", { name: "GROOVE · Echo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Low drum/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /High drum/ })).toBeTruthy();
     expect(screen.getByText(/answer at any speed/)).toBeTruthy();
     expect(screen.getByText("System")).toBeTruthy();
     expect(screen.getByText("You")).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
     const mode = screen.getByRole("combobox", { name: "GROOVE mode" });
     fireEvent.change(mode, { target: { value: "freePlay" } });
     expect(await screen.findByRole("heading", { name: "GROOVE · Free drums" })).toBeTruthy();
   });
 
+  it("shows Pitch Glider with input off, and Start starts input", async () => {
+    renderApp();
+    openGame(/Pitch Glider/);
+    expect(screen.getByRole("region", { name: "Pitch Glider" })).toBeTruthy();
+    const strip = screen.getByRole("status", { name: "Audio input is off" });
+    expect(strip.textContent).toMatch(/press Start/);
+    fireEvent.click(within(screen.getByRole("region", { name: "Pitch Glider" })).getByRole("button", { name: /^Start/ }));
+    expect(await screen.findByRole("button", { name: /Stop input/ })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull());
+  });
+
   it("offers bundled scales and public-domain melodies as Pitch Glider courses", async () => {
     renderApp();
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /Start input/ }).length).toBeGreaterThan(0));
-    fireEvent.click(screen.getAllByRole("button", { name: /Start input/ })[0]);
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    openGame(/Pitch Glider/);
     const course = await screen.findByRole("combobox", { name: "Course" });
     const labels = [...(course as HTMLSelectElement).options].map((option) => option.textContent);
+    expect(labels).toContain("Free flight");
     expect(labels).toContain("C major");
     expect(labels).toContain("Twinkle, Twinkle, Little Star");
     expect(labels).toContain("Ode to Joy");
@@ -44,10 +89,34 @@ describe("Games workspace", () => {
     expect(screen.getByRole("button", { name: "Hear course" })).toBeTruthy();
   });
 
-  it("opens Pitch Catcher without a microphone and starts with two choices", async () => {
+  it("shows a course picked in the Library that is not a quick option", async () => {
+    setAppSetting("games.courseId", "scale:7:major");
     renderApp();
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
-    fireEvent.click(screen.getByRole("button", { name: /Pitch Catcher/ }));
+    openGame(/Pitch Glider/);
+    const course = (await screen.findByRole("combobox", { name: "Course" })) as HTMLSelectElement;
+    expect(course.value).toBe("scale:7:major");
+    expect(course.selectedOptions[0].textContent).toBe("G major");
+    expect(screen.getByRole("button", { name: "Hear course" })).toBeTruthy();
+  });
+
+  it("Browse library… opens the Library filtered to Glider courses", async () => {
+    const { nav } = renderApp();
+    openGame(/Pitch Glider/);
+    fireEvent.click(screen.getByRole("button", { name: "Browse library…" }));
+    expect(nav.getSnapshot().active).toBe("library");
+    expect(libraryBrowseFor()).toBe("glider");
+    expect(await screen.findByText(/Choosing for/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Music library" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open Ode to Joy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pitch Glider" }));
+    expect(getAppSetting("games.courseId")).toBe("melody:ode");
+    expect(nav.current("games")?.id).toBe("glider");
+    expect(libraryBrowseFor()).toBeNull();
+  });
+
+  it("opens Pitch Catcher without a microphone, starts with two choices and keeps a best", async () => {
+    renderApp();
+    openGame(/Pitch Catcher/);
     expect(await screen.findByRole("heading", { name: "Pitch Catcher" })).toBeTruthy();
     const notePicker = screen.getByRole("group", { name: "Notes to include" });
     expect(notePicker.querySelectorAll("button[aria-pressed=true]")).toHaveLength(12);
@@ -60,6 +129,8 @@ describe("Games workspace", () => {
     fireEvent.click(choices.querySelector("button") as HTMLElement);
     expect(choices.classList.contains("is-caught")).toBe(true);
     expect(screen.getByLabelText("Caught pitch colors")).toBeTruthy();
-    expect(screen.queryByText(/Choose a microphone/)).toBeNull();
+    expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
+    const caught = /Caught it/.test(screen.getByText(/Caught it|That was/).textContent ?? "");
+    expect(getAppSetting("scores.best").catcher).toBe(caught ? 1 : undefined);
   });
 });

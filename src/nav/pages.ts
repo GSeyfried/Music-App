@@ -70,13 +70,14 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     tuner: PRACTICE(VOICE),
   },
   games: {
-    // Wave 1: the root is still GamesWorkspace (every game inside it). Wave 2 (a hub): NONE.
-    hub: VOICE,
+    // The hub is cards only; each game page says what it needs.
+    hub: NONE,
     glider: VOICE,
     catcher: NONE,
     groove: { mic: grooveHears, analysis: grooveHears },
   },
   library: {
+    // Browser and item pages only preview through the instrument; nothing listens.
     hub: NONE,
     item: NONE,
   },

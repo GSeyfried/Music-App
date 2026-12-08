@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { playPreview, stopPreview } from "../audio/instruments";
 import { Button } from "../components/ui/controls";
+import { PageHeader } from "../components/ui/primitives";
+import { useBestScore } from "../lib/useBestScore";
 import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
@@ -32,6 +34,8 @@ export function PitchCatcher() {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const timer = useRef<number | null>(null);
+  // Best = most catches in one sitting (scores.best["catcher"]).
+  const [best, recordBest] = useBestScore("catcher");
 
   const hear = (midi = question?.targetMidi) => {
     if (midi === undefined) return;
@@ -55,7 +59,11 @@ export function PitchCatcher() {
     const correct = midi === question.targetMidi;
     const nextStreak = correct ? streak + 1 : 0;
     setStreak(nextStreak);
-    if (correct) setScore((value) => value + 1);
+    if (correct) {
+      const nextScore = score + 1;
+      setScore(nextScore);
+      recordBest(nextScore);
+    }
     const nextCount = nextChoiceCount(
       choiceCount,
       nextStreak,
@@ -81,13 +89,15 @@ export function PitchCatcher() {
 
   return (
     <section className="card pitch-catcher" aria-label="Pitch Catcher">
-      <div className="games-head">
-        <div>
-          <h2 className="card-title">Pitch Catcher</h2>
-          <p className="hint">Hear one pitch, then catch the matching colored note as the choices fall.</p>
-        </div>
-        <div className="pitch-catcher-score num">Score <strong>{score}</strong> · Streak <strong>{streak}</strong></div>
-      </div>
+      <PageHeader
+        title="Pitch Catcher"
+        trailing={
+          <div className="pitch-catcher-score num">
+            Score <strong>{score}</strong> · Streak <strong>{streak}</strong> · Best <strong>{best ?? 0}</strong>
+          </div>
+        }
+      />
+      <p className="hint">Hear one pitch, then catch the matching colored note as the choices fall.</p>
       {!question ? (
         <div className="pitch-catcher-ready">
           <div className="pitch-catcher-orb" aria-hidden="true">♪</div>
