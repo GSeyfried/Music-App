@@ -1,8 +1,41 @@
 # Navigation: hubs, per-tab stacks, shared library
 
-Status: **Stage 1 (plan) 2026-12-07.** Stage 2 (implementation) starts after
-Codex lands the Theory trainer (`src/theory/`, `PracticeLab.tsx`,
-`registry.ts` are owned by that work until it is committed).
+Status: **Built 2026-12-07** on `feat/navigation` (Waves 0–2 merged; 447
+automated tests). Native launch check: see "After-build check" at the end.
+
+## Built
+
+- Tabs `PLAY PRODUCE │ PRACTICE GAMES │ LIBRARY`, a Back/breadcrumb sub-bar,
+  ⌘[ and Esc (`nav.escGoesBack`), tab resume (`nav.tabOpensTo`), re-click
+  goes to the hub, last activity saved for Continue cards.
+- Practice hub + pages `sing` (› reference › attempt), `scales`, `sheet`,
+  `theory`, `voice` (Range Finder moved from Games), `tuner`.
+- Games hub by skill (Pitch / Ear / Rhythm) with bests; Glider "Pick from
+  Library".
+- Library tab: search, Recent, Sheet music / Songs / Scales / Your references,
+  item pages with "Use it in…".
+- Page needs table (`src/nav/pages.ts`) drives mic and analysis. No page is gated
+  on input: Record/Start/Follow start input (`input.autoStartOnAction`).
+- Cohesion: undefined CSS vars defined + `lint:css-vars` in `typecheck`;
+  `scoreBand()`/`ScoreBadge` with `scores.band*`; `PageHeader`, `EmptyState`,
+  `Field`/`Select`; one keyboard (`DigitalKeyboard`, theme-following); one
+  note-name module; shared VexFlow loader; `usePreviewToggle`, `useBestScore`;
+  density tokens per tab group (`ui.density.*`).
+- `npm run app:install` and a Build row in Settings › Diagnostics.
+
+## Still PENDING
+
+- "Use it in › Play" (reference → looper) needs engine support.
+- Sing it back for songs and scales (melody → reference conversion).
+- Favorites and global ⌘K search.
+- Theory question state does not resume (Continue reopens the page).
+- Back pressed while a Sing nav change is loading may restore the old page
+  (rare, untested).
+- Fold `TheoryStaff` into `notation/Staff`; merge the three hold detectors;
+  unify Practice/Glider difficulty types.
+- Remaining raw `<select>`s outside Practice/Games (Project, Input controls,
+  Transport, Noise, Effects, Produce toolbar).
+- Esc-back is off in Produce (no pages there).
 
 ## Problem
 

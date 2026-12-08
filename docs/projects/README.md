@@ -38,7 +38,7 @@ Use lowercase-kebab-case folder names (for example `audio-player/`).
 | [score-library](score-library/README.md): canonical score model, MusicXML import, music library, score following, practice sessions | Rust crate, engine session and Tauri commands built and automated-tested (2026-12-03); React workspace in progress; native and real-voice verification pending |
 | [music-acquisition](music-acquisition/README.md): source directory, acquisition queue, manifest import, CLI | Planned (docs and `data/music-sources.json` only) |
 | [lead-sheets](lead-sheets/README.md): chord-symbol model, harmony UI, lead-sheet practice modes, accompaniment | Planned |
-| [navigation](navigation/README.md): tab hubs, per-tab Back/breadcrumb stacks, Library tab, duplication trims | Plan written 2026-12-07; nav components built unwired; implementation waits for the Theory trainer to land |
+| [navigation](navigation/README.md): tab hubs, per-tab Back/breadcrumb stacks, Library tab, duplication trims | Built 2026-12-07 (hubs, Back, Library tab, cohesion pass); native/hardware checks in progress |
 
 Individual project files preserve detailed historical checkpoints. Use
 [ROADMAP.md](../ROADMAP.md) and the

@@ -1,4 +1,10 @@
-# Games (Pitch Glider, GROOVE Echo, Range Finder)
+# Games (Pitch Glider, Pitch Catcher, GROOVE Echo)
+
+Navigation (2026-12-07): the Games tab opens on a hub grouped by skill
+(Pitch: Pitch Glider · Ear: Pitch Catcher · Rhythm: GROOVE Echo). Range Finder
+moved to Practice › Voice check (`src/practice/VoiceCheck.tsx`). Glider courses
+come from the shared Library catalog (`src/library/`). See
+[navigation](../navigation/README.md).
 
 Rhythm-game direction and the implemented first slice live in [GROOVE](groove.md).
 

@@ -1,5 +1,10 @@
 # Practice Lab backend (Phase 2)
 
+Navigation (2026-12-07): the Practice tab (was Assess) opens on a hub with six
+pages: Sing it back (› reference › attempt), Scales, Sheet music, Theory, Voice
+check, and Tuner & pitch. Browsing sheet music moved to the Library tab. See
+[navigation](../navigation/README.md).
+
 Record a reference melody, attempt to reproduce it, and get feedback that only
 claims what the measurements support. Everything runs in the engine; the UI
 contract is [INTERFACE.md](INTERFACE.md).

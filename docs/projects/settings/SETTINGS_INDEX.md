@@ -507,17 +507,17 @@ Reusable digital-keyboard colors (registry `keyboard.colors.*`):
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `keyboard.colors.whiteKey` | Unpressed white keys | Base color of unpressed white piano keys. | `#f4f1e8` | app | Digital keyboard | exists |
-| `keyboard.colors.blackKey` | Unpressed black keys | Base color of unpressed black piano keys. | `#151820` | app | Digital keyboard | exists |
-| `keyboard.colors.pressed` | Pressed keys | Fallback pressed color when per-note colors are off. | `#6ee7d2` | app | Digital keyboard | exists |
-| `keyboard.colors.target` | Target keys | Next expected key. | `#f2c94c` | app | Digital keyboard | exists |
-| `keyboard.colors.correct` | Correct keys | Correct-answer feedback. | `#4ade80` | app | Digital keyboard | exists |
-| `keyboard.colors.wrong` | Wrong keys | Incorrect-answer feedback. | `#fb7185` | app | Digital keyboard | exists |
-| `keyboard.colors.border` | Key outlines | Separates adjacent keys in both themes. | `#596174` | app | Digital keyboard | exists |
-| `keyboard.colors.whiteLabel` | White-key labels | Note-name text on white keys. | `#20242c` | app | Digital keyboard | exists |
-| `keyboard.colors.blackLabel` | Black-key labels | Note-name text on black keys. | `#f7f8fb` | app | Digital keyboard | exists |
-| `keyboard.colors.activeLabel` | Active-key labels | Note-name text on pressed, target, correct, wrong, and playback keys. | `#0b0e14` | app | Digital keyboard | exists |
-| `keyboard.colors.background` | Keyboard background | Color behind and around the digital keyboard. | `#0e1118` | app | Digital keyboard | exists |
+| `keyboard.colors.whiteKey` | Unpressed white keys | Base color of unpressed white piano keys. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#f4f1e8` | app | Digital keyboard | exists |
+| `keyboard.colors.blackKey` | Unpressed black keys | Base color of unpressed black piano keys. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#151820` | app | Digital keyboard | exists |
+| `keyboard.colors.pressed` | Pressed keys | Fallback pressed color when per-note colors are off. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#6ee7d2` | app | Digital keyboard | exists |
+| `keyboard.colors.target` | Target keys | Next expected key. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#f2c94c` | app | Digital keyboard | exists |
+| `keyboard.colors.correct` | Correct keys | Correct-answer feedback. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#4ade80` | app | Digital keyboard | exists |
+| `keyboard.colors.wrong` | Wrong keys | Incorrect-answer feedback. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#fb7185` | app | Digital keyboard | exists |
+| `keyboard.colors.border` | Key outlines | Separates adjacent keys in both themes. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#596174` | app | Digital keyboard | exists |
+| `keyboard.colors.whiteLabel` | White-key labels | Note-name text on white keys. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#20242c` | app | Digital keyboard | exists |
+| `keyboard.colors.blackLabel` | Black-key labels | Note-name text on black keys. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#f7f8fb` | app | Digital keyboard | exists |
+| `keyboard.colors.activeLabel` | Active-key labels | Note-name text on pressed, target, correct, wrong, and playback keys. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#0b0e14` | app | Digital keyboard | exists |
+| `keyboard.colors.background` | Keyboard background | Color behind and around the digital keyboard. Left at its default, it follows the theme (`--kb-*` tokens); a changed value overrides in both themes. | `#0e1118` | app | Digital keyboard | exists |
 
 
 ## Sheet music (score library) (exists: `src/score/`, `crates/voiceloop-score`, `engine/src/score_follow.rs`; see [score-library](../score-library/README.md))
