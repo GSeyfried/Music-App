@@ -79,15 +79,17 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  color: var(--danger);
+  background: color-mix(in srgb, var(--caution) 12%, transparent);
+  color: var(--caution);
   text-align: center;
 }
 
-.theory-feedback[data-correct="true"] {
+.theory-feedback[data-complete="true"] {
   background: color-mix(in srgb, var(--good) 12%, transparent);
   color: var(--good);
 }
+
+.theory-recovery { justify-content: center; }
 
 @media (max-width: 620px) {
   .theory-prompt { align-items: flex-start; flex-direction: column; }

@@ -277,6 +277,13 @@ export class PracticeStore {
     return this.startAttempt(this.snapshot.lastAttemptOptions);
   }
 
+  /** Abandon the current attempt and immediately begin it again from the top. */
+  async restartAttempt(): Promise<void> {
+    if (this.snapshot.status?.kind !== "attempt" || this.snapshot.status.phase === "idle") return;
+    await this.cancel();
+    await this.startAttempt(this.snapshot.lastAttemptOptions);
+  }
+
   stop(): Promise<unknown> {
     return this.statusCommand(() => this.client.call("practice_stop"));
   }

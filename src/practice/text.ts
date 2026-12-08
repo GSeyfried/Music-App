@@ -117,7 +117,7 @@ export function phraseFeedback(f: Feedback, name: NoteNamer, opts: { octaveInvar
     case "wrongNotes":
       return p(
         "work",
-        f.notes.length === 1 ? "A wrong note" : "Wrong notes",
+        f.notes.length === 1 ? "One note to revisit" : "Notes to revisit",
         `${listing(f.notes.map((n) => describeWrongNote(n.targetMidi, n.sungMidi, opts.octaveInvariant)))}.`.replace(/^e/, "E"),
       );
     case "missedNotes":
@@ -246,7 +246,7 @@ export function verdictLabel(row: Pick<NoteResult, "verdict" | "uncertain" | "st
   if (row.status === "missed") return "Missed";
   if (row.status === "extra") return "Extra";
   const v: Verdict = row.verdict;
-  const base = v === "correct" ? "On target" : v === "wrongPitch" ? "Wrong note" : v === "early" ? "Early" : v === "late" ? "Late" : "—";
+  const base = v === "correct" ? "On target" : v === "wrongPitch" ? "Try this note again" : v === "early" ? "Early" : v === "late" ? "Late" : "—";
   return row.uncertain ? (v === "correct" ? "Pitch unclear" : `${base} · pitch unclear`) : base;
 }
 
@@ -274,7 +274,7 @@ export function centsTone(c: number | null, uncertain: boolean, cfg: PitchBandCo
 /** Legend labels for the three pitch colours. */
 export function pitchLegend(cfg: PitchBandConfig): { good: string; close: string; off: string } {
   const b = pitchBands(cfg);
-  return { good: `Within ${Math.round(b.good)}¢`, close: `Within ${Math.round(b.close)}¢`, off: "Wrong note" };
+  return { good: `Within ${Math.round(b.good)}¢`, close: `Within ${Math.round(b.close)}¢`, off: "Aim toward the target" };
 }
 
 export function msTone(v: number | null): "good" | "close" | "off" | "unknown" {
