@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
 import { DEFAULT_AUDIO_CONFIG, type AudioConfig, type OutputRoute } from "../engine/protocol";
 import { formatGain } from "../lib/format";
+import { Field, Select } from "./ui/primitives";
 import {
   applyMidi,
   bufferSizeOptions,
@@ -118,53 +119,32 @@ export function OutputSection() {
 
   return (
     <>
-      <label className="field">
-        <span className="stepper-label">Output device</span>
-        <select
+      <Field label="Output device">
+        <Select
           value={draft.outputDevice ?? ""}
           disabled={busy}
-          onChange={(e) => setDraft({ ...draft, outputDevice: e.currentTarget.value || null })}
-        >
-          <option value="">System default</option>
-          {list.outputs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} · {d.maxChannels} ch
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={(v) => setDraft({ ...draft, outputDevice: v || null })}
+          options={[{ value: "", label: "System default" }, ...list.outputs.map((d) => ({ value: d.id, label: `${d.name} · ${d.maxChannels} ch` }))]}
+        />
+      </Field>
       <MissingDeviceHint direction="output" />
       <div className="format-row">
-        <label className="field">
-          <span className="stepper-label">Sample rate</span>
-          <select
-            value={draft.sampleRate ?? ""}
+        <Field label="Sample rate">
+          <Select
+            value={draft.sampleRate == null ? "" : String(draft.sampleRate)}
             disabled={busy}
-            onChange={(e) => setDraft({ ...draft, sampleRate: e.currentTarget.value ? Number(e.currentTarget.value) : null })}
-          >
-            <option value="">Automatic</option>
-            {rates.map((r) => (
-              <option key={r} value={r}>
-                {formatRate(r)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="stepper-label">Buffer size</span>
-          <select
-            value={draft.bufferSize ?? ""}
+            onChange={(v) => setDraft({ ...draft, sampleRate: v ? Number(v) : null })}
+            options={[{ value: "", label: "Automatic" }, ...rates.map((r) => ({ value: String(r), label: formatRate(r) }))]}
+          />
+        </Field>
+        <Field label="Buffer size">
+          <Select
+            value={draft.bufferSize == null ? "" : String(draft.bufferSize)}
             disabled={busy}
-            onChange={(e) => setDraft({ ...draft, bufferSize: e.currentTarget.value ? Number(e.currentTarget.value) : null })}
-          >
-            <option value="">Device default</option>
-            {buffers.map((b) => (
-              <option key={b} value={b}>
-                {b} frames
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(v) => setDraft({ ...draft, bufferSize: v ? Number(v) : null })}
+            options={[{ value: "", label: "Device default" }, ...buffers.map((b) => ({ value: String(b), label: `${b} frames` }))]}
+          />
+        </Field>
       </div>
       <Segmented
         label="If a saved device is missing"

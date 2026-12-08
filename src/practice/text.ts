@@ -219,14 +219,8 @@ export function phraseLimitation(l: Limitation): string {
   }
 }
 
-export type ScoreBand = "great" | "good" | "fair" | "work";
-
-export function scoreBand(score: number): ScoreBand {
-  if (score >= 85) return "great";
-  if (score >= 65) return "good";
-  if (score >= 40) return "fair";
-  return "work";
-}
+// Score bands moved to src/lib/scoreBand.ts (one vocabulary app-wide).
+export { scoreBand, type ScoreBand } from "../lib/scoreBand";
 
 export function trendText(t: Trend): string {
   switch (t.direction) {

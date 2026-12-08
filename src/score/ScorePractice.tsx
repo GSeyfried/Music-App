@@ -9,6 +9,7 @@ import { useEngineState, useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { playPreview } from "../audio/instruments";
 import { AdvancedOptions } from "../settings/AdvancedOptions";
+import { scoreBand } from "../lib/scoreBand";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { settingById, type AppSettingId } from "../settings/registry";
 import { useScore, useScoreStore } from "./ScoreContext";
@@ -146,7 +147,7 @@ function Results({ record }: { record: SessionRecord }) {
               type="button"
               role="listitem"
               className="score-strip-cell"
-              data-level={m.noteAccuracy === null ? "none" : m.noteAccuracy >= 90 ? "good" : m.noteAccuracy >= 60 ? "ok" : "poor"}
+              data-band={m.noteAccuracy === null ? "none" : scoreBand(m.noteAccuracy)}
               title={`m. ${measureLabel(score, m.measure)}: ${m.correct}/${m.expected} right${m.extra ? `, ${m.extra} extra` : ""}${m.wrongTries ? `, ${m.wrongTries} wrong tries` : ""}`}
               aria-label={`Measure ${measureLabel(score, m.measure)}: ${pct(m.noteAccuracy)}. Select to loop.`}
               onClick={() => void store.setRange({ first: m.measure, last: m.measure })}

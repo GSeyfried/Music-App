@@ -23,13 +23,13 @@ import {
   namerFor,
   phraseFeedback,
   phraseLimitation,
-  scoreBand,
   trendText,
   verdictLabel,
   type Tone,
 } from "./text";
 import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, ReferenceSummary, ScaleKind, Scores, Take, TakeGrid, Trend } from "./types";
 import { AdvancedOptions } from "../settings/AdvancedOptions";
+import { scoreBand } from "../lib/scoreBand";
 import { Widget } from "../components/ui/Widgets";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { evenNotes, playPreview } from "../audio/instruments";
