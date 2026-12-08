@@ -124,6 +124,15 @@ Ranked by what the user sees:
 
 Missing icons: back, minus, check (text glyphs stand in today).
 
+## PENDING: practice-tool consolidation
+
+Navigation cleanup put each activity in one place, but it did not establish
+that Sing it back, Scales, Theory exercises, Sheet music, Pitch Glider, Voice
+Check and Tuner all need separate top-level experiences. Run the
+[practice-tool consolidation audit](../product-backlog/README.md#practice-tool-consolidation-audit)
+before adding more Practice cards or declaring overlap handled. Preserve each
+distinct user job while sharing content, pacing, session and feedback systems.
+
 ## Input rule (user feedback 2026-12-07)
 
 "Having to click record to even access a page is annoying … duplicative

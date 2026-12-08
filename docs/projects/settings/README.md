@@ -79,6 +79,10 @@ if most people change it.
 - Where app-scope frontend-only settings (theme, note colors, View toggles)
   persist: a new app settings file next to `audio-settings.json`, or the
   webview's local storage?
-- Whether settings get search, per-category reset, and import/export.
+- Settings search is required: match label, description, category, synonyms and
+  stable id; open and highlight the exact control. Reuse the same provider in
+  global search. The basic `theme.mode` control remains searchable as
+  System/Dark/Light. Detailed contract: [product backlog](../product-backlog/README.md#search).
+- Whether settings get per-category reset and import/export.
 - Settings-page layout once the count grows: the current `SettingsSheet`
   drawer versus a full page with categories.
