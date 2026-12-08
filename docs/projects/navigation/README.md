@@ -1,7 +1,7 @@
 # Navigation: hubs, per-tab stacks, shared library
 
-Status: **Built 2026-12-07** on `feat/navigation` (Waves 0–2 merged; 447
-automated tests). Native launch check: see "After-build check" at the end.
+Status: **Built and merged to local `main` 2026-12-07** (447 automated tests,
+271 engine tests). Native launch check: see "After-build check" at the end.
 
 ## Built
 
@@ -264,4 +264,19 @@ americansongwriter.com (Yousician and Simply Sing reviews), melodics.com
 (lessons, progress), musicradar.com (Simply Piano review), App Store pages for
 Sing Sharp, Tenuto and Ultimate Guitar, musictheory.net/faq.
 
-After-build check: PENDING (Wave 3).
+After-build check (2026-12-07, native dev launch, then installed release
+`3d22f5c`):
+
+- **Checked with the native engine:** the grouped tabs; the Practice hub
+  (6 cards, with reference count, scale count, piece count and saved range);
+  Practice › Theory with Back and breadcrumb; the Games hub; the Library hub
+  (Recent, Sheet music, Songs, Scales); Library › item › "Use it in" › Pitch
+  Glider loading the course (Ode to Joy, 30 notes); Produce.
+- **Fixed after the launch:** Produce's input-off panel carried a second
+  Start input button, and the strip had its own Start button too, so the top
+  bar is now the only place. Disabled uses no longer show "PENDING" text.
+  Games skill sections now share a row.
+- **Not exercised:** microphone capture, MIDI follow, real-voice scoring,
+  VoiceOver and the light theme. The app was quit after the check.
+- **Still to confirm:** restoring a project shows the toast "Start input to
+  load its loops". It is informational, not a gate.
