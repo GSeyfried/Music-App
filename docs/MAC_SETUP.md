@@ -37,6 +37,7 @@ Optional:
 ```sh
 npm run refs:fetch                # restore the 25 reference repos (~1.2 GB, shallow); not needed to build
 npm run app:build                 # release .app + .dmg in target/release/bundle/
+npm run app:install               # build and replace /Applications/VoiceLoop.app (what the Dock opens)
 ```
 
 **Preinstalled scores (not in git).** `src-tauri/tauri.conf.json` bundles

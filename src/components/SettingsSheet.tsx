@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useEngineActions, useEngineState, useLive } from "../engine/EngineContext";
 import type { AudioDiagnostics, LooperState } from "../engine/protocol";
+import { buildLabel } from "../lib/buildInfo";
 import { formatBytes, formatMs } from "../lib/format";
 import { ChannelMeters, InputRoutePicker } from "./ChannelMeters";
 import { LatencySection, MidiSection, MissingDeviceHint, MonitorSection, OutputSection } from "./HardwarePanels";
@@ -88,6 +89,7 @@ function Diagnostics() {
   const kind = useEngineState((s) => s.transportKind);
   const rows = [...diagnosticRows(live.looper, live.droppedInputFrames), ...hardwareRows(live.audioDiagnostics)];
   const io = [
+    { label: "Build", value: buildLabel() },
     {
       label: "Engine",
       value: kind === "native" ? "Native" : kind === "mock" ? "Simulated (no audio)" : "Unavailable",
