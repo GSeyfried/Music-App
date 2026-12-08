@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TheoryClef } from "../settings/registry";
+import { loadVexFlow } from "../notation/vexflow";
 
 const NAMES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"];
 
@@ -15,7 +16,7 @@ export function TheoryStaff({ midis, simultaneous = false, clef = "grand", label
     const el = host.current;
     if (!el) return;
     el.replaceChildren();
-    import("vexflow/bravura")
+    loadVexFlow()
       .then((vf) => {
         if (cancelled || !host.current) return;
         const { Renderer, Stave, StaveConnector, StaveNote, Voice, Formatter, Accidental } = vf;

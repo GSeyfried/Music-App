@@ -10,6 +10,7 @@ import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
 import { planNotation, type NotationPlan } from "./engrave";
 import { MAJOR_BY_FIFTHS } from "./key";
+import { loadVexFlow, useRedrawTriggers, type VF } from "./vexflow";
 import type { QuantizeOptions, TimedNote } from "./quantize";
 
 /** Layout constants, in unscaled VexFlow units (a staff space is 10). */
@@ -23,7 +24,6 @@ const LAST_LINE_MAX_STRETCH = 1.35;
 const MIN_CLEARANCE = 3;
 const SYSTEM_GAP = 8;
 
-type VF = typeof import("vexflow");
 type StaveNoteT = InstanceType<VF["StaveNote"]>;
 
 interface Ink {
@@ -214,55 +214,6 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
       new StaveTie({ firstNote: null, lastNote: next.note, ...idx }).setContext(ctx).draw();
     }
   });
-}
-
-/**
- * VexFlow with its bundled Bravura font, once the font is ready: glyph widths
- * are measured from the font, so drawing earlier misplaces stems and spacing.
- */
-let vexflow: Promise<VF> | null = null;
-function loadVexFlow(): Promise<VF> {
-  vexflow ??= import("vexflow/bravura").then(async (mod) => {
-    try {
-      await document.fonts?.load?.("30px Bravura");
-    } catch {
-      // Draw anyway; spacing may be slightly off.
-    }
-    return mod as unknown as VF;
-  });
-  return vexflow;
-}
-
-/** Bumps when the theme (data-theme on <html>, or the OS scheme) or the container width changes. */
-function useRedrawTriggers(el: React.RefObject<HTMLDivElement | null>) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const bump = () => setTick((t) => t + 1);
-    const mo = new MutationObserver(bump);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    mq?.addEventListener?.("change", bump);
-    let lastW = el.current?.clientWidth ?? 0;
-    let raf = 0;
-    const ro =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            const w = el.current?.clientWidth ?? 0;
-            if (Math.abs(w - lastW) < 16) return;
-            lastW = w;
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(bump);
-          })
-        : null;
-    if (el.current) ro?.observe(el.current);
-    return () => {
-      mo.disconnect();
-      mq?.removeEventListener?.("change", bump);
-      ro?.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [el]);
-  return tick;
 }
 
 export function Staff({
