@@ -5,7 +5,8 @@
 //   node scripts/reference-packages.mjs fetch [name...]   clone missing repos (shallow, no submodules)
 //                                                         at the recorded SHA if one exists
 //   node scripts/reference-packages.mjs lock              record checked-out SHAs into the manifest
-//   node scripts/reference-packages.mjs verify            check every repo is present at its recorded SHA
+//   node scripts/reference-packages.mjs verify [--strict] check present repos match their recorded SHA; absent
+//                                                         (optional) repos are reported but only fail with --strict
 //   node scripts/reference-packages.mjs status            print name / SHA / license-file table
 
 import { spawnSync } from "node:child_process";
@@ -18,7 +19,9 @@ const refsDir = join(root, "reference-packages");
 const manifestPath = join(refsDir, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 
-const [command = "status", ...names] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const strict = args.includes("--strict");
+const [command = "status", ...names] = args.filter((a) => a !== "--strict");
 const selected = manifest.packages.filter((p) => names.length === 0 || names.includes(p.name));
 
 function git(args, cwd) {
@@ -97,14 +100,27 @@ switch (command) {
     console.log("manifest.json updated");
     break;
   }
-  case "verify":
+  case "verify": {
+    let absent = 0;
     for (const pkg of selected) {
       const sha = headSha(join(refsDir, pkg.dir));
-      const ok = sha && pkg.sha && sha === pkg.sha;
-      if (!ok) failed++;
-      console.log(`${ok ? "ok " : "BAD"} ${pkg.name.padEnd(20)} recorded=${pkg.sha?.slice(0, 12) ?? "none"} actual=${sha?.slice(0, 12) ?? "missing"}`);
+      const recorded = pkg.sha?.slice(0, 12) ?? "none";
+      if (!sha) {
+        absent++;
+        console.log(`--- ${pkg.name.padEnd(20)} absent (optional) recorded=${recorded}`);
+      } else if (pkg.sha && sha === pkg.sha) {
+        console.log(`ok  ${pkg.name.padEnd(20)} recorded=${recorded} actual=${sha.slice(0, 12)}`);
+      } else {
+        failed++;
+        console.log(`BAD ${pkg.name.padEnd(20)} recorded=${recorded} actual=${sha.slice(0, 12)}`);
+      }
+    }
+    if (absent) {
+      console.log(`\n${absent} optional package(s) absent - run npm run refs:fetch to restore${strict ? "" : " (use --strict to fail on absence)"}.`);
+      if (strict) failed += absent;
     }
     break;
+  }
   case "status":
     for (const pkg of selected) {
       const dir = join(refsDir, pkg.dir);

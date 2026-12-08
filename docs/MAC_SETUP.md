@@ -36,6 +36,7 @@ Optional:
 
 ```sh
 npm run refs:fetch                # restore the 25 reference repos (~1.2 GB, shallow); not needed to build
+npm run refs:verify               # absent checkouts are optional (exit 0); wrong SHA fails; add -- --strict after fetch
 npm run app:build                 # release .app + .dmg in target/release/bundle/
 npm run app:install               # build and replace /Applications/VoiceLoop.app (what the Dock opens)
 ```
