@@ -1,4 +1,5 @@
-import { SCALE_LABELS, SCALE_INTERVALS, scaleNotes, TONIC_NAMES } from "../practice/scales";
+import { SCALE_INTERVALS, scaleNotes } from "../practice/scales";
+import { THEORY_SCALE_PRESETS } from "../library/scales";
 import type { ScaleKind } from "../practice/types";
 
 export type TheoryMode = "noteMatch" | "chordInversions" | "scalePractice" | "scaleIdentify" | "intervalIdentify" | "noteConstruct";
@@ -20,25 +21,8 @@ export interface ScalePreset {
   kind: ScaleKind;
   label: string;
 }
-const preset = (tonic: number, kind: ScaleKind): ScalePreset => ({ tonic, kind, label: `${TONIC_NAMES[tonic]} ${SCALE_LABELS[kind]}` });
-
-/** A compact, useful starting library; all other tonic/kind combinations remain available in Practice scales. */
-export const SCALE_PRESETS: ScalePreset[] = [
-  preset(0, "major"),
-  preset(7, "major"),
-  preset(5, "major"),
-  preset(2, "major"),
-  preset(9, "naturalMinor"),
-  preset(4, "naturalMinor"),
-  preset(0, "harmonicMinor"),
-  preset(9, "harmonicMinor"),
-  preset(0, "melodicMinor"),
-  preset(2, "dorian"),
-  preset(7, "mixolydian"),
-  preset(0, "majorPentatonic"),
-  preset(9, "minorPentatonic"),
-  preset(0, "blues"),
-];
+/** A compact, useful starting library; all other tonic/kind combinations remain available in Practice scales. Defined in src/library/scales.ts. */
+export const SCALE_PRESETS: ScalePreset[] = THEORY_SCALE_PRESETS;
 
 export interface ChordInversionPreset {
   label: string;

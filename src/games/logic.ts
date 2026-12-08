@@ -21,8 +21,12 @@ import {
   type GameSpeed,
 } from "../settings/registry";
 
-export const MIN_MIDI = 21;
-export const MAX_MIDI = 108;
+// Range types and helpers live in practice/voiceRange.ts (re-exported here
+// until Wave 2 switches imports); CourseNote lives in library/types.ts.
+import type { CourseNote } from "../library/types";
+import type { MidiRange } from "../practice/voiceRange";
+export { MAX_MIDI, MIN_MIDI, normalizeRange, nudgeRange, type MidiRange } from "../practice/voiceRange";
+export type { CourseNote } from "../library/types";
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
@@ -73,34 +77,6 @@ export type RangePhase = "low" | "high";
 export function updateExtreme(phase: RangePhase, current: number | null, captured: number): number {
   if (current === null) return captured;
   return phase === "low" ? Math.min(current, captured) : Math.max(current, captured);
-}
-
-export interface MidiRange {
-  low: number;
-  high: number;
-}
-
-export interface CourseNote {
-  midi: number;
-  /** Relative duration; one beat is the normal distance between gates. */
-  beats: number;
-}
-
-/** Order the ends, keep them on the keyboard and at least one semitone apart. */
-export function normalizeRange(a: number, b: number): MidiRange {
-  let low = clamp(Math.round(Math.min(a, b)), MIN_MIDI, MAX_MIDI - 1);
-  let high = clamp(Math.round(Math.max(a, b)), MIN_MIDI + 1, MAX_MIDI);
-  if (high <= low) {
-    if (low < MAX_MIDI) high = low + 1;
-    else low = high - 1;
-  }
-  return { low, high };
-}
-
-/** Move one end by `delta` semitones; it never crosses the other end. */
-export function nudgeRange(range: MidiRange, end: "low" | "high", delta: number): MidiRange {
-  if (end === "low") return { low: clamp(range.low + delta, MIN_MIDI, range.high - 1), high: range.high };
-  return { low: range.low, high: clamp(range.high + delta, range.low + 1, MAX_MIDI) };
 }
 
 // ---- Pitch Glider: input ------------------------------------------------------

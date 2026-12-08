@@ -9,7 +9,8 @@ import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
 import { noteLabel, STALE_MS } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting } from "../settings/appSettings";
+import { saveVoiceRange, useVoiceRange } from "../practice/voiceRange";
 import {
   holdProgress,
   normalizeRange,
@@ -26,17 +27,7 @@ type Step = "idle" | RangePhase | "review";
 /** The ladder shows this many semitones around the current range. */
 const LADDER_PAD = 6;
 
-export function useVoiceRange(): MidiRange {
-  const low = useAppSetting("voice.rangeLowMidi");
-  const high = useAppSetting("voice.rangeHighMidi");
-  return normalizeRange(low, high);
-}
-
-function saveVoiceRange(r: MidiRange) {
-  const n = normalizeRange(r.low, r.high);
-  setAppSetting("voice.rangeLowMidi", n.low);
-  setAppSetting("voice.rangeHighMidi", n.high);
-}
+export { useVoiceRange } from "../practice/voiceRange";
 
 function RangeEnd({ label, midi, onNudge }: { label: string; midi: number; onNudge: (d: number) => void }) {
   return (
