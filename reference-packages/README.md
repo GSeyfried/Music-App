@@ -12,7 +12,8 @@ The assessment is in [`docs/REFERENCE_PACKAGE_ASSESSMENT.md`](../docs/REFERENCE_
 ```sh
 npm run refs:fetch            # clone any missing repo at its pinned SHA (shallow, no submodules)
 npm run refs:fetch -- juce    # just one
-npm run refs:verify           # check every repo is checked out at the pinned SHA
+npm run refs:verify           # present repos must match the pinned SHA; absent (optional) repos are reported, exit 0
+npm run refs:verify -- --strict   # also fail if any repo is absent (CI / after refs:fetch)
 npm run refs:status           # name / SHA / licence files
 npm run refs:lock             # after intentionally updating a repo: record new SHAs into manifest.json
 ```
