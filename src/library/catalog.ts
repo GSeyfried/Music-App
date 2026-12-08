@@ -121,7 +121,11 @@ export function findLibraryItem(id: string, items: readonly LibraryItem[] = BUIL
 // ---- Search -------------------------------------------------------------------------
 
 export interface LibraryFilter {
-  /** Free text; every word must match the title, subtitle, group or a tag. Case- and accent-insensitive. */
+  /**
+   * Free text; every query word must start a word of the title, subtitle,
+   * group or a tag ("a minor" finds "A natural minor", not "E natural minor").
+   * Case- and accent-insensitive.
+   */
   query?: string;
   kind?: LibraryKind | readonly LibraryKind[];
   /** Only items this activity can open. */
@@ -136,15 +140,15 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function filterLibrary(items: readonly LibraryItem[], filter: LibraryFilter = {}): LibraryItem[] {
   const kinds = filter.kind === undefined ? null : Array.isArray(filter.kind) ? filter.kind : [filter.kind];
   const words = fold(filter.query ?? "")
-    .split(/\s+/)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
   return items.filter((item) => {
     if (kinds && !kinds.includes(item.kind)) return false;
     if (filter.use && !item.uses.includes(filter.use)) return false;
     if (filter.tag && !item.tags.includes(filter.tag)) return false;
     if (words.length === 0) return true;
-    const haystack = fold([item.title, item.subtitle ?? "", item.group, ...item.tags].join(" "));
-    return words.every((word) => haystack.includes(word));
+    const haystack = fold([item.title, item.subtitle ?? "", item.group, ...item.tags].join(" ")).split(/[^\p{L}\p{N}]+/u);
+    return words.every((word) => haystack.some((w) => w.startsWith(word)));
   });
 }
 
