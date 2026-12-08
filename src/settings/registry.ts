@@ -150,6 +150,12 @@ export interface AppSettings extends EffectParamSettings {
   "scores.bandGreat": number;
   "scores.bandGood": number;
   "scores.bandFair": number;
+  /** Internal data (no settings row in the UI): library item ids, most recent first. */
+  "library.recent": string[];
+  /** Internal data: last opened activity page per tab, for Continue cards. */
+  "nav.lastActivity": Record<string, { id: string; title: string; params?: Record<string, unknown> }>;
+  /** Internal data: best score per game/trainer key, used by useBestScore(). */
+  "scores.best": Record<string, number>;
   /** Default answer surface for staff-note matching. */
   "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
@@ -378,6 +384,9 @@ export const APP_DEFAULTS: AppSettings = {
   "scores.bandGreat": 85,
   "scores.bandGood": 65,
   "scores.bandFair": 40,
+  "library.recent": [],
+  "nav.lastActivity": {},
+  "scores.best": {},
   "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
