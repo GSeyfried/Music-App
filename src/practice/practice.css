@@ -100,7 +100,7 @@
 
 .pl .btn-record {
   background: var(--record);
-  color: #fff;
+  color: var(--record-ink);
 }
 
 .pl .btn-play {

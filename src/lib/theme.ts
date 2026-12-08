@@ -51,6 +51,15 @@ export function readCanvasTheme(el: Element): CanvasTheme {
   };
 }
 
+/**
+ * One resolved design token (e.g. "--track-3") for canvas or other non-CSS
+ * consumers. Falls back when there is no DOM or the token is unset.
+ */
+export function readToken(name: string, fallback: string, el: Element | null = typeof document !== "undefined" ? document.documentElement : null): string {
+  if (!el || typeof getComputedStyle !== "function") return fallback;
+  return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
+}
+
 // ---- Theme changes ----------------------------------------------------------
 // Bumped whenever the effective theme may have changed (theme.mode setting or
 // the system light/dark switch), so canvases re-read their tokens.

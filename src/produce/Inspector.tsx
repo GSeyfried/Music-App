@@ -7,7 +7,7 @@ import { EffectChainEditor } from "../effects/EffectChainEditor";
 import { formatGain } from "../lib/format";
 import { minRegionFrames, playheadFrame, useProduceCommands } from "./commands";
 import { CheckField, NumberField, PanSlider, TextField, VolumeSlider } from "./fields";
-import { laneHex } from "./geometry";
+import { laneColor, laneHex } from "./geometry";
 import { useLaneEdits } from "./TrackHeader";
 import { dbToGain, findRegion, formatBarsBeats, gainToDb, mapRegions, trimEnd, updateRegion, type Timing } from "./model";
 import { useArrangementState, useArrangementStore, useTiming } from "./ProduceContext";
@@ -144,7 +144,7 @@ function LaneInspector({ trackId }: { trackId: string }) {
       <p className="pr-readout">
         {track.regions.length} region{track.regions.length === 1 ? "" : "s"} · {track.kind}
       </p>
-      <div style={{ ["--tc" as string]: laneHex(track.color, index) }}>
+      <div style={{ ["--tc" as string]: laneColor(track.color, index) }}>
         <EffectChainEditor owner={track.name} chain={track.effects} onChange={(chain, o) => edit.effects(track, chain, o)} />
       </div>
       <Button variant="danger" size="sm" onPress={() => edit.remove(track)}>

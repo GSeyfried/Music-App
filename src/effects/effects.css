@@ -330,3 +330,17 @@
 .pr-strip .fx-chain.is-compact .fx-box-body {
   grid-template-columns: 1fr;
 }
+
+/* Touch: every effects control grows to --hit on coarse pointers. */
+@media (pointer: coarse) {
+  .fx-icon-btn,
+  .fx-layer-chip,
+  .fx-choice .segmented-row .seg {
+    min-width: var(--hit);
+    min-height: var(--hit);
+  }
+  .fx-save input,
+  .fx-select select {
+    min-height: var(--hit);
+  }
+}

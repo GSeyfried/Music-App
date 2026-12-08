@@ -448,9 +448,17 @@
 
 @media (pointer: coarse) {
   .pr-header .btn,
-  .pr-strip .btn {
+  .pr-strip .btn,
+  .pr-toolbar .btn,
+  .pr-toolbar .seg,
+  .pr-group[role="radiogroup"] .seg {
     min-height: var(--hit);
     min-width: var(--hit);
+  }
+  .pr-toolbar select,
+  .pr-field input[type="text"],
+  .pr-field input[type="number"] {
+    min-height: var(--hit);
   }
 }
 

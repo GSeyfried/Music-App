@@ -24,6 +24,8 @@
   --accent: var(--accent-base);
   --accent-ink: #062b25;
   --record: #ff4d6a;
+  /* Text on a --record fill (white in both themes). */
+  --record-ink: #ffffff;
   --overdub: #ffb547;
   --play: #4ade80;
   --good: #4ade80;
@@ -1563,7 +1565,7 @@ main[data-density="large"] {
 
 .chip[data-state="recording"] {
   background: var(--record);
-  color: #fff;
+  color: var(--record-ink);
 }
 
 .chip[data-state="overdubbing"] {

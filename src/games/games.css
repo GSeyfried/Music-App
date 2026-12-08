@@ -675,3 +675,15 @@
   .groove-stage { min-height: 260px; padding: var(--s-4); }
   .groove-pad { min-height: 88px; font-size: var(--fs-md); }
 }
+
+/* Touch: header controls grow to --hit on coarse pointers. */
+@media (pointer: coarse) {
+  .games-head {
+    min-height: var(--hit);
+  }
+  .games-head .btn,
+  .games-head select,
+  .games-head .seg {
+    min-height: var(--hit);
+  }
+}
