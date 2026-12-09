@@ -1,5 +1,6 @@
 // Notes topic: read a written note, name it, find it on the piano, or write it on the staff.
 
+import { shuffle } from "../../lib/shuffle";
 import { richExplanation } from "./blocks";
 import { ALL_PITCH_NAMES, LETTERS, diatonicIndex, enharmonic, formatName, formatPitch, letterIndex, midiOf, pitchNameId, samePitch, sameSpelling, type PitchName, type SpelledPitch, pitchClassOf, spellMidi } from "../../music/spelling";
 import type { TheoryClef } from "../../settings/registry";
@@ -162,11 +163,14 @@ export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter
       for (const step of [1, -1, 2, -2]) add({ letter: LETTERS[(li + step + 7) % 7], alter: p.alter });
       for (const alter of [0, 1, -1]) if (alter !== p.alter) add({ letter: p.letter, alter });
       // Compare pitch classes: C♭ and B are the same key even though C♭5 sits an octave-number above B4.
-      if (spellingKnown) for (const n of ALL_PITCH_NAMES) if (!sameSpelling(n, p) && pitchClassOf(n) === pitchClassOf(p)) add(n);
+      // Same-key spellings are distractors only when they'd be graded wrong (spelling shown, not "accept").
+      const offerSameKey = spellingKnown && c.enharmonic !== "accept";
+      if (offerSameKey) for (const n of ALL_PITCH_NAMES) if (!sameSpelling(n, p) && pitchClassOf(n) === pitchClassOf(p)) add(n);
       const answer = options[0];
-      const rest = options.slice(1).filter((n) => allowed.has(pitchNameId(n)) || n.alter === 0);
-      const picked = rest.sort(() => random() - 0.5).slice(0, Math.max(1, c.choiceCount - 1));
-      return [answer, ...picked].sort(() => random() - 0.5).map((n) => ({ value: { pitch: { ...n, octave: p.octave } }, label: named(n) }) as Choice<NoteQ>);
+      const rest = options.slice(1).filter((n) => (allowed.has(pitchNameId(n)) || n.alter === 0) && (offerSameKey || pitchClassOf(n) !== pitchClassOf(p)));
+      const picked = shuffle(rest, random).slice(0, Math.max(1, c.choiceCount - 1));
+      // Each choice sits in the octave nearest the answer (B for C♭5 is B4), so diagrams and audio are right.
+      return shuffle([answer, ...picked], random).map((n) => ({ value: { pitch: sameSpelling(n, p) ? p : nearestOctave(n, p) }, label: named(n) }) as Choice<NoteQ>);
     },
     gradeName(choice, q, spellingKnown) {
       if (sameSpelling(choice.pitch, q.pitch)) return { correct: true, text: `Yes — ${formatName(q.pitch)}.` };
@@ -174,15 +178,20 @@ export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter
       if (sameKey && (!spellingKnown || c.enharmonic === "accept")) return { correct: true, text: `Same key — written ${formatName(q.pitch)}.` };
       return { correct: false, text: `Not ${formatName(choice.pitch)}.`, explain: explainChoice(nearestOctave(choice.pitch, q.pitch), q.pitch, spellingKnown) };
     },
-    staffChoices(q) {
+    staffChoices(q, spellingKnown = true) {
       const p = q.pitch;
+      const offerSameKey = spellingKnown && c.enharmonic !== "accept";
       const out: NoteQ[] = [q];
       const near = [1, -1, 2, -2].map((step) => {
         const li = letterIndex(p.letter) + step;
         return { letter: LETTERS[(li + 7) % 7], alter: p.alter, octave: p.octave + Math.floor(li / 7) } as SpelledPitch;
       });
-      for (const n of [...near, { ...p, alter: p.alter === 0 ? 1 : 0 }]) if (out.length < Math.min(4, c.choiceCount) && !out.some((o) => samePitch(o.pitch, n))) out.push({ pitch: n });
-      return out.sort(() => random() - 0.5);
+      for (const n of [...near, { ...p, alter: p.alter === 0 ? 1 : 0 }, { ...p, alter: p.alter === 0 ? -1 : 0 }]) {
+        if (out.length >= Math.min(4, c.choiceCount) || out.some((o) => samePitch(o.pitch, n))) continue;
+        if (!offerSameKey && midiOf(n) === midiOf(p)) continue;
+        out.push({ pitch: n });
+      }
+      return shuffle(out, random);
     },
     gradeStaff(choice, q, spellingKnown) {
       if (samePitch(choice.pitch, q.pitch)) return { correct: true, text: "That's the one." };

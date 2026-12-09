@@ -3,7 +3,7 @@
 // and score share one header row, and every option lives in a drawer that collapses to a
 // one-line summary once chosen.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Segmented } from "../components/ui/controls";
 import { Field, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
@@ -60,7 +60,36 @@ export function TheoryTrainer() {
   const keySevenths = useAppSetting("practice.theory.chordKeySevenths");
   const ensureInput = useEnsureInput();
   const ui = useUi();
-  const [score, setScore] = useState({ solved: 0, tries: 0 });
+  const [score, setScore] = useState({ solved: 0, tries: 0, firstTry: 0, questions: 0 });
+  const firstAttempt = useRef(true);
+  // Page shortcuts: [ ] switch topic, O toggles Options, Esc closes Options (and doesn't go Back).
+  const pageKeys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  pageKeys.current = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    const t = e.target instanceof HTMLElement ? e.target : null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (e.key === "Escape" && optionsOpen) {
+      e.preventDefault();
+      setAppSetting("practice.theory.optionsOpen", false);
+      return;
+    }
+    if (!getAppSetting("practice.theory.letterShortcuts")) return;
+    if (e.key === "[" || e.key === "]") {
+      e.preventDefault();
+      const i = TOPICS.findIndex((x) => x.value === topic);
+      const nextTopic = TOPICS[(i + (e.key === "]" ? 1 : TOPICS.length - 1)) % TOPICS.length].value;
+      if (openedSet.opened) openedSet.close();
+      setAppSetting("practice.theory.topic", nextTopic);
+    } else if (e.key.toLowerCase() === "o") {
+      e.preventDefault();
+      setAppSetting("practice.theory.optionsOpen", !optionsOpen);
+    }
+  };
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => pageKeys.current(e);
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, []);
   const runtime = useTheoryTopic(topic, openedSet.opened);
   useAppSetting(TOPIC_ANSWERS_ID[topic]); // re-render when answer panels change
   // Level shown in the summary/presets (recomputed on every render from the live settings).
@@ -81,9 +110,10 @@ export function TheoryTrainer() {
       <div className="theory-topbar">
         <h2 className="theory-title">Theory</h2>
         <Segmented<TheoryTopic> label="Topic" value={topic} options={TOPICS} onChange={(v) => { if (openedSet.opened) openedSet.close(); setAppSetting("practice.theory.topic", v); }} />
-        <span className="theory-options-summary" title={summary}>{summary}</span>
-        <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
-          <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
+        <button type="button" className="theory-options-summary" title={`${summary} — click to change (O)`} onClick={() => setAppSetting("practice.theory.optionsOpen", !optionsOpen)}>{summary}</button>
+        <div className="theory-score" title="Questions solved on the first try, this session" aria-label={`${score.firstTry} of ${score.questions} first try`}>
+          <strong>{score.firstTry}/{score.questions}</strong>
+          <span> first try{score.questions ? ` · ${Math.round((100 * score.firstTry) / score.questions)}%` : ""}</span>
         </div>
         <Button
           size="sm"
@@ -164,7 +194,14 @@ export function TheoryTrainer() {
           answers={runtime.answers}
           soundOn={soundOn}
           afterSolve={runtime.afterSolve}
-          onAttempt={(solved) => setScore((v) => ({ solved: v.solved + (solved ? 1 : 0), tries: v.tries + 1 }))}
+          onAttempt={(solved) => {
+            const first = firstAttempt.current;
+            firstAttempt.current = false;
+            setScore((v) => ({ solved: v.solved + (solved ? 1 : 0), tries: v.tries + 1, firstTry: v.firstTry + (first && solved ? 1 : 0), questions: v.questions + (first ? 1 : 0) }));
+          }}
+          onQuestion={() => {
+            firstAttempt.current = true;
+          }}
         />
       </div>
     </section>

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { DigitalKeyboard } from "../components/DigitalKeyboard";
 import type { DigitalKeyState as KeyState } from "../components/DigitalKeyboard";
 import { Button, Segmented } from "../components/ui/controls";
+import { playPreview } from "../audio/instruments";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { TheoryStaff } from "../theory/TheoryStaff";
 import { useExplain } from "./ExplainContext";
@@ -56,13 +57,43 @@ function Block({ block }: { block: ExplainBlock }) {
           {block.caption && <figcaption>{block.caption}</figcaption>}
         </figure>
       );
+    case "listen": {
+      const clipNotes = (clip: { midis: number[]; simultaneous: boolean }, at: number) =>
+        clip.simultaneous ? clip.midis.map((midi) => ({ midi, start: at, duration: 1.2 })) : clip.midis.map((midi, i) => ({ midi, start: at + i * 0.45, duration: 0.42 }));
+      const length = (clip: { midis: number[]; simultaneous: boolean }) => (clip.simultaneous ? 1.4 : clip.midis.length * 0.45 + 0.3);
+      const playAll = () => {
+        let at = 0;
+        const notes = block.clips.flatMap((clip) => {
+          const n = clipNotes(clip, at);
+          at += length(clip) + 0.4;
+          return n;
+        });
+        playPreview(notes);
+      };
+      return (
+        <figure className="explain-figure">
+          <div className="explain-listen" role="group" aria-label={block.caption ?? "Listen"}>
+            {block.clips.map((clip, i) => (
+              <Button key={i} size="sm" variant="outline" icon="play" data-role={clip.role} title={`Play ${clip.label}`} onPress={() => playPreview(clipNotes(clip, 0))}>
+                {clip.label}
+              </Button>
+            ))}
+            {block.clips.length > 1 && <Button size="sm" variant="ghost" icon="play" title="Play them one after the other" onPress={playAll}>One after the other</Button>}
+          </div>
+          {block.caption && <figcaption>{block.caption}</figcaption>}
+        </figure>
+      );
+    }
     case "strip":
       return (
         <figure className="explain-figure">
           <div className="explain-strip" role="img" aria-label={`${block.cells.join(", ")}${block.gaps ? `; steps ${block.gaps.join(" ")}` : ""}`}>
             {block.cells.map((c, i) => (
               <span key={i} className="explain-strip-item">
-                <span className="explain-strip-cell" data-hl={block.highlight?.includes(i) || undefined}>{c}</span>
+                <span className="explain-strip-cell" data-hl={block.highlight?.includes(i) || undefined} data-role={block.marks?.find((m) => m.index === i)?.role}>
+                  {c}
+                  {block.marks?.find((m) => m.index === i) && <small className="explain-strip-tag">{block.marks.find((m) => m.index === i)!.role === "correct" ? "answer" : "yours"}</small>}
+                </span>
                 {block.gaps && i < block.cells.length - 1 && <span className="explain-strip-gap">{block.gaps[i] ?? ""}</span>}
               </span>
             ))}

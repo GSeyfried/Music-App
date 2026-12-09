@@ -2,6 +2,7 @@
 // README › Chord translation exercise, Curriculum settings; CHORD_CATALOG.md). Chords are
 // ChordRefs resolved by renderChord; nothing here re-defines chord formulas.
 
+import { shuffle } from "../lib/shuffle";
 import { chordDefinition, isChordRoot, renderChord, type RenderedChord } from "../library/chords";
 import { CHORD_CATALOG } from "../library/generatedChordCatalog";
 import type { ChordRef } from "../library/types";
@@ -181,13 +182,15 @@ export function chordChoices(answer: ChordRef, pool: ChordRef[], count: number, 
   const key = (c: ChordRef) => `${c.root}:${c.definitionId}:${c.inversion}`;
   const seen = new Set([key(answer)]);
   const unique = candidates.filter((c) => !seen.has(key(c)) && (seen.add(key(c)), true));
-  const picked = unique.slice(0, Math.max(0, count - 1) + 2).sort(() => random() - 0.5).slice(0, Math.max(0, count - 1));
-  return [answer, ...picked].sort(() => random() - 0.5);
+  const picked = shuffle(unique.slice(0, Math.max(0, count - 1) + 2), random).slice(0, Math.max(0, count - 1));
+  return shuffle([answer, ...picked], random);
 }
 
 export type EnharmonicAnswers = "contextual" | "strict" | "accept";
 
-export const INVERSION_LABEL = ["root position", "1st inversion", "2nd inversion", "3rd inversion", "4th inversion"];
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+/** "root position", "1st inversion" … — long enough for 13th chords (7 tones), so extended chords never crash. */
+export const INVERSION_LABEL: string[] = Array.from({ length: 13 }, (_, n) => (n === 0 ? "root position" : `${ordinal(n)} inversion`));
 export const chordTitle = (r: RenderedChord) => `${r.symbol} · ${r.name}, ${INVERSION_LABEL[r.ref.inversion]}`;
 
 /**

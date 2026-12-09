@@ -44,6 +44,8 @@ export interface TheoryExerciseProps<Q> {
   answers: Surface[];
   soundOn: boolean;
   onAttempt: (solved: boolean) => void;
+  /** A new question started (for first-try scoring). */
+  onQuestion?: () => void;
   /** Topic-specific controls above the panels (chord sources …). */
   header?: ReactNode;
   /** Extra actions once solved (Sing the arpeggio …). */
@@ -61,7 +63,7 @@ function ExplanationBox({ explain }: { explain: Explanation }) {
   );
 }
 
-export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answers: answerSurfaces, soundOn, onAttempt, header, afterSolve }: TheoryExerciseProps<Q>) {
+export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answers: answerSurfaces, soundOn, onAttempt, onQuestion, header, afterSolve }: TheoryExerciseProps<Q>) {
   const clef = useAppSetting("practice.theory.clef");
   const explainMode = useAppSetting("practice.theory.explainOnMistake");
   const autoNextMs = useAppSetting("practice.theory.autoNextMs");
@@ -100,13 +102,49 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     setSlot(current);
   }
   const { q, round } = current;
-  const [results, setResults] = useState<Partial<Record<Surface, PanelResult>>>({});
+  // Results belong to the question (round) they were given for: a new question never shows
+  // the previous one's results, even for the render before the reset effect runs. The ref
+  // is updated synchronously so several answers in one frame (a MIDI chord) see each other.
+  type Results = Partial<Record<Surface, PanelResult>>;
+  const [rawResults, setRawResults] = useState<{ round: number; map: Results }>({ round: -1, map: {} });
+  const resultsRef = useRef<{ round: number; map: Results }>(rawResults);
+  const results: Results = rawResults.round === round ? rawResults.map : {};
+  const setResults = (update: Results | ((r: Results) => Results)) => {
+    const base = resultsRef.current.round === round ? resultsRef.current.map : {};
+    const map = typeof update === "function" ? update(base) : update;
+    resultsRef.current = { round, map };
+    setRawResults(resultsRef.current);
+  };
   const [openWhy, setOpenWhy] = useState<Partial<Record<Surface, boolean>>>({});
-  const [keys, setKeys] = useState<number[]>([]);
+  const [keysState, setKeysState] = useState<number[]>([]);
+  const keysRef = useRef<number[]>([]);
+  /** Keys update synchronously in the ref (MIDI chords arrive several notes per frame). */
+  const setKeys = (k: number[]) => {
+    keysRef.current = k;
+    setKeysState(k);
+  };
+  const keys = keysState;
   const [heard, setHeard] = useState<number[]>([]);
   const [learnOpen, setLearnOpen] = useState(false);
-  const [giveUp, setGiveUp] = useState(false);
+  const [giveUpState, setGiveUp] = useState(false);
   const solved = !!q && isSolved(results);
+  /** Solved, or the learner asked to see the answer: either way the question is finished. */
+  const done = solved || giveUpState;
+  /** The last announcement for screen readers (one persistent live region). */
+  const [announce, setAnnounce] = useState("");
+  /** Keys of the last wrong piano answer, flashed red briefly. */
+  const [wrongKeys, setWrongKeys] = useState<number[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const wrongTimer = useRef<number | null>(null);
+  // Leaving the exercise (topic switch, page change): stop timers, close its explanation.
+  useEffect(
+    () => () => {
+      if (wrongTimer.current) window.clearTimeout(wrongTimer.current);
+      explainPanel.close();
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const nextWrap = useRef<HTMLSpanElement>(null);
   const tried = Object.values(results).some((r) => r && !r.correct && r.explain);
 
   // New question or new roles → answers start over; the question is kept on a role switch.
@@ -118,6 +156,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     setHeard([]);
     setLearnOpen(false);
     setGiveUp(false);
+    setWrongKeys([]);
     preview.stop();
   }, [qKey, round, prompt, answers.join()]);
 
@@ -125,7 +164,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const target = rendering?.midis ?? [];
   const keyKind = q ? adapter.keyAnswer(q).kind : "set";
   const nameChoices = useMemo(() => (q ? adapter.nameChoices(q, spellingKnown) : []), [qKey, round, spellingKnown, adapterKey]);
-  const staffChoices = useMemo(() => (q ? adapter.staffChoices(q) : []), [qKey, round, adapterKey]);
+  const staffChoices = useMemo(() => (q ? adapter.staffChoices(q, spellingKnown) : []), [qKey, round, adapterKey, spellingKnown]);
 
   /** The explanation document for the panel: compare, the adapter's text/blocks, and diagrams. */
   const buildDoc = (explain: Explanation, yours: Yours | null, id: string): ExplainDoc => {
@@ -136,6 +175,11 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     if (answer && !explain.blocks?.some((b) => b.kind === "staff")) {
       blocks.push({ kind: "staff", mode: "visual", pitches: answer.pitches, simultaneous: answer.simultaneous, caption: `Answer: ${q ? adapter.title(q) : ""}` });
       if (yours?.pitches?.length) blocks.push({ kind: "staff", mode: "compare", pitches: yours.pitches, simultaneous: yours.simultaneous ?? answer.simultaneous, caption: `Your choice: ${yours.label}` });
+    }
+    if (answer && !explain.blocks?.some((b) => b.kind === "listen")) {
+      const clips: { label: string; midis: number[]; simultaneous: boolean; role: "correct" | "yours" }[] = [{ label: `Answer: ${q ? adapter.title(q) : ""}`, midis: answer.midis, simultaneous: answer.simultaneous, role: "correct" }];
+      if (yours?.midis.length) clips.push({ label: `Yours: ${yours.label}`, midis: yours.midis, simultaneous: yours.simultaneous ?? answer.simultaneous, role: "yours" });
+      blocks.push({ kind: "listen", mode: "listen", clips, caption: yours ? "Hear the difference." : "Hear it." });
     }
     if (answer && !explain.blocks?.some((b) => b.kind === "keyboard")) {
       const right = new Set(answer.midis);
@@ -152,10 +196,17 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   };
 
   const record = (surface: Surface, graded: Graded, yours: Yours | null = null) => {
-    if (results[surface]?.correct || solved) return;
+    const latest: Results = resultsRef.current.round === round ? resultsRef.current.map : {};
+    if (latest[surface]?.correct || isSolved(latest) || giveUpState) return;
     const result: PanelResult = !graded.correct && graded.explain ? { ...graded, doc: buildDoc(graded.explain, yours, `${qKey}:${surface}:${round}`) } : graded;
-    const next = { ...results, [surface]: result };
+    const next = { ...latest, [surface]: result };
     setResults(next);
+    setAnnounce(`${result.correct ? "Correct" : "Not quite"}: ${result.text}`);
+    if (!result.correct && yours && surface === "piano") {
+      setWrongKeys(yours.midis);
+      if (wrongTimer.current) window.clearTimeout(wrongTimer.current);
+      wrongTimer.current = window.setTimeout(() => setWrongKeys([]), 900);
+    }
     if (!result.correct && result.doc && explainMode === "auto") {
       if (explainDisplay === "side") explainPanel.open(result.doc);
       else setOpenWhy((o) => ({ ...o, [surface]: true }));
@@ -170,7 +221,33 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   };
   const keysYours = (midis: number[]): Yours => ({ label: midis.map((m) => noteLabel(m)).join(" "), midis, pitches: midis.map((m) => spellMidi(m)) });
 
-  const next = () => setSlot((s) => ({ ...s, q: adapter.next(s.q), round: s.round + 1 }));
+  const next = () => {
+    explainPanel.close();
+    setSlot((s) => ({ ...s, q: adapter.next(s.q), round: s.round + 1 }));
+  };
+  const giveUp = () => {
+    if (done) return;
+    setGiveUp(true);
+    onAttempt(false);
+    setAnnounce(`Answer shown: ${q ? adapter.title(q) : ""}`);
+  };
+
+  // Focus follows the question: Next after a solve, the first answer control on a new question.
+  useEffect(() => {
+    if (done) nextWrap.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [done]);
+  useEffect(() => {
+    onQuestion?.();
+  }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firstRound = useRef(true);
+  useEffect(() => {
+    if (firstRound.current) {
+      firstRound.current = false;
+      return;
+    }
+    const target = root.current?.querySelector<HTMLElement>(".theory-choice-grid button, .theory-staff-choice, .theory-panel-piano .digital-key");
+    target?.focus({ preventScroll: true });
+  }, [round]);
   const nextRef = useRef(next);
   nextRef.current = next;
 
@@ -182,11 +259,12 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   }, [solved, autoNextMs]);
 
   // ---- Piano answers -------------------------------------------------------------------
-  const pianoActive = answers.includes("piano") && !results.piano?.correct && !solved && !!q;
+  const pianoActive = answers.includes("piano") && !results.piano?.correct && !done && !!q;
   const pressKey = (midi: number, fromInstrument: boolean) => {
     if (!q || !pianoActive) return;
+    const current = keysRef.current;
     if (keyKind === "sequence") {
-      const attempt = [...keys, midi];
+      const attempt = [...current, midi];
       const graded = adapter.gradeKeys(attempt, q, prompt);
       if (graded.correct) {
         setKeys(attempt);
@@ -195,8 +273,12 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
         // A wrong note: explain, keep the correct part, carry on.
         record("piano", graded, keysYours(attempt));
       } else {
+        // Partway through (not wrong): the hint shows the count; clear any earlier mistake line.
         setKeys(attempt);
-        setResults((r) => ({ ...r, piano: { correct: false, text: graded.text } }));
+        setResults((r) => {
+          const { piano: _old, ...rest } = r;
+          return rest;
+        });
       }
       return;
     }
@@ -205,7 +287,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
       record("piano", adapter.gradeKeys([midi], q, prompt), keysYours([midi]));
       return;
     }
-    const attempt = keys.includes(midi) ? keys.filter((k) => k !== midi) : [...keys, midi];
+    const attempt = current.includes(midi) ? current.filter((k) => k !== midi) : [...current, midi];
     setKeys(attempt);
     if (fromInstrument && listening && listenInput === "midi" && attempt.length === target.length) {
       const graded = adapter.gradeKeys(attempt, q, prompt);
@@ -215,8 +297,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   };
   const checkKeys = () => {
     if (!q) return;
-    const graded = adapter.gradeKeys(keys, q, prompt);
-    record("piano", graded, keysYours(keys));
+    const graded = adapter.gradeKeys(keysRef.current, q, prompt);
+    record("piano", graded, keysYours(keysRef.current));
     if (!graded.correct) setKeys([]);
   };
   const onScreenKey = (midi: number) => {
@@ -226,7 +308,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   useMidiAnswer((midi) => pressKey(midi, true));
 
   // ---- Sound answers (microphone) --------------------------------------------------------
-  const soundActive = soundOn && answers.includes("sound") && !results.sound?.correct && !solved && !!q;
+  const soundActive = soundOn && answers.includes("sound") && !results.sound?.correct && !done && !!q;
   useMicrophoneAnswer(
     soundActive && listening && listenInput === "microphone",
     (midi) => {
@@ -261,12 +343,40 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => undefined);
   shortcuts.current = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-    const t = event.target as HTMLElement | null;
+    const t = event.target instanceof HTMLElement ? event.target : null;
     if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    // Let a focused button handle its own Enter.
-    if (event.key === "Enter" && t?.tagName === "BUTTON" && !solved) return;
-    if (event.key === "Enter" || event.key.toLowerCase() === "n") {
-      if (solved) {
+    // Shortcuts pause while a panel's settings or a menu is open.
+    if (t?.closest("[role='dialog'], [role='menu']")) return;
+    const onControl = !!t && (t.tagName === "BUTTON" || t.getAttribute("role") === "button" || t.getAttribute("role") === "radio");
+    // Let a focused control handle its own Enter/Space.
+    if ((event.key === "Enter" || event.key === " ") && onControl && !done) return;
+    const letters = getAppSetting("practice.theory.letterShortcuts");
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (letters && (key === "h" || (key === " " && !onControl))) {
+      event.preventDefault();
+      playIt();
+      return;
+    }
+    if (letters && key === "s" && !done) {
+      event.preventDefault();
+      next();
+      return;
+    }
+    if (letters && (key === "w" || key === "?")) {
+      const latest = (Object.values(results) as (PanelResult | undefined)[]).reverse().find((r) => r && !r.correct && r.doc);
+      if (latest?.doc && explainDisplay === "side") {
+        event.preventDefault();
+        explainPanel.open(latest.doc, { focus: true });
+      }
+      return;
+    }
+    if (key === "Backspace" && pianoActive && keys.length) {
+      event.preventDefault();
+      setKeys([]);
+      return;
+    }
+    if (event.key === "Enter" || key === "n") {
+      if (done) {
         event.preventDefault();
         next();
       } else if (event.key === "Enter" && pianoActive && keyKind === "set" && target.length > 1 && keys.length === target.length) {
@@ -310,7 +420,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     );
   }
 
-  const reveal = (s: Surface) => s === prompt || solved;
+  const reveal = (s: Surface) => s === prompt || done;
   const roleOptions = (["staff", "name", "piano", "sound"] as Surface[]).filter((s) => s !== "sound" || soundOn).map((s) => ({ value: s, label: SURFACE_LABEL[s] }));
   const status = (s: Surface) => {
     const r = results[s];
@@ -318,7 +428,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     return (
       <>
         <p className="theory-panel-status" data-ok={r.correct} role="status">
-          {r.correct ? "✓ " : ""}
+          <span aria-hidden="true">{r.correct ? "✓ " : "✗ "}</span>
           {r.text}
           {!r.correct && r.doc && explainMode !== "off" && (
             explainDisplay === "side" ? (
@@ -333,14 +443,14 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     );
   };
   const role = (s: Surface) => (s === prompt ? "prompt" : answers.includes(s) ? "answer" : "off");
-  const roleText = (s: Surface) => (s === prompt ? "Prompt" : answers.includes(s) ? (results[s]?.correct ? "Solved" : solved ? "Answer shown" : "Answer") : "Shows answer");
+  const roleText = (s: Surface) => (s === prompt ? "Prompt" : answers.includes(s) ? (results[s]?.correct ? "Solved" : done ? "Answer shown" : "Answer") : done ? "Answer" : "Fills in when solved");
   const name = adapter.nameDisplay(q);
   const context = adapter.context?.(q) ?? null;
   const progress = adapter.progress?.() ?? null;
   const keyboardLow = Math.min(41, Math.min(...target) - 2);
   const keyboardHigh = Math.max(81, Math.max(...target) + 2);
   const promptSound = prompt === "sound";
-  const hideForSound = promptSound && !solved;
+  const hideForSound = promptSound && !done;
   const staffProps = { clef, size: staffSize, contrast: staffContrast, noteColors: staffColors };
   const visible = layout.order.filter((s) => (s !== "sound" || soundOn) && (s === prompt || !layout.hidden.includes(s)));
   const choosePrompt = (s: Surface) => {
@@ -352,7 +462,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     staff: () => (
       <>
         {reveal("staff") || !answers.includes("staff") ? (
-          <TheoryStaff {...staffProps} names={staffNames && solved} pitches={reveal("staff") && !hideForSound ? rendering.pitches : []} simultaneous={rendering.simultaneous} label={reveal("staff") ? `Staff: ${adapter.title(q)}` : "Empty staff"} />
+          <TheoryStaff {...staffProps} names={staffNames && done} pitches={reveal("staff") && !hideForSound ? rendering.pitches : []} simultaneous={rendering.simultaneous} label={reveal("staff") ? `Staff: ${adapter.title(q)}` : "Empty staff"} />
         ) : (
           <div className="theory-staff-choices" role="group" aria-label="Choose the written answer">
             {staffChoices.map((choice, i) => {
@@ -399,7 +509,9 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
           states={keyStatesFrom({
             playback: preview.playing ? rendering.midis : [],
             target: !preview.playing && reveal("piano") && !hideForSound ? rendering.midis : [],
-            pressed: pianoActive || results.piano?.correct ? keys : [],
+            pressed: pianoActive ? keys : [],
+            correct: results.piano?.correct ? keys : [],
+            wrong: wrongKeys,
           })}
           low={keyboardLow}
           high={keyboardHigh}
@@ -442,10 +554,11 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   };
 
   return (
-    <div className="theory-exercise">
+    <div className="theory-exercise" ref={root}>
+      <p className="sr-only" aria-live="polite" role="status">{announce}</p>
       {header}
       <div className="theory-roles">
-        <Segmented<Surface> label="Show it as" help="Which panel shows the question. The other visible panels are where you answer." value={prompt} options={roleOptions} onChange={choosePrompt} />
+        <Segmented<Surface> label="Question in" help="Which panel shows the question. The other visible panels are where you answer." value={prompt} options={roleOptions} onChange={choosePrompt} />
         <Button size="sm" variant="outline" icon={preview.playing ? "stop" : "play"} title="Play the question" onPress={playIt}>{preview.playing ? "Stop" : "Hear it"}</Button>
         <PanelsMenu prompt={prompt} soundOn={soundOn} />
         {progress && <span className="hint theory-set-progress" role="status">{progress}</span>}
@@ -461,25 +574,26 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
       </div>
 
       <div className="pl-row theory-next-row">
-        {solved ? (
-          <Button variant="solid" onPress={next}>Next <kbd>Enter</kbd></Button>
+        {done ? (
+          <span key="next" ref={nextWrap} className="theory-next-wrap"><Button variant="solid" onPress={next}>Next <kbd>Enter</kbd></Button></span>
         ) : (
-          <Button variant="ghost" onPress={next}>Skip</Button>
+          <Button key="skip" variant="ghost" title="Skip this question (S)" onPress={next}>Skip</Button>
         )}
+        {!done && <Button key="show" variant="ghost" title="Reveal the answer (counts as a try)" onPress={giveUp}>Show answer</Button>}
         {solved && afterSolve?.(q)}
-        <span className="hint theory-shortcuts">Keys: 1–9 choose · Enter next</span>
+        <span className="hint theory-shortcuts" title="1–9 choose · Enter next or check · H or Space hear · S skip · W why · Backspace clear keys · [ ] topic · O options">Keys: 1–9 · Enter · H · S · W · [ ]</span>
       </div>
 
       <details className="theory-learn" open={learnOpen} onToggle={(e) => setLearnOpen((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>Learn</summary>
-        {learnOpen && (solved || tried || giveUp ? (
+        <summary>Explain this</summary>
+        {learnOpen && (solved || tried || giveUpState ? (
           explainDisplay === "side" ? (
             <Button size="sm" variant="outline" onPress={() => explainPanel.open(buildDoc(adapter.explain(q), null, `${qKey}:learn`), { focus: true })}>Open the explanation</Button>
           ) : (
             <ExplanationBox explain={adapter.explain(q)} />
           )
         ) : (
-          <Button size="sm" variant="ghost" onPress={() => setGiveUp(true)}>Show the answer and explanation</Button>
+          <Button size="sm" variant="ghost" onPress={giveUp}>Show the answer and explanation</Button>
         ))}
       </details>
     </div>

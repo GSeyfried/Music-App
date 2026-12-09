@@ -130,8 +130,9 @@ export function chordsAdapter(c: ChordsConfig, random = Math.random): TopicAdapt
         .map((r) => ({ value: r, label: chordTitle(r) }) as Choice<RenderedChord>);
     },
     gradeName: (choice, q, spellingKnown) => wrap(gradeChoice(choice.ref, q.ref, c.enharmonic, spellingKnown), choice.ref, q),
-    staffChoices(q) {
-      return chordChoices(q.ref, pool, Math.min(c.choiceCount, 4), c.enharmonic !== "accept", random)
+    staffChoices(q, spellingKnown = true) {
+      // Respellings are distractors only when they'd be graded wrong.
+      return chordChoices(q.ref, pool, Math.min(c.choiceCount, 4), c.enharmonic !== "accept" && spellingKnown, random)
         .map((ref) => voiceChord(ref, q.midis[0]))
         .filter((r): r is RenderedChord => !!r);
     },

@@ -50,7 +50,7 @@ export type TheoryChordSource = "mix" | "key";
 export type TheoryTopic = "notes" | "intervals" | "scales" | "chords";
 export type MelodicDescent = "classical" | "jazz";
 export type TheoryPanelId = "staff" | "name" | "piano" | "sound";
-export type ExplainModeSetting = "all" | "quick" | "steps" | "visual" | "compare" | "deep";
+export type ExplainModeSetting = "all" | "quick" | "steps" | "visual" | "compare" | "listen" | "deep";
 export type ExplainDisplay = "side" | "inline";
 /** Theory panel layout: order, hidden panels, full-width panels (the one saved layout). */
 export interface TheoryLayout { order: TheoryPanelId[]; hidden: TheoryPanelId[]; wide: TheoryPanelId[] }
@@ -215,10 +215,12 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.topic": TheoryTopic;
   "practice.theory.layout": TheoryLayout;
   "explain.display": ExplainDisplay;
+  "audio.keepAlive": boolean;
   "practice.scale.melodicDescent": MelodicDescent;
   "explain.width": number;
   "explain.mode": ExplainModeSetting;
   "practice.theory.solveWhen": TheorySolveWhen;
+  "practice.theory.letterShortcuts": boolean;
   "practice.theory.panelDoubleClick": TheoryPanelDoubleClick;
   "practice.theory.keyboard.labels": TheoryKeyLabels;
   "practice.theory.keyboard.size": TheoryPanelSize;
@@ -526,11 +528,13 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.soundPanel": false,
   "practice.theory.topic": "notes",
   "explain.display": "side",
+  "audio.keepAlive": true,
   "practice.scale.melodicDescent": "classical",
   "explain.width": 400,
   "explain.mode": "all",
   "practice.theory.layout": { order: ["staff", "name", "piano", "sound"], hidden: [], wide: ["piano"] },
   "practice.theory.solveWhen": "any",
+  "practice.theory.letterShortcuts": true,
   "practice.theory.panelDoubleClick": "settings",
   "practice.theory.keyboard.labels": "off",
   "practice.theory.keyboard.size": "medium",
@@ -1243,6 +1247,12 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
+    id: "audio.keepAlive", source: "app", kind: "bool",
+    label: "Keep sound awake",
+    description: "While the app is open, check every 20 s that the app's own sound (piano previews, drums) hasn't been paused by macOS, and resume it. No sound is played by the check.",
+    category: "Audio input", tier: "advanced", scope: "app",
+  },
+  {
     id: "explain.display", source: "app", kind: "choice",
     label: "Explanations open",
     description: "Show explanations in a side panel (scrolls, resizes, goes full screen; the page moves over) or inline under the answer.",
@@ -1269,6 +1279,7 @@ export const SETTINGS: SettingDef[] = [
       { value: "steps", label: "Step by step" },
       { value: "visual", label: "Visual" },
       { value: "compare", label: "Compare" },
+      { value: "listen", label: "Listen" },
       { value: "deep", label: "Why it works" },
     ],
   },
@@ -1281,6 +1292,12 @@ export const SETTINGS: SettingDef[] = [
       { value: "any", label: "Any panel" },
       { value: "all", label: "Every panel" },
     ],
+  },
+  {
+    id: "practice.theory.letterShortcuts", source: "app", kind: "bool",
+    label: "Letter shortcuts",
+    description: "Single-key shortcuts in Theory: H or Space hear, S skip, W why, [ ] topic, O options. Enter, 1–9 and Backspace always work.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
   },
   {
     id: "practice.theory.panelDoubleClick", source: "app", kind: "choice",

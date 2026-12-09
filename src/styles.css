@@ -2768,3 +2768,10 @@ main[data-density="large"] {
 .explain-title h2:focus { outline: none; }
 .explain-title h2:focus-visible { box-shadow: var(--focus); border-radius: 4px; }
 .explain-resize:focus-visible { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.explain-listen { display: flex; flex-wrap: wrap; gap: 6px; }
+.explain-listen [data-role="correct"] { border-color: color-mix(in srgb, var(--good) 60%, var(--border)); }
+.explain-listen [data-role="yours"] { border-color: color-mix(in srgb, var(--caution) 60%, var(--border)); }
+.explain-strip-cell { display: inline-grid; justify-items: center; }
+.explain-strip-cell[data-role="correct"] { border-color: var(--good); background: color-mix(in srgb, var(--good) 15%, transparent); }
+.explain-strip-cell[data-role="yours"] { border-color: var(--caution); background: color-mix(in srgb, var(--caution) 15%, transparent); }
+.explain-strip-tag { font-size: 0.7rem; font-weight: 400; color: var(--text-dim); }

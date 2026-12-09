@@ -1,5 +1,6 @@
 // Scales topic: a written scale — name it (tonic + type), play it note by note, or write it.
 
+import { shuffle } from "../../lib/shuffle";
 import { richExplanation } from "./blocks";
 import { SCALE_INTERVALS, SCALE_LABELS, descendingIntervals } from "../../practice/scales";
 import type { ScaleKind } from "../../practice/types";
@@ -163,15 +164,17 @@ export function scalesAdapter(c: ScalesConfig, random = Math.random): TopicAdapt
         const otherNotes = spellScale(n, k, SCALE_INTERVALS[k]).map(pitchClassOf).sort().join();
         if (otherNotes === notes.map(pitchClassOf).sort().join()) add(other);
       }
-      if (spellingKnown) for (const n of ALL_PITCH_NAMES) if (!sameSpelling(n, q.tonic) && pitchClassOf(n) === pitchClassOf(q.tonic)) add({ ...q, tonic: { ...n, octave: q.tonic.octave } });
+      // Same-keys spellings only when they'd be graded wrong (spelling shown, not "accept").
+      const offerSameKeys = spellingKnown && c.enharmonic !== "accept";
+      if (offerSameKeys) for (const n of ALL_PITCH_NAMES) if (!sameSpelling(n, q.tonic) && pitchClassOf(n) === pitchClassOf(q.tonic)) add({ ...q, tonic: { ...n, octave: q.tonic.octave } });
       const answer = out[0];
-      const rest = out.slice(1, Math.max(2, c.choiceCount + 2)).sort(() => random() - 0.5).slice(0, Math.max(1, c.choiceCount - 1));
-      return [answer, ...rest].sort(() => random() - 0.5).map((x) => ({ value: x, label: scaleName(x) }) as Choice<ScaleQ>);
+      const rest = shuffle(out.slice(1, Math.max(2, c.choiceCount + 2)), random).slice(0, Math.max(1, c.choiceCount - 1));
+      return shuffle([answer, ...rest], random).map((x) => ({ value: x, label: scaleName(x) }) as Choice<ScaleQ>);
     },
     gradeName: grade,
-    staffChoices(q) {
-      const others = this.nameChoices(q, true).map((ch) => ch.value).filter((x) => key(x) !== key(q));
-      return [q, ...others.slice(0, Math.max(1, Math.min(4, c.choiceCount) - 1))].sort(() => random() - 0.5);
+    staffChoices(q, spellingKnown = true) {
+      const others = this.nameChoices(q, spellingKnown).map((ch) => ch.value).filter((x) => key(x) !== key(q));
+      return shuffle([q, ...others.slice(0, Math.max(1, Math.min(4, c.choiceCount) - 1))], random);
     },
     gradeStaff: grade,
     keyAnswer: () => ({ kind: "sequence" }),

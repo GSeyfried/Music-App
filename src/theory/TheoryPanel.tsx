@@ -54,7 +54,11 @@ export function TheoryPanel({ id, label, role, roleText, wide, visible, classNam
   useEffect(() => {
     if (!settingsOpen) return;
     const onDown = (e: PointerEvent) => popover.current && !popover.current.contains(e.target as Node) && setSettingsOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSettingsOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      setSettingsOpen(false);
+    };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -108,7 +112,10 @@ export function TheoryPanel({ id, label, role, roleText, wide, visible, classNam
         e.dataTransfer.dropEffect = "move";
         setDropTarget(true);
       }}
-      onDragLeave={() => setDropTarget(false)}
+      onDragLeave={(e) => {
+        // Only when the pointer really leaves the panel (not when it moves onto a child).
+        if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) setDropTarget(false);
+      }}
       onDrop={(e) => {
         setDropTarget(false);
         const dragged = e.dataTransfer.getData(DRAG_TYPE) as TheoryPanelId;
