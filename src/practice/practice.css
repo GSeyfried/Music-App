@@ -543,6 +543,15 @@
   margin-top: var(--s-4);
 }
 
+@media (pointer: coarse) {
+  .rf-head,
+  .rf-head .btn,
+  .rf-head select,
+  .rf-head .seg {
+    min-height: var(--hit);
+  }
+}
+
 .range-finder .hint {
   margin-bottom: var(--s-4);
 }
