@@ -28,7 +28,7 @@ describe("best-score migration into scores.best", () => {
   it("is a no-op when nothing legacy is stored, and idempotent", () => {
     const clean = { "scores.best": { catcher: 1 } };
     expect(migrateLegacyScores(clean)).toBe(clean);
-    const once = migrateLegacyScores({ "groove.pulse.best": 50 });
+    const once = migrateLegacyScores<Record<string, unknown>>({ "groove.pulse.best": 50 });
     expect(migrateLegacyScores(once)).toBe(once);
     expect(once["scores.best"]).toEqual({ [SCORE_KEYS.pulseGap]: 50 });
   });
