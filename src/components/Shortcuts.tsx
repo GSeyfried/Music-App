@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useEngineActions, useEngineStore } from "../engine/EngineContext";
 import { mainAction, pauseCommand, playStopCommand, trackControls } from "../lib/looperControls";
 import { SHORTCUTS, isTypingTarget, resolveShortcut, type ShortcutDef } from "../lib/shortcuts";
-import { usePageShortcutGroups } from "../lib/pageShortcuts";
+import { pageClaimsKey, usePageShortcutGroups } from "../lib/pageShortcuts";
 import { PRODUCE_SHORTCUTS } from "../produce/shortcuts";
 import { useNavStore } from "../nav/NavContext";
 import type { NavStore } from "../nav/navStore";
@@ -49,6 +49,9 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
+      // Keys the current page registered (usePageShortcuts) belong to the page: the looper
+      // keys, D and Space step aside, and nothing here may preventDefault them first.
+      if (pageClaimsKey(e)) return;
       if (scope === "app") {
         if (ui.menu) return;
         const appHit = resolveShortcut(e);

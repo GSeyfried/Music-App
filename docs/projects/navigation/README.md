@@ -94,13 +94,13 @@ and R, reading letters, Note Defence, drum keys).
 
 ## Still PENDING
 
+Resolved 2026-12-09: **page keys win.** A key a page registers with `usePageShortcuts`
+(`pageClaimsKey` in `src/lib/pageShortcuts.ts`) is skipped by the app-wide handler, so the
+reading games' D answers D and Pitch Catcher's R and 1–4 no longer drive the looper. Esc, ? and
+⌘ chords stay app-wide. Tabs unmount when switched, so a page's keys never leak into Studio.
+
 - Per-view Continue cards (one Continue for the whole tab today).
 - Global ⌘K search over the same catalog (the hub search covers Practice only).
-- Reading games' letter keys include D, which the app-level shortcut also uses for Settings; on
-  reading pages D still opens Settings. Decide whether game pages should claim their keys first.
-- Looper keys (R, S, M, 1–8) stay live on Practice pages (`liveKeys: "live"` by default), so
-  Pitch Catcher's R and 1–4 also select/record looper tracks. Consider `liveKeys: "app"` for
-  game pages.
 
 - "Use it in › Play" (reference → looper) needs engine support.
 - Sing it back for songs and scales (melody → reference conversion).

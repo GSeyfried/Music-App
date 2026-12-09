@@ -45,3 +45,31 @@ export function usePageShortcuts(title: string, list: PageShortcut[]): void {
   const key = JSON.stringify(list);
   useEffect(() => registerPageShortcuts({ title, list: JSON.parse(key) as PageShortcut[] }), [title, key]);
 }
+
+const MODIFIERS = new Set(["Shift", "⌘", "Cmd", "Ctrl", "Alt", "⌥", "Option"]);
+const NAMED: Record<string, string> = { Space: " ", Enter: "enter", Tab: "tab", Esc: "escape", "⌫": "backspace", "↑": "arrowup", "↓": "arrowdown", "←": "arrowleft", "→": "arrowright" };
+
+/** Keys (lower-cased `KeyboardEvent.key` values) claimed by the registered page groups. */
+export function claimedKeys(list: readonly PageShortcutGroup[] = groups): Set<string> {
+  const out = new Set<string>();
+  for (const g of list)
+    for (const s of g.list)
+      for (const k of s.keys) {
+        if (MODIFIERS.has(k)) continue;
+        const range = /^(.)[–-](.)$/.exec(k);
+        if (range) {
+          for (let c = range[1].charCodeAt(0); c <= range[2].charCodeAt(0); c++) out.add(String.fromCharCode(c).toLowerCase());
+        } else out.add(NAMED[k] ?? k.toLowerCase());
+      }
+  return out;
+}
+
+/**
+ * True when the current page registered this key, so app-wide single-key shortcuts
+ * (looper R/S/M/1–8, D for settings, Space play/stop) step aside for it.
+ * Escape, ? and ⌘-chords are never claimed: they stay app-wide.
+ */
+export function pageClaimsKey(e: { key: string; metaKey?: boolean; ctrlKey?: boolean }): boolean {
+  if (e.metaKey || e.ctrlKey || e.key === "Escape" || e.key === "?") return false;
+  return claimedKeys().has(e.key.toLowerCase());
+}
