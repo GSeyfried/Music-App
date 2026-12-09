@@ -399,6 +399,9 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. The h
 | `library.recentCap` | Recent items | How many recently opened library items are kept. | 20 | app | `src/library/recent.ts` | internal |
 | `library.chordRootOctave` | Chord preview register | Written octave used for a root-position chord before inversions are derived. | 4 | app | `src/library/chords.ts`; Library; Theory | internal |
 | `library.chordPreviewSeconds` | Chord preview length | How long simultaneous chord tones sound in Library and Theory previews. | 1.2 s | app | Library; Theory | internal |
+| `library.rhythmPreviewBpm` | Beat preview tempo | Fallback tempo when a Library rhythm entry has no tempo. | 90 BPM | app | Library rhythm item preview | exists (preferences) |
+| `library.rhythmPreviewBars` | Beat preview bars | Target preview length; a longer authored pattern still plays once through. | 2 bars | app | Library rhythm item preview | exists (preferences) |
+| `library.highlight` | Featured Library item | Choose a featured item per launch, deterministically per local day, or turn it off. | Per day | app | Library home | exists (preferences) |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 

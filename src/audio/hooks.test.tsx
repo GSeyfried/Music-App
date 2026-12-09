@@ -34,6 +34,19 @@ describe("usePreviewToggle", () => {
     act(() => vi.advanceTimersByTime(1000));
     expect(result.current.playing).toBe(false);
   });
+
+  it("uses the same lifecycle for a custom preview source", () => {
+    vi.useFakeTimers();
+    const customStop = vi.fn();
+    const start = vi.fn(() => ({ seconds: 0.25, stop: customStop }));
+    const { result } = renderHook(() => usePreviewToggle(undefined, undefined, start));
+    act(() => result.current.toggle());
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(playPreview).not.toHaveBeenCalled();
+    expect(result.current.playing).toBe(true);
+    act(() => vi.advanceTimersByTime(250));
+    expect(result.current.playing).toBe(false);
+  });
 });
 
 describe("useBestScore", () => {

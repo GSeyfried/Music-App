@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { playPreview, type PreviewInstrument, type PreviewNote } from "./instruments";
 
 type Notes = readonly PreviewNote[] | (() => readonly PreviewNote[]);
+export interface PreviewPlaybackHandle { stop(): void; seconds: number }
+export type PreviewStarter = () => PreviewPlaybackHandle | null;
 
 export interface PreviewToggle {
   /** True from start until the notes finish (or stop() / a second toggle). */
@@ -18,13 +20,19 @@ export interface PreviewToggle {
 /**
  * `notes` may be a function so the list is built only when playback starts.
  * `instrument` may also be a function (read a setting at press time).
+ * `start` lets another shared audio source (such as drums) use the same
+ * play/stop/timer lifecycle while returning its own playback handle.
  */
-export function usePreviewToggle(notes?: Notes, instrument?: PreviewInstrument | (() => PreviewInstrument)): PreviewToggle {
+export function usePreviewToggle(
+  notes?: Notes,
+  instrument?: PreviewInstrument | (() => PreviewInstrument),
+  start?: PreviewStarter,
+): PreviewToggle {
   const [playing, setPlaying] = useState(false);
   const handle = useRef<{ stop(): void } | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const latest = useRef({ notes, instrument });
-  latest.current = { notes, instrument };
+  const latest = useRef({ notes, instrument, start });
+  latest.current = { notes, instrument, start };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -41,10 +49,11 @@ export function usePreviewToggle(notes?: Notes, instrument?: PreviewInstrument |
         stop();
         return;
       }
+      const custom = latest.current.start;
       const src = override ?? latest.current.notes;
       const list = typeof src === "function" ? src() : src ?? [];
       const inst = latest.current.instrument;
-      const h = playPreview([...list], typeof inst === "function" ? inst() : inst);
+      const h = custom ? custom() : playPreview([...list], typeof inst === "function" ? inst() : inst);
       if (!h) return;
       handle.current = h;
       setPlaying(true);
