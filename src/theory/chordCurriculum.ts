@@ -206,6 +206,6 @@ export function gradeChoice(choice: ChordRef, answer: ChordRef, policy: Enharmon
   if (choice.inversion === 0 && answer.inversion && target && target.tones[0].letter === choice.root[0]) {
     return { correct: false, text: "Keep looking — the lowest note is not always the root. Stack the notes in thirds to find it." };
   }
-  if (choice.root === answer.root) return { correct: false, text: "Right root — now check the third and fifth to find the quality." };
+  if (choice.root === answer.root) return { correct: false, text: "Right root, different quality — compare the other chord tones one by one." };
   return { correct: false, text: "Keep looking — stack the notes in thirds; the bottom of the stack is the root." };
 }

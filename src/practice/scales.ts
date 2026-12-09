@@ -29,12 +29,13 @@ export const SCALE_INTERVALS: Record<ScaleKind, readonly number[]> = {
 };
 
 /**
- * Melodic minor descends as natural minor (the classical form). PENDING
- * (NEXT.md): offer the jazz form (same both ways) if wanted.
+ * Notes on the way down. Melodic minor descends as natural minor in the classical form,
+ * or the same both ways in the jazz form (`practice.scale.melodicDescent`).
  */
-const DESCENDING_INTERVALS: Partial<Record<ScaleKind, readonly number[]>> = {
-  melodicMinor: SCALE_INTERVALS.naturalMinor,
-};
+export function descendingIntervals(kind: ScaleKind): readonly number[] {
+  if (kind === "melodicMinor" && getAppSetting("practice.scale.melodicDescent") === "classical") return SCALE_INTERVALS.naturalMinor;
+  return SCALE_INTERVALS[kind];
+}
 
 export const SCALE_LABELS: Record<ScaleKind, string> = {
   major: "Major",
@@ -90,7 +91,7 @@ export function scaleNotes(tonic: number, kind: ScaleKind, octave: number, direc
   const base = 12 * (octave + 1) + (((tonic % 12) + 12) % 12);
   const up = [...SCALE_INTERVALS[kind].map((i) => base + i), base + 12];
   if (direction === "up") return up;
-  const downIntervals = DESCENDING_INTERVALS[kind] ?? SCALE_INTERVALS[kind];
+  const downIntervals = descendingIntervals(kind);
   const down = [...downIntervals].reverse().map((i) => base + i);
   return [...up, ...down];
 }

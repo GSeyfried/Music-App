@@ -8,6 +8,8 @@ import { Alerts, EngineModeBanner, MicPermissionBanner, Toasts } from "./compone
 import { MidiIndicator } from "./components/HardwarePanels";
 import { InputCluster } from "./components/InputControls";
 import { AdvancedSettings, SettingsSheet } from "./components/SettingsSheet";
+import { ExplainProvider } from "./explain/ExplainContext";
+import { ExplainPanel } from "./explain/ExplainPanel";
 import { ShortcutSheet, useLiveShortcuts } from "./components/Shortcuts";
 import { TrackInspector } from "./components/TrackInspector";
 import { UiProvider, useUi } from "./components/UiContext";
@@ -175,6 +177,7 @@ function Shell() {
       <ShortcutSheet />
       <TrackInspector />
       <ProjectPanel />
+      <ExplainPanel />
     </div>
   );
 }
@@ -185,9 +188,11 @@ export default function App({ client, nav }: { client?: EngineClient; nav?: NavS
     <EngineProvider client={client}>
       <ProjectProvider>
         <UiProvider>
+          <ExplainProvider>
           <NavProvider store={nav} options={{ tabOpensTo: () => getAppSetting("nav.tabOpensTo") }}>
             <Shell />
           </NavProvider>
+          </ExplainProvider>
         </UiProvider>
       </ProjectProvider>
     </EngineProvider>

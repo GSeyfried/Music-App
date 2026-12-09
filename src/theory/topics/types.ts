@@ -4,6 +4,7 @@
 // component provides the Staff / Name / Piano / Sound panels around it.
 
 import type { SpelledPitch } from "../../music/spelling";
+import type { ExplainBlock } from "../../explain/types";
 
 export type TheoryTopicId = "notes" | "intervals" | "scales" | "chords";
 export type Surface = "staff" | "name" | "piano" | "sound";
@@ -21,6 +22,8 @@ export interface Rendering {
 export interface Explanation {
   title: string;
   lines: string[];
+  /** Richer content (steps, rules, mnemonics, diagrams) for the explanation panel; `lines` stay the plain-text fallback. */
+  blocks?: ExplainBlock[];
 }
 
 export interface Graded {

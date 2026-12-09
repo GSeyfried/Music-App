@@ -2718,3 +2718,53 @@ main[data-density="large"] {
   margin-top: var(--s-2);
 }
 .error-boundary { display: grid; gap: 0.5rem; justify-items: start; padding: 1rem; }
+
+/* ---- Explanation side panel (src/explain/ExplainPanel.tsx) ---- */
+.app { padding-right: calc(var(--safe-right) + var(--explain-dock, 0px)); }
+.explain-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column;
+  max-width: 100vw; background: var(--panel); border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.18);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.explain-panel[data-fullscreen] { left: 0; width: auto; z-index: 60; border-left: 0; }
+.explain-panel[data-fullscreen] .explain-body { max-width: 980px; margin: 0 auto; width: 100%; }
+.explain-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.explain-resize:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.explain-head { display: flex; align-items: flex-start; gap: 6px; padding: 12px 12px 6px 16px; border-bottom: 1px solid var(--border); }
+.explain-title { flex: 1; min-width: 0; }
+.explain-title h2 { margin: 0; font-size: 1.1rem; }
+.explain-source { color: var(--text-dim); font-size: 0.8rem; }
+.explain-modes { padding: 8px 16px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.explain-body { flex: 1; overflow-y: auto; padding: 12px 16px 24px; display: grid; gap: 12px; align-content: start; }
+.explain-text, .explain-rule, .explain-mnemonic { margin: 0; line-height: 1.5; }
+.explain-rule { padding: 8px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 4px; }
+.explain-mnemonic { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--good) 10%, transparent); }
+.explain-rule span, .explain-mnemonic span { font-weight: 600; }
+.explain-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; line-height: 1.45; }
+.explain-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.explain-compare > div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); }
+.explain-compare > div > span { color: var(--text-dim); font-size: 0.8rem; }
+.explain-compare [data-side="yours"] { border-color: color-mix(in srgb, var(--caution) 60%, var(--border)); }
+.explain-compare [data-side="correct"] { border-color: color-mix(in srgb, var(--good) 60%, var(--border)); }
+.explain-figure { margin: 0; display: grid; gap: 4px; }
+.explain-figure figcaption, .explain-legend { color: var(--text-dim); font-size: 0.85rem; }
+.explain-figure .digital-keyboard { width: 100%; }
+.explain-figure .digital-keyboard svg { min-width: 0; }
+.explain-legend { display: flex; gap: 12px; margin: 0; }
+.explain-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--text-dim); }
+.explain-legend [data-role="correct"]::before { background: var(--kb-target, var(--accent)); }
+.explain-legend [data-role="yours"]::before { background: var(--kb-wrong, var(--caution)); }
+.explain-legend [data-role="both"]::before { background: var(--kb-correct, var(--good)); }
+.explain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.explain-strip-item { display: inline-flex; align-items: center; gap: 2px; }
+.explain-strip-cell { min-width: 2.2em; padding: 4px 6px; text-align: center; border: 1px solid var(--border); border-radius: 6px; font-weight: 600; }
+.explain-strip-cell[data-hl] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.explain-strip-gap { color: var(--text-dim); font-size: 0.8rem; min-width: 1.6em; text-align: center; }
+@media (max-width: 900px) {
+  .app { padding-right: var(--safe-right); }
+  .explain-panel { width: min(100vw, 420px) !important; }
+}
+.explain-title h2:focus { outline: none; }
+.explain-title h2:focus-visible { box-shadow: var(--focus); border-radius: 4px; }
+.explain-resize:focus-visible { background: color-mix(in srgb, var(--accent) 45%, transparent); }

@@ -48,7 +48,10 @@ export type TheoryVoicingMatch = "exact" | "inversion";
 export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
 export type TheoryChordSource = "mix" | "key";
 export type TheoryTopic = "notes" | "intervals" | "scales" | "chords";
+export type MelodicDescent = "classical" | "jazz";
 export type TheoryPanelId = "staff" | "name" | "piano" | "sound";
+export type ExplainModeSetting = "all" | "quick" | "steps" | "visual" | "compare" | "deep";
+export type ExplainDisplay = "side" | "inline";
 /** Theory panel layout: order, hidden panels, full-width panels (the one saved layout). */
 export interface TheoryLayout { order: TheoryPanelId[]; hidden: TheoryPanelId[]; wide: TheoryPanelId[] }
 export type TheorySolveWhen = "any" | "all";
@@ -211,6 +214,10 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.soundPanel": boolean;
   "practice.theory.topic": TheoryTopic;
   "practice.theory.layout": TheoryLayout;
+  "explain.display": ExplainDisplay;
+  "practice.scale.melodicDescent": MelodicDescent;
+  "explain.width": number;
+  "explain.mode": ExplainModeSetting;
   "practice.theory.solveWhen": TheorySolveWhen;
   "practice.theory.panelDoubleClick": TheoryPanelDoubleClick;
   "practice.theory.keyboard.labels": TheoryKeyLabels;
@@ -518,6 +525,10 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.chordAnswerSurfaces": ["staff", "name", "piano"],
   "practice.theory.soundPanel": false,
   "practice.theory.topic": "notes",
+  "explain.display": "side",
+  "practice.scale.melodicDescent": "classical",
+  "explain.width": 400,
+  "explain.mode": "all",
   "practice.theory.layout": { order: ["staff", "name", "piano", "sound"], hidden: [], wide: ["piano"] },
   "practice.theory.solveWhen": "any",
   "practice.theory.panelDoubleClick": "settings",
@@ -1219,6 +1230,46 @@ export const SETTINGS: SettingDef[] = [
       { value: "name", label: "Name" },
       { value: "piano", label: "Piano" },
       { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.scale.melodicDescent", source: "app", kind: "choice",
+    label: "Melodic minor going down",
+    description: "Classical: comes down as natural minor (6th and 7th lowered). Jazz: the same notes up and down. Used by Scales & arpeggios and Theory.",
+    category: "Practice scales", tier: "preferences", scope: "app",
+    options: [
+      { value: "classical", label: "Classical (natural minor)" },
+      { value: "jazz", label: "Jazz (same both ways)" },
+    ],
+  },
+  {
+    id: "explain.display", source: "app", kind: "choice",
+    label: "Explanations open",
+    description: "Show explanations in a side panel (scrolls, resizes, goes full screen; the page moves over) or inline under the answer.",
+    category: "Practice", tier: "daily", scope: "app",
+    options: [
+      { value: "side", label: "Side panel" },
+      { value: "inline", label: "Inline" },
+    ],
+  },
+  {
+    id: "explain.width", source: "app", kind: "number", min: 280, max: 900, step: 20,
+    label: "Explanation panel width",
+    description: "Width of the side explanation panel in pixels. Drag its left edge to change it.",
+    category: "Practice", tier: "preferences", scope: "app",
+  },
+  {
+    id: "explain.mode", source: "app", kind: "choice",
+    label: "Explanation style",
+    description: "Which part of an explanation to show first: everything, the quick answer, step by step, the diagrams, a side-by-side comparison, or why the rule works. Remembered from the panel's tabs.",
+    category: "Practice", tier: "preferences", scope: "app",
+    options: [
+      { value: "all", label: "All" },
+      { value: "quick", label: "Quick" },
+      { value: "steps", label: "Step by step" },
+      { value: "visual", label: "Visual" },
+      { value: "compare", label: "Compare" },
+      { value: "deep", label: "Why it works" },
     ],
   },
   {

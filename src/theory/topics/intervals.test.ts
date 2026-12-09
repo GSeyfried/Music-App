@@ -18,7 +18,7 @@ describe("intervals topic", () => {
     const g = a.gradeName({ ...q, short: "M6" }, q, true);
     expect(g.correct).toBe(false);
     const text = g.explain!.lines.join(" ");
-    expect(text).toMatch(/A major 6th above D would be B/);
+    expect(text).toMatch(/A major 6th above D4 would be B4/);
     expect(text).toMatch(/D–E–F–G–A = 5 letters/);
     expect(text).toMatch(/7/);
   });

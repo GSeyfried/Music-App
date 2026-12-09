@@ -16,9 +16,20 @@ import { TheoryStaff } from "./TheoryStaff";
 import { normalizeLayout } from "./panelLayout";
 import { PanelsMenu, TheoryPanel } from "./TheoryPanel";
 import type { TheoryPanelId } from "../settings/registry";
+import { useExplain } from "../explain/ExplainContext";
+import { linesToBlocks, type ExplainBlock, type ExplainDoc } from "../explain/types";
+import { spellMidi, type SpelledPitch } from "../music/spelling";
+import { noteLabel } from "../lib/tuner";
 import type { Explanation, Graded, Surface, TopicAdapter } from "./topics/types";
 
-type PanelResult = Graded;
+/** What the learner chose, for the compare text and diagrams. */
+interface Yours {
+  label: string;
+  pitches?: SpelledPitch[];
+  midis: number[];
+  simultaneous?: boolean;
+}
+type PanelResult = Graded & { doc?: ExplainDoc };
 
 const SURFACE_LABEL: Record<Surface, string> = { staff: "Staff", name: "Name", piano: "Piano", sound: "Sound" };
 const pc = (m: number) => ((m % 12) + 12) % 12;
@@ -70,6 +81,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const layout = normalizeLayout(useAppSetting("practice.theory.layout"));
   const ensureInput = useEnsureInput();
   const preview = usePreviewToggle();
+  const explainPanel = useExplain();
+  const explainDisplay = useAppSetting("explain.display");
 
   // Hidden panels are not answers; the prompt panel always shows.
   const answers = answerSurfaces.filter((s) => s !== prompt && (s !== "sound" || soundOn) && !layout.hidden.includes(s));
@@ -114,14 +127,48 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const nameChoices = useMemo(() => (q ? adapter.nameChoices(q, spellingKnown) : []), [qKey, round, spellingKnown, adapterKey]);
   const staffChoices = useMemo(() => (q ? adapter.staffChoices(q) : []), [qKey, round, adapterKey]);
 
-  const record = (surface: Surface, result: PanelResult) => {
+  /** The explanation document for the panel: compare, the adapter's text/blocks, and diagrams. */
+  const buildDoc = (explain: Explanation, yours: Yours | null, id: string): ExplainDoc => {
+    const answer = q ? adapter.render(q) : null;
+    const blocks: ExplainBlock[] = [];
+    if (yours && q) blocks.push({ kind: "compare", mode: "compare", yours: { label: yours.label }, correct: { label: adapter.title(q) } });
+    blocks.push(...(explain.blocks ?? linesToBlocks(explain.lines)));
+    if (answer && !explain.blocks?.some((b) => b.kind === "staff")) {
+      blocks.push({ kind: "staff", mode: "visual", pitches: answer.pitches, simultaneous: answer.simultaneous, caption: `Answer: ${q ? adapter.title(q) : ""}` });
+      if (yours?.pitches?.length) blocks.push({ kind: "staff", mode: "compare", pitches: yours.pitches, simultaneous: yours.simultaneous ?? answer.simultaneous, caption: `Your choice: ${yours.label}` });
+    }
+    if (answer && !explain.blocks?.some((b) => b.kind === "keyboard")) {
+      const right = new Set(answer.midis);
+      const mine = new Set(yours?.midis ?? []);
+      const all = [...new Set([...right, ...mine])];
+      blocks.push({
+        kind: "keyboard",
+        mode: yours ? "compare" : "visual",
+        marks: all.map((midi) => ({ midi, role: right.has(midi) ? (mine.has(midi) ? "both" : "correct") : "yours" })),
+        caption: yours ? "Keys of the answer and of your choice." : "Keys of the answer.",
+      });
+    }
+    return { id, title: explain.title, source: `Theory · ${adapter.label}`, blocks };
+  };
+
+  const record = (surface: Surface, graded: Graded, yours: Yours | null = null) => {
     if (results[surface]?.correct || solved) return;
+    const result: PanelResult = !graded.correct && graded.explain ? { ...graded, doc: buildDoc(graded.explain, yours, `${qKey}:${surface}:${round}`) } : graded;
     const next = { ...results, [surface]: result };
     setResults(next);
-    if (!result.correct && result.explain) setOpenWhy((o) => ({ ...o, [surface]: explainMode === "auto" }));
+    if (!result.correct && result.doc && explainMode === "auto") {
+      if (explainDisplay === "side") explainPanel.open(result.doc);
+      else setOpenWhy((o) => ({ ...o, [surface]: true }));
+    }
     const nowSolved = isSolved(next);
     if (!result.correct || nowSolved) onAttempt(nowSolved);
   };
+
+  const yoursOf = (choice: Q, label?: string): Yours => {
+    const r = adapter.render(choice);
+    return { label: label ?? adapter.title(choice), pitches: r.pitches, midis: r.midis, simultaneous: r.simultaneous };
+  };
+  const keysYours = (midis: number[]): Yours => ({ label: midis.map((m) => noteLabel(m)).join(" "), midis, pitches: midis.map((m) => spellMidi(m)) });
 
   const next = () => setSlot((s) => ({ ...s, q: adapter.next(s.q), round: s.round + 1 }));
   const nextRef = useRef(next);
@@ -146,7 +193,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
         record("piano", graded);
       } else if (graded.explain) {
         // A wrong note: explain, keep the correct part, carry on.
-        record("piano", graded);
+        record("piano", graded, keysYours(attempt));
       } else {
         setKeys(attempt);
         setResults((r) => ({ ...r, piano: { correct: false, text: graded.text } }));
@@ -155,21 +202,21 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     }
     if (target.length === 1) {
       setKeys([midi]);
-      record("piano", adapter.gradeKeys([midi], q, prompt));
+      record("piano", adapter.gradeKeys([midi], q, prompt), keysYours([midi]));
       return;
     }
     const attempt = keys.includes(midi) ? keys.filter((k) => k !== midi) : [...keys, midi];
     setKeys(attempt);
     if (fromInstrument && listening && listenInput === "midi" && attempt.length === target.length) {
       const graded = adapter.gradeKeys(attempt, q, prompt);
-      record("piano", graded);
+      record("piano", graded, keysYours(attempt));
       if (!graded.correct) setKeys([]);
     }
   };
   const checkKeys = () => {
     if (!q) return;
     const graded = adapter.gradeKeys(keys, q, prompt);
-    record("piano", graded);
+    record("piano", graded, keysYours(keys));
     if (!graded.correct) setKeys([]);
   };
   const onScreenKey = (midi: number) => {
@@ -234,7 +281,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
       const choice = list[n - 1];
       if (choice !== undefined) {
         event.preventDefault();
-        record(firstChoicePanel, firstChoicePanel === "name" ? adapter.gradeName(choice, q, spellingKnown) : adapter.gradeStaff(choice, q, spellingKnown));
+        record(firstChoicePanel, firstChoicePanel === "name" ? adapter.gradeName(choice, q, spellingKnown) : adapter.gradeStaff(choice, q, spellingKnown), yoursOf(choice));
       }
     }
   };
@@ -273,11 +320,15 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
         <p className="theory-panel-status" data-ok={r.correct} role="status">
           {r.correct ? "✓ " : ""}
           {r.text}
-          {!r.correct && r.explain && explainMode !== "off" && (
-            <Button size="sm" variant="ghost" onPress={() => setOpenWhy((o) => ({ ...o, [s]: !o[s] }))}>{openWhy[s] ? "Hide why" : "Why?"}</Button>
+          {!r.correct && r.doc && explainMode !== "off" && (
+            explainDisplay === "side" ? (
+              <Button size="sm" variant="ghost" title="Open the explanation beside the page" onPress={() => explainPanel.open(r.doc!, { focus: true })}>Why?</Button>
+            ) : (
+              <Button size="sm" variant="ghost" onPress={() => setOpenWhy((o) => ({ ...o, [s]: !o[s] }))}>{openWhy[s] ? "Hide why" : "Why?"}</Button>
+            )
           )}
         </p>
-        {!r.correct && r.explain && explainMode !== "off" && openWhy[s] && <ExplanationBox explain={r.explain} />}
+        {!r.correct && r.explain && explainMode !== "off" && explainDisplay !== "side" && openWhy[s] && <ExplanationBox explain={r.explain} />}
       </>
     );
   };
@@ -307,7 +358,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
             {staffChoices.map((choice, i) => {
               const r = adapter.render(choice);
               return (
-                <button key={adapter.key(choice) + i} type="button" className="theory-staff-choice" aria-label={`Written choice ${i + 1}`} onClick={() => record("staff", adapter.gradeStaff(choice, q, spellingKnown))}>
+                <button key={adapter.key(choice) + i} type="button" className="theory-staff-choice" aria-label={`Written choice ${i + 1}`} onClick={() => record("staff", adapter.gradeStaff(choice, q, spellingKnown), yoursOf(choice))}>
                   <span className="theory-choice-number" aria-hidden="true">{i + 1}</span>
                   <TheoryStaff {...staffProps} compact pitches={r.pitches} simultaneous={r.simultaneous} label={`Choice ${i + 1}`} />
                 </button>
@@ -332,7 +383,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
         ) : (
           <div className="theory-choice-grid" role="group" aria-label="Choose the name">
             {nameChoices.map((choice, i) => (
-              <Button key={adapter.key(choice.value) + i} variant="outline" onPress={() => record("name", adapter.gradeName(choice.value, q, spellingKnown))}>
+              <Button key={adapter.key(choice.value) + i} variant="outline" onPress={() => record("name", adapter.gradeName(choice.value, q, spellingKnown), yoursOf(choice.value, choice.label))}>
                 <span className="theory-choice-number" aria-hidden="true">{i + 1}</span>
                 {choice.label}
               </Button>
@@ -422,7 +473,11 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
       <details className="theory-learn" open={learnOpen} onToggle={(e) => setLearnOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>Learn</summary>
         {learnOpen && (solved || tried || giveUp ? (
-          <ExplanationBox explain={adapter.explain(q)} />
+          explainDisplay === "side" ? (
+            <Button size="sm" variant="outline" onPress={() => explainPanel.open(buildDoc(adapter.explain(q), null, `${qKey}:learn`), { focus: true })}>Open the explanation</Button>
+          ) : (
+            <ExplanationBox explain={adapter.explain(q)} />
+          )
         ) : (
           <Button size="sm" variant="ghost" onPress={() => setGiveUp(true)}>Show the answer and explanation</Button>
         ))}

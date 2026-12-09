@@ -1,6 +1,7 @@
 // Notes topic: read a written note, name it, find it on the piano, or write it on the staff.
 
-import { ALL_PITCH_NAMES, LETTERS, diatonicIndex, enharmonic, formatName, formatPitch, letterIndex, midiOf, pitchNameId, samePitch, sameSpelling, type PitchName, type SpelledPitch } from "../../music/spelling";
+import { richExplanation } from "./blocks";
+import { ALL_PITCH_NAMES, LETTERS, diatonicIndex, enharmonic, formatName, formatPitch, letterIndex, midiOf, pitchNameId, samePitch, sameSpelling, type PitchName, type SpelledPitch, pitchClassOf, spellMidi } from "../../music/spelling";
 import type { TheoryClef } from "../../settings/registry";
 import type { Choice, Explanation, Surface, TopicAdapter } from "./types";
 
@@ -71,7 +72,44 @@ function readingLines(p: SpelledPitch, clef: TheoryClef): string[] {
     `${s === "treble" ? "Treble" : "Bass"} lines bottom to top: ${info.lines} (“${info.lineMnemonic}”); spaces: ${info.spaces} (“${info.spaceMnemonic}”).`,
     `So the letter is ${p.letter}. ${accidentalWords(p.alter)}`,
     `The number is the octave: C4 is middle C, and each octave number starts on C — so this is ${formatPitch(p)}.`,
+    ...whiteKeyCaution(p),
   ];
+}
+
+/** E♯, B♯, C♭, F♭ land on white keys, and the octave number follows the letter. */
+function whiteKeyCaution(p: SpelledPitch): string[] {
+  const key = spellMidi(midiOf(p));
+  const white = (p.alter === 1 && (p.letter === "E" || p.letter === "B")) || (p.alter === -1 && (p.letter === "C" || p.letter === "F"));
+  if (!white) return [];
+  return [`Careful: ${formatName(p)} is a white key — it is played on the ${formatPitch(key)} key${key.octave !== p.octave ? `, because the octave number follows the written letter (${formatPitch(p)} sounds as ${formatPitch(key)})` : ""}.`];
+}
+
+/** Lines and spaces from the bottom of the staff to the note (a letter ladder), plus rule and memory aid. */
+function noteRich(e: Explanation, p: SpelledPitch, clef: TheoryClef, choice: SpelledPitch | null): Explanation {
+  const s = staffFor(p, clef);
+  const info = STAFF[s];
+  const lo = Math.min(info.bottom, diatonicIndex(p), choice ? diatonicIndex(choice) : Infinity);
+  const hi = Math.max(info.top, diatonicIndex(p), choice ? diatonicIndex(choice) : -Infinity);
+  const cells: string[] = [];
+  const highlight: number[] = [];
+  for (let i = lo; i <= hi; i++) {
+    const letter = LETTERS[((i % 7) + 7) % 7];
+    const octave = Math.floor(i / 7);
+    cells.push(`${letter}${octave}`);
+    if (i === diatonicIndex(p)) highlight.push(cells.length - 1);
+  }
+  return richExplanation(e, {
+    rule: "The letter comes from the line or space; a ♯ or ♭ only moves to the neighbouring key, never to another line or space.",
+    mnemonic: `${s === "treble" ? "Treble" : "Bass"} lines: “${info.lineMnemonic}” (${info.lines}). Spaces: “${info.spaceMnemonic}” (${info.spaces}).`,
+    diagrams: [{ kind: "strip", mode: "visual", cells, highlight, caption: `Every line and space, bottom to top — each step is the next letter. ${formatName({ letter: p.letter, alter: 0 })}${p.octave} is highlighted.` }],
+    deep: ["Staff positions are letters only. Accidentals change the key you press, not where the note sits — that's why E♯ sits on the E line even though it sounds like F."],
+  });
+}
+
+/** The choice placed in the octave that sounds nearest the answer (B for C♭5 is B4, not B5). */
+function nearestOctave(choice: PitchName, answer: SpelledPitch): SpelledPitch {
+  const at = { ...choice, octave: answer.octave };
+  return { ...at, octave: at.octave + Math.round((midiOf(answer) - midiOf(at)) / 12) };
 }
 
 export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter<NoteQ> {
@@ -97,7 +135,7 @@ export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter
       const steps = (letterIndex(choice.letter) - letterIndex(q.letter) + 7) % 7;
       lines.unshift(`${formatName(choice)} would be ${steps <= 3 ? `${steps} step${steps === 1 ? "" : "s"} higher` : `${7 - steps} step${7 - steps === 1 ? "" : "s"} lower`} on the staff (each line or space is one letter).`);
     } else lines.unshift(`Right letter — check the accidental: ${formatName(q)}, not ${formatName(choice)}.`);
-    return { title: `Reading ${formatPitch(q)}`, lines };
+    return noteRich({ title: `Reading ${formatPitch(q)}`, lines }, q, c.clef, choice);
   };
   return {
     id: "notes",
@@ -123,7 +161,8 @@ export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter
       const li = letterIndex(p.letter);
       for (const step of [1, -1, 2, -2]) add({ letter: LETTERS[(li + step + 7) % 7], alter: p.alter });
       for (const alter of [0, 1, -1]) if (alter !== p.alter) add({ letter: p.letter, alter });
-      if (spellingKnown) for (const n of ALL_PITCH_NAMES) if (!sameSpelling(n, p) && enharmonic({ ...n, octave: 4 }, { ...p, octave: 4 })) add(n);
+      // Compare pitch classes: C♭ and B are the same key even though C♭5 sits an octave-number above B4.
+      if (spellingKnown) for (const n of ALL_PITCH_NAMES) if (!sameSpelling(n, p) && pitchClassOf(n) === pitchClassOf(p)) add(n);
       const answer = options[0];
       const rest = options.slice(1).filter((n) => allowed.has(pitchNameId(n)) || n.alter === 0);
       const picked = rest.sort(() => random() - 0.5).slice(0, Math.max(1, c.choiceCount - 1));
@@ -131,8 +170,9 @@ export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter
     },
     gradeName(choice, q, spellingKnown) {
       if (sameSpelling(choice.pitch, q.pitch)) return { correct: true, text: `Yes — ${formatName(q.pitch)}.` };
-      if (enharmonic({ ...choice.pitch, octave: q.pitch.octave }, q.pitch) && (!spellingKnown || c.enharmonic === "accept")) return { correct: true, text: `Same key — written ${formatName(q.pitch)}.` };
-      return { correct: false, text: `Not ${formatName(choice.pitch)}.`, explain: explainChoice({ ...choice.pitch, octave: q.pitch.octave }, q.pitch, spellingKnown) };
+      const sameKey = pitchClassOf(choice.pitch) === pitchClassOf(q.pitch);
+      if (sameKey && (!spellingKnown || c.enharmonic === "accept")) return { correct: true, text: `Same key — written ${formatName(q.pitch)}.` };
+      return { correct: false, text: `Not ${formatName(choice.pitch)}.`, explain: explainChoice(nearestOctave(choice.pitch, q.pitch), q.pitch, spellingKnown) };
     },
     staffChoices(q) {
       const p = q.pitch;
@@ -169,7 +209,7 @@ export function notesAdapter(c: NotesConfig, random = Math.random): TopicAdapter
         },
       };
     },
-    explain: (q) => ({ title: `Reading ${formatPitch(q.pitch)}`, lines: readingLines(q.pitch, c.clef) }),
+    explain: (q) => noteRich({ title: `Reading ${formatPitch(q.pitch)}`, lines: readingLines(q.pitch, c.clef) }, q.pitch, c.clef, null),
     key: (q) => formatPitch(q.pitch),
   };
 }

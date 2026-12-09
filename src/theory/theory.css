@@ -205,3 +205,11 @@
 /* The staff SVG is drawn at its scale; small staffs need less reserved room. */
 .theory-panel-staff[data-size="small"] { min-height: 190px; }
 .theory-panel-staff[data-size="large"] { min-height: 300px; }
+
+/* Keyboard focus: clear, consistent highlights (Tab / Enter / Space everywhere). */
+.theory-staff-choice:focus-visible { outline: none; box-shadow: var(--focus); border-color: var(--accent); }
+.theory-staff-choice:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.chord-panel:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.theory-panel-more:focus-visible, .theory-options-toggle:focus-visible { box-shadow: var(--focus); }
+.theory-choice-grid button:focus-visible { box-shadow: var(--focus); }
+.theory-panel-piano .digital-key:focus-visible rect { stroke-width: 0.16; }

@@ -35,3 +35,13 @@ describe("chords topic explanations", () => {
     expect(a.progress!()).toBe("Chord 1 of 2 · lap 2");
   });
 });
+
+describe("chords topic: bass degree and stacking text", () => {
+  it("names the bass by its own degree, and doesn't call sus chords stacked thirds", async () => {
+    const { chordConstruction, degreeName } = await import("./chords");
+    expect(degreeName("b7")).toBe("♭7th");
+    const sus = chordConstruction(renderChord({ root: "D", definitionId: "sus2", inversion: 1 }, 4)!).join(" ");
+    expect(sus).toMatch(/the 2nd \(E\) is in the bass/);
+    expect(sus).not.toMatch(/Stack it in thirds/);
+  });
+});

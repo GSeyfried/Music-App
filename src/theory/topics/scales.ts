@@ -1,6 +1,7 @@
 // Scales topic: a written scale — name it (tonic + type), play it note by note, or write it.
 
-import { SCALE_INTERVALS, SCALE_LABELS } from "../../practice/scales";
+import { richExplanation } from "./blocks";
+import { SCALE_INTERVALS, SCALE_LABELS, descendingIntervals } from "../../practice/scales";
 import type { ScaleKind } from "../../practice/types";
 import { ALL_PITCH_NAMES, formatName, midiOf, pitchClassOf, pitchNameId, sameSpelling, spellScale, type SpelledPitch } from "../../music/spelling";
 import type { TheoryClef } from "../../settings/registry";
@@ -25,17 +26,29 @@ export interface ScaleQ {
   direction: ScaleDirectionChoice;
 }
 
-/** Whole/half-step pattern words: H = half, W = whole, W+H = augmented 2nd, etc. */
-function stepPattern(kind: ScaleKind): string {
+/** Gap sizes between neighbouring scale notes: H = half step, W = whole step, 1½ = three half steps, 2W = four. */
+export function stepGaps(kind: ScaleKind): string[] {
   const steps = [...SCALE_INTERVALS[kind], 12];
-  return steps.slice(1).map((s, i) => ({ 1: "H", 2: "W", 3: "W+H", 4: "2W" } as Record<number, string>)[s - steps[i]] ?? "?").join(" ");
+  return steps.slice(1).map((s, i) => ({ 1: "H", 2: "W", 3: "1½", 4: "2W" } as Record<number, string>)[s - steps[i]] ?? "?");
+}
+const stepPattern = (kind: ScaleKind) => stepGaps(kind).join(" ");
+
+/** Why a 1½ gap is there: an augmented 2nd (next letter) or a skipped letter (a minor 3rd). */
+function wideGapNote(kind: ScaleKind): string | null {
+  if (!stepGaps(kind).includes("1½")) return null;
+  return kind === "harmonicMinor"
+    ? "The 1½ gap between degrees 6 and 7 is an augmented 2nd (neighbouring letters three half steps apart, e.g. F–G♯) — it comes from raising the 7th."
+    : "A 1½ gap here skips a letter: it's a minor 3rd, which is why this scale has fewer than seven notes.";
 }
 
 export function scaleNotesSpelled(q: ScaleQ): SpelledPitch[] {
   const up = spellScale(q.tonic, q.kind, SCALE_INTERVALS[q.kind]);
   const full = [...up, { ...up[0], octave: up[0].octave + 1 }];
-  if (q.direction === "down") return [...full].reverse();
-  if (q.direction === "upDown") return [...full, ...full.slice(0, -1).reverse()];
+  // Melodic minor may come down as natural minor (practice.scale.melodicDescent).
+  const downSteps = descendingIntervals(q.kind);
+  const downNotes = downSteps === SCALE_INTERVALS[q.kind] ? full : [...spellScale(q.tonic, q.kind, downSteps), full[full.length - 1]];
+  if (q.direction === "down") return [...downNotes].reverse();
+  if (q.direction === "upDown") return [...full, ...downNotes.slice(0, -1).reverse()];
   return full;
 }
 
@@ -48,8 +61,18 @@ function construction(q: ScaleQ): string[] {
   return [
     `The first and last note is the tonic: ${formatName(q.tonic)}.`,
     `${SCALE_LABELS[q.kind]} step pattern: ${stepPattern(q.kind)} (W = whole step, H = half step).`,
-    q.kind === "chromatic" ? "Chromatic scales use every half step." : `One letter per degree: ${notes.map(formatName).join(" ")}.`,
+    q.kind === "chromatic"
+      ? "Chromatic scales use every half step."
+      : q.kind === "blues"
+        ? `${notes.length} notes: degrees 1 ♭3 4 ♭5 5 ♭7 — ${notes.map(formatName).join(" ")}. The ♭5 is the added “blue note”, so one letter appears twice.`
+        : notes.length < 7
+          ? `${notes.length} notes (it skips letters): ${notes.map(formatName).join(" ")}.`
+          : `One letter per degree: ${notes.map(formatName).join(" ")}.`,
     accidentals.length ? `Accidentals: ${accidentals.join(", ")}.` : "No sharps or flats.",
+    ...(wideGapNote(q.kind) ? [wideGapNote(q.kind)!] : []),
+    ...(q.kind === "melodicMinor" && q.direction !== "up"
+      ? [descendingIntervals("melodicMinor") === SCALE_INTERVALS.naturalMinor ? "Going down, melodic minor returns to the natural minor (the 6th and 7th are lowered again) — the classical form." : "This is the jazz form: melodic minor is the same going up and down."]
+      : []),
   ];
 }
 
@@ -71,6 +94,17 @@ function difference(choice: ScaleQ, q: ScaleQ): string | null {
   return diffs.length ? `Compare the degrees: ${diffs.join("; ")}.` : null;
 }
 
+/** The scale as a strip of notes with its W/H gaps; `differ` highlights degrees that differ from the learner's choice. */
+function scaleRich(e: Explanation, q: ScaleQ, differ: number[]): Explanation {
+  const notes = spellScale(q.tonic, q.kind, SCALE_INTERVALS[q.kind]);
+  const cells = [...notes, notes[0]].map(formatName);
+  return richExplanation(e, {
+    rule: `${SCALE_LABELS[q.kind]}: ${stepPattern(q.kind)}. Start on the tonic and follow the pattern; for 7-note scales use each letter once.`,
+    diagrams: [{ kind: "strip", mode: "visual", cells, gaps: stepGaps(q.kind), highlight: differ.length ? differ : [0, cells.length - 1], caption: differ.length ? `Highlighted: the degree${differ.length > 1 ? "s" : ""} that make${differ.length > 1 ? "" : "s"} this scale different from your choice.` : "Tonic to tonic, with the step between each pair (H = half, W = whole, 1½ = three half steps)." }],
+    deep: [`Every ${SCALE_LABELS[q.kind].toLowerCase()} scale has the same step pattern, whatever its tonic — that's why the accidentals change from key to key while the pattern stays fixed.`],
+  });
+}
+
 export function scalesAdapter(c: ScalesConfig, random = Math.random): TopicAdapter<ScaleQ> {
   const octave = c.clef === "bass" ? 3 : 4;
   const all: ScaleQ[] = [];
@@ -88,7 +122,10 @@ export function scalesAdapter(c: ScalesConfig, random = Math.random): TopicAdapt
     const lines = construction(q);
     const d = difference(choice, q);
     if (d) lines.unshift(d);
-    return { title: `Recognising ${scaleName(q)}`, lines };
+    const answerNotes = spellScale(q.tonic, q.kind, SCALE_INTERVALS[q.kind]);
+    const chosenNotes = choice.kind !== q.kind && SCALE_INTERVALS[choice.kind].length === SCALE_INTERVALS[q.kind].length && sameSpelling(choice.tonic, q.tonic) ? spellScale(choice.tonic, choice.kind, SCALE_INTERVALS[choice.kind]) : null;
+    const differ = chosenNotes ? answerNotes.map((n, i) => (n.alter !== chosenNotes[i].alter ? i : -1)).filter((i) => i >= 0) : [];
+    return scaleRich({ title: `Recognising ${scaleName(q)}`, lines }, q, differ);
   };
   const grade = (choice: ScaleQ, q: ScaleQ, spellingKnown: boolean): Graded => {
     if (key(choice) === key(q)) return { correct: true, text: `Yes — ${scaleName(q)}.` };
@@ -147,12 +184,16 @@ export function scalesAdapter(c: ScalesConfig, random = Math.random): TopicAdapt
         const ok = exact ? k === want[i] : (k - want[i]) % 12 === 0 && (i === 0 || Math.sign(k - keys[i - 1]) === Math.sign(want[i] - want[i - 1]));
         if (!ok) {
           const expected = scaleNotesSpelled(q)[i];
-          return { correct: false, text: `Note ${i + 1} should be ${formatName(expected)}.`, explain: { title: `Playing ${scaleName(q)}`, lines: [`After ${i ? formatName(scaleNotesSpelled(q)[i - 1]) : "the start"}, the pattern ${stepPattern(q.kind)} leads to ${formatName(expected)}.`, ...construction(q)] } };
+          const prev = i ? scaleNotesSpelled(q)[i - 1] : null;
+          const down = prev ? midiOf(expected) < midiOf(prev) : false;
+          const gap = prev ? Math.abs(midiOf(expected) - midiOf(prev)) : 0;
+          const how = !prev ? `The scale starts on its tonic, ${formatName(expected)}.` : `${down ? "Going down" : "Going up"} from ${formatName(prev)}, ${gap === 1 ? "a half step" : gap === 2 ? "a whole step" : `${gap} half steps`} ${down ? "lower" : "higher"} is ${formatName(expected)}.`;
+          return { correct: false, text: `Note ${i + 1} should be ${formatName(expected)}.`, explain: scaleRich({ title: `Playing ${scaleName(q)}`, lines: [how, ...construction(q)] }, q, []) };
         }
       }
       return { correct: true, text: "Every note right." };
     },
-    explain: (q) => ({ title: `Building ${scaleName(q)}`, lines: construction(q) }),
+    explain: (q) => scaleRich({ title: `Building ${scaleName(q)}`, lines: construction(q) }, q, []),
     key,
   };
 }

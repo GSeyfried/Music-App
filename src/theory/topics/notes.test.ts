@@ -46,3 +46,17 @@ describe("notes topic", () => {
     expect(notesAdapter({ ...base, pianoOctave: "any" }).gradeKeys([79], { pitch: P("G4") }, "staff").correct).toBe(true);
   });
 });
+
+describe("notes topic: enharmonics across octave numbers", () => {
+  it("B for C♭5 is the same key (B4), accepted when spelling isn't shown", async () => {
+    const { notesAdapter } = await import("./notes");
+    const a = notesAdapter({ names: ["Cb"], low: 40, high: 84, clef: "treble", maxLedger: 4, pianoOctave: "exact", choiceCount: 4, enharmonic: "contextual" });
+    const q = { pitch: { letter: "C" as const, alter: -1, octave: 5 } };
+    expect(a.gradeName({ pitch: { letter: "B", alter: 0, octave: 4 } }, q, false).correct).toBe(true);
+    const strict = a.gradeName({ pitch: { letter: "B", alter: 0, octave: 4 } }, q, true);
+    expect(strict.correct).toBe(false);
+    expect(strict.explain!.lines[0]).toMatch(/same piano key/);
+    expect(a.explain(q).lines.join(" ")).toMatch(/C♭ is a white key — it is played on the B4 key/);
+    expect(a.explain(q).blocks!.some((b) => b.kind === "mnemonic")).toBe(true);
+  });
+});

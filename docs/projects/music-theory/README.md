@@ -204,6 +204,36 @@ by dragging edges — **PENDING** (sizes are Small/Medium/Large and Half/Full wi
 several named layouts — not applicable (user asked for the current layout only); touch drag —
 **PENDING** (HTML drag-and-drop is mouse-only; the menu's Move earlier/later works everywhere).
 
+## Explanation panel (built 2026-12-08, app-wide)
+
+`src/explain/` is a reusable explanation system for the whole app, not only Theory:
+`ExplainDoc` = typed blocks (`text`, `steps`, `rule`, `mnemonic`, `compare`, `keyboard`, `staff`,
+`strip`), each tagged with a mode (Quick, Step by step, Visual, Compare, Why it works).
+`useExplain().open(doc, { focus })` from any page shows it in `ExplainPanel`: docked on the right
+(the page moves over instead of being covered), scrolls, resizes (drag the edge or ← →), full
+screen (⤢), mode tabs (remembered), Esc closes (and never also goes Back) and returns focus.
+`explain.display` = side panel (default) or inline.
+
+Theory builds a document for every wrong answer: You chose / Answer, the topic's explanation,
+the rule, a memory aid, a diagram (Notes: line/space letter ladder; Intervals: letter strip with
+half steps; Scales: W/H step strip with the differing degree highlighted; Chords: stacked tones
+with intervals, bass highlighted), plus staffs and a keyboard with your keys vs the answer.
+
+### Explanation review (agent audit, 2026-12-08)
+
+Fixed: B vs C♭5 / C vs B♯3 graded wrong (octave-number bug); sus/6th chords called “stacked
+thirds”; inversion bass named by position (Dsus2/E “3rd”) instead of its degree; melodic minor
+descending disagreed with Scales (now `practice.scale.melodicDescent`, classical default, jazz
+option); a/an and plural grammar; descending interval/scale wording; W+H → 1½ with the reason;
+blues/pentatonic “one letter per degree”; E♯/B♯/C♭/F♭ white-key caution; wrong chord keys name
+the chord you played and the extra notes; Cmaj7 vs C7 hint; enharmonic chord spelling shown.
+
+PENDING (agent proposals): a `MistakeKind` diagnosis per topic with “how to avoid this next
+time” tips; diagram blocks `tower` (rotating inversion), `ladder` (quality scale d < m < M < A),
+`circle` (circle of fifths / relative keys), `keySig`, `rhythm` (for GROOVE games) and `listen`
+(play yours vs the answer); interval reference songs; landmark notes (C3/C4/C5) on staffs;
+related-explanation links.
+
 ## Relationship to current code
 
 - The former hard-coded `CHORD_INVERSIONS` MIDI arrays now derive from the

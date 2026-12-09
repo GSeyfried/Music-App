@@ -89,6 +89,14 @@ export function TheoryPanel({ id, label, role, roleText, wide, visible, classNam
         e.preventDefault();
         openMenu(e.clientX, e.clientY);
       }}
+      onKeyDown={(e) => {
+        // The keyboard way in: Shift+F10 or the context-menu key opens the panel menu.
+        if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+          e.preventDefault();
+          const r = (e.target as Element).getBoundingClientRect();
+          openMenu(r.left, r.bottom);
+        }
+      }}
       onDoubleClick={(e) => {
         if ((e.target as Element).closest(INTERACTIVE)) return;
         if (getAppSetting("practice.theory.panelDoubleClick") === "width") save(setWide(layout(), id, !wide));
@@ -133,7 +141,7 @@ export function TheoryPanel({ id, label, role, roleText, wide, visible, classNam
           variant="ghost"
           className="theory-panel-more"
           aria-label={`${label} panel menu`}
-          title="Panel menu (or right-click the panel)"
+          title="Panel menu — or right-click the panel, or Shift+F10 inside it"
           onPress={() => {
             const r = document.activeElement?.getBoundingClientRect();
             openMenu(r ? r.left : 0, r ? r.bottom : 0);

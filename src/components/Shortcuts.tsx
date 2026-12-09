@@ -12,7 +12,7 @@ import { Kbd, Sheet } from "./ui/controls";
 import { useUi } from "./UiContext";
 
 /** Open things that own Escape but don't cancel it (Widgets' expanded view, AdvancedOptions, menus). */
-const ESC_CLAIMERS = ".widget-backdrop, [role='dialog'], [role='menu'], [aria-modal='true']";
+const ESC_CLAIMERS = ".widget-backdrop, [role='dialog'], [role='menu'], [aria-modal='true'], .explain-panel";
 
 /**
  * Esc goes Back (`nav.escGoesBack`) only when nothing else claims it: no

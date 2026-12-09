@@ -1,6 +1,7 @@
 // Intervals topic: two written notes — name the interval, play it, or write it.
 
-import { ALL_PITCH_NAMES, diatonicIndex, formatName, formatPitch, intervalAbove, intervalName, intervalSemitones, midiOf, pitchNameId, spelledInterval, type SpelledPitch } from "../../music/spelling";
+import { richExplanation } from "./blocks";
+import { ALL_PITCH_NAMES, diatonicIndex, formatName, formatPitch, intervalAbove, intervalName, intervalSemitones, midiOf, pitchNameId, spelledInterval, type SpelledPitch, spellMidi } from "../../music/spelling";
 import type { TheoryClef } from "../../settings/registry";
 import type { Choice, Explanation, Graded, Surface, TopicAdapter } from "./types";
 
@@ -29,6 +30,10 @@ export interface IntervalQ {
   direction: IntervalDirection;
 }
 
+/** "a" or "an" before a word (an augmented, an octave, an 8th). */
+export const article = (word: string) => (/^(a|e|i|o|u|8|11|18)/i.test(word) ? "an" : "a");
+const withArticle = (word: string) => `${article(word)} ${word}`;
+
 const dirWord = (d: IntervalDirection) => (d === "up" ? "up" : d === "down" ? "down" : "together");
 
 function construction(q: IntervalQ): string[] {
@@ -37,14 +42,41 @@ function construction(q: IntervalQ): string[] {
   for (let i = diatonicIndex(q.low); i <= diatonicIndex(q.high); i++) letters.push("CDEFGAB"[((i % 7) + 7) % 7]);
   const perfect = [1, 4, 5, 8].includes(info.number);
   return [
-    `Count letter names from the lower note, counting both ends: ${letters.join("–")} = ${info.number} letters → a ${info.number === 8 ? "octave" : info.number === 1 ? "unison" : `${info.number}${info.number === 2 ? "nd" : info.number === 3 ? "rd" : "th"}`}.`,
+    ...(q.direction !== "up" ? [`Name an interval the same way in either direction: count from the lower note (${formatName(q.low)}) up to the higher one (${formatName(q.high)}).`] : []),
+    `Count letter names from the lower note, counting both ends: ${letters.join("–")} = ${info.number} letter${info.number === 1 ? "" : "s"} → ${withArticle(info.number === 8 ? "octave" : info.number === 1 ? "unison" : `${info.number}${info.number === 2 ? "nd" : info.number === 3 ? "rd" : "th"}`)}.`,
     `Then count half steps: ${formatName(q.low)} to ${formatName(q.high)} is ${info.semitones}.`,
     perfect
       ? `Unisons, 4ths, 5ths and octaves are perfect at ${({ 1: 0, 4: 5, 5: 7, 8: 12 } as Record<number, number>)[info.number]} half steps; one more is augmented, one fewer diminished.`
       : `${info.number === 2 ? "2nds" : info.number === 3 ? "3rds" : info.number === 6 ? "6ths" : "7ths"} are major at ${({ 2: 2, 3: 4, 6: 9, 7: 11 } as Record<number, number>)[info.number]} half steps and minor at one fewer; one more than major is augmented, one fewer than minor diminished.`,
-    `So it is a ${info.name.toLowerCase()}.`,
+    `So it is ${withArticle(info.name.toLowerCase())}.`,
   ];
 }
+
+/** Letters from the low note to the high note, with the half steps between neighbouring letters. */
+function intervalRich(e: Explanation, q: IntervalQ): Explanation {
+  const info = spelledInterval(q.low, q.high);
+  const cells: string[] = [];
+  const gaps: string[] = [];
+  let prev: number | null = null;
+  for (let i = diatonicIndex(q.low); i <= diatonicIndex(q.high); i++) {
+    const letter = "CDEFGAB"[((i % 7) + 7) % 7] as SpelledPitch["letter"];
+    const pitch: SpelledPitch = i === diatonicIndex(q.low) ? q.low : i === diatonicIndex(q.high) ? q.high : { letter, alter: 0, octave: Math.floor(i / 7) };
+    if (prev !== null) gaps.push(`${midiOf(pitch) - prev}`);
+    prev = midiOf(pitch);
+    cells.push(formatName(pitch));
+  }
+  return richExplanation(e, {
+    rule: "Letters give the number (count both ends); half steps give the quality.",
+    diagrams: [{ kind: "strip", mode: "visual", cells, gaps, highlight: [0, cells.length - 1], caption: `${cells.length} letters → ${info ? info.name.toLowerCase() : "?"}; ${info?.semitones ?? "?"} half steps in total (numbers between letters).` }],
+    deep: [
+      "Why letters first? The same keys can be two intervals (F–B is an augmented 4th, F–C♭ a diminished 5th). The letters say which one is written, and that matters for reading keys and chords.",
+      "An interval and its inversion add up to 9 (4th ↔ 5th, 3rd ↔ 6th); major ↔ minor and augmented ↔ diminished swap.",
+    ],
+  });
+}
+
+const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
+const noteName = (midi: number) => formatPitch(spellMidi(midi));
 
 export function intervalsAdapter(c: IntervalsConfig, random = Math.random): TopicAdapter<IntervalQ> {
   const maxAlter = c.doubleAccidentals ? 2 : 1;
@@ -71,12 +103,15 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
   const explainWrong = (chosen: string, q: IntervalQ, spellingKnown: boolean): Explanation => {
     const lines = construction(q);
     const sameKeys = intervalSemitones(chosen) === intervalSemitones(q.short);
-    if (sameKeys) lines.unshift(spellingKnown ? `A ${intervalName(chosen).toLowerCase()} has the same number of half steps, but the letters ${formatName(q.low)}–${formatName(q.high)} make it a ${intervalName(q.short).toLowerCase()}.` : `Same keys on the piano — the letter names decide which one is written.`);
+    if (sameKeys) lines.unshift(spellingKnown ? `${capital(withArticle(intervalName(chosen).toLowerCase()))} has the same number of half steps, but the letters ${formatName(q.low)}–${formatName(q.high)} make it ${withArticle(intervalName(q.short).toLowerCase())}.` : `Same keys on the piano — the letter names decide which one is written.`);
     else {
       const other = intervalAbove(q.low, chosen);
-      if (other) lines.unshift(`A ${intervalName(chosen).toLowerCase()} above ${formatName(q.low)} would be ${formatName(other)}.`);
+      if (other) {
+        const same = formatName(other) === formatName(q.high);
+        lines.unshift(`${capital(withArticle(intervalName(chosen).toLowerCase()))} above ${formatPitch(q.low)} would be ${formatPitch(other)}${same ? `; this is ${formatPitch(q.low)}–${formatPitch(q.high)}` : ""}.`);
+      }
     }
-    return { title: `Naming ${formatName(q.low)}–${formatName(q.high)}`, lines };
+    return intervalRich({ title: `Naming ${formatName(q.low)}–${formatName(q.high)}`, lines }, q);
   };
   return {
     id: "intervals",
@@ -115,8 +150,8 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
     },
     gradeName(choice, q, spellingKnown): Graded {
       if (choice.short === q.short) return { correct: true, text: `Yes — ${label(q).toLowerCase()}.` };
-      if (intervalSemitones(choice.short) === intervalSemitones(q.short) && (!spellingKnown || c.enharmonic === "accept")) return { correct: true, text: `Same sound — written as a ${label(q).toLowerCase()}.` };
-      return { correct: false, text: `Not a ${intervalName(choice.short).toLowerCase()}.`, explain: explainWrong(choice.short, q, spellingKnown) };
+      if (intervalSemitones(choice.short) === intervalSemitones(q.short) && (!spellingKnown || c.enharmonic === "accept")) return { correct: true, text: `Same sound — written as ${withArticle(label(q).toLowerCase())}.` };
+      return { correct: false, text: `Not ${withArticle(intervalName(choice.short).toLowerCase())}.`, explain: explainWrong(choice.short, q, spellingKnown) };
     },
     staffChoices(q) {
       const out: IntervalQ[] = [q];
@@ -140,10 +175,16 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
       const startOk = played.length === 2 && played[0] === want[0];
       if (exact || (prompt !== "staff" && startOk && span === Math.abs(want[1] - want[0]))) return { correct: true, text: "Right keys." };
       const lines = construction(q);
-      if (span >= 0) lines.unshift(`You played ${span} half step${span === 1 ? "" : "s"}; a ${label(q).toLowerCase()} is ${intervalSemitones(q.short)}.`);
-      return { correct: false, text: startOk ? "Right first note — check the second." : "Start on the written first note.", explain: { title: `Playing a ${label(q).toLowerCase()}`, lines } };
+      if (played.length === 2) {
+        const wentUp = played[1] > played[0];
+        const wantUp = want[1] > want[0];
+        if (q.direction !== "together" && span === Math.abs(want[1] - want[0]) && wentUp !== wantUp)
+          lines.unshift(`Right size, wrong direction: you went ${wentUp ? "up" : "down"} from ${noteName(played[0])}; this interval goes ${wantUp ? "up" : "down"} from ${formatPitch(ordered(q)[0])} to ${formatPitch(ordered(q)[1])}.`);
+        else lines.unshift(`You played ${span} half step${span === 1 ? "" : "s"}; ${withArticle(label(q).toLowerCase())} is ${intervalSemitones(q.short)}.`);
+      }
+      return { correct: false, text: startOk ? "Right first note — check the second." : "Start on the written first note.", explain: intervalRich({ title: `Playing ${withArticle(label(q).toLowerCase())}`, lines }, q) };
     },
-    explain: (q) => ({ title: `Naming ${formatName(q.low)}–${formatName(q.high)}`, lines: construction(q) }),
+    explain: (q) => intervalRich({ title: `Naming ${formatName(q.low)}–${formatName(q.high)}`, lines: construction(q) }, q),
     key,
   };
 }

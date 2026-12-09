@@ -29,7 +29,11 @@ describe("Theory topics", () => {
     const name = panel(t, "Name");
     const wrong = within(name).getAllByRole("button").find((b) => /^\d[A-F]/.test(b.textContent ?? ""))!;
     fireEvent.click(wrong);
-    expect(within(name).getByText(/2nd line \(treble clef\)/)).toBeTruthy(); // explanation opened automatically
+    // The explanation opened automatically in the side panel, with diagrams.
+    const why = screen.getByRole("complementary", { name: "Explanation" });
+    expect(within(why).getByText(/2nd line \(treble clef\)/)).toBeTruthy();
+    expect(within(why).getByText("You chose")).toBeTruthy();
+    expect(within(why).getByRole("img", { name: /Answer: G4/ })).toBeTruthy();
     // Number keys choose: press the number shown on the right answer.
     const right = within(name).getAllByRole("button").find((b) => /^\dG$/.test(b.textContent ?? ""))!;
     fireEvent.keyDown(window, { key: right.textContent![0] });
@@ -48,7 +52,23 @@ describe("Theory topics", () => {
     const name = panel(t, "Name");
     const wrong = within(name).getAllByRole("button").find((b) => !/Perfect 5th/.test(b.textContent ?? "") && /\d(Major|Minor|Perfect|Augmented|Diminished)/.test(b.textContent ?? ""))!;
     fireEvent.click(wrong);
-    expect(within(name).queryByText(/Count letter names/)).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Explanation" })).toBeNull();
+    fireEvent.click(within(name).getByRole("button", { name: "Why?" }));
+    const why = screen.getByRole("complementary", { name: "Explanation" });
+    expect(within(why).getByText(/Count letter names/)).toBeTruthy();
+    // Modes filter the blocks; full screen and Escape work.
+    fireEvent.click(within(why).getByRole("radio", { name: "Compare" }));
+    expect(within(why).queryByText(/Count letter names/)).toBeNull();
+    expect(within(why).getByText("You chose")).toBeTruthy();
+    fireEvent.click(within(why).getByRole("radio", { name: "All" }));
+    fireEvent.click(within(why).getByRole("button", { name: "Full screen" }));
+    expect(why.hasAttribute("data-fullscreen")).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(why.hasAttribute("data-fullscreen")).toBe(false);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("complementary", { name: "Explanation" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Theory trainer" })).toBeTruthy(); // Esc closed the panel, not the page
+    act(() => setAppSetting("explain.display", "inline"));
     fireEvent.click(within(name).getByRole("button", { name: "Why?" }));
     expect(within(name).getByText(/Count letter names/)).toBeTruthy();
     fireEvent.click(within(name).getByRole("button", { name: /Perfect 5th/ }));
