@@ -239,3 +239,13 @@ vocabulary, all Beat Lab patterns in Library, Rhythm Assessment,
 recommendations, Pulse Gap, and typed future calibration/editor/sample-kit/
 mixed-score seams. Product details and remaining hardware work live in
 `docs/projects/games/{groove,PERCUSSION_FOLLOWUPS}.md`.
+
+## Integration complete (Claude, after Codex ran out of context — 2026-12-08)
+
+Codex merged percussion-followups, percussion-practice and theory-lab (to `9b61edb`) into `main`.
+Claude then merged the remaining theory-lab commits (`c0910a9`) as `12da1ac` and ran the checks on
+integrated `main`: vitest 558/558, typecheck, `engine:test` (271 + others), voiceloop-score 51,
+refs:verify, release `tauri build`. Installed to /Applications (commit 12da1ac) and launched; then quit.
+Not exercised: hardware audio/mic, and a manual visual pass of Pitch Glider and the percussion games.
+Cleanup: integration/theory-lab/percussion-followups worktrees removed; merged feature branches deleted;
+root checkout is on `main`. No agent is editing.
