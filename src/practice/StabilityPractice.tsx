@@ -13,7 +13,7 @@ import { playPreview, stopPreview } from "../audio/instruments";
 import { useFrame } from "../lib/useFrame";
 import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { skipSteady, startSteady, stepSteady, type SteadyConfig, type SteadyState } from "../session/steady";
 import { TargetReadout, useTargetReadout } from "./TargetReadout";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
@@ -23,7 +23,7 @@ const SKIP_KEY = "n";
 function steadyConfig(): SteadyConfig {
   return {
     minClarity: getAppSetting("pitch.minClarity"),
-    toleranceCents: getAppSetting("tuner.steady.toleranceCents"),
+    toleranceCents: resolveAppSetting("tuner.steady.toleranceCents"),
     minHoldMs: getAppSetting("tuner.steady.minHoldMs"),
     maxHoldMs: getAppSetting("tuner.steady.maxHoldMs"),
     low: getAppSetting("voice.rangeLowMidi"),

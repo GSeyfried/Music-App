@@ -57,7 +57,7 @@ function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
     state.current = stepHold(state.current, p, now, {
       minClarity: resolveAppSetting("practice.startNote.minClarity"),
       maxDriftCents: null,
-      toleranceCents: resolveAppSetting("practice.startNote.maxDriftCents"),
+      toleranceCents: resolveAppSetting("practice.startNote.centerToleranceCents"),
       holdMs: resolveAppSetting("practice.startNote.holdMs"),
     });
     const s = state.current;

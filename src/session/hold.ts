@@ -3,8 +3,8 @@
 //
 // Used by Scales "Start from my note" and Wait mode, the Range Finder, the
 // Pitch Glider's hands-free start and Tuner › Steady. Thresholds are passed in
-// (each caller reads its own settings today; see the drift audit's
-// `session.hold.*` plan), so this module reads no settings itself.
+// (each caller resolves the applicable shared value or per-tool override), so
+// this module reads no settings itself.
 //
 // States:
 //   idle     — nothing qualifying since the last reset
@@ -25,7 +25,7 @@ export type HoldTarget = { midi: number } | { pitchClass: number } | null;
 export interface HoldConfig {
   /** Frames below this clarity do not count. */
   minClarity: number;
-  /** Max wobble (the frame's `stabilityCents`). null = not checked; when set, frames without a value fail. */
+  /** Max tracker wobble (the frame's `stabilityCents`). null = not checked; when set, frames without a value fail. */
   maxDriftCents: number | null;
   /** Max distance in cents from the target (or the nearest semitone when there is no target). */
   toleranceCents: number;

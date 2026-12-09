@@ -117,6 +117,8 @@ export const GROOVE_MODE_OPTIONS: { value: GrooveMode; label: string }[] = [
  */
 export interface PitchMatchLevel {
   practice: { wrongNoteCents: number; notePitchThresholdCents: number; noteTimingThresholdMs: number };
+  /** Live target-hold tolerance shared by Scales Wait and Tuner Steady. */
+  holdToleranceCents: number;
   glider: {
     /** Visible craft-centre clearance around a gate's target, ± cents. */
     toleranceCents: number;
@@ -133,19 +135,23 @@ export const PITCH_MATCH_DIFFICULTY: Record<GameDifficulty, PitchMatchLevel> = {
   // Super Easy accepts a note a sharp or flat away (a semitone is 100 cents).
   superEasy: {
     practice: { wrongNoteCents: 125, notePitchThresholdCents: 50, noteTimingThresholdMs: 150 },
+    holdToleranceCents: 50,
     glider: { toleranceCents: 100, stabilityCents: 100, gateWidth: 0.1, courseFactor: 1 / 16 },
   },
   easy: {
     practice: { wrongNoteCents: 50, notePitchThresholdCents: 35, noteTimingThresholdMs: 100 },
+    holdToleranceCents: 35,
     glider: { toleranceCents: 60, stabilityCents: 60, gateWidth: 0.13, courseFactor: 1 / 8 },
   },
   // Medium's practice values are the engine's defaults (DEFAULT_SCORING).
   medium: {
     practice: { wrongNoteCents: 50, notePitchThresholdCents: 25, noteTimingThresholdMs: 60 },
+    holdToleranceCents: 25,
     glider: { toleranceCents: 40, stabilityCents: 40, gateWidth: 0.16, courseFactor: 1 / 2 },
   },
   hard: {
     practice: { wrongNoteCents: 35, notePitchThresholdCents: 12, noteTimingThresholdMs: 35 },
+    holdToleranceCents: 12,
     glider: { toleranceCents: 25, stabilityCents: 25, gateWidth: 0.2, courseFactor: 1 },
   },
 };
@@ -262,6 +268,8 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.keyboardNoteColors": boolean | null;
   "practice.theory.listening": boolean;
   "practice.theory.listenInput": TheoryListenInput;
+  /** null follows pitch.minClarity; Theory keeps its former 0.7 gate by default. */
+  "practice.theory.micMinClarity": number | null;
   /** Chord curriculum pools (docs/projects/music-theory). Set-valued: string ids. */
   "practice.theory.chordRoots": string[];
   "practice.theory.accidentals": string[];
@@ -390,14 +398,17 @@ export interface AppSettings extends EffectParamSettings {
   "looper.trackDefaults.loopFit": LoopFit;
   "practice.scale.instrument": "piano";
   "practice.scale.followRange": boolean;
-  /** Per-tool overrides: null follows pitch.minClarity / session.hold.*. */
+  /** Per-tool overrides: null follows the corresponding shared pitch/hold setting. */
   "practice.startNote.minClarity": number | null;
-  "practice.startNote.maxDriftCents": number | null;
+  "practice.startNote.centerToleranceCents": number | null;
   "practice.startNote.holdMs": number | null;
   /** Shared "confident pitch" clarity gate (0–1); tools may override. */
   "pitch.minClarity": number;
-  /** Shared "hold a steady note" detector: wobble allowed and hold time. */
-  "session.hold.steadyCents": number;
+  /** Shared target-match tolerance; Medium comes from PITCH_MATCH_DIFFICULTY. */
+  "pitch.matchToleranceCents": number;
+  /** Shared "hold a note" detector: semitone centring, tracker wobble, and hold time. */
+  "session.hold.centerToleranceCents": number;
+  "session.hold.wobbleLimitCents": number;
   "session.hold.holdMs": number;
   /** Shared key names and note colours for on-screen keyboards; tools may override. */
   "keyboard.keyLabels": TheoryKeyLabels;
@@ -468,7 +479,7 @@ export interface AppSettings extends EffectParamSettings {
   /** Highest comfortable sung note (MIDI), set by the Range Finder. */
   "voice.rangeHighMidi": number;
   "voice.rangeFinder.minClarity": number | null;
-  "voice.rangeFinder.maxStabilityCents": number | null;
+  "voice.rangeFinder.wobbleLimitCents": number | null;
   "voice.rangeFinder.holdMs": number | null;
   "games.difficulty": GameDifficulty;
   "games.range": GameRangeSource;
@@ -599,12 +610,12 @@ export interface AppSettings extends EffectParamSettings {
   // ---- Steady-note tools (session/hold.ts): Scales pace, Tuner › Steady, previews ----
   "practice.scale.pace": ScalePace;
   "practice.scale.waitHoldMs": number;
-  "practice.scale.waitToleranceCents": number;
+  "practice.scale.waitToleranceCents": number | null;
   "practice.scale.waitAnyOctave": boolean;
   "practice.scale.waitPlayNote": boolean;
   "tuner.steady.minHoldMs": number;
   "tuner.steady.maxHoldMs": number;
-  "tuner.steady.toleranceCents": number;
+  "tuner.steady.toleranceCents": number | null;
   "tuner.steady.maxLeapSemitones": number;
   "tuner.steady.playTarget": boolean;
   "preview.noteSeconds": number;
@@ -682,6 +693,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.keyboardNoteColors": true,
   "practice.theory.listening": false,
   "practice.theory.listenInput": "midi",
+  "practice.theory.micMinClarity": 0.7,
   "practice.theory.chordRoots": ["C", "D", "E", "F", "G", "A", "B"],
   "practice.theory.accidentals": ["natural", "sharp", "flat"],
   "practice.theory.chordQualities": ["major", "minor", "diminished"],
@@ -797,10 +809,12 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.scale.instrument": "piano",
   "practice.scale.followRange": true,
   "practice.startNote.minClarity": 0.85,
-  "practice.startNote.maxDriftCents": null,
+  "practice.startNote.centerToleranceCents": null,
   "practice.startNote.holdMs": null,
   "pitch.minClarity": 0.8,
-  "session.hold.steadyCents": 35,
+  "pitch.matchToleranceCents": PITCH_MATCH_DIFFICULTY.medium.holdToleranceCents,
+  "session.hold.centerToleranceCents": 35,
+  "session.hold.wobbleLimitCents": 35,
   "session.hold.holdMs": 600,
   "keyboard.keyLabels": "c",
   "keyboard.noteColors": false,
@@ -851,7 +865,7 @@ export const APP_DEFAULTS: AppSettings = {
   "voice.rangeLowMidi": 48,
   "voice.rangeHighMidi": 72,
   "voice.rangeFinder.minClarity": 0.85,
-  "voice.rangeFinder.maxStabilityCents": 30,
+  "voice.rangeFinder.wobbleLimitCents": 30,
   "voice.rangeFinder.holdMs": 800,
   "games.difficulty": "medium",
   "games.range": "myRange",
@@ -962,12 +976,12 @@ export const APP_DEFAULTS: AppSettings = {
   "explainers.hits.latencyMs": 45,
   "practice.scale.pace": "tempo",
   "practice.scale.waitHoldMs": 1000,
-  "practice.scale.waitToleranceCents": 25,
+  "practice.scale.waitToleranceCents": null,
   "practice.scale.waitAnyOctave": false,
   "practice.scale.waitPlayNote": true,
   "tuner.steady.minHoldMs": 1000,
   "tuner.steady.maxHoldMs": 5000,
-  "tuner.steady.toleranceCents": 25,
+  "tuner.steady.toleranceCents": null,
   "tuner.steady.maxLeapSemitones": 7,
   "tuner.steady.playTarget": true,
   "preview.noteSeconds": 0.9,
@@ -1420,6 +1434,20 @@ export const SETTINGS: SettingDef[] = [
       { value: "midi", label: "MIDI keyboard" },
       { value: "microphone", label: "Microphone" },
     ],
+  },
+  {
+    id: "practice.theory.micMinClarity",
+    source: "app",
+    kind: "number",
+    min: 0.5,
+    max: 0.99,
+    step: 0.01,
+    inherits: "pitch.minClarity",
+    label: "Theory microphone clarity",
+    description: "How clear a microphone pitch must be before Theory accepts it as an answer. Theory keeps its more permissive 0.7 gate by default; Shared follows Pitch clarity.",
+    category: "Theory trainer",
+    tier: "advanced",
+    scope: "app",
   },
   {
     id: "practice.theory.chordRoots", source: "app", kind: "multi", minSelected: 1,
@@ -2207,15 +2235,15 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "voice.rangeFinder.maxStabilityCents",
+    id: "voice.rangeFinder.wobbleLimitCents",
     source: "app",
     kind: "number",
     min: 5,
     max: 80,
     step: 5,
-    inherits: "session.hold.steadyCents",
-    label: "Range Finder steadiness",
-    description: "How much your pitch may waver (cents) while the Range Finder counts a held note. Tighter here (30¢; the shared value is 35¢) so a captured extreme is a held note, not a slide.",
+    inherits: "session.hold.wobbleLimitCents",
+    label: "Range Finder wobble limit",
+    description: "How much tracker wobble (cents standard deviation) is allowed while the Range Finder counts a held note. Tighter here (30¢; the shared value is 35¢) so a captured extreme is a held note, not a slide.",
     category: "Voice",
     tier: "internal",
     scope: "app",
@@ -2950,15 +2978,43 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "session.hold.steadyCents",
+    id: "pitch.matchToleranceCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 100,
+    step: 1,
+    label: "Pitch-match tolerance",
+    description:
+      "How close (cents) a live pitch must be to a target note while holding it. The default is the Medium live-hold value in the shared pitch-matching difficulty table; Scales Wait and Tuner Steady follow it unless overridden.",
+    category: "Pitch detection",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "session.hold.centerToleranceCents",
     source: "app",
     kind: "number",
     min: 5,
     max: 80,
     step: 5,
-    label: "Steady note wobble",
+    label: "Held-note centring tolerance",
     description:
-      "How much the pitch may waver (cents) while a held note is being captured. Used wherever you hold a note to choose it (Scales start note; the Range Finder sets its own).",
+      "How far a pitch may sit from the centre of its nearest semitone while a note is being chosen. Used by Scales “Start from my note”; this measures centring, not tracker wobble.",
+    category: "Pitch detection",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "session.hold.wobbleLimitCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 80,
+    step: 5,
+    label: "Held-note wobble limit",
+    description:
+      "How much recent tracker wobble (cents standard deviation) is allowed while a held note is captured. Used by the Range Finder; this measures variation over time, not distance from a semitone centre.",
     category: "Pitch detection",
     tier: "advanced",
     scope: "app",
@@ -3327,15 +3383,15 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "practice.startNote.maxDriftCents",
+    id: "practice.startNote.centerToleranceCents",
     source: "app",
     kind: "number",
     min: 10,
     max: 50,
     step: 5,
-    inherits: "session.hold.steadyCents",
-    label: "Start note steadiness",
-    description: "How far (cents) the sung note may wander while it is being captured. Follows the shared steady-note value unless set here.",
+    inherits: "session.hold.centerToleranceCents",
+    label: "Start note centring tolerance",
+    description: "How far (cents) the sung pitch may sit from the nearest semitone centre while it is captured. Follows the shared held-note centring tolerance unless set here.",
     category: "Practice scales",
     tier: "internal",
     scope: "app",
@@ -4300,8 +4356,9 @@ export const SETTINGS: SettingDef[] = [
     min: 5,
     max: 100,
     step: 5,
+    inherits: "pitch.matchToleranceCents",
     label: "Wait: in-tune range",
-    description: "How far (cents) from the note still counts as holding it in Wait mode.",
+    description: "How far (cents) from the note still counts as holding it in Wait mode. Shared follows the live-hold tolerance in the pitch-matching difficulty table.",
     category: "Practice scales",
     tier: "advanced",
     scope: "app",
@@ -4359,8 +4416,9 @@ export const SETTINGS: SettingDef[] = [
     min: 5,
     max: 100,
     step: 5,
+    inherits: "pitch.matchToleranceCents",
     label: "Steady: in-tune range",
-    description: "How far (cents) from the target still counts as holding it. Drifting out restarts that target's hold; nothing fails.",
+    description: "How far (cents) from the target still counts as holding it. Shared follows the live-hold tolerance in the pitch-matching difficulty table. Drifting out restarts that target's hold; nothing fails.",
     category: "Voice",
     tier: "advanced",
     scope: "app",

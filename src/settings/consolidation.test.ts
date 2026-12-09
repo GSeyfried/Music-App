@@ -69,6 +69,11 @@ describe("shared settings with per-tool overrides", () => {
     expect(resolveAppSetting("practice.theory.keyboardNoteColors")).toBe(true);
     expect(resolveAppSetting("score.keyboardNoteColors")).toBe(false);
     expect(resolveAppSetting("practice.startNote.holdMs")).toBe(600);
+    expect(resolveAppSetting("practice.startNote.centerToleranceCents")).toBe(35);
+    expect(resolveAppSetting("voice.rangeFinder.wobbleLimitCents")).toBe(30);
+    expect(resolveAppSetting("practice.scale.waitToleranceCents")).toBe(25);
+    expect(resolveAppSetting("tuner.steady.toleranceCents")).toBe(25);
+    expect(resolveAppSetting("practice.theory.micMinClarity")).toBe(0.7);
     expect(resolveAppSetting("games.voiceStartHoldMs")).toBe(250);
     setAppSetting("games.minClarity", 0.9);
     expect(resolveAppSetting("games.minClarity")).toBe(0.9);
@@ -91,14 +96,32 @@ describe("shared settings with per-tool overrides", () => {
       "score.keyboardLabels": "c",
       "score.keyboardNoteColors": true,
       "practice.startNote.holdMs": 900,
+      "practice.scale.waitToleranceCents": 25,
+      "tuner.steady.toleranceCents": 40,
     });
     expect("games.minClarity" in out).toBe(false);
     expect("score.keyboardLabels" in out).toBe(false);
     expect(out["score.keyboardNoteColors"]).toBe(true);
     expect(out["practice.startNote.holdMs"]).toBe(900);
+    expect("practice.scale.waitToleranceCents" in out).toBe(false);
+    expect(out["tuner.steady.toleranceCents"]).toBe(40);
     expect(migrateStored({ "score.keyboardLabels": "all" })["score.keyboardLabels"]).toBe("white");
     // Schema-2 storage is left alone.
     expect(migrateStored({ $schema: 2, "games.minClarity": 0.8 })["games.minClarity"]).toBe(0.8);
+  });
+
+  it("splits stored centring and wobble values without changing behaviour", () => {
+    const out = migrateStored({
+      $schema: 2,
+      "session.hold.steadyCents": 45,
+      "practice.startNote.maxDriftCents": 20,
+      "voice.rangeFinder.maxStabilityCents": 25,
+    });
+    expect(out["session.hold.centerToleranceCents"]).toBe(45);
+    expect(out["session.hold.wobbleLimitCents"]).toBe(45);
+    expect(out["practice.startNote.centerToleranceCents"]).toBe(20);
+    expect(out["voice.rangeFinder.wobbleLimitCents"]).toBe(25);
+    expect("session.hold.steadyCents" in out).toBe(false);
   });
 
   it("loads overrides and nulls from storage", () => {

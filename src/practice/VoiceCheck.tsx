@@ -64,7 +64,7 @@ export function RangeFinder() {
     // Any semitone counts (no centring tolerance); the tracker's wobble must be small.
     const cfg = {
       minClarity: resolveAppSetting("voice.rangeFinder.minClarity"),
-      maxDriftCents: resolveAppSetting("voice.rangeFinder.maxStabilityCents"),
+      maxDriftCents: resolveAppSetting("voice.rangeFinder.wobbleLimitCents"),
       toleranceCents: Infinity,
       holdMs: resolveAppSetting("voice.rangeFinder.holdMs"),
     };

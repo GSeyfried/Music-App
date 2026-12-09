@@ -25,6 +25,8 @@ export const SETTINGS_SCHEMA = 2;
  */
 export const SETTING_RENAMES: Record<string, AppSettingId> = {
   "audio.previewTuningA4": "tuning.referenceA4",
+  "practice.startNote.maxDriftCents": "practice.startNote.centerToleranceCents",
+  "voice.rangeFinder.maxStabilityCents": "voice.rangeFinder.wobbleLimitCents",
   // They were always the kick and the snare, beside groove.midiHatNote.
   "groove.midiLowNote": "groove.midiKickNote",
   "groove.midiHighNote": "groove.midiSnareNote",
@@ -65,8 +67,12 @@ export function clampOrdered(values: AppSettings, id: AppSettingId, value: unkno
  */
 const V2_OLD_DEFAULTS: Partial<Record<AppSettingId, unknown>> = {
   "games.minClarity": 0.8,
-  "practice.startNote.maxDriftCents": 35,
+  "practice.startNote.centerToleranceCents": 35,
   "practice.startNote.holdMs": 600,
+  "practice.scale.waitToleranceCents": 25,
+  "tuner.steady.toleranceCents": 25,
+  "session.hold.centerToleranceCents": 35,
+  "session.hold.wobbleLimitCents": 35,
   "score.keyboardLabels": "c",
   "score.keyboardNoteColors": false,
   "practice.theory.staff.noteColors": false,
@@ -83,6 +89,14 @@ export function migrateStored(parsed: Record<string, unknown>): Partial<AppSetti
   const out: Record<string, unknown> = migrateLegacyScores({ ...parsed });
   const schema = typeof out[SCHEMA_KEY] === "number" ? (out[SCHEMA_KEY] as number) : 1;
   delete out[SCHEMA_KEY];
+  // The old shared id drove two different measurements. Copy an explicit
+  // value to both replacements so centring and wobble behave as before.
+  const oldSteady = out["session.hold.steadyCents"];
+  if (oldSteady !== undefined) {
+    if (out["session.hold.centerToleranceCents"] === undefined) out["session.hold.centerToleranceCents"] = oldSteady;
+    if (out["session.hold.wobbleLimitCents"] === undefined) out["session.hold.wobbleLimitCents"] = oldSteady;
+    delete out["session.hold.steadyCents"];
+  }
   for (const [from, to] of Object.entries(SETTING_RENAMES)) {
     if (from in out) {
       if (out[to] === undefined) out[to] = out[from];

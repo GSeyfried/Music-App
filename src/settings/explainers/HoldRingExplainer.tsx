@@ -26,7 +26,7 @@ export function rulesFor({ variant, value, read }: Pick<ExplainerProps, "variant
     }
     case "startNote": {
       // ScalesPage.tsx "Start from my note": centred within ±N¢ of the nearest note.
-      const tol = read("practice.startNote.maxDriftCents");
+      const tol = read("practice.startNote.centerToleranceCents");
       return {
         rules: { target: "any", cfg: { minClarity: read("practice.startNote.minClarity"), maxDriftCents: null, toleranceCents: tol, holdMs } },
         caption: `Fills while the voice is clear and within ±${tol}¢ of a note, for ${holdMs} ms.`,
@@ -34,7 +34,7 @@ export function rulesFor({ variant, value, read }: Pick<ExplainerProps, "variant
     }
     default: {
       // VoiceCheck.tsx Range Finder: any semitone; the wobble must stay small.
-      const wobble = read("voice.rangeFinder.maxStabilityCents");
+      const wobble = read("voice.rangeFinder.wobbleLimitCents");
       return {
         rules: { target: "any", cfg: { minClarity: read("voice.rangeFinder.minClarity"), maxDriftCents: wobble, toleranceCents: Infinity, holdMs } },
         caption: `Fills while the voice is clear and wobbles less than ±${wobble}¢, for ${holdMs} ms. A new note or a wobble starts it over.`,
