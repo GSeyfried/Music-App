@@ -47,7 +47,30 @@ export function contourSummary(c: ContourReport): string {
   return parts.join(" ");
 }
 
+/** Note counts from the contour report's regions (the same notes the curve table lists). */
+export function contourCounts(c: ContourReport): { total: number; sung: number; missed: number; leftOut: number; unclear: number } {
+  const missed = c.regions.filter((g) => g.missed);
+  const unclear = c.regions.filter((g) => g.uncertain && !g.missed).length;
+  return {
+    total: c.regions.length,
+    sung: c.regions.length - missed.length - unclear,
+    missed: missed.length,
+    leftOut: missed.filter((g) => g.skipped).length,
+    unclear,
+  };
+}
+
+/** "N of M notes sung, …" from the contour report (curve mode). */
+export function contourCountsLine(c: ContourReport): string {
+  const n = contourCounts(c);
+  let line = `${n.sung} of ${n.total} notes sung`;
+  if (n.missed) line += `, ${n.missed} missed${n.leftOut ? ` (${n.leftOut} left out)` : ""}`;
+  if (n.unclear) line += `, ${n.unclear} with unclear pitch (not scored)`;
+  return `${line}.`;
+}
+
 function regionResult(g: ContourReport["regions"][number], tone: string): string {
+  if (g.skipped) return "left out";
   if (g.missed) return "missed";
   if (g.uncertain) return "unclear";
   return tone === "good" ? "in tune" : tone === "close" ? "close" : "off";

@@ -5,9 +5,10 @@ import { EngineStore } from "../engine/store";
 import { setAppSetting } from "../settings/appSettings";
 import { DEFAULT_GLIDE } from "../session/contour";
 import { contourParamsFor, contourScoringFromSettings, contourTargetForTake, evaluateAttempt, sameContourScoring } from "./contourScoring";
+import { contourCountsLine } from "./ContourResult";
 import { PracticeStore } from "./practiceStore";
 import { scaleTarget } from "./ScaleCurve";
-import { scaleTake } from "./scales";
+import { isGeneratedReference, reglideTake, sameGlide, scaleTake, takeGlide } from "./scales";
 import { DEFAULT_SCORING } from "./types";
 
 const OPTS = { tonic: 0, kind: "major" as const, octave: 4, direction: "up" as const, noteBeats: 1, bpm: 120, beatsPerBar: 4, beatUnit: 4, noteGate: 0.9 };
@@ -58,5 +59,38 @@ describe("contour scoring (practice side)", () => {
     expect(contourParamsFor(take, take, CONTOUR).alignment).toBe("fixed");
     expect(contourParamsFor(take, { ...take, grid: null }, CONTOUR).alignment).toBe("dtw");
     expect(contourParamsFor(take, take, { ...CONTOUR, contour: { ...CONTOUR.contour!, alignment: "dtw" } }).alignment).toBe("dtw");
+  });
+
+  it("rebuilds a generated reference with new glide settings only when asked (Update curve)", async () => {
+    const old = scaleTake(OPTS);
+    const glide = { ...DEFAULT_GLIDE, curve: "linear" as const, lengthMs: 100 };
+    expect(sameGlide(takeGlide(old), { ...DEFAULT_GLIDE, curve: "step" })).toBe(true);
+    expect(sameGlide(takeGlide(old), glide)).toBe(false);
+    const rebuilt = reglideTake(old, glide);
+    expect(rebuilt.target).toEqual({ glide });
+    expect(rebuilt.notes.map((n) => n.midi)).toEqual(old.notes.map((n) => n.midi));
+    expect(rebuilt.pitch).toEqual(scaleTake({ ...OPTS, glide }).pitch);
+    expect(isGeneratedReference({ id: "scale-x", take: old })).toBe(true);
+    expect(isGeneratedReference({ id: "rec-1", take: { ...old, target: undefined } })).toBe(false);
+
+    const store = new PracticeStore(createEngine(new MockEngine({ realtime: false })), new EngineStore("mock"));
+    await store.refresh();
+    const ref = { id: "scale-test", name: "C major scale", createdAtMs: 1, take: old, attempts: [], nextAttemptNumber: 1 };
+    await store.addReference(ref);
+    await store.reglideReference("scale-test", glide);
+    expect(store.getSnapshot().detail?.take.target).toEqual({ glide });
+  });
+
+  it("counts notes from the contour regions in curve mode, calling out left-out notes", () => {
+    const region = (index: number, extra: Partial<{ missed: boolean; skipped: boolean; uncertain: boolean }> = {}) => ({
+      index, startMs: 0, endMs: 1, targetMidi: 60, frames: 10, sungFrames: 10, coverage: 1, medianCents: 0, spreadCents: 0,
+      uncertain: false, missed: false, skipped: false, ...extra,
+    });
+    const report = {
+      alignment: "dtw" as const, tempoRatio: 1, offsetMs: 0, transpositionSemitones: 0, frames: 50, sungFrames: 40, coverage: 0.8,
+      intonation: 90, overall: 80, medianCents: 0, medianAbsCents: 5, uncertain: false,
+      regions: [region(0), region(1, { missed: true, skipped: true }), region(2, { missed: true, uncertain: true }), region(3, { uncertain: true }), region(4)],
+    };
+    expect(contourCountsLine(report)).toBe("2 of 5 notes sung, 2 missed (1 left out), 1 with unclear pitch (not scored).");
   });
 });
