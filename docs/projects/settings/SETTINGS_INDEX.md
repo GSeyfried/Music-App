@@ -328,7 +328,7 @@ tuning; only the first few are likely user-facing.
 | `groove.beatLab.metronome` | Beat Lab metronome | Throughout / count-in only / off. | Throughout | app | Beat Lab | exists |
 | `groove.beatLab.showPattern` | Show the pattern | Static grid always, before start only, or never. No playhead ever. | Always | app | Beat Lab pattern grid | exists |
 | `groove.beatLab.gradeStyle` | Grade style | Letters A–E or the app's score bands; the 0–100 score always shows. | Letters | app | Beat Lab result | exists |
-| `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
+| `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. Beat Lab only (Pulse Gap uses the shared `scores.band*` since 2026-12-09). | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
 | `groove.beatLab.greatMs` | “On time” window | A hit within this many ms counts as on time in the result timeline; outside it is early/late. | 45 ms | app | Beat Lab timeline | internal |
 | `groove.beatLab.tempoStep` | Tempo step | BPM change for the Slower/Faster buttons. | 8 | app | Beat Lab result | internal |
 | `groove.beatLab.best` | Best per beat | Removed 2026-12-09: migrated into `scores.best` as `beatLab:<beatId>` (`lib/scoreKeys.ts`). | — | app | Beat Lab picker/result | removed (migrated) |

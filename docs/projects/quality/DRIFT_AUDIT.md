@@ -227,6 +227,35 @@ reading). Recommended single source in **bold**.
 Cleanup first, then shared modules. Each step is small enough to land alone.
 Run `npm run graph -- --diff` before and after.
 
+### Progress (2026-12-09, consolidation track)
+
+- **0a done.** `components/ui/ToolOptions.tsx` (`SettingRow`, `ToolOptions`) replaces the six
+  copied `function Setting` helpers (five games plus `theory/TheoryTrainer.tsx`). `.glider-settings`
+  and `.glider-course-control` became `.tool-options` and `.tool-options-field` in `styles.css`.
+  `practice/VoiceCheck.tsx` no longer imports `games/logic.ts` or `games/games.css`. The Range
+  Finder styles moved to `practice.css` and `updateExtreme` moved to `practice/voiceRange.ts`.
+  The component is presentational, so the widgets popover (step 3) can host it.
+- **0b partly.** The PitchCatcher preview is now `preview.noteSeconds` (shared with Scales Wait
+  and Steady). The tuner thresholds and freshness windows are left to the settings track.
+- **0c done.** All best scores live in `scores.best`. `lib/scoreKeys.ts` holds the keys
+  (`glider:<difficulty>`, `grooveEcho:<difficulty>`, `beatLab:<beatId>`, `pulseGap`, `catcher`).
+  `migrateLegacyScores()` runs in `appSettings.load`: it folds the four legacy maps in (the
+  higher value wins; default zeros are dropped, except Beat Lab's) and removes their ids.
+- **0d partly.** `PitchGlider.tsx` uses `isTypingTarget`. The type cycles are untouched.
+- **1 done.** `session/hold.ts` (`stepHold`, idle/tracking/held/lost) replaces
+  `practice/startNote.ts`, the Range Finder hold in `games/logic.ts` (`isSteadyPitch`, `stepHold`,
+  `holdProgress`) and the Glider's `stepVoiceStart`. All three callers read their existing
+  settings and pass them as parameters. Once the settings track merges the hold families into
+  `session.hold.*`, the callers should read those instead: `practice.startNote.*`,
+  `voice.rangeFinder.*`, `games.voiceStart*` with `games.minClarity`, plus the new
+  `practice.scale.waitToleranceCents` and `tuner.steady.toleranceCents`. Scales Wait mode
+  (`session/waitRun.ts`) and Steady (`session/steady.ts`) are built on the detector.
+- **4 partly.** `games/useBeatRound.ts` is the shared ready → (demo) → count-in → play → result
+  shell for Beat Lab and Pulse Gap: phase, schedule, timers, hit recording, drum input and pads.
+  GROOVE Echo keeps its own call-and-response scheduler. The hook lives in `games/` rather than
+  `session/` because it depends on the drum input and scheduler. Pulse Gap no longer reads Beat
+  Lab's letter thresholds; it grades on the shared score bands (spotted item 5).
+
 | # | Step | Impact | Effort |
 | --- | --- | --- | --- |
 | 0a | Extract `SettingRow` and `ToolOptions` into `components/ui` (later `src/widgets/`); delete the 5 `function Setting` copies; rename `.glider-settings` to `.tool-options`; stop `practice/VoiceCheck.tsx:25` importing `games/games.css` | M | S |
@@ -275,13 +304,13 @@ removed.
    - `practice/ScalesPage.tsx:7` imports `theory/chordCurriculum.ts`.
    - `explain/ExplainPanel.tsx:60,65` reads `practice.theory.clef` /
      `practice.theory.melodicStepMs`.
-3. **Copy-pasted helper**: `function Setting({ id })` appears at
+3. **Copy-pasted helper** (fixed 2026-12-09, see Progress): `function Setting({ id })` appeared at
    `games/BeatLab.tsx:25`, `GrooveEcho.tsx:41`, `PitchCatcher.tsx:13`,
    `PitchGlider.tsx:62` and `PulseGap.tsx:27`. The CSS class
    `.glider-settings` (`games/games.css:377`) is used by non-Glider games.
-4. **PitchGlider.tsx:171 re-implements `isTypingTarget`** from
+4. **PitchGlider.tsx:171 re-implemented `isTypingTarget`** (fixed 2026-12-09) from
    `lib/shortcuts.ts`, which `Shortcuts.tsx` and `Produce.tsx` use.
-5. **Cross-game setting reuse**: `games/PulseGap.tsx:21` reads
+5. **Cross-game setting reuse** (grades fixed 2026-12-09): `games/PulseGap.tsx:21` read
    `groove.beatLab.gradeA–D`, so changing Beat Lab grades silently changes
    PulseGap. `groove.inputMode` is shared by three games; decide whether
    that is intentional (PENDING).
@@ -296,7 +325,7 @@ removed.
    local in `theory/topics/intervals.ts:93`. The tuner spells B♭ while Sheet
    music note names spell A♯. Decide whether sharps in Sheet music are
    intended (PENDING).
-9. **Five best-score stores**, even though `lib/useBestScore.ts:5` already
+9. **Five best-score stores** (fixed 2026-12-09: one store), even though `lib/useBestScore.ts:5` already
    says "new bests should use this". Writers are at `PitchGlider.tsx:256`,
    `GrooveEcho.tsx:138`, `BeatLab.tsx:89` and `PulseGap.tsx:84`.
 10. **Hard-coded values** that should be settings: the PitchCatcher preview
