@@ -1,15 +1,11 @@
 import { getAppSetting } from "../settings/appSettings";
+import { audioContext } from "./context";
 import type { DrumLane, RhythmPattern } from "../games/grooveLogic";
 
-let context: AudioContext | null = null;
 let active: { stop(): void } | null = null;
 
-function audio(): AudioContext | null {
-  if (typeof window === "undefined" || typeof window.AudioContext !== "function") return null;
-  context ??= new window.AudioContext();
-  if (context.state === "suspended") void context.resume();
-  return context;
-}
+/** The shared, self-healing Web Audio context (src/audio/context.ts). */
+const audio = audioContext;
 
 function hit(ac: AudioContext, output: AudioNode, lane: DrumLane, at: number, accent = false): OscillatorNode[] {
   const gain = ac.createGain();

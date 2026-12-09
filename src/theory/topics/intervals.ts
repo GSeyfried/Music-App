@@ -1,6 +1,8 @@
 // Intervals topic: two written notes — name the interval, play it, or write it.
 
+import { shuffle } from "../../lib/shuffle";
 import { richExplanation } from "./blocks";
+import type { ExplainBlock } from "../../explain/types";
 import { ALL_PITCH_NAMES, diatonicIndex, formatName, formatPitch, intervalAbove, intervalName, intervalSemitones, midiOf, pitchNameId, spelledInterval, type SpelledPitch, spellMidi } from "../../music/spelling";
 import type { TheoryClef } from "../../settings/registry";
 import type { Choice, Explanation, Graded, Surface, TopicAdapter } from "./types";
@@ -75,6 +77,18 @@ function intervalRich(e: Explanation, q: IntervalQ): Explanation {
   });
 }
 
+/** Qualities of one interval number in order (d < m < M < A, or d < P < A) with half steps; answer and choice marked. */
+function qualityLadder(answer: string, chosen: string): ExplainBlock | null {
+  const num = (s: string) => Number(s.slice(1));
+  if (num(answer) !== num(chosen)) return null;
+  const n = num(answer);
+  const perfect = [1, 4, 5, 8].includes(n);
+  const names = (perfect ? ["d", "P", "A"] : ["d", "m", "M", "A"]).map((qual) => `${qual}${n}`).filter((s) => (intervalSemitones(s) ?? -1) >= 0);
+  const cells = names.map((s) => `${s} · ${intervalSemitones(s) ?? "?"}`);
+  const marks = [{ index: names.indexOf(answer), role: "correct" as const }, { index: names.indexOf(chosen), role: "yours" as const }].filter((m) => m.index >= 0);
+  return { kind: "strip", mode: "compare", cells, marks, caption: `Same letters (a ${n === 8 ? "octave" : `${n}th`}), different sizes: each quality is one half step apart (number after · = half steps).`.replace("a 2th", "a 2nd").replace("a 3th", "a 3rd").replace("a 1th", "a unison") };
+}
+
 const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
 const noteName = (midi: number) => formatPitch(spellMidi(midi));
 
@@ -111,7 +125,9 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
         lines.unshift(`${capital(withArticle(intervalName(chosen).toLowerCase()))} above ${formatPitch(q.low)} would be ${formatPitch(other)}${same ? `; this is ${formatPitch(q.low)}–${formatPitch(q.high)}` : ""}.`);
       }
     }
-    return intervalRich({ title: `Naming ${formatName(q.low)}–${formatName(q.high)}`, lines }, q);
+    const rich = intervalRich({ title: `Naming ${formatName(q.low)}–${formatName(q.high)}`, lines }, q);
+    const ladder = qualityLadder(q.short, chosen);
+    return ladder ? { ...rich, blocks: [...(rich.blocks ?? []), ladder] } : rich;
   };
   return {
     id: "intervals",
@@ -144,23 +160,29 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
         const score = (n === number ? 0 : 2) + Math.abs(ss - semis) + (sameKeys ? (spellingKnown ? -1 : 99) : 0) + (c.intervals.includes(s) ? 0 : 1.5);
         return { s, score };
       });
-      candidates.sort((a, b) => a.score - b.score || random() - 0.5);
-      const picked = candidates.slice(0, Math.max(1, c.choiceCount - 1)).map((x) => x.s);
-      return [q.short, ...picked].sort(() => random() - 0.5).map((s) => ({ value: { ...q, short: s }, label: intervalName(s) }) as Choice<IntervalQ>);
+      candidates.splice(0, candidates.length, ...shuffle(candidates, random).sort((a, b) => a.score - b.score));
+      // Same-keys spellings are only distractors when they'd be graded wrong (spelling shown, not "accept").
+      const offerSameKeys = spellingKnown && c.enharmonic !== "accept";
+      const picked = candidates.filter((x) => offerSameKeys || intervalSemitones(x.s) !== semis).slice(0, Math.max(1, c.choiceCount - 1)).map((x) => x.s);
+      // Each choice's value is the interval it names, built on the same lower note (so “your choice” diagrams and audio are right).
+      return shuffle([q.short, ...picked], random).map((s) => {
+        const built = s === q.short ? q : (intervalAbove(q.low, s) ? { ...q, short: s, high: intervalAbove(q.low, s)! } : { ...q, short: s });
+        return { value: built, label: intervalName(s) } as Choice<IntervalQ>;
+      });
     },
     gradeName(choice, q, spellingKnown): Graded {
       if (choice.short === q.short) return { correct: true, text: `Yes — ${label(q).toLowerCase()}.` };
       if (intervalSemitones(choice.short) === intervalSemitones(q.short) && (!spellingKnown || c.enharmonic === "accept")) return { correct: true, text: `Same sound — written as ${withArticle(label(q).toLowerCase())}.` };
       return { correct: false, text: `Not ${withArticle(intervalName(choice.short).toLowerCase())}.`, explain: explainWrong(choice.short, q, spellingKnown) };
     },
-    staffChoices(q) {
+    staffChoices(q, spellingKnown = true) {
       const out: IntervalQ[] = [q];
-      for (const s of this.nameChoices(q, true).map((ch) => ch.value.short)) {
+      for (const s of this.nameChoices(q, spellingKnown).map((ch) => ch.value.short)) {
         if (out.length >= Math.min(4, c.choiceCount)) break;
         const alt = build(q.low, s, q.direction);
         if (alt && !out.some((o) => o.short === alt.short)) out.push(alt);
       }
-      return out.sort(() => random() - 0.5);
+      return shuffle(out, random);
     },
     gradeStaff(choice, q, spellingKnown) {
       return this.gradeName(choice, q, spellingKnown);
@@ -172,8 +194,14 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
       const want = q.direction === "together" ? [...target].sort((a, b) => a - b) : target;
       const exact = played.length === 2 && played.every((m, i) => m === want[i]);
       const span = played.length === 2 ? Math.abs(played[1] - played[0]) : -1;
-      const startOk = played.length === 2 && played[0] === want[0];
-      if (exact || (prompt !== "staff" && startOk && span === Math.abs(want[1] - want[0]))) return { correct: true, text: "Right keys." };
+      // When the prompt doesn't show the written octave, any octave of the first note counts —
+      // but the size *and* direction must match.
+      const lenient = prompt !== "staff";
+      const firstOk = played.length > 0 && (played[0] === want[0] || (lenient && (((played[0] - want[0]) % 12) + 12) % 12 === 0));
+      const startOk = firstOk;
+      if (exact || (lenient && played.length === 2 && firstOk && played[1] - played[0] === want[1] - want[0])) return { correct: true, text: "Right keys." };
+      // Halfway through a melodic interval: not wrong yet, no explanation.
+      if (played.length === 1 && q.direction !== "together" && firstOk) return { correct: false, text: "1 of 2 — now the second note." };
       const lines = construction(q);
       if (played.length === 2) {
         const wentUp = played[1] > played[0];

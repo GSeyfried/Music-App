@@ -213,3 +213,13 @@
 .theory-panel-more:focus-visible, .theory-options-toggle:focus-visible { box-shadow: var(--focus); }
 .theory-choice-grid button:focus-visible { box-shadow: var(--focus); }
 .theory-panel-piano .digital-key:focus-visible rect { stroke-width: 0.16; }
+
+/* Summary is a button now: looks like text, ellipsis on one line. */
+button.theory-options-summary { border: 0; background: transparent; color: var(--text-dim); text-align: left; cursor: pointer; padding: 2px 4px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.theory-options-summary:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* Light theme: accent as text needs more contrast (WCAG AA). */
+:root { --accent-text: var(--accent); }
+.theory-panel-status[data-ok="true"] { color: var(--accent-text); }
+.theory-role[data-role="prompt"] { background: var(--accent-text); border-color: var(--accent-text); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --accent-text: #08705f; } }
+:root[data-theme="light"] { --accent-text: #08705f; }

@@ -5,13 +5,14 @@
 
 import type { SpelledPitch } from "../music/spelling";
 
-export type ExplainMode = "quick" | "steps" | "visual" | "compare" | "deep";
+export type ExplainMode = "quick" | "steps" | "visual" | "compare" | "listen" | "deep";
 
 export const MODE_LABEL: Record<ExplainMode, string> = {
   quick: "Quick",
   steps: "Step by step",
   visual: "Visual",
   compare: "Compare",
+  listen: "Listen",
   deep: "Why it works",
 };
 
@@ -30,8 +31,10 @@ export type ExplainBlock =
   | { kind: "compare"; mode: ExplainMode; yours: { label: string; detail?: string }; correct: { label: string; detail?: string } }
   | { kind: "keyboard"; mode: ExplainMode; marks: KeyMark[]; caption?: string; low?: number; high?: number }
   | { kind: "staff"; mode: ExplainMode; pitches: SpelledPitch[]; simultaneous: boolean; caption?: string; clef?: "treble" | "bass" | "grand" }
+  /** Play buttons: hear the answer, your choice, or both one after the other. */
+  | { kind: "listen"; mode: ExplainMode; clips: { label: string; midis: number[]; simultaneous: boolean; role: "correct" | "yours" | "context" }[]; caption?: string }
   /** A row of labelled cells with the gaps between them (W/H step patterns, letter counting). */
-  | { kind: "strip"; mode: ExplainMode; cells: string[]; gaps?: string[]; caption?: string; highlight?: number[] };
+  | { kind: "strip"; mode: ExplainMode; cells: string[]; gaps?: string[]; caption?: string; highlight?: number[]; marks?: { index: number; role: "correct" | "yours" }[] };
 
 export interface ExplainDoc {
   /** Stable id (so re-opening the same explanation keeps scroll/mode). */

@@ -1,4 +1,5 @@
 import { SCALE_INTERVALS, scaleNotes } from "../practice/scales";
+import { shuffle } from "../lib/shuffle";
 import { THEORY_SCALE_PRESETS } from "../library/scales";
 import type { ScaleKind } from "../practice/types";
 import { NOTE_NAMES } from "../lib/tuner";
@@ -59,5 +60,5 @@ export function choicesAround<T>(items: readonly T[], answer: T, count: number, 
     [rest[i], rest[j]] = [rest[j], rest[i]];
   }
   const out = [answer, ...rest.slice(0, Math.max(0, count - 1))];
-  return out.sort(() => random() - 0.5);
+  return shuffle(out, random);
 }

@@ -62,7 +62,7 @@ export interface TopicAdapter<Q> {
   nameChoices(q: Q, spellingKnown: boolean): Choice<Q>[];
   gradeName(choice: Q, q: Q, spellingKnown: boolean): Graded;
   /** Alternatives drawn as small staffs; includes the answer. */
-  staffChoices(q: Q): Q[];
+  staffChoices(q: Q, spellingKnown?: boolean): Q[];
   gradeStaff(choice: Q, q: Q, spellingKnown: boolean): Graded;
   keyAnswer(q: Q): KeyAnswer;
   /** Grade keys (in press order). `prompt` lets the adapter be lenient when the prompt hides octaves. */

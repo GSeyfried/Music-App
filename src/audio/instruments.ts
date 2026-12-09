@@ -12,6 +12,7 @@
 //     attack, a two-stage decay that is shorter for higher notes, and a gentle
 //     low-pass.
 
+import { audioContext } from "./context";
 import { engine, nativeAvailable } from "../engine/bridge";
 import { getAppSetting } from "../settings/appSettings";
 
@@ -30,15 +31,10 @@ const PIANO_PARTIALS = [1, 0.55, 0.32, 0.18, 0.1, 0.06];
 /** Inharmonicity coefficient: partial n is at n·f·√(1 + B·n²). */
 const PIANO_INHARMONICITY = 0.0004;
 
-let ctx: AudioContext | null = null;
 let active: { stop(): void } | null = null;
 
-function audio(): AudioContext | null {
-  if (typeof window === "undefined" || typeof window.AudioContext !== "function") return null;
-  ctx ??= new window.AudioContext();
-  if (ctx.state === "suspended") void ctx.resume();
-  return ctx;
-}
+/** The shared, self-healing Web Audio context (src/audio/context.ts). */
+const audio = audioContext;
 
 export const midiToHz = (midi: number, a4 = 440) => a4 * 2 ** ((midi - 69) / 12);
 
