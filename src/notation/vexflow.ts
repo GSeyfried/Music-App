@@ -1,5 +1,6 @@
 // Shared VexFlow plumbing for every staff view (notation/Staff, score/ScoreView,
-// theory/TheoryStaff): one lazy loader and one redraw hook.
+// theory/TheoryStaff, games/BeatNotation): one lazy loader and one redraw
+// hook. Stave building (ink, decoration, barlines, beams, ties) is stave.ts.
 
 import { useEffect, useState, type RefObject } from "react";
 

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { breakLines } from "../notation/stave";
 import { createElement } from "react";
 import { render } from "@testing-library/react";
 import {
   accidentalsFor,
-  breakLines,
   clefSpec,
   durationFromQuarters,
   durationSpec,
+  endBarFor,
   gapCodes,
   keyAlters,
   keySpec,
@@ -120,6 +121,19 @@ describe("planning the fixtures", () => {
     expect(plan.measures[1].staves[0].voices[0].events[3].kind).toBe("rest");
     expect(plan.measures[4].endBar).toBe("end");
     expect(plan.ties).toEqual([{ fromNote: "P1-m2-e2-n0", toNote: "P1-m3-e0-n0" }]);
+  });
+  it("draws double bars before key/time changes and the file's own bar styles", () => {
+    const base = melody.measures[0];
+    const ms = [
+      { ...base, index: 0 },
+      { ...base, index: 1, endBar: "double" as const },
+      { ...base, index: 2 },
+      { ...base, index: 3, key: { ...base.key, fifths: 2 } },
+      { ...base, index: 4, key: { ...base.key, fifths: 2 }, endBar: "final" as const },
+      { ...base, index: 5, key: { ...base.key, fifths: 2 }, repeatEnd: 2 },
+      { ...base, index: 6, key: { ...base.key, fifths: 2 } },
+    ];
+    expect(ms.map((_, i) => endBarFor(ms, i))).toEqual(["single", "double", "double", "single", "end", "repeatEnd", "end"]);
   });
   it("repeats: key of D, written pitch, repeat barlines and voltas", () => {
     const plan = planPart(repeats, "CL")!;

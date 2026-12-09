@@ -11,6 +11,7 @@ import { noteColor } from "../settings/noteColors";
 import { planNotation, type NotationPlan } from "./engrave";
 import { MAJOR_BY_FIFTHS } from "./key";
 import { loadVexFlow, useRedrawTriggers, type VF } from "./vexflow";
+import { beamByBeat, breakLines, drawStave, drawTie, headerWidth as staveHeaderWidth, lineSpan, readInk, STAFF_SPACE, svgContext } from "./stave";
 import type { QuantizeOptions, TimedNote } from "./quantize";
 
 /** Layout constants, in unscaled VexFlow units (a staff space is 10). */
@@ -26,18 +27,6 @@ const SYSTEM_GAP = 8;
 
 type StaveNoteT = InstanceType<VF["StaveNote"]>;
 
-interface Ink {
-  ink: string;
-  lines: string;
-}
-
-function readInk(el: HTMLElement): Ink {
-  const cs = getComputedStyle(el);
-  const v = (name: string) => cs.getPropertyValue(name).trim();
-  const ink = v("--text") || cs.color || "#000";
-  return { ink, lines: v("--text-dim") || ink };
-}
-
 interface Built {
   notes: StaveNoteT[];
   voice: InstanceType<VF["Voice"]>;
@@ -48,10 +37,9 @@ interface Built {
 }
 
 function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, colorNotes: boolean, highlight: number | null) {
-  const { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Dot, StaveTie, Beam, Fraction, Barline } = vf;
+  const { StaveNote, Voice, Formatter, Accidental, Dot } = vf;
   el.innerHTML = "";
-  const { ink, lines: lineInk } = readInk(el);
-  const accent = getComputedStyle(el).getPropertyValue("--accent").trim() || "#2a9d8f";
+  const { ink, lines: lineInk, accent } = readInk(el);
   const pxWidth = Math.max(320, el.clientWidth || 600);
   const W = pxWidth / scale; // layout width in VexFlow units
   const clef = plan.clef === "treble8" ? "treble" : plan.clef;
@@ -63,8 +51,7 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
   };
   const keySpec = MAJOR_BY_FIFTHS[plan.key.fifths];
   const timeSpec = `${plan.beatsPerBar}/${plan.beatUnit}`;
-  const compound = plan.beatUnit >= 8 && plan.beatsPerBar % 3 === 0 && plan.beatsPerBar > 3;
-  const groups = [compound ? new Fraction(3, plan.beatUnit) : new Fraction(1, plan.beatUnit)];
+  const clefAnnotation = plan.clef === "treble8" ? "8vb" : undefined;
 
   // 1. Build notes, voices and beams per measure and measure their natural width.
   // VexFlow notes keep the formatting state of their first Formatter, so the
@@ -95,54 +82,29 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
       return n;
     });
     const voice = new Voice({ numBeats: plan.beatsPerBar, beatValue: plan.beatUnit }).setStrict(false).addTickables(notes);
-    const beams = Beam.generateBeams(notes, { groups, beamRests: false });
-    beams.forEach((b) => b.setStyle({ fillStyle: ink, strokeStyle: ink }));
+    const beams = beamByBeat(vf, notes, { beats: plan.beatsPerBar, beatType: plan.beatUnit, ink });
     const minW = new Formatter().joinVoices([voice]).preCalculateMinTotalWidth([voice]);
-    let minLine = 1;
-    let maxLine = 5;
-    notes.forEach((n, j) => {
-      if (m[j].kind === "rest") return;
-      for (const p of n.getKeyProps()) {
-        minLine = Math.min(minLine, p.line);
-        maxLine = Math.max(maxLine, p.line);
-      }
-    });
-    return { notes, voice, beams, content: Math.max(MIN_MEASURE_CONTENT, minW + PER_NOTE_PAD * notes.length), minLine, maxLine };
+    const span = lineSpan(notes);
+    return { notes, voice, beams, content: Math.max(MIN_MEASURE_CONTENT, minW + PER_NOTE_PAD * notes.length), minLine: span.min, maxLine: span.max };
   };
   const built = plan.measures.map((_, i) => build(i));
   const drawn: StaveNoteT[][] = [];
 
   // 2. Header widths (clef + key, plus time signature on the first line).
-  const headerWidth = (first: boolean) => {
-    const s = new Stave(0, 0, 400).addClef(clef, "default", plan.clef === "treble8" ? "8vb" : undefined);
-    if (keySpec !== "C") s.addKeySignature(keySpec);
-    if (first) s.addTimeSignature(timeSpec);
-    return s.getNoteStartX() + 8;
-  };
-  const plainStart = new Stave(0, 0, 400).getNoteStartX() + 4;
+  const headerWidth = (first: boolean) => staveHeaderWidth(vf, { clef, clefAnnotation, keySpec, timeSpec: first ? timeSpec : undefined }) + 8;
+  const plainStart = staveHeaderWidth(vf, {}) + 4;
   const head0 = headerWidth(true);
   const headN = headerWidth(false);
 
-  // 3. Break into lines.
+  // 3. Break into lines (every measure after a line's first carries plainStart).
   const avail = W - 2 * MARGIN_X;
-  const lineList: number[][] = [];
-  let cur: number[] = [];
-  let used = 0;
-  built.forEach((b, i) => {
-    const head = cur.length === 0 ? (lineList.length === 0 ? head0 : headN) : plainStart;
-    const w = head + b.content;
-    if (cur.length > 0 && used + w > avail) {
-      lineList.push(cur);
-      cur = [];
-      used = 0;
-      used += (lineList.length === 0 ? head0 : headN) + b.content;
-    } else used += w;
-    cur.push(i);
-  });
-  if (cur.length) lineList.push(cur);
+  const lineList = breakLines(
+    built.map((b) => b.content + plainStart),
+    avail,
+    (first) => (first ? head0 : headN) - plainStart,
+  );
 
   // 4. Vertical layout: room for ledger notes above/below each system.
-  const STAFF_SPACE = 10;
   const systems = lineList.map((idx) => {
     const minLine = Math.min(...idx.map((i) => built[i].minLine));
     const maxLine = Math.max(...idx.map((i) => built[i].maxLine));
@@ -158,12 +120,7 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
   }
   const H = y;
 
-  const renderer = new Renderer(el, Renderer.Backends.SVG);
-  renderer.resize(pxWidth, Math.ceil(H * scale));
-  const ctx = renderer.getContext();
-  ctx.scale(scale, scale);
-  ctx.setFillStyle(ink);
-  ctx.setStrokeStyle(ink);
+  const ctx = svgContext(vf, el, { width: pxWidth, height: Math.ceil(H * scale), scale, ink });
 
   // 5. Draw each system, justified.
   const lineOf = new Map<number, number>();
@@ -181,16 +138,17 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
       drawn[i] = b.notes;
       const width = heads[k] + built[i].content * stretch;
       // VexFlow places the top staff line 4 spaces below the stave's y.
-      const stave = new Stave(x, tops[li] - 4 * STAFF_SPACE, width);
-      if (k === 0) {
-        stave.addClef(clef, "default", plan.clef === "treble8" ? "8vb" : undefined);
-        if (keySpec !== "C") stave.addKeySignature(keySpec);
-        if (li === 0) stave.addTimeSignature(timeSpec);
-      }
-      if (k > 0) stave.setBegBarType(Barline.type.NONE);
-      if (i === built.length - 1) stave.setEndBarType(Barline.type.END);
-      stave.setStyle({ strokeStyle: lineInk, fillStyle: ink });
-      stave.setContext(ctx).draw();
+      const stave = drawStave(
+        vf,
+        ctx,
+        { x, y: tops[li] - 4 * STAFF_SPACE, width },
+        {
+          ...(k === 0 ? { clef, clefAnnotation, keySpec, timeSpec: li === 0 ? timeSpec : undefined } : {}),
+          begBar: k > 0 ? "none" : undefined,
+          endBar: i === built.length - 1 ? "end" : undefined,
+        },
+        { ink, lines: lineInk },
+      );
       b.voice.setStave(stave);
       const justify = stave.getNoteEndX() - stave.getNoteStartX() - 12;
       new Formatter().joinVoices([b.voice]).format([b.voice], Math.max(20, justify));
@@ -206,13 +164,7 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
   flat.forEach((f, k) => {
     const next = flat[k + 1];
     if (!f.tie || !next || next.rest) return;
-    const idx = { firstIndexes: [0], lastIndexes: [0] };
-    if (lineOf.get(f.bar) === lineOf.get(next.bar)) {
-      new StaveTie({ firstNote: f.note, lastNote: next.note, ...idx }).setContext(ctx).draw();
-    } else {
-      new StaveTie({ firstNote: f.note, lastNote: null, ...idx }).setContext(ctx).draw();
-      new StaveTie({ firstNote: null, lastNote: next.note, ...idx }).setContext(ctx).draw();
-    }
+    drawTie(vf, ctx, { note: f.note, index: 0, line: lineOf.get(f.bar) ?? -1 }, { note: next.note, index: 0, line: lineOf.get(next.bar) ?? -1 });
   });
 }
 

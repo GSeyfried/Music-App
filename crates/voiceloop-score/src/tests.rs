@@ -54,6 +54,16 @@ fn results(f: &mut ScoreFollower, s: &ExpectedSequence) -> crate::evaluate::Eval
 // ---------------------------------------------------------------- import
 
 #[test]
+fn imports_final_barline_style() {
+    let s = melody();
+    assert_eq!(s.measures.last().unwrap().end_bar, Some(BarStyle::Final));
+    assert_eq!(s.measures[0].end_bar, None);
+    let r = import_str(REPEATS).unwrap().score;
+    // A backward repeat keeps its light-heavy style; the repeat sign wins when drawn.
+    assert_eq!(r.measures[2].end_bar, Some(BarStyle::Final));
+}
+
+#[test]
 fn melody_imports_with_metadata_ties_and_tempo() {
     let out = import_str(MELODY).unwrap();
     let s = &out.score;

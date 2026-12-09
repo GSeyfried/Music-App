@@ -6,6 +6,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { readInk } from "../notation/stave";
 import { planPart } from "./layout";
 import { renderPlan, type RenderResult } from "./render";
 import type { Score } from "./types";
@@ -67,9 +68,7 @@ export function ScoreView({
     loadVexFlow()
       .then((vf) => {
         if (cancelled || !canvas.current) return;
-        const cs = getComputedStyle(canvas.current);
-        const ink = cs.getPropertyValue("--text").trim() || cs.color || "#000";
-        const lineInk = cs.getPropertyValue("--text-dim").trim() || ink;
+        const { ink, lines: lineInk } = readInk(canvas.current);
         try {
           setDrawn(renderPlan(vf, canvas.current, plan, { scale: zoom, measureNumbers, ink, lineInk }));
           setError(null);

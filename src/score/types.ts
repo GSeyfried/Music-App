@@ -55,6 +55,8 @@ export interface MeasureInfo {
   repeatEnd: number | null;
   ending: number[] | null;
   newSystem: boolean;
+  /** Right barline the file asks for (MusicXML bar-style); absent = normal. */
+  endBar?: "double" | "final";
 }
 
 export interface TempoMark {

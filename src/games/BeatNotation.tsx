@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { beamByBeat, drawStave, readInk, svgContext } from "../notation/stave";
 import type { RhythmPattern } from "./grooveLogic";
 import { inferStepsPerBeat, planBeatNotation } from "./beatNotationPlan";
 
@@ -20,19 +21,13 @@ export function BeatNotation({ pattern, bpm, meter = "4/4", stepsPerBeat, label 
     loadVexFlow().then((vf) => {
       if (cancelled || !host.current) return;
       try {
-        const { Renderer, Stave, StaveNote, Voice, Formatter, Beam, Tuplet, Articulation, Fraction, Dot } = vf;
+        const { StaveNote, Voice, Formatter, Tuplet, Articulation, Dot } = vf;
         const width = Math.max(460, Math.min(940, host.current.clientWidth || 760));
-        const renderer = new Renderer(host.current, Renderer.Backends.SVG);
-        renderer.resize(width, 170);
-        const context = renderer.getContext();
-        const styles = getComputedStyle(host.current);
-        const ink = styles.getPropertyValue("--text").trim() || styles.color || "#000";
-        const lines = styles.getPropertyValue("--text-dim").trim() || ink;
-        context.setFillStyle(ink);
-        context.setStrokeStyle(ink);
-        const stave = new Stave(16, 35, width - 32);
-        stave.setStyle({ fillStyle: ink, strokeStyle: lines });
-        stave.addClef("percussion").addTimeSignature(meter.split(" ")[0]).setContext(context).draw();
+        const { ink, lines } = readInk(host.current);
+        const context = svgContext(vf, host.current, { width, height: 170, ink });
+        const timeSpec = meter.split(" ")[0];
+        // Final barline at the end of the pattern (REQUESTS #17).
+        const stave = drawStave(vf, context, { x: 16, y: 35, width: width - 32 }, { clef: "percussion", timeSpec, endBar: "end" }, { ink, lines });
         const planned = planBeatNotation(pattern, pattern.beats, steps);
         const notes = planned.map((cell) => {
           const note = new StaveNote({
@@ -50,8 +45,9 @@ export function BeatNotation({ pattern, bpm, meter = "4/4", stepsPerBeat, label 
         if (steps === 3) {
           for (let i = 0; i < notes.length; i += 3) tuplets.push(new Tuplet(notes.slice(i, i + 3), { numNotes: 3, notesOccupied: 2, bracketed: true }));
         }
-        const groups = [new Fraction(1, steps === 4 ? 16 : 8)];
-        const beams = Beam.generateBeams(notes.filter((note) => !note.isRest()), { groups, beamRests: false });
+        // Beam by beat (the old 1/8 or 1/16 groups left every eighth and sixteenth unbeamed).
+        const [beats, beatType] = timeSpec.split("/").map(Number);
+        const beams = beamByBeat(vf, notes, { beats: beats || pattern.beats, beatType: beatType || 4, ink });
         const voice = new Voice({ numBeats: pattern.beats, beatValue: 4 }).setStrict(false).addTickables(notes);
         const formatter = new Formatter().joinVoices([voice]);
         formatter.format([voice], width - 115);

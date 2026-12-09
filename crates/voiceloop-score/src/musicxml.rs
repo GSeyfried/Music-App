@@ -103,6 +103,7 @@ pub fn import_str(text: &str) -> Result<ImportOutput, ImportError> {
             repeat_end: None,
             ending: None,
             new_system: false,
+            end_bar: None,
         })
         .collect();
     for (k, (id, measures)) in parts.iter().enumerate() {
@@ -733,6 +734,13 @@ impl Importer {
     fn barline(&mut self, first: bool, st: &mut PartState, index: u32, b: &Element, _pid: &str) {
         let location = b.attr("location").unwrap_or("right");
         let info = &mut self.measures[index as usize];
+        if location == "right" {
+            match b.child_text("bar-style") {
+                Some("light-light") => info.end_bar = Some(BarStyle::Double),
+                Some("light-heavy") => info.end_bar = Some(BarStyle::Final),
+                _ => {}
+            }
+        }
         if let Some(r) = b.child("repeat") {
             match r.attr("direction") {
                 Some("forward") => info.repeat_start = true,
