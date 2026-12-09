@@ -489,9 +489,11 @@ pub struct ContourRegionResult {
     pub sung_frames: u32,
     /// Weighted sung fraction, 0..=1.
     pub coverage: f32,
-    /// Median signed residual (cents, positive = sharp) over sung frames.
+    /// Median of the smoothed residual (cents, positive = sharp) over sung
+    /// frames: the region's intonation with vibrato averaged out.
     pub median_cents: Option<f32>,
-    /// Median absolute deviation of the residual around its median (cents).
+    /// Median absolute deviation of the raw residual around its median (cents):
+    /// vibrato and wobble (≈ 0.7 × vibrato extent).
     pub spread_cents: Option<f32>,
     /// Fewer than `min_frames` sung frames: no pitch statistics.
     pub uncertain: bool,
@@ -789,6 +791,7 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
     let (mut frames, mut sung_frames) = (0u32, 0u32);
     let mut residuals: Vec<f64> = Vec::new();
     let mut reg_res: Vec<Vec<f64>> = vec![Vec::new(); nr];
+    let mut reg_smooth: Vec<Vec<f64>> = vec![Vec::new(); nr];
     let mut reg_w: Vec<(f64, f64, u32, u32)> = vec![(0.0, 0.0, 0, 0); nr];
     for k in 0..nk {
         let w = w_of[k];
@@ -807,11 +810,12 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
             sung_frames += 1;
             w_sung += w;
             w_credit += w * credit(sm, p.full_credit_cents, p.zero_credit_cents);
-            residuals.push(res);
+            residuals.push(sm);
             if let Some(r) = region {
                 reg_w[r].1 += w;
                 reg_w[r].3 += 1;
                 reg_res[r].push(res);
+                reg_smooth[r].push(sm);
             }
         }
     }
@@ -827,8 +831,13 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
         .map(|r| {
             let (wa, ws, f, sf) = reg_w[r];
             let reg_uncertain = sf < p.min_frames.max(1);
-            let med = if reg_uncertain { None } else { median(&mut reg_res[r].clone()) };
-            let spread = med.and_then(|m| median(&mut reg_res[r].iter().map(|x| (x - m).abs()).collect::<Vec<_>>()));
+            let med = if reg_uncertain { None } else { median(&mut reg_smooth[r].clone()) };
+            let spread = if reg_uncertain {
+                None
+            } else {
+                median(&mut reg_res[r].clone())
+                    .and_then(|m| median(&mut reg_res[r].iter().map(|x| (x - m).abs()).collect::<Vec<_>>()))
+            };
             let cov = if wa > 0.0 { ws / wa } else { 0.0 };
             let g = &target.regions[r];
             ContourRegionResult {

@@ -341,6 +341,7 @@ fn synthetic_take(notes: &[(u64, u64, f32, f32)]) -> Take {
         onsets: Vec::new(),
         grid: None,
         timing: TakeTiming::default(),
+        target: None,
     };
     for &(start_ms, len_ms, midi, clarity) in notes {
         let (start, end) = (start_ms * 48, (start_ms + len_ms) * 48);
@@ -577,4 +578,137 @@ fn separate_short_notes_are_not_merged() {
     // Staccato: short notes with clear gaps stay notes.
     let take = synthetic_take(&[(0, 120, 60.0, 0.95), (300, 120, 62.0, 0.95), (600, 120, 64.0, 0.95)]);
     assert_eq!(merge_legato(&take.notes, &ScoringConfig::default(), SR).len(), 3);
+}
+
+// ---- contour model ----------------------------------------------------------------------------
+
+fn contour_cfg() -> ScoringConfig {
+    ScoringConfig { model: ScoringModel::Contour, ..ScoringConfig::default() }
+}
+
+/// A singer who slides gradually (`slide_ms`, linear) from note to note, legato, with vibrato.
+fn gliding_voice(notes: &[Sung], slide_ms: f64, vibrato_cents: f64, total_ms: f64) -> Vec<f32> {
+    let frames = (total_ms * SR as f64 / 1_000.0) as usize;
+    let ns = notes.to_vec();
+    let pitch_at = move |t: f64| -> f64 {
+        let i = ns.iter().rposition(|n| n.start_ms <= t).unwrap_or(0);
+        let n = ns[i];
+        let mut midi = n.midi;
+        if i > 0 && t - n.start_ms < slide_ms {
+            let u = (t - n.start_ms) / slide_ms;
+            midi = ns[i - 1].midi + (n.midi - ns[i - 1].midi) * u;
+        }
+        hz(midi + vibrato_cents / 100.0 * (std::f64::consts::TAU * 5.5 * t / 1_000.0).sin())
+    };
+    let tone = signal::sweep(|t| pitch_at(t * 1_000.0), SR, frames, &VOICE_PARTIALS);
+    let (first, last) = (notes[0].start_ms, notes[notes.len() - 1].start_ms + notes[notes.len() - 1].dur_ms);
+    tone.iter()
+        .enumerate()
+        .map(|(i, &s)| {
+            let t = i as f64 * 1_000.0 / SR as f64;
+            let env = ((t - first) / 20.0).min((last - t) / 15.0).clamp(0.0, 1.0) as f32;
+            s * env
+        })
+        .collect()
+}
+
+#[test]
+fn contour_scoring_does_not_punish_gradual_glides() {
+    // Legato reference (no slides) and an attempt that glides over 200 ms into every note.
+    let legato = phrase(300.0, 450.0, 450.0, 0.0);
+    let reference = take_of(&gliding_voice(&legato, 0.0, 0.0, 4_200.0));
+    let attempt = take_of(&gliding_voice(&phrase(500.0, 450.0, 450.0, 0.0), 200.0, 30.0, 4_400.0));
+    let r = score_attempt(&reference, &attempt, &contour_cfg());
+    let c = r.contour.as_ref().expect("contour report");
+    assert_eq!(r.model, ScoringModel::Contour);
+    assert_eq!(c.alignment, ContourAlignment::Dtw);
+    assert_eq!(c.regions.len(), 8);
+    assert!(!c.uncertain && c.coverage > 0.9, "{c:#?}");
+    assert!(c.overall.unwrap() > 80.0, "overall {:?}", c.overall);
+    assert_eq!(r.scores.overall, c.overall, "the overall score comes from the curve");
+    for g in &c.regions {
+        assert!(g.median_cents.unwrap().abs() < 15.0, "region {g:?}");
+    }
+    assert!(
+        !r.feedback.iter().any(|f| matches!(f, Feedback::OutOfTuneNotes { .. } | Feedback::WrongNotes { .. })),
+        "{:#?}",
+        r.feedback
+    );
+    // Strict settings (every frame, no vibrato averaging) score the same singing lower.
+    let strict = ScoringConfig {
+        contour: ContourScoring {
+            target: ContourTargetSource::Steps,
+            transition_window_ms: 0.0,
+            transition_weight: 1.0,
+            residual_smooth_ms: 0.0,
+            ..ContourScoring::default()
+        },
+        ..contour_cfg()
+    };
+    let s = score_attempt(&reference, &attempt, &strict).contour.unwrap();
+    assert!(s.overall.unwrap() < c.overall.unwrap() - 5.0, "strict {:?} vs {:?}", s.overall, c.overall);
+}
+
+#[test]
+fn contour_scoring_finds_an_injected_flat_note() {
+    let mut notes = phrase(1_000.0, 500.0, 400.0, 0.0);
+    notes[2].midi -= 0.30;
+    let attempt = take_of(&sing(&notes, SUNG, 5_400.0));
+    let r = score_attempt(&reference(), &attempt, &contour_cfg());
+    let c = r.contour.as_ref().unwrap();
+    let flat = c.regions[2].median_cents.unwrap();
+    assert!((flat + 30.0).abs() < 8.0, "region 2: {flat}");
+    for i in [0usize, 1, 3, 4, 5, 6, 7] {
+        assert!(c.regions[i].median_cents.unwrap().abs() < 12.0, "region {i}: {:?}", c.regions[i]);
+    }
+    let off =
+        r.feedback.iter().find_map(|f| if let Feedback::OutOfTuneNotes { notes } = f { Some(notes) } else { None });
+    assert_eq!(off.map(|n| n.iter().map(|v| v.reference_index).collect::<Vec<_>>()), Some(vec![2]), "{:#?}", r.feedback);
+}
+
+#[test]
+fn generated_targets_glide_and_grid_takes_align_by_time() {
+    // A generated scale: exact steps with a linear 120 ms glide, on a start-aligned grid.
+    let mut reference = synthetic_take(&[(0, 450, 60.0, 1.0), (500, 450, 62.0, 1.0), (1000, 450, 64.0, 1.0)]);
+    reference.target = Some(TakeTarget {
+        glide: GlideShape { curve: contour::GlideCurve::Linear, length_ms: 120.0, ..GlideShape::default() },
+    });
+    let t = contour_target(&reference, &contour_cfg());
+    assert_eq!(t.kinds[(475.0 / contour::CONTOUR_HOP_MS) as usize], contour::FrameKind::Glide);
+    // The attempt sings the curve exactly; Auto + grids → fixed time.
+    let mut attempt = reference.clone();
+    attempt.target = None;
+    attempt.pitch = t
+        .points
+        .iter()
+        .enumerate()
+        .map(|(k, m)| PitchPoint { frame: k as u64 * 480, midi: *m, clarity: if m.is_some() { 1.0 } else { 0.0 } })
+        .collect();
+    let grid = TakeGrid { start_aligned: true, ..TakeGrid::new(SR, 120.0, 4, 4, 0.0) };
+    for take in [&mut reference, &mut attempt] {
+        take.grid = Some(grid);
+        take.timing.clock = ClockQuality::Mapped;
+    }
+    let c = score_attempt(&reference, &attempt, &contour_cfg()).contour.unwrap();
+    assert_eq!(c.alignment, ContourAlignment::Fixed);
+    assert!(c.overall.unwrap() > 99.0, "{c:#?}");
+}
+
+#[test]
+fn contour_reports_round_trip_and_old_reports_still_load() {
+    let r = score_attempt(&reference(), &reference(), &contour_cfg());
+    let json = serde_json::to_value(&r).unwrap();
+    assert_eq!(json["model"], "contour");
+    assert!(json["contour"]["regions"].is_array() && json["config"]["contour"]["target"] == "curve");
+    let back: AttemptReport = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(back, r);
+    // Reports saved before the contour model have neither field.
+    let mut old = serde_json::to_value(score_attempt(&reference(), &reference(), &ScoringConfig::default())).unwrap();
+    let obj = old.as_object_mut().unwrap();
+    obj.remove("model");
+    obj.remove("contour");
+    obj["config"].as_object_mut().unwrap().remove("contour");
+    let back: AttemptReport = serde_json::from_value(old).unwrap();
+    assert_eq!((back.model, back.contour.is_none()), (ScoringModel::Notes, true));
+    assert!(serde_json::to_value(reference()).unwrap().get("target").is_none(), "recorded takes carry no target");
 }

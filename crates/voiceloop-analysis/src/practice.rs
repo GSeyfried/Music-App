@@ -24,6 +24,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::contour::{self, ContourAlignment, ContourReport, CurveSample, EvalParams, GlideShape, StepNote, TargetContour};
 use crate::melody::{self, Alignment, CompareConfig, MelodyNote, ReferenceMelody, Verdict};
 use crate::onset::{Onset, OnsetConfig, OnsetDetector};
 use crate::rhythm::{self, Grid, TempoEstimate, TimingReport};
@@ -175,6 +176,18 @@ pub struct Take {
     /// Metronome grid under the take, when the transport ran in Metronome mode.
     pub grid: Option<TakeGrid>,
     pub timing: TakeTiming,
+    /// The intended target of a generated take (scales, arpeggios): its notes
+    /// are exact steps joined by this glide. Contour scoring uses it instead of
+    /// the pitch curve. Recorded takes have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<TakeTarget>,
+}
+
+/// See [`Take::target`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeTarget {
+    pub glide: GlideShape,
 }
 
 impl Take {
@@ -214,6 +227,7 @@ impl Take {
             onsets: self.onsets.iter().map(|o| Onset { frame: f(o.frame), ..*o }).collect(),
             grid: self.grid.map(|g| TakeGrid { beat_frames: g.beat_frames * k, origin_frame: g.origin_frame * k, ..g }),
             timing: TakeTiming { transport_ratio: self.timing.transport_ratio.map(|r| r / k), ..self.timing },
+            target: self.target,
         }
     }
 }
@@ -319,6 +333,7 @@ impl TakeRecorder {
             onsets: self.onsets,
             grid,
             timing,
+            target: None,
         }
     }
 }
@@ -390,9 +405,75 @@ pub enum ReferencePitch {
     AsSung,
 }
 
+/// How an attempt is scored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ScoringModel {
+    /// Note by note: segment, align notes, judge each note's centre.
+    #[default]
+    Notes,
+    /// Frame by frame against the target curve ([`crate::contour`]); slides are not errors.
+    Contour,
+}
+
+/// What the attempt's curve is compared against in contour mode (a generated
+/// take's own [`TakeTarget`] always wins).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ContourTargetSource {
+    /// The reference singer's pitch curve as sung (lightly smoothed).
+    #[default]
+    Curve,
+    /// The same curve with each note moved so its middle sits on the semitone.
+    CentredCurve,
+    /// The reference notes as exact steps.
+    Steps,
+}
+
+/// Contour-mode settings (`practice.scoring.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ContourScoring {
+    pub target: ContourTargetSource,
+    pub alignment: ContourAlignment,
+    /// DTW band around the straight start-to-end line, ms.
+    pub dtw_band_ms: f32,
+    /// Frames within half this window of a jump in the target are transition frames.
+    pub transition_window_ms: f32,
+    /// Weight of transition frames (0 = ignored, 1 = full).
+    pub transition_weight: f32,
+    /// Weight of frames on a target glide (scored against the curve).
+    pub glide_weight: f32,
+    /// Running-median window applied to a recorded reference curve, ms.
+    pub curve_smooth_ms: f32,
+    /// Credit is taken on the residual's running mean over this window, ms (0 = raw).
+    pub residual_smooth_ms: f32,
+    /// A note region sung for less than this fraction counts as missed.
+    pub min_coverage: f32,
+}
+
+impl Default for ContourScoring {
+    fn default() -> Self {
+        Self {
+            target: ContourTargetSource::Curve,
+            alignment: ContourAlignment::Auto,
+            dtw_band_ms: 300.0,
+            transition_window_ms: 120.0,
+            transition_weight: 0.0,
+            glide_weight: 1.0,
+            curve_smooth_ms: 50.0,
+            residual_smooth_ms: 200.0,
+            min_coverage: 0.3,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ScoringConfig {
+    /// Notes (default here; the app's `practice.scoring.model` setting sends contour) or contour.
+    pub model: ScoringModel,
+    pub contour: ContourScoring,
     pub reference_pitch: ReferencePitch,
     /// Compare intervals: a constant key change is measured and reported, not penalised.
     pub transposition: bool,
@@ -430,6 +511,8 @@ pub struct ScoringConfig {
 impl Default for ScoringConfig {
     fn default() -> Self {
         Self {
+            model: ScoringModel::Notes,
+            contour: ContourScoring::default(),
             reference_pitch: ReferencePitch::NearestSemitone,
             transposition: false,
             octave_invariant: false,
@@ -467,6 +550,17 @@ impl ScoringConfig {
         let ms = |v: f32| v.is_finite() && (0.0..=1_000.0).contains(&v);
         if !ms(self.legato_glide_ms) || !ms(self.legato_gap_ms) {
             return Err("legatoGlideMs and legatoGapMs must be within 0..=1000");
+        }
+        let c = &self.contour;
+        let unit = |v: f32| v.is_finite() && (0.0..=1.0).contains(&v);
+        if !ms(c.transition_window_ms) || !ms(c.curve_smooth_ms) || !ms(c.residual_smooth_ms) {
+            return Err("contour transitionWindowMs, curveSmoothMs and residualSmoothMs must be within 0..=1000");
+        }
+        if !(c.dtw_band_ms.is_finite() && (10.0..=5_000.0).contains(&c.dtw_band_ms)) {
+            return Err("contour dtwBandMs must be within 10..=5000");
+        }
+        if !unit(c.transition_weight) || !unit(c.glide_weight) || !unit(c.min_coverage) {
+            return Err("contour transitionWeight, glideWeight and minCoverage must be within 0..=1");
         }
         Ok(())
     }
@@ -742,6 +836,12 @@ pub struct AttemptReport {
     pub limitations: Vec<Limitation>,
     /// The scoring settings that produced this report.
     pub config: ScoringConfig,
+    /// Which model `scores.overall` and the pitch feedback come from.
+    #[serde(default)]
+    pub model: ScoringModel,
+    /// The contour evaluation (contour model only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contour: Option<ContourReport>,
 }
 
 // ---- per-note pitch measurement ----------------------------------------------------
@@ -1193,7 +1293,7 @@ pub fn score_attempt(reference: &Take, attempt: &Take, cfg: &ScoringConfig) -> A
     let parts = [(accuracy, WEIGHT_ACCURACY), (intonation, WEIGHT_INTONATION), (timing, WEIGHT_TIMING)];
     let weight: f32 = parts.iter().filter(|(v, _)| v.is_some()).map(|(_, w)| w).sum();
     let overall = (weight > 0.0).then(|| parts.iter().filter_map(|(v, w)| v.map(|v| v * w)).sum::<f32>() / weight);
-    let scores = Scores { overall, accuracy, intonation, timing, grid_timing };
+    let mut scores = Scores { overall, accuracy, intonation, timing, grid_timing };
 
     // ---- summaries
     let bias = median_f32(&mut right_cents.clone());
@@ -1217,9 +1317,22 @@ pub fn score_attempt(reference: &Take, attempt: &Take, cfg: &ScoringConfig) -> A
         tempo_ratio: scale,
     };
 
-    let feedback =
+    let mut feedback =
         feedback(&notes, &counts, &scores, &pitch, &timing_summary, &grid_errors, attempt.notes.is_empty(), shift, cfg);
     let limitations = limitations(reference, &attempt, grid_basis, &ref_pitch);
+    let contour = (cfg.model == ScoringModel::Contour).then(|| {
+        let fixed = grids.map(|(rg, ag)| {
+            let ratio = ag.beat_frames / rg.beat_frames;
+            (ratio, ms(ag.origin_frame - ratio * rg.origin_frame) as f64)
+        });
+        score_contour(reference, &attempt, cfg, fixed)
+    });
+    if let Some(c) = &contour {
+        // The overall score and the pitch feedback come from the curve; the
+        // timing feedback (onsets, grid, lengths) still comes from the notes.
+        scores.overall = c.overall;
+        feedback = contour_feedback(c, feedback, cfg);
+    }
     AttemptReport {
         notes,
         counts,
@@ -1230,7 +1343,158 @@ pub fn score_attempt(reference: &Take, attempt: &Take, cfg: &ScoringConfig) -> A
         feedback,
         limitations,
         config: *cfg,
+        model: cfg.model,
+        contour,
     }
+}
+
+/// Take-relative pitch readings in ms (for [`crate::contour`]).
+pub fn take_samples(take: &Take) -> Vec<CurveSample> {
+    let sr = take.sample_rate.max(1) as f64;
+    take.pitch.iter().map(|p| CurveSample { t_ms: p.frame as f64 * 1_000.0 / sr, midi: p.midi, clarity: p.clarity }).collect()
+}
+
+/// The contour target of a reference take: its own [`TakeTarget`] when it has
+/// one (generated exercises), otherwise per `cfg.contour.target`. Note regions
+/// are the reference notes with legato slides merged.
+pub fn contour_target(reference: &Take, cfg: &ScoringConfig) -> TargetContour {
+    let sr = reference.sample_rate.max(1) as f64;
+    let ms = |f: u64| f as f64 * 1_000.0 / sr;
+    let c = &cfg.contour;
+    let window = c.transition_window_ms as f64;
+    if let Some(t) = &reference.target {
+        let notes: Vec<StepNote> = reference
+            .notes
+            .iter()
+            .map(|n| StepNote { start_ms: ms(n.start_frame), end_ms: ms(n.end_frame), midi: n.midi })
+            .collect();
+        return contour::target_from_steps(&notes, &t.glide, contour::CONTOUR_HOP_MS, window);
+    }
+    let notes: Vec<StepNote> = merge_legato(&reference.notes, cfg, reference.sample_rate)
+        .iter()
+        .map(|n| StepNote { start_ms: ms(n.start_frame), end_ms: ms(n.end_frame), midi: n.note as f32 })
+        .collect();
+    match c.target {
+        ContourTargetSource::Steps => {
+            contour::target_from_steps(&notes, &GlideShape::default(), contour::CONTOUR_HOP_MS, window)
+        }
+        ContourTargetSource::Curve | ContourTargetSource::CentredCurve => contour::target_from_curve(
+            &take_samples(reference),
+            &notes,
+            ms(reference.duration_frames),
+            contour::CONTOUR_HOP_MS,
+            cfg.min_clarity,
+            c.curve_smooth_ms as f64,
+            c.target == ContourTargetSource::CentredCurve,
+            window,
+        ),
+    }
+}
+
+/// Evaluation parameters from the scoring config. `fixed` = (tempo ratio,
+/// offset ms) when both takes share a start-aligned grid.
+pub fn contour_params(cfg: &ScoringConfig, fixed: Option<(f64, f64)>) -> EvalParams {
+    let c = &cfg.contour;
+    let (alignment, (tempo_ratio, offset_ms)) = match (c.alignment, fixed) {
+        (ContourAlignment::Dtw, _) | (ContourAlignment::Auto, None) => (ContourAlignment::Dtw, (1.0, 0.0)),
+        (_, f) => (ContourAlignment::Fixed, f.unwrap_or((1.0, 0.0))),
+    };
+    EvalParams {
+        alignment,
+        offset_ms,
+        tempo_ratio,
+        dtw_band_ms: c.dtw_band_ms as f64,
+        glide_weight: c.glide_weight as f64,
+        transition_weight: c.transition_weight as f64,
+        min_clarity: cfg.min_clarity,
+        min_frames: cfg.min_pitch_frames,
+        min_coverage: c.min_coverage as f64,
+        full_credit_cents: INTONATION_FULL_CREDIT_CENTS as f64,
+        zero_credit_cents: INTONATION_ZERO_CREDIT_CENTS as f64,
+        residual_smooth_ms: c.residual_smooth_ms as f64,
+        octave_invariant: cfg.octave_invariant,
+        transposition: cfg.transposition,
+    }
+}
+
+/// Contour scoring of `attempt` against `reference` (both take-relative).
+pub fn score_contour(reference: &Take, attempt: &Take, cfg: &ScoringConfig, fixed: Option<(f64, f64)>) -> ContourReport {
+    let target = contour_target(reference, cfg);
+    contour::evaluate(&target, &take_samples(attempt), &contour_params(cfg, fixed)).report
+}
+
+/// Contour-mode feedback: pitch items from the note regions of the curve
+/// (same agreement rules as the note model), timing items kept from the notes.
+fn contour_feedback(c: &ContourReport, notes_feedback: Vec<Feedback>, cfg: &ScoringConfig) -> Vec<Feedback> {
+    if c.sung_frames == 0 {
+        return vec![Feedback::NoNotesDetected];
+    }
+    let mut out = Vec::new();
+    if c.transposition_semitones != 0 {
+        out.push(Feedback::Transposed { semitones: c.transposition_semitones });
+    }
+    let certain: Vec<_> = c.regions.iter().filter(|g| !g.uncertain && !g.missed).collect();
+    let medians: Vec<f32> = certain.iter().filter_map(|g| g.median_cents).collect();
+    let mut bias = 0.0;
+    if let Some(b) = median_f32(&mut medians.clone()).filter(|_| medians.len() >= 3) {
+        if b <= -15.0 && mostly(&medians, false) {
+            out.push(Feedback::ConsistentlyFlat { cents: round1(b), notes: medians.len() as u32 });
+            bias = b;
+        } else if b >= 15.0 && mostly(&medians, true) {
+            out.push(Feedback::ConsistentlySharp { cents: round1(b), notes: medians.len() as u32 });
+            bias = b;
+        }
+    }
+    let off: Vec<NoteValue> = certain
+        .iter()
+        .filter_map(|g| {
+            let m = g.median_cents?;
+            ((m - bias).abs() > cfg.note_pitch_threshold_cents)
+                .then_some(NoteValue { reference_index: g.index as usize, value: round1(m) })
+        })
+        .collect();
+    if !off.is_empty() {
+        out.push(Feedback::OutOfTuneNotes { notes: off });
+    }
+    let missed: Vec<usize> = c.regions.iter().filter(|g| g.missed).map(|g| g.index as usize).collect();
+    if !missed.is_empty() {
+        out.push(Feedback::MissedNotes { reference_indices: missed });
+    }
+    let unsteady: Vec<NoteValue> = certain
+        .iter()
+        .filter_map(|g| {
+            let s = g.spread_cents?;
+            (s > 45.0).then_some(NoteValue { reference_index: g.index as usize, value: round1(s) })
+        })
+        .collect();
+    if !unsteady.is_empty() {
+        out.push(Feedback::UnsteadyPitch { notes: unsteady });
+    }
+    let unclear: Vec<usize> =
+        c.regions.iter().filter(|g| g.uncertain && !g.missed).map(|g| g.index as usize).collect();
+    if !unclear.is_empty() {
+        out.push(Feedback::UncertainNotes { reference_indices: unclear });
+    }
+    if c.intonation.is_some_and(|s| s >= 90.0) && medians.len() >= 3 {
+        if let Some(m) = c.median_abs_cents {
+            out.push(Feedback::StrongIntonation { median_abs_cents: round1(m) });
+        }
+    }
+    out.extend(notes_feedback.into_iter().filter(|f| {
+        matches!(
+            f,
+            Feedback::Rushing { .. }
+                | Feedback::Dragging { .. }
+                | Feedback::LateNotes { .. }
+                | Feedback::EarlyNotes { .. }
+                | Feedback::UnevenTiming { .. }
+                | Feedback::NotesShort { .. }
+                | Feedback::NotesLong { .. }
+                | Feedback::TempoDifferent { .. }
+                | Feedback::StrongTiming { .. }
+        )
+    }));
+    out
 }
 
 /// Grid error of an attempt onset. In grid mode (both takes start-aligned),
@@ -1488,7 +1752,10 @@ impl AttemptSummary {
             number,
             recorded_at_ms,
             scores: report.scores,
-            median_abs_cents: report.pitch.median_abs_error_cents,
+            median_abs_cents: match &report.contour {
+                Some(c) => c.median_abs_cents,
+                None => report.pitch.median_abs_error_cents,
+            },
             median_abs_onset_ms: report.timing.median_abs_onset_error_ms,
             matched: report.counts.matched,
             missed: report.counts.missed,
