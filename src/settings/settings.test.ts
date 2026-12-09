@@ -21,7 +21,7 @@ describe("settings registry", () => {
       const m = /^\| `([^`]+)` \|/.exec(line);
       if (m) rows.set(m[1], [...(rows.get(m[1]) ?? []), line]);
     }
-    const registered = new Set(SETTINGS.map((s) => s.id));
+    const registered = new Set<string>(SETTINGS.map((s) => s.id));
     for (const [id, lines] of rows) {
       expect(lines.length, `${id} has ${lines.length} rows in SETTINGS_INDEX.md`).toBe(1);
       if (registered.has(id)) expect(/\|\s*proposed\s*\|\s*$/.test(lines[0]), `${id} is built but marked proposed`).toBe(false);
