@@ -30,6 +30,25 @@ audio never crosses the bridge. Courses move by whole octaves toward the saved
 voice range, retain their relative durations, can be previewed with the piano,
 and end with a distinct completion state.
 
+Free flight now defaults to a shuffled queue of short interval phrases instead
+of repeatedly enforcing one exact jump or choosing every target independently.
+Each phrase is transposed into the current range and constrained by the maximum
+jump and included pitch classes, so it stays musical while remaining dynamic.
+The player can retain fixed jumps and include or exclude pitch classes
+entirely. These filters apply only to generated free flight; authored scales
+and melodies are not rewritten.
+
+Pitch Glider inserts a visible quarter-rest breath after four sung targets by
+default. Rests never collide or score, and both their frequency (including
+Off) and beat length are settings. Note gates keep their exact opening geometry
+but use paired notehead silhouettes at the opening edges so the stream reads
+more like music than generic pipes.
+
+Authored courses default to difficulty pacing: Super Easy spaces notes to 1/16
+written speed, Easy to 1/8, Medium to 1/2, and Hard follows written tempo. The
+existing editable speed factor is applied afterward. A Written tempo option
+keeps difficulty limited to pitch/hold accuracy.
+
 Pitch Glider currently scores one target note at a time. Full sing-through
 melody matching—such as singing all of Twinkle and receiving per-note
 matches/misses—fits the Practice Lab's reference-performance workflow and
@@ -71,6 +90,29 @@ craft-centre clearance is fixed at ±25¢.
 7. **Hands-free start.** Each round randomizes a prompted note name. Holding
    that pitch class in any octave for 250 ms starts the game; Play and Space
    remain available. Octave-specific prompts are PENDING.
+
+## Reference check
+
+Checked 2026-12-08 before and after this extension:
+
+- [Yousician Singing](https://support.yousician.com/hc/en-us/articles/360000555665-The-best-way-to-practice-singing)
+  separates Practice and Play, supports manual/automatic tempo reduction, and
+  recommends slowing songs and working in small parts.
+- [Singing Carrots](https://singingcarrots.com/docs/pitch-training-practice-virtual-piano-interface/)
+  exposes BPM, pauses, comfortable-note limits, looping and a standard-notation
+  view for the same pitch practice engine.
+- [MyVocal](https://play.google.com/store/apps/details?id=com.ymc.myvocal)
+  combines range-fit patterns with adjustable tempo and dedicated breathing
+  work; Singpop teaches short melody lines before full sing-through.
+- Community reports around beginner music trainers repeatedly call out being
+  pushed to performance tempo too early. Vocal pitch-monitor discussions also
+  report octave/harmonic jumps, reinforcing the existing rule that the game
+  draws its measured pitch state and never invents a hidden verdict.
+
+Handled here: much slower beginner song pacing, explicit breath windows,
+notation-like targets, range/pitch-class control, and preserving a manual
+written-tempo path. PENDING: adaptive tempo after misses, section looping, and
+real-voice tuning of the new pacing/rest defaults.
 
 ## Reusable performance-to-start pattern (future/PENDING)
 

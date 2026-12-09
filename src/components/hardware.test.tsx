@@ -40,11 +40,25 @@ describe("settings in three places", () => {
   it("a page's Options link opens Advanced settings at that page's tab", async () => {
     render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
     fireEvent.click(screen.getByRole("tab", { name: "Games" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Pitch Glider/ }));
+    const gliderCards = await screen.findAllByRole("button", { name: /Pitch Glider/ });
+    fireEvent.click(gliderCards[gliderCards.length - 1]);
     fireEvent.click(await screen.findByRole("button", { name: "Pitch Glider options" }));
     fireEvent.click(await screen.findByRole("button", { name: "All Games settings…" }));
     const adv = await screen.findByRole("dialog", { name: "Advanced settings" });
     expect(within(adv).getByRole("tab", { name: "Games" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps a game's difficulty and input setup in that game's Options", async () => {
+    render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    const gliderCards = await screen.findAllByRole("button", { name: /Pitch Glider/ });
+    fireEvent.click(gliderCards[gliderCards.length - 1]);
+    fireEvent.click(await screen.findByRole("button", { name: "Pitch Glider options" }));
+
+    const options = await screen.findByRole("dialog", { name: "Pitch Glider options" });
+    expect(within(options).getByRole("radiogroup", { name: /Game difficulty/ })).toBeTruthy();
+    expect(within(options).getByRole("radiogroup", { name: /Game range/ })).toBeTruthy();
+    expect(within(options).getByRole("combobox", { name: /Input device/ })).toBeTruthy();
   });
 });
 

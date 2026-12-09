@@ -126,7 +126,7 @@ function Diagnostics() {
   );
 }
 
-function TunerSettings() {
+export function TunerSettings() {
   const config = useEngineState((s) => s.analysisConfig);
   const busy = useEngineState((s) => s.busy);
   const { setAnalysisConfig } = useEngineActions();

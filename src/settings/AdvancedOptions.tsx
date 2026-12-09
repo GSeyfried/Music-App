@@ -1,21 +1,40 @@
-// Page Options: registry settings with tier "advanced" for the categories of
-// the page at hand, one click away from its day-to-day controls, plus a link to
-// that area's full tab in Advanced settings (settingsTabs.ts).
+// Page Options: the complete user-facing configuration for the page at hand.
+// Values still come from the one global registry; this is a contextual view,
+// not a second settings store.
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { useUi } from "../components/UiContext";
+import { useEngineActions } from "../engine/EngineContext";
+import { DeviceSelect, StartStopInput } from "../components/InputControls";
+import { InputRoutePicker } from "../components/ChannelMeters";
+import { MidiSection } from "../components/HardwarePanels";
 import { SETTINGS } from "./registry";
 import { SETTINGS_TABS, type SettingsTabId } from "./settingsTabs";
 import { SettingControl } from "./SettingControl";
+import { TunerSettings } from "../components/SettingsSheet";
 
-export function AdvancedOptions({ categories, label = "Options", tab }: { categories: string[]; label?: string; tab?: SettingsTabId }) {
+export function AdvancedOptions({
+  categories,
+  inputs = [],
+  label = "Options",
+  tab,
+  tuner = false,
+}: {
+  categories: string[];
+  inputs?: ("microphone" | "midi")[];
+  label?: string;
+  tab?: SettingsTabId;
+  tuner?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ui = useUi();
+  const { loadHardware } = useEngineActions();
   const root = useRef<HTMLDivElement>(null);
-  const defs = SETTINGS.filter((s) => s.tier === "advanced" && categories.includes(s.category));
+  const defs = SETTINGS.filter((s) => s.tier !== "internal" && categories.includes(s.category));
   useEffect(() => {
     if (!open) return;
+    if (inputs.length > 0) void loadHardware();
     const onDown = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
@@ -26,8 +45,8 @@ export function AdvancedOptions({ categories, label = "Options", tab }: { catego
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
-  if (defs.length === 0 && !tab) return null;
+  }, [inputs.length, loadHardware, open]);
+  if (defs.length === 0 && inputs.length === 0 && !tuner && !tab) return null;
   const tabLabel = tab ? SETTINGS_TABS.find((t) => t.id === tab)?.label : null;
   return (
     <div className="advanced" ref={root}>
@@ -36,6 +55,26 @@ export function AdvancedOptions({ categories, label = "Options", tab }: { catego
       </Button>
       {open && (
         <div className="advanced-popover" role="dialog" aria-label={label}>
+          {inputs.includes("microphone") && (
+            <section>
+              <h4>Microphone input</h4>
+              <DeviceSelect />
+              <StartStopInput />
+              <InputRoutePicker />
+            </section>
+          )}
+          {inputs.includes("midi") && (
+            <section>
+              <h4>MIDI input</h4>
+              <MidiSection />
+            </section>
+          )}
+          {tuner && (
+            <section>
+              <h4>Tuner</h4>
+              <TunerSettings />
+            </section>
+          )}
           {categories.map((c) => {
             const inCat = defs.filter((d) => d.category === c);
             if (inCat.length === 0) return null;

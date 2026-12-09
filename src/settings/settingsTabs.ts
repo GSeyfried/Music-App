@@ -4,8 +4,9 @@
 //      entries marked `basic`.
 //   2. Advanced settings: a window with one tab per area; every registry entry
 //      that is not `internal` appears in exactly one tab.
-//   3. Page options: the Options button on a page shows its frequently used
-//      ("advanced" tier) settings, with a link to that page's full tab.
+//   3. Page options: the Options button on a page shows every user-facing
+//      setting that applies to that activity, plus its relevant input setup.
+//      The link to the full area tab remains for cross-activity settings.
 
 import type { NavTab } from "../nav/navStore";
 import { SETTINGS, type SettingDef } from "./registry";
@@ -51,22 +52,27 @@ export const basicSettings = (): SettingDef[] => SETTINGS.filter((s) => s.basic 
 export interface PageOptions {
   categories: string[];
   tab: SettingsTabId;
+  /** Hardware input panels that are directly relevant to this activity. */
+  inputs?: ("microphone" | "midi")[];
+  /** Tuner configuration is engine-owned rather than part of SETTINGS. */
+  tuner?: boolean;
 }
 
 export const PAGE_OPTIONS: Partial<Record<NavTab, Record<string, PageOptions>>> = {
   practice: {
-    sing: { categories: ["Practice"], tab: "practice" },
-    "sing-reference": { categories: ["Practice"], tab: "practice" },
-    "sing-result": { categories: ["Practice"], tab: "practice" },
-    scales: { categories: ["Practice scales"], tab: "practice" },
-    sheet: { categories: ["Sheet music"], tab: "practice" },
-    theory: { categories: ["Theory trainer"], tab: "practice" },
-    tuner: { categories: [], tab: "tuner" },
+    sing: { categories: ["Practice"], tab: "practice", inputs: ["microphone"] },
+    "sing-reference": { categories: ["Practice"], tab: "practice", inputs: ["microphone"] },
+    "sing-result": { categories: ["Practice"], tab: "practice", inputs: ["microphone"] },
+    scales: { categories: ["Practice scales"], tab: "practice", inputs: ["microphone"] },
+    sheet: { categories: ["Sheet music"], tab: "practice", inputs: ["microphone", "midi"] },
+    theory: { categories: ["Theory trainer"], tab: "practice", inputs: ["microphone", "midi"] },
+    voice: { categories: [], tab: "practice", inputs: ["microphone"] },
+    tuner: { categories: [], tab: "tuner", inputs: ["microphone"], tuner: true },
   },
   games: {
-    glider: { categories: ["Games"], tab: "games" },
+    glider: { categories: ["Games"], tab: "games", inputs: ["microphone"] },
     catcher: { categories: ["Pitch Catcher"], tab: "games" },
-    groove: { categories: ["Groove"], tab: "games" },
+    groove: { categories: ["Groove"], tab: "games", inputs: ["microphone", "midi"] },
   },
 };
 

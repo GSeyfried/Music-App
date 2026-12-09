@@ -5,6 +5,7 @@ import {
   CRAFT_X,
   CRAFT_RADIUS,
   courseBeatSpacing,
+  courseSpeedFactorFor,
   craftRadiusFor,
   envelopeRadiusFor,
   gateGeometry,
@@ -13,6 +14,7 @@ import {
   holdProgress,
   isSteadyPitch,
   makeGate,
+  makeRest,
   newGame,
   openingToleranceCentsFor,
   pitchToHeight,
@@ -169,8 +171,8 @@ describe("pitch glider", () => {
   });
 
   it("uses the adjustable pipe pitch distance for consecutive targets", () => {
-    const close = { ...conf, pipeDistanceSemitones: 2 };
-    const wide = gameConfig(2, "hard", { low: 36, high: 84 }, "normal", 0.25, 0, 12, 12);
+    const close = { ...conf, pipeDistanceSemitones: 2, freeTargetMode: "fixed" as const };
+    const wide = { ...gameConfig(2, "hard", { low: 36, high: 84 }, "normal", 0.25, 0, 12, 12), freeTargetMode: "fixed" as const };
     const closeGate = makeGate(1, close, 0, 60);
     const wideGate = makeGate(1, wide, 0, 60);
 
@@ -179,11 +181,61 @@ describe("pitch glider", () => {
   });
 
   it("falls back to the nearest achievable pipe distance at a range edge", () => {
-    const impossible = { ...conf, pipeDistanceSemitones: 24 };
+    const impossible = { ...conf, pipeDistanceSemitones: 24, freeTargetMode: "fixed" as const };
     const gate = makeGate(1, impossible, 0, 71);
     const lowestEligible = makeGate(1, impossible, 0).targetMidi;
 
     expect(gate.targetMidi).toBe(lowestEligible);
+  });
+
+  it("varies free-flight intervals and excludes deselected note names", () => {
+    const varied = {
+      ...conf,
+      pipeDistanceSemitones: 7,
+      freeTargetMode: "varied" as const,
+      freeNotePitchClasses: [0, 2, 4],
+    };
+    const lowPick = makeGate(1, varied, 0, 60);
+    const highPick = makeGate(1, varied, 0.999, 60);
+    expect([0, 2, 4]).toContain(((lowPick.targetMidi % 12) + 12) % 12);
+    expect([0, 2, 4]).toContain(((highPick.targetMidi % 12) + 12) % 12);
+    expect(lowPick.targetMidi).not.toBe(highPick.targetMidi);
+    expect(Math.abs(lowPick.targetMidi - 60)).toBeLessThanOrEqual(7);
+    expect(Math.abs(highPick.targetMidi - 60)).toBeLessThanOrEqual(7);
+  });
+
+  it("queues short interval phrases instead of randomizing every target", () => {
+    const phraseConfig = {
+      ...gameConfig(6, "hard", { low: 36, high: 84 }, "normal", 0, 0, 12, 7),
+      restEveryNotes: 0,
+    };
+    let s = playing();
+    for (let i = 0; i < 1600 && s.gates.filter((gate) => !gate.rest).length < 5; i++) {
+      s = stepGame(s, phraseConfig, 16, 60, 0, () => 0);
+    }
+    const targets = s.gates.filter((gate) => !gate.rest).slice(0, 5).map((gate) => gate.targetMidi);
+    expect(targets).toHaveLength(5);
+    expect(targets.slice(1).map((target, index) => target - targets[index])).toEqual([2, 2, -1, 4]);
+  });
+
+  it("slows song courses by difficulty unless written tempo is selected", () => {
+    expect(courseSpeedFactorFor("superEasy", "difficulty", 1)).toBeCloseTo(1 / 16);
+    expect(courseSpeedFactorFor("easy", "difficulty", 1)).toBeCloseTo(1 / 8);
+    expect(courseSpeedFactorFor("medium", "difficulty", 1)).toBeCloseTo(1 / 2);
+    expect(courseSpeedFactorFor("hard", "difficulty", 1)).toBe(1);
+    expect(courseSpeedFactorFor("easy", "written", 1)).toBe(1);
+  });
+
+  it("inserts non-scoring breath rests that cannot collide", () => {
+    const restConfig = { ...conf, restEveryNotes: 1, restBeats: 2 };
+    let s = playing();
+    for (let i = 0; i < 200 && !s.gates.some((gate) => gate.rest); i++) {
+      s = stepGame(s, restConfig, 16, 60, 0, () => 0.5);
+    }
+    expect(s.gates.some((gate) => gate.rest)).toBe(true);
+    const rest = makeRest(CRAFT_X, restConfig, 60);
+    expect(rest.beats).toBe(2);
+    expect(hitsGate(0, rest, 1)).toBe(false);
   });
 
   it("keeps the glider the same displayed size for wide and narrow voice ranges", () => {
