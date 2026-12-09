@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
 import { EngineStore } from "../engine/store";
-import type { NoteEvent } from "../engine/protocol";
 import { setAppSetting } from "../settings/appSettings";
 import { DEFAULT_GLIDE } from "../session/contour";
-import { contourParamsFor, contourScoringFromSettings, contourTargetForTake, evaluateAttempt, mergeLegato, sameContourScoring } from "./contourScoring";
+import { contourParamsFor, contourScoringFromSettings, contourTargetForTake, evaluateAttempt, sameContourScoring } from "./contourScoring";
 import { PracticeStore } from "./practiceStore";
 import { scaleTarget } from "./ScaleCurve";
 import { scaleTake } from "./scales";
@@ -52,16 +51,6 @@ describe("contour scoring (practice side)", () => {
     await store.syncContourScoring();
     expect(store.getSnapshot().config.scoring.contour?.transitionWindowMs).toBe(200);
     setAppSetting("practice.scoring.transitionWindowMs", 120);
-  });
-
-  it("merges legato slide pieces like the engine", () => {
-    const n = (start: number, end: number, note: number): NoteEvent => ({ startFrame: start, endFrame: end, note, midi: note, cents: 0, stabilityCents: 0, clarity: 1, frames: (end - start) / 480 });
-    // A 100 ms slide piece running straight into a held note joins it.
-    const merged = mergeLegato([n(0, 24_000, 60), n(24_000, 28_800, 61), n(28_800, 52_800, 62)], DEFAULT_SCORING, 48_000);
-    expect(merged.map((m) => [m.startFrame, m.endFrame, m.note])).toEqual([
-      [0, 24_000, 60],
-      [24_000, 52_800, 62],
-    ]);
   });
 
   it("uses DTW unless both takes sit on a start-aligned grid", () => {

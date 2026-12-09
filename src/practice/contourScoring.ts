@@ -7,8 +7,7 @@
 import type { CurveSample, EvalParams, GlideShape, StepNote, TargetContour } from "../models/domain";
 import { getAppSetting } from "../settings/appSettings";
 import { CONTOUR_HOP_MS, DEFAULT_EVAL_PARAMS, DEFAULT_GLIDE, evaluateContour, targetFromCurve, targetFromSteps } from "../session/contour";
-import type { NoteEvent } from "../engine/protocol";
-import { DEFAULT_CONTOUR_SCORING, DEFAULT_SCORING, type ContourScoring, type ScoringConfig, type ScoringModel, type Take, type TakeGrid } from "./types";
+import { DEFAULT_CONTOUR_SCORING, type ContourScoring, type ScoringConfig, type ScoringModel, type Take, type TakeGrid } from "./types";
 
 /** `model` and `contour` of the engine ScoringConfig from the `practice.scoring.*` settings. */
 export function contourScoringFromSettings(): { model: ScoringModel; contour: ContourScoring } {
@@ -54,49 +53,6 @@ export function takeSamples(take: Take): CurveSample[] {
   return take.pitch.map((p) => ({ tMs: (p.frame * 1000) / sr, midi: p.midi, clarity: p.clarity }));
 }
 
-/** practice.rs `merge_legato`: short slide pieces folded into the note they run into. */
-export function mergeLegato(notes: readonly NoteEvent[], cfg: Pick<ScoringConfig, "legatoGlideMs" | "legatoGapMs">, sampleRate: number): NoteEvent[] {
-  const frames = (ms: number) => Math.floor((ms * sampleRate) / 1000);
-  const glide = frames(cfg.legatoGlideMs ?? DEFAULT_SCORING.legatoGlideMs ?? 0);
-  const gap = frames(cfg.legatoGapMs ?? DEFAULT_SCORING.legatoGapMs ?? 0);
-  if (glide === 0) return notes.map((n) => ({ ...n }));
-  const dur = (n: NoteEvent) => Math.max(0, n.endFrame - n.startFrame);
-  const join = (into: NoteEvent, piece: NoteEvent) => {
-    into.startFrame = Math.min(into.startFrame, piece.startFrame);
-    into.endFrame = Math.max(into.endFrame, piece.endFrame);
-    const total = Math.max(1, into.frames + piece.frames);
-    into.clarity = (into.clarity * into.frames + piece.clarity * piece.frames) / total;
-    into.frames += piece.frames;
-  };
-  const out: NoteEvent[] = [];
-  let pending: NoteEvent[] = [];
-  const flush = () => {
-    for (const p of pending) {
-      const prev = out[out.length - 1];
-      if (prev && Math.max(0, p.startFrame - prev.endFrame) <= gap) join(prev, { ...p, startFrame: prev.startFrame });
-      else out.push({ ...p });
-    }
-    pending = [];
-  };
-  for (const n of notes) {
-    const follows = (a: NoteEvent) => Math.max(0, n.startFrame - a.endFrame) <= gap;
-    const last = pending[pending.length - 1];
-    if (dur(n) <= glide) {
-      if (last && !follows(last)) flush();
-      pending.push(n);
-      continue;
-    }
-    const held = { ...n };
-    if (last && follows(last)) {
-      for (const p of pending) join(held, p);
-      pending = [];
-    } else flush();
-    out.push(held);
-  }
-  flush();
-  return out;
-}
-
 /** practice.rs `contour_target`: a generated take's own steps + glide, else the configured source. */
 export function contourTargetForTake(reference: Take, cfg: ScoringConfig): TargetContour {
   const sr = Math.max(1, reference.sampleRate);
@@ -106,7 +62,8 @@ export function contourTargetForTake(reference: Take, cfg: ScoringConfig): Targe
     const notes: StepNote[] = reference.notes.map((n) => ({ startMs: ms(n.startFrame), endMs: ms(n.endFrame), midi: n.midi }));
     return targetFromSteps(notes, reference.target.glide, CONTOUR_HOP_MS, c.transitionWindowMs);
   }
-  const notes: StepNote[] = mergeLegato(reference.notes, cfg, reference.sampleRate).map((n) => ({ startMs: ms(n.startFrame), endMs: ms(n.endFrame), midi: n.note }));
+  // Regions are the reference's own notes, so region indices name the same notes as everywhere else.
+  const notes: StepNote[] = reference.notes.map((n) => ({ startMs: ms(n.startFrame), endMs: ms(n.endFrame), midi: n.note }));
   if (c.target === "steps") return targetFromSteps(notes, DEFAULT_GLIDE, CONTOUR_HOP_MS, c.transitionWindowMs);
   return targetFromCurve(takeSamples(reference), notes, ms(reference.durationFrames), {
     hopMs: CONTOUR_HOP_MS,

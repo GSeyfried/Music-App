@@ -1356,7 +1356,8 @@ pub fn take_samples(take: &Take) -> Vec<CurveSample> {
 
 /// The contour target of a reference take: its own [`TakeTarget`] when it has
 /// one (generated exercises), otherwise per `cfg.contour.target`. Note regions
-/// are the reference notes with legato slides merged.
+/// are the reference's own notes, so region indices name the same notes as the
+/// note model and the UI (a short slide piece is just a short region).
 pub fn contour_target(reference: &Take, cfg: &ScoringConfig) -> TargetContour {
     let sr = reference.sample_rate.max(1) as f64;
     let ms = |f: u64| f as f64 * 1_000.0 / sr;
@@ -1370,7 +1371,8 @@ pub fn contour_target(reference: &Take, cfg: &ScoringConfig) -> TargetContour {
             .collect();
         return contour::target_from_steps(&notes, &t.glide, contour::CONTOUR_HOP_MS, window);
     }
-    let notes: Vec<StepNote> = merge_legato(&reference.notes, cfg, reference.sample_rate)
+    let notes: Vec<StepNote> = reference
+        .notes
         .iter()
         .map(|n| StepNote { start_ms: ms(n.start_frame), end_ms: ms(n.end_frame), midi: n.note as f32 })
         .collect();
