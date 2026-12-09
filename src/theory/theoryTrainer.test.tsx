@@ -221,7 +221,19 @@ describe("Theory answering and panels", () => {
     expect(panel(t, "Piano").querySelector(".digital-key-label")).toBeTruthy();
   });
 
+  it("right-click opens a panel's settings at the pointer by default; ⋯ opens its menu", async () => {
+    const t = await openTheory();
+    fireEvent.contextMenu(panel(t, "Piano"), { clientX: 30, clientY: 40 });
+    const settings = screen.getByRole("dialog", { name: "Piano panel settings" });
+    expect(within(settings).getByText("Key names")).toBeTruthy();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Piano panel settings" })).toBeNull();
+    fireEvent.click(within(panel(t, "Piano")).getByRole("button", { name: "Piano panel menu" }));
+    expect(screen.getByRole("menuitem", { name: "Move earlier" })).toBeTruthy();
+  });
+
   it("right-click hides a panel (not the prompt); Panels brings it back; the layout is saved", async () => {
+    setAppSetting("widgets.rightClick", "menu");
     const t = await openTheory();
     fireEvent.contextMenu(panel(t, "Staff"));
     expect((screen.getByRole("menuitem", { name: /Hide panel/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -231,17 +243,17 @@ describe("Theory answering and panels", () => {
     expect(within(t).queryByRole("region", { name: "Name panel" })).toBeNull();
     expect(getAppSetting("practice.theory.layout").hidden).toEqual(["name"]);
     fireEvent.click(within(t).getByRole("button", { name: "Panels" }));
-    fireEvent.click(within(t).getByRole("menuitemcheckbox", { name: "Name" }).querySelector("input")!);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Name" }).querySelector("input")!);
     expect(panel(t, "Name")).toBeTruthy();
   });
 
   it("moves panels and opens a panel's own settings on double-click", async () => {
     const t = await openTheory();
-    fireEvent.contextMenu(panel(t, "Piano"));
+    fireEvent.click(within(panel(t, "Piano")).getByRole("button", { name: "Piano panel menu" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move earlier" }));
     expect(getAppSetting("practice.theory.layout").order).toEqual(["staff", "piano", "name", "sound"]);
     fireEvent.doubleClick(within(panel(t, "Piano")).getByText("Piano"));
-    const settings = within(t).getByRole("dialog", { name: "Piano panel settings" });
+    const settings = screen.getByRole("dialog", { name: "Piano panel settings" });
     expect(within(settings).getByText("Key names")).toBeTruthy();
   });
 });

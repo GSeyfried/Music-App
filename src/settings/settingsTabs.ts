@@ -26,7 +26,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { id: "make", label: "Play & Produce", categories: ["Looper", "Loop display", "New tracks", "Studio", "Produce", "Effects", "Effect defaults", "Pocket"] },
   { id: "practice", label: "Practice", categories: ["Practice", "Practice scales", "Sheet music", "Theory trainer"] },
   { id: "games", label: "Games", categories: ["Games", "Groove", "Pitch Catcher"] },
-  { id: "general", label: "General", categories: ["Appearance", "Navigation", "Digital keyboard colors"] },
+  { id: "general", label: "General", categories: ["Appearance", "Navigation", "Widgets & details", "Digital keyboard colors"] },
   { id: "diagnostics", label: "Diagnostics", categories: [] },
 ];
 

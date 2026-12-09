@@ -1,8 +1,8 @@
 // Page Options: the complete user-facing configuration for the page at hand.
 // Values still come from the one global registry; this is a contextual view,
-// not a second settings store.
+// not a second settings store. Opens in the shared Popover.
 
-import { useEffect, useRef, useState } from "react";
+import { PopoverButton } from "../components/ui/PopoverButton";
 import { Button } from "../components/ui/controls";
 import { useUi } from "../components/UiContext";
 import { useEngineActions } from "../engine/EngineContext";
@@ -27,34 +27,24 @@ export function AdvancedOptions({
   tab?: SettingsTabId;
   tuner?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const ui = useUi();
   const { loadHardware } = useEngineActions();
-  const root = useRef<HTMLDivElement>(null);
   const defs = SETTINGS.filter((s) => s.tier !== "internal" && categories.includes(s.category));
-  useEffect(() => {
-    if (!open) return;
-    if (inputs.length > 0) void loadHardware();
-    const onDown = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [inputs.length, loadHardware, open]);
   if (defs.length === 0 && inputs.length === 0 && !tuner && !tab) return null;
   const tabLabel = tab ? SETTINGS_TABS.find((t) => t.id === tab)?.label : null;
   return (
-    <div className="advanced" ref={root}>
-      <Button variant="ghost" size="sm" icon="settings" aria-expanded={open} onPress={() => setOpen(!open)}>
-        {label}
-      </Button>
-      {open && (
-        <div className="advanced-popover" role="dialog" aria-label={label}>
+    <PopoverButton
+      className="advanced"
+      label={label}
+      icon="settings"
+      popoverLabel={label}
+      popoverClassName="advanced-popover"
+      onOpen={() => {
+        if (inputs.length > 0) void loadHardware();
+      }}
+    >
+      {(close) => (
+        <>
           {inputs.includes("microphone") && (
             <section>
               <h4>Microphone input</h4>
@@ -93,15 +83,15 @@ export function AdvancedOptions({
               size="sm"
               className="advanced-all"
               onPress={() => {
-                setOpen(false);
+                close();
                 ui.openAdvancedSettings(tab);
               }}
             >
               All {tabLabel} settings…
             </Button>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </PopoverButton>
   );
 }

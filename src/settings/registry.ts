@@ -512,7 +512,32 @@ export interface AppSettings extends EffectParamSettings {
   "score.keyboardScroll": ScoreKeyboardScroll;
   "score.keyboardNoteColors": boolean;
   "score.keyboardCollapsed": boolean;
+  // ---- Shared UI: widgets, popovers, setting details, explainers (backlog #7, #9, #10, #22) ----
+  "widgets.sizes": Record<string, { height?: number; wide?: boolean }>;
+  "widgets.rightClick": WidgetRightClick;
+  "widgets.minHeightPx": number;
+  "widgets.maxHeightPx": number;
+  "widgets.wideSnapPx": number;
+  "widgets.resizeStepPx": number;
+  "settings.details.openOn": SettingDetailsOpenOn;
+  "settings.details.longPressMs": number;
+  "settings.details.longPressSlopPx": number;
+  "settings.details.applyMode": SettingDetailsApplyMode;
+  "settings.details.demoSource": SettingDetailsDemoSource;
+  "settings.details.showVisual": boolean;
+  "settings.details.width": number;
+  "settings.details.height": number;
+  "explainers.voice.vibratoCents": number;
+  "explainers.voice.vibratoHz": number;
+  "explainers.voice.driftCents": number;
+  "explainers.voice.jitterCents": number;
+  "explainers.voice.settleMs": number;
 }
+
+export type WidgetRightClick = "settings" | "menu";
+export type SettingDetailsOpenOn = "both" | "rightClick" | "longPress" | "off";
+export type SettingDetailsApplyMode = "live" | "preview";
+export type SettingDetailsDemoSource = "synthetic" | "live";
 
 export type AppSettingId = keyof AppSettings;
 
@@ -805,6 +830,26 @@ export const APP_DEFAULTS: AppSettings = {
   "score.keyboardScroll": "fit",
   "score.keyboardNoteColors": false,
   "score.keyboardCollapsed": false,
+  // ---- Shared UI: widgets, popovers, setting details, explainers ----
+  "widgets.sizes": {},
+  "widgets.rightClick": "settings",
+  "widgets.minHeightPx": 80,
+  "widgets.maxHeightPx": 1600,
+  "widgets.wideSnapPx": 120,
+  "widgets.resizeStepPx": 24,
+  "settings.details.openOn": "both",
+  "settings.details.longPressMs": 500,
+  "settings.details.longPressSlopPx": 8,
+  "settings.details.applyMode": "live",
+  "settings.details.demoSource": "synthetic",
+  "settings.details.showVisual": true,
+  "settings.details.width": 340,
+  "settings.details.height": 0,
+  "explainers.voice.vibratoCents": 25,
+  "explainers.voice.vibratoHz": 5.5,
+  "explainers.voice.driftCents": 12,
+  "explainers.voice.jitterCents": 4,
+  "explainers.voice.settleMs": 120,
 };
 
 interface Base {
@@ -3797,6 +3842,116 @@ export const SETTINGS: SettingDef[] = [
     category: "Sheet music",
     tier: "advanced",
     scope: "app",
+  },
+  // ---- Shared UI: widgets, popovers, setting details, explainers (backlog #7, #9, #10, #22) ----
+  {
+    id: "widgets.rightClick", source: "app", kind: "choice",
+    options: [
+      { value: "settings", label: "Settings" },
+      { value: "menu", label: "Menu" },
+    ],
+    label: "Right-click a widget",
+    description: "What right-clicking a widget or Theory panel opens at the pointer: its settings, or its menu (enlarge, hide, size). The other is always one click away: the ⋯ button opens the menu, and the menu has Settings….",
+    category: "Widgets & details", tier: "preferences", scope: "app",
+  },
+  {
+    id: "widgets.minHeightPx", source: "app", kind: "number", min: 40, max: 400, step: 10,
+    label: "Smallest widget height", description: "How short dragging a widget's corner can make it, in pixels.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "widgets.maxHeightPx", source: "app", kind: "number", min: 400, max: 4000, step: 50,
+    label: "Tallest widget height", description: "How tall dragging a widget's corner can make it, in pixels.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "widgets.wideSnapPx", source: "app", kind: "number", min: 40, max: 400, step: 10,
+    label: "Drag for full width", description: "How far to drag a widget's corner sideways to switch between half and full width, in pixels.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "widgets.resizeStepPx", source: "app", kind: "number", min: 4, max: 200, step: 4,
+    label: "Resize step", description: "How much the arrow keys change a widget's height when its resize corner has focus, in pixels.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "settings.details.openOn", source: "app", kind: "choice",
+    options: [
+      { value: "both", label: "Both" },
+      { value: "rightClick", label: "Right-click" },
+      { value: "longPress", label: "Long-press" },
+      { value: "off", label: "Off" },
+    ],
+    label: "Open setting details", description: "How a setting's details open: right-click (or Ctrl+click), a long press, both, or neither. Shift+F10 and the More… link in a setting's ? help always work.",
+    category: "Widgets & details", tier: "preferences", scope: "app",
+  },
+  {
+    id: "settings.details.longPressMs", source: "app", kind: "number", min: 200, max: 2000, step: 50, editable: true,
+    label: "Long-press time", description: "How long to hold a setting before its details open, in milliseconds.",
+    category: "Widgets & details", tier: "advanced", scope: "app",
+  },
+  {
+    id: "settings.details.longPressSlopPx", source: "app", kind: "number", min: 2, max: 40, step: 1,
+    label: "Long-press movement", description: "Moving the pointer further than this (pixels) cancels a long press.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "settings.details.applyMode", source: "app", kind: "choice",
+    options: [
+      { value: "live", label: "Live" },
+      { value: "preview", label: "Preview" },
+    ],
+    label: "Changes in details", description: "Live applies a change in setting details straight away. Preview lets you try values on the picture first, then Apply or Cancel.",
+    category: "Widgets & details", tier: "preferences", scope: "app",
+  },
+  {
+    id: "settings.details.demoSource", source: "app", kind: "choice",
+    options: [
+      { value: "synthetic", label: "Demo voice" },
+      { value: "live", label: "My input" },
+    ],
+    label: "Explainer signal", description: "What the pictures in setting details follow: a generated demo voice (no microphone needed), or your own microphone.",
+    category: "Widgets & details", tier: "preferences", scope: "app",
+  },
+  {
+    id: "settings.details.showVisual", source: "app", kind: "bool",
+    label: "Explainer pictures", description: "Show a live picture of what the setting does in setting details. Off shows the text only.",
+    category: "Widgets & details", tier: "preferences", scope: "app",
+  },
+  {
+    id: "settings.details.width", source: "app", kind: "number", min: 260, max: 900, step: 10,
+    label: "Details width", description: "Width of the setting details popover in pixels. Remembered when you resize it.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "settings.details.height", source: "app", kind: "number", min: 0, max: 1200, step: 10,
+    label: "Details height", description: "Height of the setting details popover in pixels; 0 fits the content. Remembered when you resize it.",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.voice.vibratoCents", source: "app", kind: "number", min: 0, max: 100, step: 1,
+    label: "Demo vibrato depth", description: "How far the demo voice in explainer pictures swings around its note (± cents).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.voice.vibratoHz", source: "app", kind: "number", min: 0, max: 10, step: 0.5,
+    label: "Demo vibrato rate", description: "How many times a second the demo voice swings (Hz).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.voice.driftCents", source: "app", kind: "number", min: 0, max: 100, step: 1,
+    label: "Demo drift", description: "How far the demo voice slowly wanders off its note (± cents).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.voice.jitterCents", source: "app", kind: "number", min: 0, max: 50, step: 1,
+    label: "Demo jitter", description: "Frame-to-frame roughness of the demo voice (± cents).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.voice.settleMs", source: "app", kind: "number", min: 0, max: 1000, step: 10,
+    label: "Demo scoop", description: "How long the demo voice takes to slide into each new note (ms).",
+    category: "Widgets & details", tier: "internal", scope: "app",
   },
 ];
 

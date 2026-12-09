@@ -721,3 +721,27 @@ Internal constants (not user settings):
 | `accompaniment.enabled` | Accompaniment | Play chords with the score. | Off | session | Transport | proposed |
 | `accompaniment.style` | Accompaniment style | Block chords first; later arpeggio, bass, swing, bossa. | Block chords | session | Transport | proposed |
 | `accompaniment.volume` | Accompaniment volume | Level of accompaniment. | 0.6 | session | Transport | proposed |
+
+## Shared UI: widgets, popovers, setting details (exists: `src/components/ui/Popover.tsx`, `Widgets.tsx`, `src/settings/details/`; see [SETTING_EXPLAINERS.md](SETTING_EXPLAINERS.md))
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `widgets.sizes` | Widget sizes | Height and half/full width of each resized widget or Theory panel, keyed `<scope>:<id>`. Set by dragging the corner; Reset size in the widget menu clears it. | none | app | Widget and Theory panel resize corner; ⋯ menu › Reset size | internal |
+| `widgets.rightClick` | Right-click a widget | Right-click on a widget or Theory panel opens its settings popover, or its menu. | Settings | app | Practice widgets; Theory panels | exists |
+| `widgets.minHeightPx` | Smallest widget height | Lower limit for corner resizing. | 80 px | app | Widget resize corner | exists (internal) |
+| `widgets.maxHeightPx` | Tallest widget height | Upper limit for corner resizing. | 1600 px | app | Widget resize corner | exists (internal) |
+| `widgets.wideSnapPx` | Drag for full width | Sideways drag that switches half/full width. | 120 px | app | Widget resize corner | exists (internal) |
+| `widgets.resizeStepPx` | Resize step | Arrow-key height step on a focused resize corner. | 24 px | app | Widget resize corner | exists (internal) |
+| `settings.details.openOn` | Open setting details | Right-click, long-press, both or off. Shift+F10 and More… always work. | Both | app | Every setting row | exists |
+| `settings.details.longPressMs` | Long-press time | Hold time before details open. | 500 ms | app | Every setting row | exists |
+| `settings.details.longPressSlopPx` | Long-press movement | Movement that cancels a long press. | 8 px | app | Every setting row | exists (internal) |
+| `settings.details.applyMode` | Changes in details | Live apply, or preview on the explainer with Apply/Cancel. | Live | app | Setting details popover | exists |
+| `settings.details.demoSource` | Explainer signal | Explainers follow a generated demo voice or your microphone. | Demo voice | app | Setting details explainer | exists |
+| `settings.details.showVisual` | Explainer pictures | Show the explainer visual in setting details. | on | app | Setting details explainer | exists |
+| `settings.details.width` | Details width | Remembered popover width. | 340 px | app | Setting details popover | exists (internal) |
+| `settings.details.height` | Details height | Remembered popover height; 0 fits the content. | 0 (auto) | app | Setting details popover | exists (internal) |
+| `explainers.voice.vibratoCents` | Demo vibrato depth | Synthetic voice vibrato (± cents). | 25 | app | Explainers E1–E3 | exists (internal) |
+| `explainers.voice.vibratoHz` | Demo vibrato rate | Synthetic voice vibrato rate (Hz; the mock engine uses 5.5). | 5.5 | app | Explainers E1–E3 | exists (internal) |
+| `explainers.voice.driftCents` | Demo drift | Slow wander off the note (± cents). | 12 | app | Explainers E1–E3 | exists (internal) |
+| `explainers.voice.jitterCents` | Demo jitter | Frame-to-frame noise (± cents). | 4 | app | Explainers E1–E3 | exists (internal) |
+| `explainers.voice.settleMs` | Demo scoop | Attack slide into each note. | 120 ms | app | Explainers E1–E3 | exists (internal) |

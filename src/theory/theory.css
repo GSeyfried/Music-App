@@ -182,14 +182,10 @@
 .theory-panel-head .theory-role { margin-left: auto; }
 .theory-drag-handle { cursor: grab; color: var(--text-dim); user-select: none; padding: 0 2px; font-size: 1.1em; line-height: 1; }
 .theory-drag-handle:active { cursor: grabbing; }
-.theory-panel-more { min-width: 0; padding-inline: 6px; }
 .chord-panel { position: relative; }
 .chord-panel[data-drop] { outline: 2px dashed var(--accent); outline-offset: 2px; }
-.theory-panel-settings {
-  position: absolute; top: 40px; right: 8px; z-index: 20; display: grid; gap: 10px;
-  width: min(340px, calc(100% - 16px)); max-height: 70vh; overflow: auto; padding: 12px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 0.25));
-}
+.chord-panel[data-resized] { overflow: auto; }
+/* Panel settings open in the shared widget settings popover (WidgetFrame.tsx); ⋯ and the resize corner are styled in styles.css. */
 
 /* Keyboard size and contrast */
 .theory-panel-piano[data-size="small"] .digital-keyboard svg { max-height: 120px; min-width: 320px; }
