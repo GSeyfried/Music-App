@@ -8,7 +8,7 @@ import { DIAL_SWEEP, needleTransform, TunerDial, type DialBand } from "../../com
 import { centsToAngle } from "../../lib/tuner";
 import { setAttr, setText } from "../../lib/useFrame";
 import { centsOff } from "./demoSignals";
-import { centsVerdict, dialRange, gameDials, OnTargetShare, practiceDials, type Dial, type Verdict } from "./explainerLogic";
+import { centsVerdict, dialRange, gameDials, OnTargetShare, practiceDials, referenceOffsetCents, type Dial, type Verdict } from "./explainerLogic";
 import { useDemoVoice, useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
 
 const VERDICT_TEXT: Record<Verdict, string> = { in: "counts", close: "close", out: "off", wobbly: "too wobbly" };
@@ -22,8 +22,18 @@ interface DialSlot {
 }
 
 /** Which dials to show, which is current, and the caption, for each setting. */
-function dialsFor({ settingId, variant, value, read }: ExplainerProps): { dials: Dial[]; current: string | null; caption: string; stabilityLimit?: number } {
+function dialsFor({ settingId, variant, value, read }: ExplainerProps): { dials: Dial[]; current: string | null; caption: string; stabilityLimit?: number; offsetCents?: number } {
   switch (variant) {
+    case "referenceA4": {
+      const ref = Number(value);
+      const offset = referenceOffsetCents(ref);
+      return {
+        dials: [{ id: settingId, label: "Now", goodCents: read("tuner.inTuneCents") }],
+        current: settingId,
+        offsetCents: offset,
+        caption: `The demo voice is tuned to A = 440 Hz. Measured against A = ${ref} Hz it reads ${offset >= 0 ? "+" : "−"}${Math.abs(Math.round(offset))}¢ on every note.`,
+      };
+    }
     case "gamesCompare":
       return {
         dials: gameDials(),
@@ -58,7 +68,7 @@ function dialsFor({ settingId, variant, value, read }: ExplainerProps): { dials:
 }
 
 export default function CentsMeterExplainer(props: ExplainerProps) {
-  const { dials, current, caption, stabilityLimit } = dialsFor(props);
+  const { dials, current, caption, stabilityLimit, offsetCents = 0 } = dialsFor(props);
   const range = dialRange(dials);
   const voice = useDemoVoice();
   const stream = usePitchStream(voice);
@@ -78,7 +88,7 @@ export default function CentsMeterExplainer(props: ExplainerProps) {
     let last: { cents: number; stability: number | null } | null = null;
     for (const f of frames) {
       if (f.smoothed === null || f.target === null) continue;
-      last = { cents: centsOff(f.smoothed, f.target), stability: f.stabilityCents };
+      last = { cents: centsOff(f.smoothed, f.target) + offsetCents, stability: f.stabilityCents };
       for (const d of dials) slot(d.id).meter.push(centsVerdict(last.cents, last.stability, d) === "in");
     }
     for (const d of dials) {

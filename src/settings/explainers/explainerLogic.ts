@@ -63,6 +63,11 @@ export function practiceDials(): Dial[] {
   }));
 }
 
+/** How a tone tuned to A = 440 reads against reference `a4` Hz, in cents (440 vs 432 → +32). */
+export function referenceOffsetCents(a4: number, toneA4 = 440): number {
+  return 1200 * Math.log2(toneA4 / a4);
+}
+
 /** A dial's zoom: the smallest of ±50 / ±150 / ±300 that shows all of its bands. */
 export function dialRange(dials: Dial[]): number {
   const widest = Math.max(...dials.map((d) => Math.max(d.goodCents, d.closeCents ?? 0)));

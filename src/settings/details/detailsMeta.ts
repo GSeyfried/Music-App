@@ -20,7 +20,8 @@ export const DETAILS_META: Partial<Record<AppSettingId, DetailsMeta>> = {
   // E1 cents meter: tolerance bands, and the mode-compare view for difficulty ladders.
   "games.difficulty": { explainer: "centsMeter", variant: "gamesCompare" },
   "practice.difficulty": { explainer: "centsMeter", variant: "practiceCompare" },
-  "games.voiceStartToleranceCents": { explainer: "centsMeter", variant: "band", unit: "¢" },
+  "tuning.referenceA4": { explainer: "centsMeter", variant: "referenceA4", unit: "Hz" },
+  "games.voiceStartToleranceCents":{ explainer: "centsMeter", variant: "band", unit: "¢" },
   "practice.startNote.maxDriftCents": { explainer: "centsMeter", variant: "stability", unit: "¢" },
   "voice.rangeFinder.maxStabilityCents": { explainer: "centsMeter", variant: "stability", unit: "¢" },
   "explainers.voice.vibratoCents": { explainer: "pitchTrace", unit: "¢" },
