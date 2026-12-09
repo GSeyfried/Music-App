@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Button, Segmented } from "../components/ui/controls";
 import { Field, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
+import { useUi } from "../components/UiContext";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { SETTINGS, settingById, type AppSettingId, type SettingDef, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
 import { SettingControl } from "../settings/SettingControl";
@@ -29,7 +30,7 @@ const TOPIC_POOLS: Record<TheoryTopic, AppSettingId[]> = {
   scales: ["practice.theory.scales.kinds", "practice.theory.scales.tonics", "practice.theory.scales.maxAccidentals", "practice.theory.scales.direction"],
   chords: ["practice.theory.chordRoots", "practice.theory.accidentals", "practice.theory.chordQualities", "practice.theory.inversions", "practice.theory.rareRoots", "practice.theory.doubleAccidentals", "practice.theory.chordVoicingMatch", "practice.theory.chordSetOrder"],
 };
-const COMMON: AppSettingId[] = ["practice.theory.choiceCount", "practice.theory.enharmonicAnswers", "practice.theory.explainOnMistake", "practice.theory.autoNextMs", "practice.theory.soundPanel", "practice.theory.keyboardNoteColors"];
+const COMMON: AppSettingId[] = ["practice.theory.panelDoubleClick", "practice.theory.choiceCount", "practice.theory.enharmonicAnswers", "practice.theory.explainOnMistake", "practice.theory.autoNextMs", "practice.theory.soundPanel", "practice.theory.keyboardNoteColors"];
 
 const KEY_TONICS = (SETTINGS.find((d) => d.id === "practice.theory.chordKeyTonic") as { options: { value: string; label: string }[] }).options;
 const LABEL: Record<string, string> = { staff: "Staff", name: "Name", piano: "Piano", sound: "Sound" };
@@ -58,6 +59,7 @@ export function TheoryTrainer() {
   const keyMode = useAppSetting("practice.theory.chordKeyMode");
   const keySevenths = useAppSetting("practice.theory.chordKeySevenths");
   const ensureInput = useEnsureInput();
+  const ui = useUi();
   const [score, setScore] = useState({ solved: 0, tries: 0 });
   const runtime = useTheoryTopic(topic, openedSet.opened);
   useAppSetting(TOPIC_ANSWERS_ID[topic]); // re-render when answer panels change
@@ -79,19 +81,26 @@ export function TheoryTrainer() {
       <div className="theory-topbar">
         <h2 className="theory-title">Theory</h2>
         <Segmented<TheoryTopic> label="Topic" value={topic} options={TOPICS} onChange={(v) => { if (openedSet.opened) openedSet.close(); setAppSetting("practice.theory.topic", v); }} />
+        <span className="theory-options-summary" title={summary}>{summary}</span>
         <div className="theory-score" aria-label={`${score.solved} solved in ${score.tries} tries`}>
           <strong>{score.solved}</strong><span> solved · {score.tries} tries</span>
         </div>
+        <Button
+          size="sm"
+          variant={optionsOpen ? "solid" : "ghost"}
+          icon="settings"
+          className="theory-options-toggle"
+          aria-expanded={optionsOpen}
+          title="Theory options: what to practise, levels, and how answers work"
+          onPress={() => setAppSetting("practice.theory.optionsOpen", !optionsOpen)}
+        >
+          Options
+        </Button>
       </div>
 
       <InputGate needs={{ mic: listening && listenInput === "microphone" }} purpose="hear your answers" action="Listen to me" />
 
-      <div className="theory-options" data-open={optionsOpen}>
-        <button type="button" className="theory-options-toggle" aria-expanded={optionsOpen} onClick={() => setAppSetting("practice.theory.optionsOpen", !optionsOpen)}>
-          <span className="theory-options-caret" aria-hidden="true">{optionsOpen ? "▾" : "▸"}</span>
-          <strong>Options</strong>
-          <span className="theory-options-summary">{summary}</span>
-        </button>
+      <div className="theory-options" data-open={optionsOpen} hidden={!optionsOpen && !openedSet.loading && !openedSet.error && !openedSet.opened}>
         {openedSet.loading && <p className="hint" role="status">Opening chords…</p>}
         {openedSet.error && <p className="hint" role="status">{openedSet.error}</p>}
         {openedSet.opened && (
@@ -106,9 +115,9 @@ export function TheoryTrainer() {
         {optionsOpen && (
           <div className="theory-options-body">
             <div className="pl-row theory-options-row">
-              <Segmented<string> label="Level" value={level} options={[...LEVELS[topic].map((l) => ({ value: l.id, label: l.label })), { value: "custom", label: "Custom" }]} onChange={(id) => id !== "custom" && applyLevel(topic, id)} />
-              <Segmented<TheoryClef> label="Staff" value={clef} options={[{ value: "grand", label: "Grand" }, { value: "treble", label: "Treble" }, { value: "bass", label: "Bass" }]} onChange={(v) => setAppSetting("practice.theory.clef", v)} />
-              <Button size="sm" variant="toggle" pressed={listening} icon="mic" onPress={() => listenWith(!listening, listenInput)}>Listen to me</Button>
+              <Segmented<string> label="Level" help="Presets for what this topic asks. Changing any option below makes it Custom." value={level} options={[...LEVELS[topic].map((l) => ({ value: l.id, label: l.label })), { value: "custom", label: "Custom" }]} onChange={(id) => id !== "custom" && applyLevel(topic, id)} />
+              <Segmented<TheoryClef> label="Staff" help="Grand staff, or only treble or bass clef." value={clef} options={[{ value: "grand", label: "Grand" }, { value: "treble", label: "Treble" }, { value: "bass", label: "Bass" }]} onChange={(v) => setAppSetting("practice.theory.clef", v)} />
+              <Button size="sm" variant="toggle" pressed={listening} icon="mic" title="Answer by playing MIDI or singing/playing to the microphone" onPress={() => listenWith(!listening, listenInput)}>Listen to me</Button>
               {listening && <Segmented<TheoryListenInput> label="Listen with" value={listenInput} options={[{ value: "midi", label: "MIDI" }, { value: "microphone", label: "Mic" }]} onChange={(v) => listenWith(true, v)} />}
             </div>
             {topic === "chords" && !openedSet.opened && (
@@ -128,6 +137,7 @@ export function TheoryTrainer() {
             <div className="theory-options-grid">
               {TOPIC_POOLS[topic].map((id) => <Setting key={id} id={id} />)}
               <Setting id={TOPIC_ANSWERS_ID[topic]} />
+              <Setting id="practice.theory.solveWhen" />
             </div>
             <details className="theory-options-more">
               <summary>More options</summary>
@@ -136,13 +146,17 @@ export function TheoryTrainer() {
                 {topic === "chords" && <Setting id="practice.theory.minorKeyChords" />}
               </div>
             </details>
-            <Button size="sm" variant="ghost" onPress={() => setAppSetting("practice.theory.optionsOpen", false)}>Done</Button>
+            <div className="pl-row">
+              <Button size="sm" variant="solid" onPress={() => setAppSetting("practice.theory.optionsOpen", false)}>Done</Button>
+              <Button size="sm" variant="ghost" title="Every Practice setting, in Advanced settings" onPress={() => ui.openAdvancedSettings("practice")}>All Practice settings…</Button>
+            </div>
           </div>
         )}
       </div>
 
       <div className="theory-card">
         <TheoryExercise
+          key={topic}
           adapter={runtime.adapter}
           adapterKey={runtime.adapterKey}
           prompt={runtime.prompt}

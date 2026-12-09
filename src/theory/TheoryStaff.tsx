@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { TheoryClef } from "../settings/registry";
+import type { TheoryClef, TheoryContrast, TheoryPanelSize } from "../settings/registry";
+import { getAppSetting } from "../settings/appSettings";
+import { noteColor } from "../settings/noteColors";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
-import { formatPitch, midiOf, spellMidi, vexKeyOf, type SpelledPitch } from "../music/spelling";
+import { formatName, formatPitch, midiOf, spellMidi, vexKeyOf, type SpelledPitch } from "../music/spelling";
+
+const SCALE: Record<TheoryPanelSize, number> = { small: 0.8, medium: 1, large: 1.3 };
 
 /** Staff position comes from the letter and octave; the accidental is drawn separately (F♭4 sits on F4). */
 function vexKey(p: SpelledPitch) {
@@ -13,7 +17,33 @@ function vexKey(p: SpelledPitch) {
  * Draws written pitches. Pass `pitches` to keep an exact spelling (F♭ vs E); plain `midis`
  * use the app's common context-free spelling.
  */
-export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "grand", label = "Theory notation", compact = false }: { midis?: number[]; pitches?: SpelledPitch[]; simultaneous?: boolean; clef?: TheoryClef; label?: string; compact?: boolean }) {
+export function TheoryStaff({
+  midis,
+  pitches,
+  simultaneous = false,
+  clef = "grand",
+  label = "Theory notation",
+  compact = false,
+  size = "medium",
+  contrast = "normal",
+  noteColors = false,
+  names = false,
+}: {
+  midis?: number[];
+  pitches?: SpelledPitch[];
+  simultaneous?: boolean;
+  clef?: TheoryClef;
+  label?: string;
+  compact?: boolean;
+  /** Drawing scale (Theory › Staff panel settings). */
+  size?: TheoryPanelSize;
+  /** High: staff and ledger lines as dark as the notes. */
+  contrast?: TheoryContrast;
+  /** Colour note heads with the note colour map. */
+  noteColors?: boolean;
+  /** Print each note's name under it. */
+  names?: boolean;
+}) {
   const written = pitches ?? (midis ?? []).map((midi) => spellMidi(midi));
   const writtenKey = written.map(formatPitch).join(",");
   const host = useRef<HTMLDivElement>(null);
@@ -29,18 +59,22 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
     loadVexFlow()
       .then((vf) => {
         if (cancelled || !host.current) return;
-        const { Renderer, Stave, StaveConnector, StaveNote, Voice, Formatter, Accidental } = vf;
-        const width = compact ? Math.max(150, Math.min(260, host.current.clientWidth || 200)) : Math.max(520, Math.min(820, host.current.clientWidth || 720));
+        const { Renderer, Stave, StaveConnector, StaveNote, Voice, Formatter, Accidental, Annotation } = vf;
+        const scale = SCALE[size] ?? 1;
+        const room = (host.current.clientWidth || (compact ? 200 : 720)) / scale;
+        const width = compact ? Math.max(150, Math.min(260, room)) : Math.max(420, Math.min(820, room));
         // Compact staffs (answer choices) show one clef picked by register.
         const grand = clef === "grand" && !compact;
-        const height = grand ? 250 : 150;
+        const height = (grand ? 250 : 150) + (names ? 24 : 0);
         const renderer = new Renderer(host.current, Renderer.Backends.SVG);
-        renderer.resize(width, height);
-        host.current.style.minHeight = `${height + 2}px`;
+        renderer.resize(width * scale, height * scale);
+        host.current.style.minHeight = `${height * scale + 2}px`;
         const context = renderer.getContext();
+        context.scale(scale, scale);
         const styles = getComputedStyle(host.current);
         const ink = styles.getPropertyValue("--text").trim() || styles.color || "#000";
-        const lines = styles.getPropertyValue("--text-dim").trim() || ink;
+        const lines = contrast === "high" ? ink : styles.getPropertyValue("--text-dim").trim() || ink;
+        const colors = noteColors ? getAppSetting("notes.colorMap") : null;
         context.setFillStyle(ink);
         context.setStrokeStyle(ink);
         const treble = new Stave(18, 18, width - 36);
@@ -65,6 +99,14 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
           const note = new StaveNote({ clef: chosenClef, keys: keys.map((item) => item.key), duration: simultaneous ? "w" : "q" });
           keys.forEach((item, index) => item.accidental && note.addModifier(new Accidental(item.accidental), index));
           note.setStyle({ fillStyle: ink, strokeStyle: ink });
+          if (colors) group.forEach((pitch, index) => {
+            const color = noteColor(colors, midiOf(pitch));
+            note.setKeyStyle(index, { fillStyle: color, strokeStyle: color });
+          });
+          if (names) {
+            const text = [...group].sort((a, b) => midiOf(b) - midiOf(a)).map(formatName).join("\n");
+            note.addModifier(new Annotation(text.split("\n").reverse().join(" ")).setVerticalJustification(Annotation.VerticalJustify.BOTTOM), 0);
+          }
           note.setLedgerLineStyle({ fillStyle: lines, strokeStyle: lines });
           return note;
         });
@@ -77,6 +119,6 @@ export function TheoryStaff({ midis, pitches, simultaneous = false, clef = "gran
     return () => {
       cancelled = true;
     };
-  }, [writtenKey, simultaneous, clef, compact, redraw]);
+  }, [writtenKey, simultaneous, clef, compact, redraw, size, contrast, noteColors, names]);
   return <div className={compact ? "theory-staff theory-staff-compact" : "theory-staff"} ref={host} role="img" aria-label={label}>{error ? <p className="hint">Notation could not be drawn.</p> : null}</div>;
 }

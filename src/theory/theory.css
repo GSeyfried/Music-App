@@ -128,12 +128,6 @@
 .theory-card { padding: 12px; gap: 10px; justify-items: stretch; }
 
 .theory-options { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
-.theory-options-toggle {
-  display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: var(--hit, 44px);
-  padding: 6px 12px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer;
-}
-.theory-options-toggle:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 12px; }
-.theory-options-summary { color: var(--text-dim); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .theory-options-caret { color: var(--text-dim); width: 1em; }
 .theory-options-body { display: grid; gap: 10px; padding: 0 12px 12px; }
 .theory-options-row { flex-wrap: wrap; gap: 10px; align-items: end; }
@@ -175,3 +169,39 @@
   .theory-panel-staff, .theory-panel-name { min-height: 200px; }
   .theory-exercise .theory-staff { min-height: 130px; }
 }
+
+/* ---- Corner Options, movable panels, per-panel features (2026-12-08) ---- */
+.theory-topbar .theory-options-summary { flex: 1 1 160px; font-size: 0.85rem; }
+.theory-topbar .theory-score { margin-left: 0; }
+.theory-options[hidden] { display: none; }
+.theory-options-body { padding-top: 12px; }
+
+.theory-panel-head { display: flex; align-items: center; gap: 8px; }
+.theory-panel-head .theory-role { margin-left: auto; }
+.theory-drag-handle { cursor: grab; color: var(--text-dim); user-select: none; padding: 0 2px; font-size: 1.1em; line-height: 1; }
+.theory-drag-handle:active { cursor: grabbing; }
+.theory-panel-more { min-width: 0; padding-inline: 6px; }
+.chord-panel { position: relative; }
+.chord-panel[data-drop] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.theory-panel-settings {
+  position: absolute; top: 40px; right: 8px; z-index: 20; display: grid; gap: 10px;
+  width: min(340px, calc(100% - 16px)); max-height: 70vh; overflow: auto; padding: 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 0.25));
+}
+
+/* Keyboard size and contrast */
+.theory-panel-piano[data-size="small"] .digital-keyboard svg { max-height: 120px; min-width: 320px; }
+.theory-panel-piano[data-size="large"] .digital-keyboard { width: min(1200px, 100%); }
+.theory-panel-piano[data-size="large"] .digital-keyboard svg { max-height: 340px; }
+.theory-panel-piano[data-contrast="high"] .digital-key rect { stroke: var(--text); stroke-width: 0.07; }
+.theory-panel-piano[data-contrast="high"] .digital-key text { font-weight: 700; }
+
+/* Name size */
+.theory-panel-name[data-size="small"] .chord-name-reveal strong { font-size: 1.2rem; }
+.theory-panel-name[data-size="small"] .theory-choice-grid button { font-size: 0.85rem; }
+.theory-panel-name[data-size="large"] .chord-name-reveal strong { font-size: 2.6rem; }
+.theory-panel-name[data-size="large"] .theory-choice-grid button { font-size: 1.15rem; min-height: 52px; }
+
+/* The staff SVG is drawn at its scale; small staffs need less reserved room. */
+.theory-panel-staff[data-size="small"] { min-height: 190px; }
+.theory-panel-staff[data-size="large"] { min-height: 300px; }

@@ -48,6 +48,14 @@ export type TheoryVoicingMatch = "exact" | "inversion";
 export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
 export type TheoryChordSource = "mix" | "key";
 export type TheoryTopic = "notes" | "intervals" | "scales" | "chords";
+export type TheoryPanelId = "staff" | "name" | "piano" | "sound";
+/** Theory panel layout: order, hidden panels, full-width panels (the one saved layout). */
+export interface TheoryLayout { order: TheoryPanelId[]; hidden: TheoryPanelId[]; wide: TheoryPanelId[] }
+export type TheorySolveWhen = "any" | "all";
+export type TheoryKeyLabels = "off" | "c" | "white" | "all";
+export type TheoryPanelSize = "small" | "medium" | "large";
+export type TheoryContrast = "normal" | "high";
+export type TheoryPanelDoubleClick = "settings" | "width";
 export type TheoryExplainMode = "auto" | "button" | "off";
 export type TheoryOctaveMatch = "exact" | "any";
 export type TheoryScaleDirection = "up" | "down" | "upDown";
@@ -202,6 +210,18 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.chordAnswerSurfaces": string[];
   "practice.theory.soundPanel": boolean;
   "practice.theory.topic": TheoryTopic;
+  "practice.theory.layout": TheoryLayout;
+  "practice.theory.solveWhen": TheorySolveWhen;
+  "practice.theory.panelDoubleClick": TheoryPanelDoubleClick;
+  "practice.theory.keyboard.labels": TheoryKeyLabels;
+  "practice.theory.keyboard.size": TheoryPanelSize;
+  "practice.theory.keyboard.contrast": TheoryContrast;
+  "practice.theory.staff.size": TheoryPanelSize;
+  "practice.theory.staff.contrast": TheoryContrast;
+  "practice.theory.staff.noteColors": boolean;
+  "practice.theory.staff.noteNames": boolean;
+  "practice.theory.name.size": TheoryPanelSize;
+  "practice.theory.name.detail": boolean;
   "practice.theory.explainOnMistake": TheoryExplainMode;
   "practice.theory.optionsOpen": boolean;
   "practice.theory.autoNextMs": number;
@@ -498,6 +518,18 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.chordAnswerSurfaces": ["staff", "name", "piano"],
   "practice.theory.soundPanel": false,
   "practice.theory.topic": "notes",
+  "practice.theory.layout": { order: ["staff", "name", "piano", "sound"], hidden: [], wide: ["piano"] },
+  "practice.theory.solveWhen": "any",
+  "practice.theory.panelDoubleClick": "settings",
+  "practice.theory.keyboard.labels": "off",
+  "practice.theory.keyboard.size": "medium",
+  "practice.theory.keyboard.contrast": "normal",
+  "practice.theory.staff.size": "medium",
+  "practice.theory.staff.contrast": "normal",
+  "practice.theory.staff.noteColors": false,
+  "practice.theory.staff.noteNames": false,
+  "practice.theory.name.size": "medium",
+  "practice.theory.name.detail": true,
   "practice.theory.explainOnMistake": "auto",
   "practice.theory.optionsOpen": false,
   "practice.theory.autoNextMs": 0,
@@ -1188,6 +1220,109 @@ export const SETTINGS: SettingDef[] = [
       { value: "piano", label: "Piano" },
       { value: "sound", label: "Sound" },
     ],
+  },
+  {
+    id: "practice.theory.solveWhen", source: "app", kind: "choice",
+    label: "Answer in",
+    description: "Any one answer panel solves the question (the others then show the answer), or every answer panel must be right.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "any", label: "Any panel" },
+      { value: "all", label: "Every panel" },
+    ],
+  },
+  {
+    id: "practice.theory.panelDoubleClick", source: "app", kind: "choice",
+    label: "Double-click a panel",
+    description: "What double-clicking an empty part of a Theory panel does: open that panel's settings, or switch it between half and full width.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "settings", label: "Panel settings" },
+      { value: "width", label: "Half / full width" },
+    ],
+  },
+  {
+    id: "practice.theory.keyboard.labels", source: "app", kind: "choice",
+    label: "Key names",
+    description: "Note names printed on the Theory keyboard's keys. Off keeps the keys blank, so the keyboard does not give answers away.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "c", label: "C only" },
+      { value: "white", label: "White keys" },
+      { value: "all", label: "All keys" },
+    ],
+  },
+  {
+    id: "practice.theory.keyboard.size", source: "app", kind: "choice",
+    label: "Keyboard size",
+    description: "Height of the Theory keyboard.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "small", label: "Small" },
+      { value: "medium", label: "Medium" },
+      { value: "large", label: "Large" },
+    ],
+  },
+  {
+    id: "practice.theory.keyboard.contrast", source: "app", kind: "choice",
+    label: "Keyboard contrast",
+    description: "High draws darker key outlines and bolder names.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "normal", label: "Normal" },
+      { value: "high", label: "High" },
+    ],
+  },
+  {
+    id: "practice.theory.staff.size", source: "app", kind: "choice",
+    label: "Staff size",
+    description: "How large the Theory staff is drawn.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "small", label: "Small" },
+      { value: "medium", label: "Medium" },
+      { value: "large", label: "Large" },
+    ],
+  },
+  {
+    id: "practice.theory.staff.contrast", source: "app", kind: "choice",
+    label: "Staff contrast",
+    description: "High draws staff lines and ledger lines as dark as the notes.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "normal", label: "Normal" },
+      { value: "high", label: "High" },
+    ],
+  },
+  {
+    id: "practice.theory.staff.noteColors", source: "app", kind: "bool",
+    label: "Colour staff notes",
+    description: "Colour each note head with its note colour (the same colours as the keyboard and pitch views).",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.staff.noteNames", source: "app", kind: "bool",
+    label: "Name staff notes",
+    description: "Print each note's name under it once the question is answered (never before, so it doesn't give the answer away).",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.name.size", source: "app", kind: "choice",
+    label: "Name size",
+    description: "Text size of the Name panel and its answer buttons.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "small", label: "Small" },
+      { value: "medium", label: "Medium" },
+      { value: "large", label: "Large" },
+    ],
+  },
+  {
+    id: "practice.theory.name.detail", source: "app", kind: "bool",
+    label: "Full name line",
+    description: "Under the short name, also show the full description (e.g. “C major, 1st inversion”).",
+    category: "Theory trainer", tier: "preferences", scope: "app",
   },
   {
     id: "practice.theory.soundPanel", source: "app", kind: "bool",

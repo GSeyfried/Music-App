@@ -60,7 +60,7 @@ export const PAGE_OPTIONS: Partial<Record<NavTab, Record<string, PageOptions>>> 
     "sing-result": { categories: ["Practice"], tab: "practice" },
     scales: { categories: ["Practice scales"], tab: "practice" },
     sheet: { categories: ["Sheet music"], tab: "practice" },
-    theory: { categories: ["Theory trainer"], tab: "practice" },
+    // Theory has its own Options in the corner of the page (topic-aware); see TheoryTrainer.tsx.
     tuner: { categories: [], tab: "tuner" },
   },
   games: {

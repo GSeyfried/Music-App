@@ -13,6 +13,9 @@ import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import { TheoryStaff } from "./TheoryStaff";
+import { normalizeLayout } from "./panelLayout";
+import { PanelsMenu, TheoryPanel } from "./TheoryPanel";
+import type { TheoryPanelId } from "../settings/registry";
 import type { Explanation, Graded, Surface, TopicAdapter } from "./topics/types";
 
 type PanelResult = Graded;
@@ -54,29 +57,45 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const listening = useAppSetting("practice.theory.listening");
   const listenInput = useAppSetting("practice.theory.listenInput");
   const keyboardNoteColors = useAppSetting("practice.theory.keyboardNoteColors");
+  const keyLabels = useAppSetting("practice.theory.keyboard.labels");
+  const keySize = useAppSetting("practice.theory.keyboard.size");
+  const keyContrast = useAppSetting("practice.theory.keyboard.contrast");
+  const staffSize = useAppSetting("practice.theory.staff.size");
+  const staffContrast = useAppSetting("practice.theory.staff.contrast");
+  const staffColors = useAppSetting("practice.theory.staff.noteColors");
+  const staffNames = useAppSetting("practice.theory.staff.noteNames");
+  const nameSize = useAppSetting("practice.theory.name.size");
+  const nameDetail = useAppSetting("practice.theory.name.detail");
+  const solveWhen = useAppSetting("practice.theory.solveWhen");
+  const layout = normalizeLayout(useAppSetting("practice.theory.layout"));
   const ensureInput = useEnsureInput();
   const preview = usePreviewToggle();
 
-  const answers = answerSurfaces.filter((s) => s !== prompt && (s !== "sound" || soundOn));
+  // Hidden panels are not answers; the prompt panel always shows.
+  const answers = answerSurfaces.filter((s) => s !== prompt && (s !== "sound" || soundOn) && !layout.hidden.includes(s));
+  const isSolved = (r: Partial<Record<Surface, PanelResult>>) => answers.length > 0 && (solveWhen === "any" ? answers.some((s) => r[s]?.correct) : answers.every((s) => r[s]?.correct));
   const spellingKnown = prompt === "staff" || prompt === "name";
 
-  const [q, setQ] = useState<Q | null>(() => adapter.next(null));
-  /** Counts questions, so Next starts fresh even when the pool holds a single question. */
-  const [round, setRound] = useState(0);
+  // The question belongs to the adapter (topic + settings) that made it: when the adapter
+  // changes, a fresh question replaces it in the same render, so a new topic never sees
+  // the old topic's question. `round` counts questions, so Next starts fresh even when
+  // the pool holds a single question.
+  const [slot, setSlot] = useState(() => ({ key: adapterKey, q: adapter.next(null) as Q | null, round: 0 }));
+  let current = slot;
+  if (slot.key !== adapterKey) {
+    current = { key: adapterKey, q: adapter.next(null), round: slot.round + 1 };
+    setSlot(current);
+  }
+  const { q, round } = current;
   const [results, setResults] = useState<Partial<Record<Surface, PanelResult>>>({});
   const [openWhy, setOpenWhy] = useState<Partial<Record<Surface, boolean>>>({});
   const [keys, setKeys] = useState<number[]>([]);
   const [heard, setHeard] = useState<number[]>([]);
   const [learnOpen, setLearnOpen] = useState(false);
   const [giveUp, setGiveUp] = useState(false);
-  const solved = !!q && answers.length > 0 && answers.every((s) => results[s]?.correct);
+  const solved = !!q && isSolved(results);
   const tried = Object.values(results).some((r) => r && !r.correct && r.explain);
 
-  // New settings/source → a new question from the new adapter.
-  useEffect(() => {
-    setQ(adapter.next(null));
-    setRound((r) => r + 1);
-  }, [adapterKey]);
   // New question or new roles → answers start over; the question is kept on a role switch.
   const qKey = q ? adapter.key(q) : "";
   useEffect(() => {
@@ -96,18 +115,15 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const staffChoices = useMemo(() => (q ? adapter.staffChoices(q) : []), [qKey, round, adapterKey]);
 
   const record = (surface: Surface, result: PanelResult) => {
-    if (results[surface]?.correct) return;
+    if (results[surface]?.correct || solved) return;
     const next = { ...results, [surface]: result };
     setResults(next);
     if (!result.correct && result.explain) setOpenWhy((o) => ({ ...o, [surface]: explainMode === "auto" }));
-    const nowSolved = answers.every((s) => next[s]?.correct);
+    const nowSolved = isSolved(next);
     if (!result.correct || nowSolved) onAttempt(nowSolved);
   };
 
-  const next = () => {
-    setQ((current) => adapter.next(current));
-    setRound((r) => r + 1);
-  };
+  const next = () => setSlot((s) => ({ ...s, q: adapter.next(s.q), round: s.round + 1 }));
   const nextRef = useRef(next);
   nextRef.current = next;
 
@@ -119,7 +135,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   }, [solved, autoNextMs]);
 
   // ---- Piano answers -------------------------------------------------------------------
-  const pianoActive = answers.includes("piano") && !results.piano?.correct && !!q;
+  const pianoActive = answers.includes("piano") && !results.piano?.correct && !solved && !!q;
   const pressKey = (midi: number, fromInstrument: boolean) => {
     if (!q || !pianoActive) return;
     if (keyKind === "sequence") {
@@ -163,7 +179,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   useMidiAnswer((midi) => pressKey(midi, true));
 
   // ---- Sound answers (microphone) --------------------------------------------------------
-  const soundActive = soundOn && answers.includes("sound") && !results.sound?.correct && !!q;
+  const soundActive = soundOn && answers.includes("sound") && !results.sound?.correct && !solved && !!q;
   useMicrophoneAnswer(
     soundActive && listening && listenInput === "microphone",
     (midi) => {
@@ -266,116 +282,131 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     );
   };
   const role = (s: Surface) => (s === prompt ? "prompt" : answers.includes(s) ? "answer" : "off");
-  const roleText = (s: Surface) => (s === prompt ? "Prompt" : answers.includes(s) ? (results[s]?.correct ? "Solved" : "Answer") : "Off");
-  const panelHead = (s: Surface) => (
-    <div className="theory-panel-head">
-      <strong>{SURFACE_LABEL[s]}</strong>
-      <span className="theory-role" data-role={role(s)}>{roleText(s)}</span>
-    </div>
-  );
+  const roleText = (s: Surface) => (s === prompt ? "Prompt" : answers.includes(s) ? (results[s]?.correct ? "Solved" : solved ? "Answer shown" : "Answer") : "Shows answer");
   const name = adapter.nameDisplay(q);
   const context = adapter.context?.(q) ?? null;
   const progress = adapter.progress?.() ?? null;
   const keyboardLow = Math.min(41, Math.min(...target) - 2);
   const keyboardHigh = Math.max(81, Math.max(...target) + 2);
   const promptSound = prompt === "sound";
+  const hideForSound = promptSound && !solved;
+  const staffProps = { clef, size: staffSize, contrast: staffContrast, noteColors: staffColors };
+  const visible = layout.order.filter((s) => (s !== "sound" || soundOn) && (s === prompt || !layout.hidden.includes(s)));
+  const choosePrompt = (s: Surface) => {
+    if (layout.hidden.includes(s)) setAppSetting("practice.theory.layout", { ...layout, hidden: layout.hidden.filter((h) => h !== s) });
+    onPrompt(s);
+  };
+
+  const content: Record<TheoryPanelId, () => ReactNode> = {
+    staff: () => (
+      <>
+        {reveal("staff") || !answers.includes("staff") ? (
+          <TheoryStaff {...staffProps} names={staffNames && solved} pitches={reveal("staff") && !hideForSound ? rendering.pitches : []} simultaneous={rendering.simultaneous} label={reveal("staff") ? `Staff: ${adapter.title(q)}` : "Empty staff"} />
+        ) : (
+          <div className="theory-staff-choices" role="group" aria-label="Choose the written answer">
+            {staffChoices.map((choice, i) => {
+              const r = adapter.render(choice);
+              return (
+                <button key={adapter.key(choice) + i} type="button" className="theory-staff-choice" aria-label={`Written choice ${i + 1}`} onClick={() => record("staff", adapter.gradeStaff(choice, q, spellingKnown))}>
+                  <span className="theory-choice-number" aria-hidden="true">{i + 1}</span>
+                  <TheoryStaff {...staffProps} compact pitches={r.pitches} simultaneous={r.simultaneous} label={`Choice ${i + 1}`} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {status("staff")}
+      </>
+    ),
+    name: () => (
+      <>
+        {reveal("name") || !answers.includes("name") ? (
+          <p className="chord-name-reveal">
+            {reveal("name") && !hideForSound ? (
+              <>
+                <strong>{name.big}{context ? <span className="theory-numeral"> · {context}</span> : null}</strong>
+                {nameDetail && name.small && <span>{name.small}</span>}
+              </>
+            ) : "—"}
+          </p>
+        ) : (
+          <div className="theory-choice-grid" role="group" aria-label="Choose the name">
+            {nameChoices.map((choice, i) => (
+              <Button key={adapter.key(choice.value) + i} variant="outline" onPress={() => record("name", adapter.gradeName(choice.value, q, spellingKnown))}>
+                <span className="theory-choice-number" aria-hidden="true">{i + 1}</span>
+                {choice.label}
+              </Button>
+            ))}
+          </div>
+        )}
+        {status("name")}
+      </>
+    ),
+    piano: () => (
+      <>
+        <DigitalKeyboard
+          states={keyStatesFrom({
+            playback: preview.playing ? rendering.midis : [],
+            target: !preview.playing && reveal("piano") && !hideForSound ? rendering.midis : [],
+            pressed: pianoActive || results.piano?.correct ? keys : [],
+          })}
+          low={keyboardLow}
+          high={keyboardHigh}
+          labels={keyLabels}
+          useNoteColors={keyboardNoteColors}
+          onPress={onScreenKey}
+        />
+        <div className="pl-row theory-piano-actions">
+          {pianoActive && keyKind === "set" && target.length > 1 && (
+            <>
+              <Button variant="solid" disabled={keys.length !== target.length} onPress={checkKeys}>Check keys</Button>
+              <Button variant="ghost" disabled={!keys.length} onPress={() => setKeys([])}>Clear</Button>
+            </>
+          )}
+          {pianoActive && keyKind === "sequence" && <span className="hint">Play the notes in order · {keys.length} of {target.length}</span>}
+          {pianoActive && target.length === 1 && <span className="hint">Press the key{listening && listenInput === "midi" ? " (or play it on MIDI)" : ""}.</span>}
+        </div>
+        {status("piano")}
+      </>
+    ),
+    sound: () => (
+      <>
+        {hideForSound ? (
+          <p className="hint">Listen with “Hear it”, then answer in the other panels.</p>
+        ) : soundActive ? (
+          <>
+            <Button variant="outline" icon="mic" onPress={listenForSound}>Sing or play it to the mic</Button>
+            <p className="hint">{listening && listenInput === "microphone" ? `Listening… ${heard.length ? `${heard.length} of ${target.length}` : ""}` : "Microphone answers check pitch, any octave."}</p>
+          </>
+        ) : null}
+        {status("sound")}
+      </>
+    ),
+  };
+  const panelData: Record<TheoryPanelId, Record<string, string>> = {
+    staff: { size: staffSize, contrast: staffContrast },
+    name: { size: nameSize },
+    piano: { size: keySize, contrast: keyContrast },
+    sound: {},
+  };
 
   return (
     <div className="theory-exercise">
       {header}
       <div className="theory-roles">
-        <Segmented<Surface> label="Show it as" value={prompt} options={roleOptions} onChange={onPrompt} />
-        <Button size="sm" variant="outline" icon={preview.playing ? "stop" : "play"} onPress={playIt}>{preview.playing ? "Stop" : "Hear it"}</Button>
+        <Segmented<Surface> label="Show it as" help="Which panel shows the question. The other visible panels are where you answer." value={prompt} options={roleOptions} onChange={choosePrompt} />
+        <Button size="sm" variant="outline" icon={preview.playing ? "stop" : "play"} title="Play the question" onPress={playIt}>{preview.playing ? "Stop" : "Hear it"}</Button>
+        <PanelsMenu prompt={prompt} soundOn={soundOn} />
         {progress && <span className="hint theory-set-progress" role="status">{progress}</span>}
       </div>
-      {!answers.length && <p className="hint">Every answer panel is off or is the prompt — turn another one on in the options.</p>}
+      {!answers.length && <p className="hint">No panel to answer in — show another panel (Panels menu) or turn one on in Options.</p>}
 
       <div className="chord-panels">
-        <section className="chord-panel theory-panel-staff" aria-label="Staff panel" data-role={role("staff")}>
-          {panelHead("staff")}
-          {reveal("staff") || !answers.includes("staff") ? (
-            <TheoryStaff pitches={reveal("staff") && !(promptSound && !solved) ? rendering.pitches : []} simultaneous={rendering.simultaneous} clef={clef} label={reveal("staff") ? `Staff: ${adapter.title(q)}` : "Empty staff"} />
-          ) : (
-            <div className="theory-staff-choices" role="group" aria-label="Choose the written answer">
-              {staffChoices.map((choice, i) => {
-                const r = adapter.render(choice);
-                return (
-                  <button key={adapter.key(choice) + i} type="button" className="theory-staff-choice" aria-label={`Written choice ${i + 1}`} onClick={() => record("staff", adapter.gradeStaff(choice, q, spellingKnown))}>
-                    <span className="theory-choice-number" aria-hidden="true">{i + 1}</span>
-                    <TheoryStaff compact pitches={r.pitches} simultaneous={r.simultaneous} clef={clef} label={`Choice ${i + 1}`} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {status("staff")}
-        </section>
-
-        <section className="chord-panel theory-panel-name" aria-label="Name panel" data-role={role("name")}>
-          {panelHead("name")}
-          {reveal("name") || !answers.includes("name") ? (
-            <p className="chord-name-reveal">
-              {reveal("name") && !(promptSound && !solved) ? (
-                <>
-                  <strong>{name.big}{context ? <span className="theory-numeral"> · {context}</span> : null}</strong>
-                  {name.small && <span>{name.small}</span>}
-                </>
-              ) : "—"}
-            </p>
-          ) : (
-            <div className="theory-choice-grid" role="group" aria-label="Choose the name">
-              {nameChoices.map((choice, i) => (
-                <Button key={adapter.key(choice.value) + i} variant="outline" onPress={() => record("name", adapter.gradeName(choice.value, q, spellingKnown))}>
-                  <span className="theory-choice-number" aria-hidden="true">{i + 1}</span>
-                  {choice.label}
-                </Button>
-              ))}
-            </div>
-          )}
-          {status("name")}
-        </section>
-
-        <section className="chord-panel chord-panel-wide theory-panel-piano" aria-label="Piano panel" data-role={role("piano")}>
-          {panelHead("piano")}
-          <DigitalKeyboard
-            states={keyStatesFrom({
-              playback: preview.playing ? rendering.midis : [],
-              target: !preview.playing && reveal("piano") && !(promptSound && !solved) ? rendering.midis : [],
-              pressed: pianoActive || results.piano?.correct ? keys : [],
-            })}
-            low={keyboardLow}
-            high={keyboardHigh}
-            labels="all"
-            useNoteColors={keyboardNoteColors}
-            onPress={onScreenKey}
-          />
-          <div className="pl-row theory-piano-actions">
-            {pianoActive && keyKind === "set" && target.length > 1 && (
-              <>
-                <Button variant="solid" disabled={keys.length !== target.length} onPress={checkKeys}>Check keys</Button>
-                <Button variant="ghost" disabled={!keys.length} onPress={() => setKeys([])}>Clear</Button>
-              </>
-            )}
-            {pianoActive && keyKind === "sequence" && <span className="hint">Play the notes in order · {keys.length} of {target.length}</span>}
-            {pianoActive && target.length === 1 && <span className="hint">Press the key{listening && listenInput === "midi" ? " (or play it on MIDI)" : ""}.</span>}
-          </div>
-          {status("piano")}
-        </section>
-
-        {soundOn && (
-          <section className="chord-panel theory-panel-sound" aria-label="Sound panel" data-role={role("sound")}>
-            {panelHead("sound")}
-            {promptSound && !solved ? (
-              <p className="hint">Listen with “Hear it”, then answer in the other panels.</p>
-            ) : soundActive ? (
-              <>
-                <Button variant="outline" icon="mic" onPress={listenForSound}>Sing or play it to the mic</Button>
-                <p className="hint">{listening && listenInput === "microphone" ? `Listening… ${heard.length ? `${heard.length} of ${target.length}` : ""}` : "Microphone answers check pitch, any octave."}</p>
-              </>
-            ) : null}
-            {status("sound")}
-          </section>
-        )}
+        {visible.map((s) => (
+          <TheoryPanel key={s} id={s} label={SURFACE_LABEL[s]} role={role(s)} roleText={roleText(s)} wide={layout.wide.includes(s)} visible={visible} data={panelData[s]}>
+            {content[s]()}
+          </TheoryPanel>
+        ))}
       </div>
 
       <div className="pl-row theory-next-row">

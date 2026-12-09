@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { createEngine } from "../engine/client";
@@ -127,5 +127,73 @@ describe("Theory topics", () => {
     fireEvent.click(within(panel(t, "Name")).getByRole("button", { name: /C · C major, root position/ }));
     fireEvent.click(within(t).getByRole("button", { name: "Sing the arpeggio" }));
     expect(await screen.findByRole("heading", { name: /C arpeggio/ })).toBeTruthy();
+  });
+
+  it("switching topics never breaks the page (any prompt)", async () => {
+    for (const prompt of ["staff", "name", "piano"] as const) {
+      for (const t of ["notes", "intervals", "scales"] as const) setAppSetting(`practice.theory.${t}.prompt`, prompt);
+      setAppSetting("practice.theory.chordPromptSurface", prompt);
+      const t = await openTheory();
+      for (const name of ["Intervals", "Scales", "Chords", "Notes", "Scales", "Intervals", "Notes"]) {
+        fireEvent.click(within(t).getByRole("radio", { name }));
+        expect(screen.queryByText(/hit a problem/)).toBeNull();
+        expect(within(t).getByRole("region", { name: "Piano panel" })).toBeTruthy();
+      }
+      cleanup();
+    }
+  });
+});
+
+describe("Theory answering and panels", () => {
+  const singleNote = () => {
+    setAppSetting("practice.theory.notes.names", ["G"]);
+    setAppSetting("practice.theory.rangeLowMidi", 67);
+    setAppSetting("practice.theory.rangeHighMidi", 67);
+  };
+
+  it("by default any one answer panel solves the note; “Every panel” needs both", async () => {
+    singleNote();
+    const t = await openTheory();
+    fireEvent.click(within(panel(t, "Name")).getAllByRole("button").find((b) => /^\dG$/.test(b.textContent ?? ""))!);
+    expect(within(t).getByRole("button", { name: /Next/ })).toBeTruthy();
+    cleanup();
+
+    setAppSetting("practice.theory.solveWhen", "all");
+    const t2 = await openTheory();
+    fireEvent.click(within(panel(t2, "Name")).getAllByRole("button").find((b) => /^\dG$/.test(b.textContent ?? ""))!);
+    expect(within(t2).queryByRole("button", { name: /Next/ })).toBeNull();
+    fireEvent.click(within(panel(t2, "Piano")).getAllByRole("button", { name: /^G4/ })[0]);
+    expect(within(t2).getByRole("button", { name: /Next/ })).toBeTruthy();
+  });
+
+  it("keys carry no names unless Key names is on", async () => {
+    const t = await openTheory();
+    expect(panel(t, "Piano").querySelector(".digital-key-label")).toBeNull();
+    act(() => setAppSetting("practice.theory.keyboard.labels", "all"));
+    expect(panel(t, "Piano").querySelector(".digital-key-label")).toBeTruthy();
+  });
+
+  it("right-click hides a panel (not the prompt); Panels brings it back; the layout is saved", async () => {
+    const t = await openTheory();
+    fireEvent.contextMenu(panel(t, "Staff"));
+    expect((screen.getByRole("menuitem", { name: /Hide panel/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.contextMenu(panel(t, "Name"));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Hide panel/ }));
+    expect(within(t).queryByRole("region", { name: "Name panel" })).toBeNull();
+    expect(getAppSetting("practice.theory.layout").hidden).toEqual(["name"]);
+    fireEvent.click(within(t).getByRole("button", { name: "Panels" }));
+    fireEvent.click(within(t).getByRole("menuitemcheckbox", { name: "Name" }).querySelector("input")!);
+    expect(panel(t, "Name")).toBeTruthy();
+  });
+
+  it("moves panels and opens a panel's own settings on double-click", async () => {
+    const t = await openTheory();
+    fireEvent.contextMenu(panel(t, "Piano"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move earlier" }));
+    expect(getAppSetting("practice.theory.layout").order).toEqual(["staff", "piano", "name", "sound"]);
+    fireEvent.doubleClick(within(panel(t, "Piano")).getByText("Piano"));
+    const settings = within(t).getByRole("dialog", { name: "Piano panel settings" });
+    expect(within(settings).getByText("Key names")).toBeTruthy();
   });
 });

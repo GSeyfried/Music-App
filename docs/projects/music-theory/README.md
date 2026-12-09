@@ -173,6 +173,37 @@ questions; `TheoryExercise.tsx` provides the Staff / Name / Piano / (Sound) pane
 - **Sound panel** (`soundPanel`) for every topic: prompt (hear it, then answer) or answer
   (sing/play to the mic — pitch class in order; chords by live chord recognition).
 
+## Panels, layout and the three levels of settings (built 2026-12-08)
+
+- **Panels** (Staff, Name, Piano, Sound) are movable: drag the ⠿ handle onto another panel;
+  right-click (or ⋯) for Hide / Full–Half width / Move earlier–later / Show all / Reset layout;
+  double-click an empty part for that panel's settings (or width, `panelDoubleClick`). The
+  **Panels** button lists every panel to show/hide. One layout is saved (`practice.theory.layout`).
+  The prompt panel can't be hidden; choosing a hidden panel as the prompt shows it again.
+  Hidden panels are not answer panels.
+- **Per-panel features**: Staff — size, contrast, note colours, note names (after answering),
+  clef. Name — size, full name line. Piano — key names (default **off**), size, contrast, note
+  colours.
+- **Page options** — the ⚙ Options button in the Theory corner: topic pools, level, answer
+  panels, **Answer in** (any panel, default / every panel), explanations, auto-advance. Every
+  control has a hover description. The nav-bar “Theory options” button was removed so there is
+  one Options entry point.
+- **All Practice settings…** at the bottom of Options opens the app-wide Advanced settings tab.
+- Fixed: switching topics crashed (“Theory hit a problem”) because the old topic's question was
+  rendered by the new topic for one frame; questions are now tied to the adapter that made them.
+
+### Reference check (panel layout)
+
+Compared from memory of their documented behaviour: Grafana / Home Assistant dashboards
+(drag, hide, per-panel menu, saved layout), musictheory.net exercises (fixed layout, per-exercise
+options), DAW mixers (Logic/Ableton show-hide views). Recurring problems and status:
+accidental drags while clicking controls — *handled* (drag only from the ⠿ handle); a hidden
+element you can't find again — *handled* (Panels menu + Show all + Reset layout); saved layouts
+breaking after an update — *handled* (`normalizeLayout` repairs unknown/missing ids); resizing
+by dragging edges — **PENDING** (sizes are Small/Medium/Large and Half/Full width for now);
+several named layouts — not applicable (user asked for the current layout only); touch drag —
+**PENDING** (HTML drag-and-drop is mouse-only; the menu's Move earlier/later works everywhere).
+
 ## Relationship to current code
 
 - The former hard-coded `CHORD_INVERSIONS` MIDI arrays now derive from the

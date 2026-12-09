@@ -533,6 +533,18 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.rareRoots` | Unusual chord roots | Allow E♯, B♯, F♭ and C♭ as chord roots. | off | app | Theory settings; chord generation | exists |
 | `practice.theory.chordVoicingMatch` | Staff chord matching | When Staff is the prompt and Piano an answer: Exact needs the written octaves; Inversion accepts any spacing with the right bass. With a Name, Piano or Sound prompt, any voicing with the right bass is accepted. | Exact keys | app | Theory chord grading | exists |
 | `practice.theory.topic` | Theory topic | Last opened topic: Notes, Intervals, Scales or Chords. Replaces the six exercise modes (Match notes = Notes with Staff prompt; Construct notes = Notes with Name prompt). | Notes | app | Theory topic tabs | internal |
+| `practice.theory.layout` | Theory panel layout | The one saved layout: panel order, hidden panels, full-width panels. Edited by dragging ⠿, the panel right-click menu, and the Panels menu (Reset layout). Damaged values are repaired on load. | Staff, Name, Piano, Sound; Piano full width | app | Theory panels | internal |
+| `practice.theory.solveWhen` | Answer in | Any one answer panel solves the question (others then reveal), or every answer panel must be right. | Any panel | app | Theory exercise | exists |
+| `practice.theory.panelDoubleClick` | Double-click a panel | Opens that panel's settings, or toggles half/full width. | Panel settings | app | Theory panels | exists |
+| `practice.theory.keyboard.labels` | Key names | Names on the Theory keyboard keys: off, C only, white keys, all. | Off | app | Theory › Piano panel | exists |
+| `practice.theory.keyboard.size` | Keyboard size | Small / medium / large keyboard height. | Medium | app | Theory › Piano panel | exists |
+| `practice.theory.keyboard.contrast` | Keyboard contrast | High = darker key outlines, bold names. | Normal | app | Theory › Piano panel | exists |
+| `practice.theory.staff.size` | Staff size | Drawing scale 0.8 / 1 / 1.3. | Medium | app | Theory › Staff panel | exists |
+| `practice.theory.staff.contrast` | Staff contrast | High = staff and ledger lines as dark as the notes. | Normal | app | Theory › Staff panel | exists |
+| `practice.theory.staff.noteColors` | Colour staff notes | Note heads in the note colour map. | off | app | Theory › Staff panel | exists |
+| `practice.theory.staff.noteNames` | Name staff notes | Names under the notes, only after the question is answered. | off | app | Theory › Staff panel | exists |
+| `practice.theory.name.size` | Name size | Name panel text and answer-button size. | Medium | app | Theory › Name panel | exists |
+| `practice.theory.name.detail` | Full name line | Show the long description under the short name. | on | app | Theory › Name panel | exists |
 | `practice.theory.soundPanel` | Sound panel | Sound as a fourth panel in every topic: prompt (hear it) or answer (sing/play to the mic; pitch only, any octave). Replaces `chordSoundSurface`. | off | app | Theory exercise | exists |
 | `practice.theory.explainOnMistake` | Explanations | After a wrong answer: open the explanation automatically, show a Why? button, or off. Learn is always available (shows the answer only after an attempt or on request). | Open automatically | app | Theory exercise | exists |
 | `practice.theory.optionsOpen` | Options drawer open | Whether Theory's options drawer is expanded; collapsed it shows a one-line summary. | closed | app | Theory header | internal |
