@@ -1,7 +1,7 @@
 # Games (Pitch, rhythm, and reading games)
 
 Navigation (2026-12-07): the Games tab opens on a hub grouped by skill
-(Pitch: Pitch Glider · Ear: Pitch Catcher · Read: Rapid Fire and Wave · Rhythm:
+(Pitch: Pitch Glider · Ear: Pitch Catcher · Read: Rapid Fire, Wave, and Note Defence · Rhythm:
 GROOVE Beat Practice/Echo, Beat Lab, Pulse Gap, and Rhythm Assessment). Range Finder
 moved to Practice › Voice check (`src/practice/VoiceCheck.tsx`). Glider courses
 come from the shared Library catalog (`src/library/`). See
@@ -31,7 +31,24 @@ left on one clef, always grades the leftmost note, replenishes the line, and
 uses the same speed-ramp and lives rules. A wrong answer or timeout briefly
 reveals the written answer.
 
-Both games accept A–G keys and on-screen letter buttons, MIDI note-on events,
+Note Defence is the original launcher game from request 13g. Notes cross the
+same shared VexFlow staff in discrete waves, with a short break before each
+larger, faster wave. The launcher defaults to the nearest target; Up/Down or a
+note click changes aim, Space or the loaded-answer button fires, and Tab/X or
+Swap rotates the preset colored answer queue. Three answers can be previewed.
+A correct shot removes its target; a wrong shot rotates the answer to the back
+and costs a life; a target reaching the launcher also costs a life. Its own
+0–3-lives setting uses 0 as endless practice, not sudden death.
+
+Direct mode uses the shared A–G, MIDI, or microphone answer path and removes
+the nearest matching target. The game keeps its state transitions in
+`noteDefenceLogic.ts`, draws notes through `ReadingNotation.tsx` and
+`notation/stave.ts`, and limits its canvas to the theme-token launcher, aim,
+and shot overlay on the shared `useFrame` loop. Reduced-motion preference
+removes projectile travel and lowers movement repaint cadence. Best scores use
+the shared `scores.best` map.
+
+Rapid Fire and Wave accept A–G keys and on-screen letter buttons, MIDI note-on events,
 or the microphone's nearest clear pitch. MIDI and microphone answers can match
 by pitch class or exact octave. They share `notation/stave.ts`,
 `instruments-ui/heldNotes.ts`, `components/ui/ToolOptions.tsx`,
@@ -39,10 +56,10 @@ by pitch class or exact octave. They share `notation/stave.ts`,
 engine events cross the frontend boundary. Play along links back to Rapid Fire
 beside its view switcher.
 
-PENDING: Note defence remains the separate tower-defence-style design from the
-request. Alto/tenor clefs, key signatures, progressive curricula, and
+PENDING: Alto/tenor clefs, key signatures, progressive curricula, and
 transposing-instrument display are also future extensions rather than hidden
-behaviour in these two games.
+behaviour in these games. The starting speeds and wave sizes need real-player
+tuning, and MIDI/microphone input still needs native hardware verification.
 
 ## Reading games reference check (2026-12-09)
 
@@ -63,6 +80,31 @@ Compared with: [musictheory.net / Tenuto](https://www.musictheory.net/exercises)
 Deliberately different: Wait scores accuracy before speed so a beginner is not
 rewarded for guessing quickly; Wave uses the same legible shared notation and
 answer model instead of a themed projectile interface.
+
+### Note Defence mechanics check (2026-12-09)
+
+Checked before and after implementation, for behaviour only:
+
+- [ZType](https://ztype.com/how-to-play) automatically locks onto the nearest
+  enemy matching the first typed letter, uses waves that add speed and density,
+  and spends lives when enemies reach the base. We retain nearest-matching
+  direct answers and wave escalation, but make launcher target choice and its
+  answer queue explicit so reading and planning remain visible.
+- [Note Rush](https://www.noterush.app/) accepts real acoustic or MIDI
+  instruments and offers landmark hints. We reuse the app's opt-in MIDI/mic
+  path but keep the written staff unobscured; landmark hints remain part of the
+  broader PENDING reading curriculum rather than a hidden assist.
+- [StaffWars](https://apps.apple.com/us/app/staffwars/id810405576) established
+  the advancing staff-note pressure mechanic and configurable range. We reuse
+  only that general learning behaviour; Note Defence has original naming,
+  launcher/queue rules, theme-token art, and no borrowed characters, levels,
+  or assets.
+
+Handled: nearest threat priority, visible target switching, configurable
+speed/range/wave density, practice without game-over, real-instrument input,
+and avoiding a wrong answer that permanently makes the preset queue
+unsolvable (wrong shots rotate to the back). PENDING: adaptive help after
+repeated misses, per-note error statistics, and native input/speed tuning.
 
 Status: Games tab built (merged 1d34530). Pitch Glider and the Range Finder
 were tested with the simulated engine only; the user is now playing them on
