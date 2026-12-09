@@ -3,11 +3,13 @@ import { PageHeader } from "../components/ui/primitives";
 import { useNavStore } from "../nav/NavContext";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { useBestScores } from "../lib/useBestScore";
+import { BEAT_LAB_PREFIX } from "../lib/scoreKeys";
 import { assessRhythm } from "./rhythmAssessment";
 
 export function RhythmAssessmentPage() {
   const nav = useNavStore();
-  const best = useAppSetting("groove.beatLab.best");
+  const best = useBestScores(BEAT_LAB_PREFIX);
   const mode = useAppSetting("groove.beatLab.recommendationMode");
   const assessment = assessRhythm(best, mode);
   const practise = () => {

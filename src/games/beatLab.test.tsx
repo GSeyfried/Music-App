@@ -42,7 +42,7 @@ describe("GROOVE · Beat Lab", () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(within(lab).getByLabelText(/^Grade [A-E], \d+ out of 100/)).toBeTruthy();
     expect(within(lab).getByText(/3 on the beat · 1 missed · 0 extra/)).toBeTruthy();
-    expect(getAppSetting("groove.beatLab.best").pulse).toBeGreaterThan(0);
+    expect(getAppSetting("scores.best")["beatLab:pulse"]).toBeGreaterThan(0);
     // Next beat type moves on and sets its suggested tempo.
     fireEvent.click(within(lab).getByRole("button", { name: "Next beat type" }));
     expect(getAppSetting("groove.beatLab.beatId")).toBe("halves");

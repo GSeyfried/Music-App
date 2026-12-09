@@ -7,6 +7,7 @@
 
 import { useSyncExternalStore } from "react";
 import { APP_DEFAULTS, type AppSettingId, type AppSettings } from "./registry";
+import { migrateLegacyScores } from "../lib/scoreKeys";
 
 const STORAGE_KEY = "voiceloop.appSettings.v1";
 
@@ -14,7 +15,7 @@ function load(): AppSettings {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return { ...APP_DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const parsed = migrateLegacyScores(JSON.parse(raw) as Record<string, unknown>) as Partial<AppSettings>;
     const out = { ...APP_DEFAULTS };
     for (const k of Object.keys(APP_DEFAULTS) as AppSettingId[]) {
       const v = parsed[k];

@@ -300,7 +300,7 @@ tuning; only the first few are likely user-facing.
 | `games.pitchSmoothingMs` | Glider response | Time constant of the exponential move toward a clear sung pitch. The 30 ms default is intentionally very fast; PENDING real-voice tuning. | 30 ms | app | Pitch Glider; Advanced Games | exists |
 | `games.gravity` | Glider sink rate | How fast the glider visibly sinks without a confident pitch (play-field heights per second). PENDING real-voice tuning. | 0.25 | app | Pitch Glider; Advanced Games | exists |
 | `games.minClarity` | Glider clarity | Clarity a pitch frame needs for the glider to follow it. Internal. | 0.8 | app | Pitch Glider | exists |
-| `games.bestScores` | Best scores | Best Pitch Glider score per difficulty. Stored value, not a control. | 0 / 0 / 0 | app | Pitch Glider game-over screen | exists |
+| `games.bestScores` | Best scores | Removed 2026-12-09: migrated into `scores.best` as `glider:<difficulty>` (`lib/scoreKeys.ts`). | — | app | Pitch Glider game-over screen | removed (migrated) |
 | `pitchCatcher.choiceCount` | Note choices | Number of possible notes shown in Pitch Catcher. | 2 | app | Pitch Catcher controls | exists |
 | `pitchCatcher.autoAdvance` | Automatically get harder | Adds another note choice after a correct streak, up to four. | on | app | Pitch Catcher controls | exists |
 | `pitchCatcher.advanceStreak` | Catches to advance | Consecutive correct answers needed to add a choice. | 3 | app | internal Pitch Catcher progression | exists |
@@ -314,7 +314,7 @@ tuning; only the first few are likely user-facing.
 | `groove.beatLab.recommendationMode` | Rhythm recommendation | Prefer new curriculum coverage or the least-developed rhythm family. | Build coverage | app | Rhythm Assessment and Beat Lab next-step recommendation | exists |
 | `groove.pulse.bpm` | Pulse tempo | Tempo for the audible guide and silent pulse attempt. | 80 BPM | app | GROOVE Pulse Gap | exists |
 | `groove.pulse.silentBars` | Silent bars | Bars tapped after the one-bar click guide disappears. | 2 | app | GROOVE Pulse Gap | exists |
-| `groove.pulse.best` | Pulse best | Internal saved best score. | 0 | app | GROOVE Pulse Gap card/result | exists |
+| `groove.pulse.best` | Pulse best | Removed 2026-12-09: migrated into `scores.best` as `pulseGap` (`lib/scoreKeys.ts`). | — | app | GROOVE Pulse Gap card/result | removed (migrated) |
 | `groove.practiceLayer` | Practice parts | Perform the kick phrase alone, with an eighth-note hi-hat, or with hi-hat and snare backbeats. | Kick phrase | app | Beat Practice generator, playback, pads and scoring | exists |
 | `groove.practiceTiming` | Practice timing | Follow a sounding quarter-note guide at the written tempo or answer freely with tempo-fitted proportional scoring. | Follow the pulse | app | Beat Practice player turn and scoring | exists |
 | `groove.keyboardMap` | Keyboard drum map | Computer keys assigned to kick, snare and hi-hat in that order. | F / J / K | app | Beat Practice/Echo/Free drums keyboard input and pad labels | exists |
@@ -331,7 +331,7 @@ tuning; only the first few are likely user-facing.
 | `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
 | `groove.beatLab.greatMs` | “On time” window | A hit within this many ms counts as on time in the result timeline; outside it is early/late. | 45 ms | app | Beat Lab timeline | internal |
 | `groove.beatLab.tempoStep` | Tempo step | BPM change for the Slower/Faster buttons. | 8 | app | Beat Lab result | internal |
-| `groove.beatLab.best` | Best per beat | Best score per beat type. | {} | app | Beat Lab picker/result | internal |
+| `groove.beatLab.best` | Best per beat | Removed 2026-12-09: migrated into `scores.best` as `beatLab:<beatId>` (`lib/scoreKeys.ts`). | — | app | Beat Lab picker/result | removed (migrated) |
 | `groove.micMinLevelDb` | Microphone noise gate | Reject acoustic attacks quieter than this level. Raising toward −6 dB filters more background noise. | −24 dBFS | app | GROOVE microphone input | exists |
 | `groove.micMinRiseDb` | Attack contrast | Reject acoustic sounds that do not rise sharply enough over the recent background. | 18 dB | app | GROOVE microphone input | exists |
 | `groove.midiLowNote` | External kick note | MIDI note mapped to the kick. | 36 (GM kick) | app | GROOVE external MIDI input | exists |
@@ -342,7 +342,7 @@ tuning; only the first few are likely user-facing.
 | `groove.failureThreshold` | Easier below | Scores below this value make the next round easier. | 55 | app | internal GROOVE progression | exists |
 | `groove.successThreshold` | Harder at | Scores at or above this value make the next round harder. | 80 | app | internal GROOVE progression | exists |
 | `groove.nextRoundDelayMs` | Next-round pause | Time the result remains visible before continuous Echo starts again. | 1800 ms | app | internal GROOVE timing | exists |
-| `groove.bestScores` | Echo best scores | Best GROOVE Echo score for Easy, Medium, and Hard. Stored value, not a control. | 0 / 0 / 0 | app | GROOVE Echo result | exists |
+| `groove.bestScores` | Echo best scores | Removed 2026-12-09: migrated into `scores.best` as `grooveEcho:<difficulty>` (`lib/scoreKeys.ts`). | — | app | GROOVE Echo result | removed (migrated) |
 
 ## Navigation, layout density and score bands (see [navigation](../navigation/README.md), [COHESION.md](../navigation/COHESION.md))
 

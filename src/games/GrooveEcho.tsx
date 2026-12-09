@@ -7,6 +7,8 @@ import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GROOVE_MODE_OPTIONS, type GrooveDifficulty, type GrooveMode } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { recordBestScore, useBestScore } from "../lib/useBestScore";
+import { SCORE_KEYS } from "../lib/scoreKeys";
 import {
   advanceChallenge,
   choosePattern,
@@ -53,6 +55,7 @@ export function GrooveEcho() {
   const ensureInput = useEnsureInput();
   const mode = useAppSetting("groove.mode");
   const difficulty = useAppSetting("groove.difficulty");
+  const [bestEcho] = useBestScore(SCORE_KEYS.grooveEcho(difficulty));
   const inputMode = useAppSetting("groove.inputMode");
   const practicePattern = useAppSetting("groove.practicePattern");
   const practiceLayer = useAppSetting("groove.practiceLayer");
@@ -62,7 +65,6 @@ export function GrooveEcho() {
   const midiHighNote = useAppSetting("groove.midiHighNote");
   const midiHatNote = useAppSetting("groove.midiHatNote");
   const continuous = useAppSetting("groove.continuous");
-  const bestScores = useAppSetting("groove.bestScores");
   const [phase, setPhase] = useState<EchoPhase>("ready");
   const [pattern, setPattern] = useState<RhythmPattern | null>(null);
   const [systemSeen, setSystemSeen] = useState<RhythmHit[]>([]);
@@ -132,10 +134,7 @@ export function GrooveEcho() {
     const scored = scorer(current.scorePattern, playedRef.current, current.bpm, getAppSetting("groove.timingToleranceMs"), current.scoreLanes);
     setResult(scored);
     setPhase("result");
-    const bests = getAppSetting("groove.bestScores");
-    const beat = current.mode === "echo" && scored.score > bests[current.difficulty];
-    setNewBest(beat);
-    if (beat) setAppSetting("groove.bestScores", { ...bests, [current.difficulty]: scored.score });
+    setNewBest(current.mode === "echo" && scored.score > 0 && recordBestScore(SCORE_KEYS.grooveEcho(current.difficulty), scored.score));
     if (current.mode !== "echo") {
       setAdvanceMessage(current.flexible ? "Phrase fitted to your tempo — keep the subdivisions even." : `Compared with the ${current.bpm} BPM pulse.`);
       return;
@@ -214,7 +213,7 @@ export function GrooveEcho() {
     if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
     (modeRef.current === "freePlay" ? startFree : startEcho)();
   };
-  const best = bestScores[difficulty];
+  const best = bestEcho ?? 0;
   const phaseTitle = phase === "listen" ? "Listen" : phase === "remember" ? (mode === "practice" ? "Count in — say the words" : "Count in — remember it") : phase === "play" ? "Your turn" : null;
   const title = mode === "practice" ? "GROOVE · Beat Practice" : mode === "echo" ? "GROOVE · Echo" : "GROOVE · Free drums";
   const selectedCourse = beatCourse(practicePattern);

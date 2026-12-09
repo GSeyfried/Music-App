@@ -3,6 +3,7 @@ import { playPreview, stopPreview } from "../audio/instruments";
 import { Button } from "../components/ui/controls";
 import { PageHeader } from "../components/ui/primitives";
 import { useBestScore } from "../lib/useBestScore";
+import { SCORE_KEYS } from "../lib/scoreKeys";
 import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
@@ -31,7 +32,7 @@ export function PitchCatcher() {
   const [streak, setStreak] = useState(0);
   const timer = useRef<number | null>(null);
   // Best = most catches in one sitting (scores.best["catcher"]).
-  const [best, recordBest] = useBestScore("catcher");
+  const [best, recordBest] = useBestScore(SCORE_KEYS.catcher);
 
   const hear = (midi = question?.targetMidi) => {
     if (midi === undefined) return;

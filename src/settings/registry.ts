@@ -437,7 +437,6 @@ export interface AppSettings extends EffectParamSettings {
   "games.gravity": number;
   "games.minClarity": number;
   /** Best Pitch Glider score per difficulty. */
-  "games.bestScores": Record<GameDifficulty, number>;
   "pitchCatcher.choiceCount": number;
   "pitchCatcher.autoAdvance": boolean;
   /** Consecutive correct answers needed before another choice is added. */
@@ -465,7 +464,6 @@ export interface AppSettings extends EffectParamSettings {
   "groove.failureThreshold": number;
   "groove.successThreshold": number;
   "groove.nextRoundDelayMs": number;
-  "groove.bestScores": Record<GrooveDifficulty, number>;
   /** Subtracted from every play-along hit (input/output latency compensation), ms. */
   "groove.latencyOffsetMs": number;
   "groove.beatLab.beatId": string;
@@ -483,10 +481,8 @@ export interface AppSettings extends EffectParamSettings {
   "groove.beatLab.tempoStep": number;
   "groove.beatLab.recommendationMode": RhythmRecommendationMode;
   /** Internal data: best score per beat type id. */
-  "groove.beatLab.best": Record<string, number>;
   "groove.pulse.bpm": number;
   "groove.pulse.silentBars": number;
-  "groove.pulse.best": number;
   "score.mode": ScoreMode;
   "score.listen": ScoreListen;
   /** Playback and metronome tempo as a percentage of the score's. */
@@ -736,7 +732,6 @@ export const APP_DEFAULTS: AppSettings = {
   "games.pitchSmoothingMs": 30,
   "games.gravity": 0.25,
   "games.minClarity": 0.8,
-  "games.bestScores": { superEasy: 0, easy: 0, medium: 0, hard: 0 },
   "pitchCatcher.choiceCount": 2,
   "pitchCatcher.autoAdvance": true,
   "pitchCatcher.advanceStreak": 3,
@@ -762,7 +757,6 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.failureThreshold": 55,
   "groove.successThreshold": 80,
   "groove.nextRoundDelayMs": 1800,
-  "groove.bestScores": { easy: 0, medium: 0, hard: 0 },
   "groove.latencyOffsetMs": 0,
   "groove.beatLab.beatId": "pulse",
   "groove.beatLab.bpm": 80,
@@ -778,10 +772,8 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.beatLab.greatMs": 45,
   "groove.beatLab.tempoStep": 8,
   "groove.beatLab.recommendationMode": "nextUngraded",
-  "groove.beatLab.best": {},
   "groove.pulse.bpm": 80,
   "groove.pulse.silentBars": 2,
-  "groove.pulse.best": 0,
   "score.mode": "follow",
   "score.listen": "microphone",
   "score.tempoPercent": 100,

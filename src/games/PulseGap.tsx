@@ -6,8 +6,10 @@ import { playDrumHit, scheduleBeatAttempt, type BeatAttemptSchedule } from "../a
 import { useEnsureInput } from "../components/InputGate";
 import { Button, usePress } from "../components/ui/controls";
 import { PageHeader } from "../components/ui/primitives";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { recordBestScore, useBestScore } from "../lib/useBestScore";
+import { SCORE_KEYS } from "../lib/scoreKeys";
 import { scoreBand } from "../lib/scoreBand";
 import { attemptPattern, beatTypeById, gradeBeat, type BeatGrade } from "./beatLabLogic";
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
@@ -28,7 +30,7 @@ export function PulseGap() {
   const ensureInput = useEnsureInput();
   const bpm = useAppSetting("groove.pulse.bpm");
   const bars = useAppSetting("groove.pulse.silentBars");
-  const best = useAppSetting("groove.pulse.best");
+  const [best] = useBestScore(SCORE_KEYS.pulseGap);
   const inputMode = useAppSetting("groove.inputMode");
   const keys = BEAT_KEYBOARD_MAPS[useAppSetting("groove.keyboardMap")];
   const [phase, setPhase] = useState<Phase>("ready");
@@ -77,8 +79,7 @@ export function PulseGap() {
       getAppSetting("groove.latencyOffsetMs"),
       thresholds(),
     );
-    const newBest = grade.score.score > getAppSetting("groove.pulse.best");
-    if (newBest) setAppSetting("groove.pulse.best", grade.score.score);
+    const newBest = grade.score.score > 0 && recordBestScore(SCORE_KEYS.pulseGap, grade.score.score);
     setResult({ grade, pattern: target, newBest });
     setPhase("result");
   };
@@ -106,7 +107,7 @@ export function PulseGap() {
   const busy = phase === "countIn" || phase === "play";
   return (
     <section className="card groove-echo pulse-gap" aria-label="GROOVE · Pulse Gap">
-      <PageHeader title="GROOVE · Pulse Gap" trailing={best > 0 ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
+      <PageHeader title="GROOVE · Pulse Gap" trailing={best !== null && best > 0 ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
       <p className="hint">Hear one guide bar, then keep the quarter-note pulse after the click disappears. Any drum or mapped key counts as a tap.</p>
       <div className={`groove-stage is-${phase === "countIn" ? "remember" : phase}`}>
         {phase === "ready" && <div className="groove-message"><h3>{bars} silent bar{bars === 1 ? "" : "s"} at {bpm} BPM</h3><Button size="lg" icon="play" onPress={() => void start()}>Start</Button></div>}

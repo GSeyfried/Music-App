@@ -17,6 +17,8 @@ import { fitCanvas, setText, useFrame } from "../lib/useFrame";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { recordBestScore, useBestScore } from "../lib/useBestScore";
+import { SCORE_KEYS } from "../lib/scoreKeys";
 import { NOTE_NAMES, noteColor } from "../settings/noteColors";
 import { stopPreview, type PreviewNote } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
@@ -72,7 +74,7 @@ export function PitchGlider() {
   const courseSpeedFactor = useAppSetting("games.courseSpeedFactor");
   const coursePacing = useAppSetting("games.coursePacing");
   const noteColors = useAppSetting("notes.colorMap");
-  const best = useAppSetting("games.bestScores");
+  const [best] = useBestScore(SCORE_KEYS.glider(difficulty));
   const [references, setReferences] = useState<ReferenceSummary[]>([]);
   const [referenceDetail, setReferenceDetail] = useState<ReferenceDetail | null>(null);
   const [phase, setPhase] = useState<GamePhase>("ready");
@@ -252,10 +254,7 @@ export function PitchGlider() {
       if (g.phase === "over" || g.phase === "won") {
         setLastScore(g.score);
         const d = getAppSetting("games.difficulty");
-        const bests = getAppSetting("games.bestScores");
-        const beat = g.score > (bests[d] ?? 0);
-        setNewBest(beat);
-        if (beat) setAppSetting("games.bestScores", { ...bests, [d]: g.score });
+        setNewBest(g.score > 0 && recordBestScore(SCORE_KEYS.glider(d), g.score));
         const nextStart = randomStartPitchClass(Math.random());
         startPitchClassRef.current = nextStart;
         setStartPitchClass(nextStart);
@@ -273,7 +272,7 @@ export function PitchGlider() {
     draw(ctx, theme.current.colors, g, trail.current, r, viewport, midi, noteColors, cfg.speed, width, height, dpr);
   });
 
-  const bestHere = best[difficulty] ?? 0;
+  const bestHere = best ?? 0;
   const customRange = normalizeRange(getAppSetting("games.rangeLowMidi"), getAppSetting("games.rangeHighMidi"));
   const setCustom = (end: "low" | "high", v: number) => {
     const cur = normalizeRange(getAppSetting("games.rangeLowMidi"), getAppSetting("games.rangeHighMidi"));

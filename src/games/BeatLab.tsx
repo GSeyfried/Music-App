@@ -10,6 +10,8 @@ import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { bestScoresWithPrefix, recordBestScore, useBestScores } from "../lib/useBestScore";
+import { BEAT_LAB_PREFIX, SCORE_KEYS } from "../lib/scoreKeys";
 import { BEAT_TYPES, attemptPattern, beatTypeById, gradeBeat, hitTone, letterFor, type BeatGrade, type BeatType } from "./beatLabLogic";
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { DrumLane, PlayedHit, RhythmPattern } from "./grooveLogic";
@@ -32,7 +34,7 @@ export function BeatLab() {
   const showPattern = useAppSetting("groove.beatLab.showPattern");
   const gradeStyle = useAppSetting("groove.beatLab.gradeStyle");
   const inputMode = useAppSetting("groove.inputMode");
-  const best = useAppSetting("groove.beatLab.best");
+  const best = useBestScores(BEAT_LAB_PREFIX);
   const recommendationMode = useAppSetting("groove.beatLab.recommendationMode");
   const beat = beatTypeById(beatId);
 
@@ -82,9 +84,7 @@ export function BeatLab() {
     } catch (error) {
       console.error("[Beat Lab] grading failed", error);
     }
-    const bests = getAppSetting("groove.beatLab.best");
-    const newBest = !!grade && grade.score.score > (bests[a.beat.id] ?? -1);
-    if (grade && newBest) setAppSetting("groove.beatLab.best", { ...bests, [a.beat.id]: grade.score.score });
+    const newBest = !!grade && recordBestScore(SCORE_KEYS.beatLab(a.beat.id), grade.score.score);
     setResult({ grade, pattern: a.pattern, beat: a.beat, bpm: a.bpm, newBest });
     setPhase("result");
   };
@@ -128,7 +128,7 @@ export function BeatLab() {
     setPhase("ready");
   };
   const recommendedBeat = () => {
-    chooseBeat(assessRhythm(getAppSetting("groove.beatLab.best"), recommendationMode).recommended.id);
+    chooseBeat(assessRhythm(bestScoresWithPrefix(getAppSetting("scores.best"), BEAT_LAB_PREFIX), recommendationMode).recommended.id);
     setResult(null);
     setPhase("ready");
   };
