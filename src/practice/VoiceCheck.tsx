@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
 import { InputGate } from "../components/InputGate";
+import { Widget } from "../widgets/WidgetPage";
 import { noteLabel } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { getAppSetting, resolveAppSetting } from "../settings/appSettings";
@@ -130,7 +131,7 @@ export function RangeFinder() {
   else instruction = "Check your range, nudge it if needed, then save.";
 
   return (
-    <section className="card range-finder" aria-label="Range Finder">
+    <Widget id="range-finder" className="range-finder">
       <div className="rf-head">
         <h2 className="card-title">Range Finder</h2>
         {step !== "idle" && (
@@ -227,7 +228,7 @@ export function RangeFinder() {
           </>
         )}
       </div>
-    </section>
+    </Widget>
   );
 }
 

@@ -11,6 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { APP_DEFAULTS, SETTINGS, type AppSettingId, type AppSettings } from "./registry";
 import { migrateLegacyScores } from "../lib/scoreKeys";
+import { migrateLegacyLayouts } from "../widgets/pageLayout";
 
 const STORAGE_KEY = "voiceloop.appSettings.v1";
 const SCHEMA_KEY = "$schema";
@@ -86,7 +87,8 @@ const INHERITS: Partial<Record<AppSettingId, AppSettingId>> = Object.fromEntries
 /** Applies renames and value migrations to a parsed stored object (exported for tests). */
 export function migrateStored(parsed: Record<string, unknown>): Partial<AppSettings> {
   // The four legacy best-score maps fold into scores.best (lib/scoreKeys.ts).
-  const out: Record<string, unknown> = migrateLegacyScores({ ...parsed });
+  // Theory's layout and the dashboard's hidden list fold into widgets.layouts (widgets/pageLayout.ts).
+  const out: Record<string, unknown> = migrateLegacyLayouts(migrateLegacyScores({ ...parsed }));
   const schema = typeof out[SCHEMA_KEY] === "number" ? (out[SCHEMA_KEY] as number) : 1;
   delete out[SCHEMA_KEY];
   // The old shared id drove two different measurements. Copy an explicit

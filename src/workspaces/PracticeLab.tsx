@@ -101,6 +101,9 @@ function PracticeHub() {
   );
 }
 
+/** Pages that wrap themselves in a WidgetsProvider. */
+const SELF_LAID_OUT = new Set(["theory", "tuner", "voice"]);
+
 function PracticePage({ id }: { id: string }) {
   switch (id) {
     case "sing":
@@ -132,13 +135,21 @@ export function PracticeLab() {
     <PracticeProvider>
       {id === "hub" ? (
         <PracticeHub />
+      ) : SELF_LAID_OUT.has(id) ? (
+        // Theory and Tuner & range provide their own page layout (per topic set / per tab).
+        <div className="practice dashboard" data-page={id}>
+          <ErrorBoundary label={page?.title ?? "Practice"} resetKey={id}>
+            <PracticePage id={id} />
+          </ErrorBoundary>
+        </div>
       ) : (
-        <WidgetsProvider scope="practice">
+        // One saved layout per page (src/widgets/pageWidgets.ts): sing, sing-reference, sing-result, scales, sheet.
+        <WidgetsProvider key={id} page={id}>
           <div className="practice dashboard" data-page={id}>
             <ErrorBoundary label={page?.title ?? "Practice"} resetKey={id}>
               <PracticePage id={id} />
             </ErrorBoundary>
-            {liveWidgets && capturing && id !== "tuner" && <LiveWidgets />}
+            {liveWidgets && capturing && <LiveWidgets />}
           </div>
         </WidgetsProvider>
       )}

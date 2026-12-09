@@ -80,7 +80,7 @@ describe("Theory robustness", () => {
     setAppSetting("practice.theory.inversions", ["0"]);
     setAppSetting("practice.theory.chordPromptSurface", "piano");
     setAppSetting("practice.theory.chordAnswerSurfaces", ["staff", "name"]);
-    setAppSetting("practice.theory.layout", { order: ["name", "staff", "piano", "sound"], hidden: [], wide: [] });
+    setAppSetting("widgets.layouts", { theory: { order: ["name", "staff", "piano", "sound"] } });
     const t = await openTheory();
     fireEvent.keyDown(window, { key: "1" });
     // The Name panel (first in the layout) got the answer, right or wrong.

@@ -242,9 +242,12 @@ describe("Theory answering and panels", () => {
     fireEvent.contextMenu(panel(t, "Name"));
     fireEvent.click(screen.getByRole("menuitem", { name: /Hide panel/ }));
     expect(within(t).queryByRole("region", { name: "Name panel" })).toBeNull();
-    expect(getAppSetting("practice.theory.layout").hidden).toEqual(["name"]);
+    expect(getAppSetting("widgets.layouts").theory?.hidden).toEqual(["name"]);
+    // Panels opens the page dashboard; the prompt panel's box is locked.
     fireEvent.click(within(t).getByRole("button", { name: "Panels" }));
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Name" }).querySelector("input")!);
+    const dash = screen.getByRole("dialog", { name: "Theory dashboard" });
+    expect((within(dash).getByRole("checkbox", { name: "Show Staff panel" }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(within(dash).getByRole("checkbox", { name: "Show Name" }));
     expect(panel(t, "Name")).toBeTruthy();
   });
 
@@ -252,7 +255,7 @@ describe("Theory answering and panels", () => {
     const t = await openTheory();
     fireEvent.click(within(panel(t, "Piano")).getByRole("button", { name: "Piano panel menu" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move earlier" }));
-    expect(getAppSetting("practice.theory.layout").order).toEqual(["staff", "piano", "name", "sound"]);
+    expect(getAppSetting("widgets.layouts").theory?.order).toEqual(["staff", "piano", "name", "sound"]);
     fireEvent.doubleClick(within(panel(t, "Piano")).getByText("Piano"));
     const settings = screen.getByRole("dialog", { name: "Piano panel settings" });
     expect(within(settings).getByText("Key names")).toBeTruthy();

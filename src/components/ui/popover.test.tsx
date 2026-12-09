@@ -191,7 +191,7 @@ describe("Widget", () => {
     expect(screen.getByRole("menuitem", { name: "Hide widget" })).toBeTruthy();
     fireEvent.click(screen.getByRole("menuitem", { name: "Hide widget" }));
     expect(screen.queryByRole("region", { name: "Demo" })).toBeNull();
-    expect(getAppSetting("widgets.hidden")).toEqual(["t:w"]);
+    expect(getAppSetting("widgets.layouts").t?.hidden).toEqual(["w"]);
   });
 
   it("right-click opens the menu when widgets.rightClick = menu", () => {
@@ -207,11 +207,13 @@ describe("Widget", () => {
     fireEvent.keyDown(handle, { key: "ArrowDown" });
     expect(getAppSetting("widgets.sizes")["t:w"]?.height).toBe(80);
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(getAppSetting("widgets.sizes")["t:w"]?.wide).toBe(true);
+    // Width lives in the page layout, height in widgets.sizes.
+    expect(getAppSetting("widgets.layouts").t?.widths).toEqual({ w: "wide" });
     expect(screen.getByRole("region", { name: "Demo" }).getAttribute("data-wide")).toBe("true");
     act(() => {
       fireEvent.doubleClick(handle);
     });
     expect(getAppSetting("widgets.sizes")["t:w"]).toBeUndefined();
+    expect(getAppSetting("widgets.layouts").t).toBeUndefined();
   });
 });

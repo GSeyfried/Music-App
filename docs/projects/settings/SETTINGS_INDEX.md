@@ -414,6 +414,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `nav.tabOpensTo` | Tabs open to | What a top tab shows when you switch back to it: the page you left, or its home page. | Where I left off | app | `src/nav/navStore.ts` (`tabOpensTo` getter), top tabs | registered |
 | `nav.retapTabGoesToHub` | Click a tab again to go home | Clicking the tab you are already on returns to its home page. | on | app | Top tabs (`src/App.tsx`), `NavStore.selectTab` | registered |
 | `nav.escGoesBack` | Esc goes back | Esc goes back one page when no panel, menu, editor, selection or full-screen view is open. ⌘[ always goes back. | on | app | `src/components/Shortcuts.tsx`, `back` in `src/lib/shortcuts.ts` | registered |
+| `nav.escAction` | Esc on a page | What Esc does with nothing open on a page with widgets: show the page dashboard (widgets, page settings, keys, Back) or go back (when `nav.escGoesBack` is on). Pages without widgets always go back. | Page dashboard | app | `src/widgets/escDashboard.ts`, `escGoesBack` in `src/components/Shortcuts.tsx` | registered |
 | `nav.showContinueCard` | Show Continue card | Continue card for the last activity on the Practice and Games home pages. | on | app | `HubContinue` (`src/nav/Hub.tsx`) | registered |
 | `nav.practiceLiveWidgets` | Live tuner on every Practice page | Also show the tuner, live chord and live pitch panels under Practice activities. | off | app | Practice pages; Tuner & pitch page | registered |
 | `ui.density.make` | Density: Play and Produce | Spacing and control size on Play and Produce. | Compact | app | `data-density` on the workspace root; tokens in `src/styles.css` | registered |
@@ -463,7 +464,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `looper.maxLoopSeconds` | Longest loop | The longest loop you can record. Longer loops use more memory per layer. | 30 s | app | (none) | exists (not in UI) |
 | `looper.memoryLimitBytes` | Memory guard | Refuses layer settings that would reserve more than this. | 512 MB | app | Start-audio error | exists (not in UI) |
 | `view.loopRingFloorDb` | Layer ring floor | Quietest level drawn on the layer rings; louder parts reach further out. | −48 dBFS | app | Track card layer rings | exists (constant `LAYER_RING_FLOOR_DB`, not in UI) |
-| `widgets.hidden` | Hidden widgets | Widgets you have hidden (right-click › Hide widget, or the View menu). Show them again from View › Show all. | none | app | Practice dashboard widgets; View menu | exists |
+| `widgets.hidden` (retired) | Hidden widgets | Folded into `widgets.layouts` on load (2026-12-09, REQUESTS #6); the old `practice:<widget>` keys map to the new pages. | — | app | `src/widgets/pageLayout.ts` `migrateLegacyLayouts` | retired |
 | `practice.scale.instrument` | Scale sound | The instrument used when you play a scale or reference to hear it. More instruments are coming. | Piano | app | Scale card "Play"; reference "Play" | exists |
 | `audio.previewVolume` | Preview volume | Volume of scales and references played to hear them (not recorded into loops). | 0.5 | app | Scale/reference playback | exists |
 | `audio.previewThroughEngine` | Play previews on the output device | Scales and references play with the sampled piano (Salamander Grand) on the chosen output device, mixed after the loops and never recorded. Off, or while audio is stopped: the synthesized Web Audio piano on the system default output. | on | app | Scale/reference playback; games' note previews | exists |
@@ -615,7 +616,7 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `explain.termLinks` | Glossary links | First mention of each glossary term (`src/explain/glossary.ts`) in an explanation is a link: hover = definition, click = term explanation. | on | app | Explanation panel | exists |
 | `explain.width` | Explanation panel width | Docked panel width in px; drag its left edge or focus it and use ← →. | 400 | app | Explanation panel | exists |
 | `explain.mode` | Explanation style | Which blocks to show: All, Quick, Step by step, Visual, Compare, Why it works. Remembered from the panel tabs. | All | app | Explanation panel | exists |
-| `practice.theory.layout` | Theory panel layout | The one saved layout: panel order, hidden panels, full-width panels. Edited by dragging ⠿, the panel right-click menu, and the Panels menu (Reset layout). Damaged values are repaired on load. | Staff, Name, Piano, Sound; Piano full width | app | Theory panels | internal |
+| `practice.theory.layout` (retired) | Theory panel layout | Folded into `widgets.layouts` under `theory` on load (2026-12-09, REQUESTS #6). Theory is now one page of the shared layout model. | — | app | `src/widgets/pageLayout.ts` `migrateLegacyLayouts` | retired |
 | `practice.theory.solveWhen` | Answer in | Any one answer panel solves the question (others then reveal), or every answer panel must be right. | Any panel | app | Theory exercise | exists |
 | `practice.theory.letterShortcuts` | Letter shortcuts | H/Space hear, S skip, W why, [ ] topic, O options in Theory. | on | app | Theory exercise | exists |
 | `practice.theory.showAnswerName` | Name the answer by Next | Shows the solved/revealed chord, scale, interval or note name beside Next. | on | app | Theory exercise Next row | exists |
@@ -792,12 +793,15 @@ Internal constants (not user settings):
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `widgets.sizes` | Widget sizes | Height and half/full width of each resized widget or Theory panel, keyed `<scope>:<id>`. Set by dragging the corner; Reset size in the widget menu clears it. | none | app | Widget and Theory panel resize corner; ⋯ menu › Reset size | internal |
+| `widgets.sizes` | Widget sizes | Height of each resized widget or Theory panel, keyed `<page>:<widget>` (e.g. `scales:scale`, `theory:piano`). Set by dragging the corner; Reset size in the widget menu clears it. Width moved to `widgets.layouts`; old `practice:<widget>` keys are re-keyed on load. | none | app | Widget and Theory panel resize corner; ⋯ menu › Reset size | internal |
 | `widgets.rightClick` | Right-click a widget | Right-click on a widget or Theory panel opens its settings popover, or its menu. | Settings | app | Practice widgets; Theory panels | exists |
 | `widgets.minHeightPx` | Smallest widget height | Lower limit for corner resizing. | 80 px | app | Widget resize corner | exists (internal) |
 | `widgets.maxHeightPx` | Tallest widget height | Upper limit for corner resizing. | 1600 px | app | Widget resize corner | exists (internal) |
 | `widgets.wideSnapPx` | Drag for full width | Sideways drag that switches half/full width. | 120 px | app | Widget resize corner | exists (internal) |
 | `widgets.resizeStepPx` | Resize step | Arrow-key height step on a focused resize corner. | 24 px | app | Widget resize corner | exists (internal) |
+| `widgets.layouts` | Page layouts | Per page (`theory`, `sing`, `sing-reference`, `sing-result`, `scales`, `sheet`, `tuner`, `range`, `steady`): widget order, hidden widgets and widths that differ from the declared default. Edited by dragging ⠿ (or arrow keys on it), the widget ⋯ menu, the Page/Panels button and the Esc dashboard (Reset layout). Damaged values are repaired against the page declaration on load. | {} (declared defaults) | app | `src/widgets/pageLayout.ts`, `src/widgets/pageWidgets.ts`, `src/widgets/WidgetPage.tsx` | internal |
+| `widgets.dashboard.showShortcuts` | Dashboard lists shortcuts | The page dashboard lists the page's own keys (from `usePageShortcuts`). | on | app | `src/widgets/PageDashboard.tsx` | registered |
+| `widgets.dashboard.showSettings` | Dashboard shows page settings | The page dashboard shows the page's settings inline; off folds them behind a disclosure. | on | app | `src/widgets/PageDashboard.tsx` | registered |
 | `settings.details.openOn` | Open setting details | Right-click, long-press, both or off. Shift+F10 and More… always work. | Both | app | Every setting row | exists |
 | `settings.details.longPressMs` | Long-press time | Hold time before details open. | 500 ms | app | Every setting row | exists |
 | `settings.details.longPressSlopPx` | Long-press movement | Movement that cancels a long press. | 8 px | app | Every setting row | exists (internal) |

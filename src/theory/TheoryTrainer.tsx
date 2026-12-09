@@ -14,7 +14,7 @@ import { SettingRow } from "../components/ui/ToolOptions";
 import { useExplain } from "../explain/ExplainContext";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { isInPopover } from "../components/ui/Popover";
-import { WIDGET_SHORTCUTS } from "../components/ui/WidgetFrame";
+import { WidgetsProvider } from "../widgets/WidgetPage";
 import { LESSONS } from "./lessons";
 import { TheoryExercise } from "./TheoryExercise";
 import { useOpenedChordSet } from "./useOpenedChordSet";
@@ -41,7 +41,18 @@ const KEY_TONICS = (SETTINGS.find((d) => d.id === "practice.theory.chordKeyTonic
 const LABEL: Record<string, string> = { staff: "Staff", name: "Name", piano: "Piano", sound: "Sound" };
 
 
+const openOptions = () => setAppSetting("practice.theory.optionsOpen", true);
+
+/** Theory on the shared page layout ("theory"): panels, dashboard; its page settings are the Options drawer. */
 export function TheoryTrainer() {
+  return (
+    <WidgetsProvider page="theory" onPageSettings={openOptions}>
+      <TheoryTrainerBody />
+    </WidgetsProvider>
+  );
+}
+
+function TheoryTrainerBody() {
   const openedSet = useOpenedChordSet();
   const topicSetting = useAppSetting("practice.theory.topic");
   // Opening a song or chord from the Library goes straight to Chords.
@@ -109,7 +120,6 @@ export function TheoryTrainer() {
         ]
       : []),
   ]);
-  usePageShortcuts("Theory panels", WIDGET_SHORTCUTS);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => pageKeys.current(e);
     window.addEventListener("keydown", handler, true);

@@ -13,8 +13,10 @@ import { DigitalKeyboard, keyStatesFrom } from "../instruments-ui/DigitalKeyboar
 import { getAppSetting, setAppSetting, useAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import { TheoryStaff } from "./TheoryStaff";
-import { normalizeLayout } from "./panelLayout";
 import { PanelsMenu, TheoryPanel } from "./TheoryPanel";
+import { useWidgets } from "../widgets/context";
+import { isWide } from "../widgets/pageLayout";
+import { widgetDecl } from "../widgets/pageWidgets";
 import type { TheoryPanelId } from "../settings/registry";
 import { useExplain } from "../explain/ExplainContext";
 import { linesToBlocks, type ExplainBlock, type ExplainDoc } from "../explain/types";
@@ -80,7 +82,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const nameSize = useAppSetting("practice.theory.name.size");
   const nameDetail = useAppSetting("practice.theory.name.detail");
   const solveWhen = useAppSetting("practice.theory.solveWhen");
-  const layout = normalizeLayout(useAppSetting("practice.theory.layout"));
+  const widgets = useWidgets();
+  const layout = widgets.layout;
   const keyboardSpanLow = useAppSetting("practice.theory.keyboard.lowMidi");
   const keyboardSpanHigh = useAppSetting("practice.theory.keyboard.highMidi");
   const ensureInput = useEnsureInput();
@@ -343,7 +346,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
 
   // ---- Keyboard shortcuts: Enter/N next or check, 1–9 choose ---------------------------
   // Number keys answer in the first unsolved choice panel, in the order the panels are laid out.
-  const firstChoicePanel = (layout.order.find((x) => (x === "name" || x === "staff") && answers.includes(x) && !results[x]?.correct) ?? null) as "name" | "staff" | null;
+  const firstChoicePanel = (layout.order.find((x) => (x === "name" || x === "staff") && answers.includes(x) && !results[x as Surface]?.correct) ?? null) as "name" | "staff" | null;
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => undefined);
   shortcuts.current = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
@@ -469,9 +472,9 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const promptSound = prompt === "sound";
   const hideForSound = promptSound && !done;
   const staffProps = { clef, size: staffSize, contrast: staffContrast, noteColors: staffColors };
-  const visible = layout.order.filter((s) => (s !== "sound" || soundOn) && (s === prompt || !layout.hidden.includes(s)));
+  const visible = (layout.order as TheoryPanelId[]).filter((s) => (s !== "sound" || soundOn) && (s === prompt || !layout.hidden.includes(s)));
   const choosePrompt = (s: Surface) => {
-    if (layout.hidden.includes(s)) setAppSetting("practice.theory.layout", { ...layout, hidden: layout.hidden.filter((h) => h !== s) });
+    if (layout.hidden.includes(s)) widgets.setHidden(s, false);
     onPrompt(s);
   };
 
@@ -584,7 +587,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
 
       <div className="chord-panels">
         {visible.map((s) => (
-          <TheoryPanel key={s} id={s} label={SURFACE_LABEL[s]} role={role(s)} roleText={roleText(s)} wide={layout.wide.includes(s)} visible={visible} data={panelData[s]}>
+          <TheoryPanel key={s} id={s} label={SURFACE_LABEL[s]} role={role(s)} roleText={roleText(s)} wide={isWide(layout, s, widgetDecl("theory", s)?.wide ?? false)} visible={visible} data={panelData[s]}>
             {content[s]()}
           </TheoryPanel>
         ))}

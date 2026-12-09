@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
-import { ToolOptions } from "../components/ui/ToolOptions";
+import { Widget } from "../widgets/WidgetPage";
 import { useLive } from "../engine/EngineContext";
 import { playPreview, stopPreview } from "../audio/instruments";
 
@@ -90,7 +90,7 @@ export function StabilityPractice() {
 
   const running = counts !== null;
   return (
-    <section className="card steady-practice" aria-label="Steady practice">
+    <Widget id="steady" className="steady-practice">
       <div className="rf-head">
         <h2 className="card-title">Steady</h2>
         {running && (
@@ -122,10 +122,7 @@ export function StabilityPractice() {
           </Button>
         )}
       </div>
-      <ToolOptions
-        label="Steady options"
-        ids={["tuner.steady.minHoldMs", "tuner.steady.maxHoldMs", "tuner.steady.toleranceCents", "tuner.steady.maxLeapSemitones", "tuner.steady.playTarget"]}
-      />
-    </section>
+      <p className="hint pl-small">Hold times, tolerance and leaps: right-click this card (or ⋯ › Steady settings…).</p>
+    </Widget>
   );
 }

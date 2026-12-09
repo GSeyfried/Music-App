@@ -39,7 +39,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: "clearTrack", keys: ["Shift", "⌫"], label: "Clear track", group: "Selected track" },
   { id: "settings", keys: ["D"], label: "Settings & diagnostics", group: "App" },
   { id: "help", keys: ["?"], label: "Show shortcuts", group: "App" },
-  { id: "close", keys: ["Esc"], label: "Close panel (or go back when nothing is open)", group: "App" },
+  { id: "close", keys: ["Esc"], label: "Close panel; with nothing open, the page dashboard (or Back)", group: "App" },
   { id: "back", keys: ["⌘", "["], label: "Back", group: "App" },
 ];
 

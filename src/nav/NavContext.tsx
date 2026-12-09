@@ -24,6 +24,11 @@ export function useNavStore(): NavStore {
   return store;
 }
 
+/** The store, or null outside a NavProvider (shared widgets used in tests or other shells). */
+export function useOptionalNavStore(): NavStore | null {
+  return useContext(NavCtx);
+}
+
 /** The store (for actions) plus the current snapshot (re-renders on change). */
 export function useNav(): { store: NavStore; snapshot: NavSnapshot } {
   const store = useNavStore();

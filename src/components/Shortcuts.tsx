@@ -9,20 +9,26 @@ import { PRODUCE_SHORTCUTS } from "../produce/shortcuts";
 import { useNavStore } from "../nav/NavContext";
 import type { NavStore } from "../nav/navStore";
 import { getAppSetting } from "../settings/appSettings";
+import { openEscDashboard } from "../widgets/escDashboard";
 import { Kbd, Sheet } from "./ui/controls";
 import { useUi } from "./UiContext";
 
 /** Open things that own Escape but don't cancel it (Widgets' expanded view, AdvancedOptions, menus). */
-const ESC_CLAIMERS = ".widget-backdrop, [role='dialog'], [role='menu'], [aria-modal='true'], .explain-panel";
+const ESC_CLAIMERS = ".widget-backdrop, [role='dialog'], [role='menu'], [aria-modal='true'], .explain-panel, .popover";
 
 /**
- * Esc goes Back (`nav.escGoesBack`) only when nothing else claims it: no
- * overlay or menu (checked by the caller), no nested handler that cancelled the
- * key, not typing, no fullscreen, and no open popover/expanded widget.
+ * Esc with nothing open, when nothing else claims it: no overlay or menu
+ * (checked by the caller), no nested handler that cancelled the key, not
+ * typing, no fullscreen, and no open popover/expanded widget. On a page with
+ * widgets it opens the page dashboard (`nav.escAction` = dashboard,
+ * widgets/escDashboard.ts); otherwise it goes Back (`nav.escGoesBack`).
+ * True when it did either.
  */
 export function escGoesBack(e: KeyboardEvent, nav: NavStore): boolean {
-  if (!getAppSetting("nav.escGoesBack") || e.defaultPrevented) return false;
+  if (e.defaultPrevented) return false;
   if (typeof document !== "undefined" && (document.fullscreenElement || document.querySelector(ESC_CLAIMERS))) return false;
+  if (openEscDashboard()) return true;
+  if (!getAppSetting("nav.escGoesBack")) return false;
   if (!nav.current()) return false;
   nav.back();
   return true;

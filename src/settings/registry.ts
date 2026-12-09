@@ -53,10 +53,12 @@ export type TheoryChordSource = "mix" | "key";
 export type TheoryTopic = "notes" | "intervals" | "scales" | "chords";
 export type MelodicDescent = "classical" | "jazz";
 export type TheoryPanelId = "staff" | "name" | "piano" | "sound";
+/** Saved page layouts (src/widgets/pageLayout.ts), keyed by page. */
+export type StoredWidgetLayouts = Record<string, { order?: string[]; hidden?: string[]; widths?: Record<string, "wide" | "half"> }>;
+/** What Esc does when nothing is open (src/widgets/escDashboard.ts). */
+export type EscAction = "dashboard" | "back";
 export type ExplainModeSetting = "all" | "quick" | "steps" | "visual" | "compare" | "listen" | "deep";
 export type ExplainDisplay = "side" | "inline";
-/** Theory panel layout: order, hidden panels, full-width panels (the one saved layout). */
-export interface TheoryLayout { order: TheoryPanelId[]; hidden: TheoryPanelId[]; wide: TheoryPanelId[] }
 export type TheorySolveWhen = "any" | "all";
 export type TheoryKeyLabels = "off" | "c" | "white" | "all";
 export type TheoryPanelSize = "small" | "medium" | "large";
@@ -286,7 +288,6 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.chordAnswerSurfaces": string[];
   "practice.theory.soundPanel": boolean;
   "practice.theory.topic": TheoryTopic;
-  "practice.theory.layout": TheoryLayout;
   "explain.display": ExplainDisplay;
   "explain.termLinks": boolean;
   "practice.theory.keyPreviewMs": number;
@@ -456,8 +457,6 @@ export interface AppSettings extends EffectParamSettings {
   /** STFT size as a string ("1024" | "2048" | "4096"). */
   "noise.fftSize": string;
   "noise.layerIndicator": boolean;
-  /** Hidden dashboard widgets, as "<workspace>:<widget id>". */
-  "widgets.hidden": string[];
   "theme.mode": ThemeMode;
   "theme.pitchReactive": boolean;
   "theme.pitchReactiveStrength": number;
@@ -591,12 +590,18 @@ export interface AppSettings extends EffectParamSettings {
   "score.keyboardNoteColors": boolean | null;
   "score.keyboardCollapsed": boolean;
   // ---- Shared UI: widgets, popovers, setting details, explainers (backlog #7, #9, #10, #22) ----
+  /** Widget heights keyed "<page>:<widget>" (width lives in widgets.layouts). */
   "widgets.sizes": Record<string, { height?: number; wide?: boolean }>;
   "widgets.rightClick": WidgetRightClick;
   "widgets.minHeightPx": number;
   "widgets.maxHeightPx": number;
   "widgets.wideSnapPx": number;
   "widgets.resizeStepPx": number;
+  // ---- Page layouts and the Esc dashboard (REQUESTS #6, #12) ----
+  "widgets.layouts": StoredWidgetLayouts;
+  "nav.escAction": EscAction;
+  "widgets.dashboard.showShortcuts": boolean;
+  "widgets.dashboard.showSettings": boolean;
   "settings.details.openOn": SettingDetailsOpenOn;
   "settings.details.longPressMs": number;
   "settings.details.longPressSlopPx": number;
@@ -745,7 +750,6 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.scale.melodicDescent": "classical",
   "explain.width": 400,
   "explain.mode": "all",
-  "practice.theory.layout": { order: ["staff", "name", "piano", "sound"], hidden: [], wide: ["piano"] },
   "practice.theory.solveWhen": "any",
   "practice.theory.letterShortcuts": true,
   "practice.theory.showAnswerName": true,
@@ -837,7 +841,6 @@ export const APP_DEFAULTS: AppSettings = {
   "looper.trackDefaults.countInBars": DEFAULT_TRACK_LOOP.countInBars,
   "looper.trackDefaults.overdubStart": DEFAULT_TRACK_LOOP.overdubStart,
   "looper.trackDefaults.loopFit": DEFAULT_TRACK_LOOP.loopFit,
-  "widgets.hidden": [],
   "practice.scale.instrument": "piano",
   "practice.scale.followRange": true,
   "practice.startNote.minClarity": 0.85,
@@ -990,6 +993,10 @@ export const APP_DEFAULTS: AppSettings = {
   "widgets.maxHeightPx": 1600,
   "widgets.wideSnapPx": 120,
   "widgets.resizeStepPx": 24,
+  "widgets.layouts": {},
+  "nav.escAction": "dashboard",
+  "widgets.dashboard.showShortcuts": true,
+  "widgets.dashboard.showSettings": true,
   "settings.details.openOn": "both",
   "settings.details.longPressMs": 500,
   "settings.details.longPressSlopPx": 8,
@@ -4298,6 +4305,29 @@ export const SETTINGS: SettingDef[] = [
     id: "widgets.resizeStepPx", source: "app", kind: "number", min: 4, max: 200, step: 4,
     label: "Resize step", description: "How much the arrow keys change a widget's height when its resize corner has focus, in pixels.",
     category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  // ---- Page layouts and the Esc dashboard (REQUESTS #6, #12; src/widgets/) ----
+  {
+    id: "nav.escAction", source: "app", kind: "choice",
+    options: [
+      { value: "dashboard", label: "Page dashboard" },
+      { value: "back", label: "Go back" },
+    ],
+    label: "Esc on a page",
+    description: "What Esc does when nothing is open on a page with widgets: show the page dashboard (its widgets, settings and shortcuts, with Back), or go back a page (when Esc goes back is on). Pages without widgets always go back. ⌘[ always goes back.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "widgets.dashboard.showShortcuts", source: "app", kind: "bool",
+    label: "Dashboard lists shortcuts",
+    description: "The page dashboard (Esc, or the Page button) lists the page's own keys under its widgets.",
+    category: "Widgets & details", tier: "advanced", scope: "app",
+  },
+  {
+    id: "widgets.dashboard.showSettings", source: "app", kind: "bool",
+    label: "Dashboard shows page settings",
+    description: "The page dashboard shows the page's own settings inline. Off: a Page settings… button opens them in their own popover.",
+    category: "Widgets & details", tier: "advanced", scope: "app",
   },
   {
     id: "settings.details.openOn", source: "app", kind: "choice",
