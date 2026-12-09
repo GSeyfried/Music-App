@@ -32,6 +32,8 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
   // A per-tool override (registry `inherits`) shows its effective value; null follows the shared setting.
   const effective = useResolvedSetting(def.id as AppSettingId) as AppSettings[AppSettingId];
   const inherits = def.inherits;
+  // The shared setting's value, shown on the "Shared (…)" choice even while this tool overrides it.
+  const shared = useResolvedSetting((inherits ?? def.id) as AppSettingId) as AppSettings[AppSettingId];
   const following = Boolean(inherits) && value === null;
   const noteColors = useAppSetting("notes.colorMap");
   const set = (v: unknown) => setAppSetting(def.id, v as never);
@@ -46,13 +48,13 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
           label={def.label}
           help={def.description}
           value={following ? SHARED : effective ? "on" : "off"}
-          options={inherits ? [{ value: SHARED, label: `Shared (${effective ? "On" : "Off"})` }, ...options] : options}
+          options={inherits ? [{ value: SHARED, label: `Shared (${shared ? "On" : "Off"})` }, ...options] : options}
           onChange={(v) => set(v === SHARED ? null : v === "on")}
         />
       );
     }
     case "choice": {
-      const sharedLabel = def.options.find((o) => o.value === String(effective))?.label ?? String(effective);
+      const sharedLabel = def.options.find((o) => o.value === String(shared))?.label ?? String(shared);
       return (
         <Segmented<string>
           label={def.label}
@@ -82,7 +84,7 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
         <div className="setting-override">
           {stepper}
           <Button variant="ghost" size="sm" onPress={() => set(null)}>
-            Use shared value
+            Use shared value ({formatStepped(shared as number, def.step)})
           </Button>
         </div>
       );
