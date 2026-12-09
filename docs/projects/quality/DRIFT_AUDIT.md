@@ -189,7 +189,7 @@ reading). Recommended single source in **bold**.
 | --- | --- | --- |
 | Singer's range | **`voice.rangeLowMidi/HighMidi`**, `games.rangeLowMidi/HighMidi` + `games.range` | Keep voice range as the only voice range; tools pick "my range / custom" |
 | Reading/keyboard range | `practice.theory.rangeLow/HighMidi`, `practice.theory.keyboard.low/highMidi`, `score.keyboard` (size), `groove.midiLow/HighNote` (drum map, different meaning) | One `keyboard.span` model in `instruments-ui` used by Theory and Sheet music |
-| Steady-note detection | `practice.startNote.{minClarity,maxDriftCents,holdMs}`, `voice.rangeFinder.{minClarity,maxStabilityCents,holdMs}`, `games.{minClarity,voiceStartHoldMs,voiceStartToleranceCents}` | **`session.hold.*`** defaults, tools override only when the job differs |
+| Steady-note detection | `practice.startNote.{minClarity,centerToleranceCents,holdMs}`, `voice.rangeFinder.{minClarity,wobbleLimitCents,holdMs}`, `games.{minClarity,voiceStartHoldMs,voiceStartToleranceCents}` | **`session.hold.*`** defaults, tools override only when the job differs |
 | In-tune tolerance | `lib/tuner.ts:33-34` `IN_TUNE_CENTS`=5 / `CLOSE_CENTS`=15 (not in registry), `practice.notePitchThresholdCents`=25 (engine), `GAME_DIFFICULTY_TOLERANCE_CENTS` 25–100 | Register the tuner values; label them by job ("tuner in tune" vs "scored in tune") |
 | Difficulty | `practice.difficulty` (5 values incl. custom), `games.difficulty` (4), `groove.difficulty` (3) | One `Difficulty` type, with per-tool value tables |
 | Tempo | `practice.scale.defaultBpm`, `groove.bpm`, `groove.beatLab.bpm`, `groove.pulse.bpm`, `library.{scale,chromatic,melody,reference}Bpm`, `pocket.songBpm`, `score.tempoPercent` | Library tempos are content defaults (fine). Make the rhythm-game tempo one setting with per-game memory. |
@@ -245,11 +245,18 @@ Run `npm run graph -- --diff` before and after.
 - **1 done.** `session/hold.ts` (`stepHold`, idle/tracking/held/lost) replaces
   `practice/startNote.ts`, the Range Finder hold in `games/logic.ts` (`isSteadyPitch`, `stepHold`,
   `holdProgress`) and the Glider's `stepVoiceStart`. All three callers read their existing
-  settings through `resolveAppSetting` (shared `session.hold.*` and `pitch.minClarity`, or
-  the per-tool override) and pass them as parameters. Wait and Steady use `pitch.minClarity` and
-  `pitch.staleMs` with their own hold times. `practice.scale.waitToleranceCents` and
-  `tuner.steady.toleranceCents` could join the shared pitch-matching tolerance table (PENDING). Scales Wait mode
-  (`session/waitRun.ts`) and Steady (`session/steady.ts`) are built on the detector.
+  settings through `resolveAppSetting` and pass them as parameters. The former ambiguous
+  `session.hold.steadyCents` is split into semitone centring and tracker-wobble settings, with
+  stored values migrated. Wait and Steady use `pitch.minClarity`, `pitch.staleMs`, their own hold
+  times, and per-tool overrides of `pitch.matchToleranceCents` (the Medium live-hold column of
+  `PITCH_MATCH_DIFFICULTY`). Scales Wait (`session/waitRun.ts`) and Steady (`session/steady.ts`)
+  are built on the detector. Theory microphone answers now override shared clarity at their old
+  0.7 default instead of hard-coding it.
+- **Consolidation follow-ups done (2026-12-09).** Canonical score fixtures were regenerated with
+  the Rust exporter (including `harmonies`); the Theory chord tests cover symbol-first and
+  note-derived fallback paths. Range Finder headers regained coarse-pointer `--hit` height.
+  Play along arms one-note capture in the engine while learning a MIDI control key, so an active
+  follower does not score the learned note.
 - **2 done** (instruments-ui track). `src/instruments-ui/` holds `keyboardGeometry.ts` (was
   `score/keyboard.ts`), `DigitalKeyboard.tsx` + `digitalKeyboard.css` (were in `components/`, so
   the shared keyboard no longer imports a feature folder), `heldNotes.ts` (`applyMidi`,
