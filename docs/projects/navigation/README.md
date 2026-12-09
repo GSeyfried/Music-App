@@ -5,7 +5,8 @@ Status: **Built and merged to local `main` 2026-12-07** (447 automated tests,
 
 ## Built
 
-- Tabs `PLAY PRODUCE │ PRACTICE GAMES │ LIBRARY`, a Back/breadcrumb sub-bar,
+- Tabs `PLAY PRODUCE │ PRACTICE GAMES │ LIBRARY` (Games merged into Practice 2026-12-09, see
+  [below](#practice-sing--play--read-requests-20-2026-12-09)), a Back/breadcrumb sub-bar,
   ⌘[ and Esc (`nav.escGoesBack`), tab resume (`nav.tabOpensTo`), re-click
   goes to the hub, last activity saved for Continue cards.
 - Practice hub + pages `sing` (› reference › attempt), `scales`, `sheet`,
@@ -38,7 +39,68 @@ Status: **Built and merged to local `main` 2026-12-07** (447 automated tests,
   (`nav.escGoesBack`). The dashboard has a Back button; ⌘[ always goes back. Each page registers
   its keys with `usePageShortcuts`, so the ? sheet and the dashboard list them first.
 
+## Practice: Sing / Play / Read (REQUESTS #20, 2026-12-09)
+
+User: *"Practice categories: Sing it, Play it, Read it … Practice and Games can probably be merged
+into one header, then we get views for sing, play, read. Then … a widget gallery / game gallery /
+tool gallery that we can click into."*
+
+Tabs are now `PLAY PRODUCE │ PRACTICE │ LIBRARY`. The Games tab is gone; its pages live on the
+Practice stack with the same page ids.
+
+| Piece | Where |
+| --- | --- |
+| Catalog: one row per tool, game or widget (id, views, kind, title, blurb, page, needs, keywords). Hub, search and nav read it; a new tool is one entry | `src/nav/catalog.ts` |
+| Practice home: Sing / Play / Read / All switch, Tools / Games / Widgets filters, search, Continue, kind sections | `src/workspaces/PracticeHub.tsx` |
+| Game pages (no hub of their own) | `src/games/GamePages.tsx`, rendered by `src/workspaces/PracticeLab.tsx` |
+| Widget gallery pages: Tuner, Live chord, Live pitch curve alone (page `widget`, params `{ widget }`, layout `widget-<id>`) | `src/widgets/WidgetGalleryPage.tsx` |
+| Tab label (rename in one place) | `PRACTICE_TAB_LABEL` in `src/nav/catalog.ts` |
+
+| View | Cards |
+| --- | --- |
+| Sing | Sing it back, Scales & arpeggios, Tuner & range, Steady (opens Tuner & range › Steady), Voice check, Pitch Glider, Pitch Catcher; widgets Tuner, Live pitch curve |
+| Play | Play along, GROOVE · Beat Practice, Beat Lab, Pulse Gap, Rhythm assessment, Tuner & range; widgets Tuner, Live chord |
+| Read | Theory, Play along, Rapid Fire, Wave, Note Defence, Library (switches to the Library tab) |
+| All | Everything, in table order |
+
+Settings: `practice.hub.view` (remembered view, default All), `practice.hub.kinds` (the filter
+buttons; none or all = everything), `practice.hub.searchAllViews` (search ignores the view,
+default on), `practice.hub.groupByKind` (Tools / Games / Widgets sections, default on). Keys on
+the home: `/` search, `[` `]` previous / next view; in search, Enter opens the first card and Esc
+clears.
+
+**Migration (nothing breaks).**
+
+- `NavTab` no longer has `games`, but every `NavStore` method, `useNavPage`, `useLastActivity`,
+  `pageNeeds` and `pageOptions` still accept `"games"` (`LegacyNavTab`) and treat it as Practice.
+  An old `push(game); selectTab("games")` keeps the pushed page.
+- `migrateNavSnapshot` folds an old Games stack into Practice: the stack of the tab you were on
+  wins, else Practice's, else Games'. `NavStore` runs it on `initialTab` / `initialStacks`.
+- `nav.lastActivity.games` folds into `.practice` on load when Practice has none
+  (`src/nav/navMigration.ts`, called from `migrateStored`); Practice's wins when both exist,
+  since the saved data has no times.
+- Page ids are unchanged, so deep links (Library "Use it in", setting "where used" links,
+  Play along's Reading games link, Rhythm assessment → Beat Lab) keep working; the last two now
+  push, so Back returns to the page you came from.
+- `PAGE_NEEDS.practice` holds the game pages too (and gains `beats`, `pulse`,
+  `rhythm-assessment`, `widget`, which were missing and fell back to the hub). Game pages report
+  the `game` mic reason (`micReason`) and still do not stop Studio playback.
+
+**Games on the page layout.** Each game page declares a `game` widget (the play field, full width;
+its popover holds the gameplay settings), an `options` widget (the setup row between rounds) and
+page settings (input setup) in `src/widgets/pageWidgets.ts`. Page Options and Page (dashboard)
+buttons sit above; Esc opens the dashboard. Page keys are registered (Glider Space, Catcher 1–4
+and R, reading letters, Note Defence, drum keys).
+
 ## Still PENDING
+
+- Per-view Continue cards (one Continue for the whole tab today).
+- Global ⌘K search over the same catalog (the hub search covers Practice only).
+- Reading games' letter keys include D, which the app-level shortcut also uses for Settings; on
+  reading pages D still opens Settings. Decide whether game pages should claim their keys first.
+- Looper keys (R, S, M, 1–8) stay live on Practice pages (`liveKeys: "live"` by default), so
+  Pitch Catcher's R and 1–4 also select/record looper tracks. Consider `liveKeys: "app"` for
+  game pages.
 
 - "Use it in › Play" (reference → looper) needs engine support.
 - Sing it back for songs and scales (melody → reference conversion).

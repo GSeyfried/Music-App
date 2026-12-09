@@ -378,6 +378,10 @@ and items listed under `## PENDING` headings.
 
 ### [navigation/README.md](navigation/README.md)
 
+- Per-view Continue cards on the Practice home (one Continue for the tab today). ([§](navigation/README.md#still-pending))
+- Global ⌘K search over the Practice catalog (hub search covers Practice only). ([§](navigation/README.md#still-pending))
+- Reading games' D key also opens Settings (app shortcut); decide whether game pages claim their keys first. ([§](navigation/README.md#still-pending))
+- Looper keys (R, S, M, 1–8) stay live on Practice pages, so Pitch Catcher's R / 1–4 also drive the looper; consider `liveKeys: "app"` for games. ([§](navigation/README.md#still-pending))
 - "Use it in › Play" (reference → looper) needs engine support. ([§](navigation/README.md#still-pending))
 - Sing it back for songs and scales (melody → reference conversion). ([§](navigation/README.md#still-pending))
 - Favorites and global ⌘K search. ([§](navigation/README.md#still-pending))

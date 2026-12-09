@@ -1,6 +1,10 @@
 # Games (Pitch, rhythm, and reading games)
 
-Navigation (2026-12-07): the Games tab opens on a hub grouped by skill
+Navigation (2026-12-09, REQUESTS #20): there is no Games tab any more. Games are cards in the
+Practice tab's Sing / Play / Read galleries (`src/nav/catalog.ts`), with the same page ids, and
+each game page is on the shared page layout (`game` and `options` widgets, page Options, Esc
+dashboard; [navigation](../navigation/README.md#practice-sing--play--read-requests-20-2026-12-09)).
+Before that (2026-12-07): the Games tab opened on a hub grouped by skill
 (Pitch: Pitch Glider · Ear: Pitch Catcher · Read: Rapid Fire, Wave, and Note Defence · Rhythm:
 GROOVE Beat Practice/Echo, Beat Lab, Pulse Gap, and Rhythm Assessment). Range Finder
 moved to Practice › Voice check (`src/practice/VoiceCheck.tsx`). Glider courses

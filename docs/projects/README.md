@@ -25,6 +25,9 @@ and device checks are named separately because most are still open.
 
 ### Practice: Sing, Play, Read
 
+In the app this is one Practice tab (tools and games together) with Sing / Play / Read views and
+a gallery per view, driven by one catalog table
+([navigation](navigation/README.md#practice-sing--play--read-requests-20-2026-12-09), REQUESTS #20).
 What each practice activity is for, and which ones overlap, is settled in
 [practice-lab/CONSOLIDATION.md](practice-lab/CONSOLIDATION.md). Ownership:
 
@@ -34,11 +37,11 @@ What each practice activity is for, and which ones overlap, is settled in
 | [score-library](score-library/README.md) | Sheet music: canonical score model, MusicXML import, music library, score following and evaluation | Built; native smoke test passed with a synthesized phrase. Human voice, instrument and MIDI-keyboard checks open; more practice modes planned |
 | [voice-progress](voice-progress/README.md) | Range history, head/chest register, local profiles, milestones | Proposed; not started |
 
-### Games
+### Games (listed under Practice in the app)
 
 | Project | Owns | Status |
 | --- | --- | --- |
-| [games](games/README.md) | Pitch Glider, Pitch Catcher, and the GROOVE rhythm family ([groove.md](games/groove.md): Echo, Beat Practice, Beat Lab, Pulse Gap, Rhythm Assessment); [percussion follow-ups](games/PERCUSSION_FOLLOWUPS.md) | Built; latency, threshold and difficulty tuning on real hardware open |
+| [games](games/README.md) | Pitch Glider, Pitch Catcher, the reading games (Rapid Fire, Wave, Note Defence), and the GROOVE rhythm family ([groove.md](games/groove.md): Echo, Beat Practice, Beat Lab, Pulse Gap, Rhythm Assessment); [percussion follow-ups](games/PERCUSSION_FOLLOWUPS.md) | Built; latency, threshold and difficulty tuning on real hardware open |
 
 ### Theory and Library
 
@@ -65,7 +68,7 @@ The Library tab itself (browse, Recent, "Use it in…") is owned by
 | Project | Owns | Status |
 | --- | --- | --- |
 | [settings](settings/README.md) | Settings registry, settings UI, [settings index](settings/SETTINGS_INDEX.md) | Registry and UI built (basic sheet, tabbed Advanced, per-page options); settings search, shared schema and override model open |
-| [navigation](navigation/README.md) | Tabs, hubs, Back stacks, Library tab, UI cohesion ([COHESION.md](navigation/COHESION.md)) | Built 2026-12-07; ⌘K search, favorites and "Use it in › Play" open |
+| [navigation](navigation/README.md) | Tabs, hubs, Back stacks, Library tab, the Practice catalog and Sing / Play / Read galleries, UI cohesion ([COHESION.md](navigation/COHESION.md)) | Built 2026-12-07; Practice + Games merged 2026-12-09; ⌘K search, favorites and "Use it in › Play" open |
 | [persistence](persistence/README.md) | Project packages, recovery, WAV/MIDI/REAPER interchange | Built and connected to the UI; real save/recovery and DAW checks open; saved-work deletion contract open |
 | [quality](quality/README.md) | CI, realtime/hardware/persistence reviews, timing test plan, [reference-check process](quality/REFERENCE_AUDIT.md) | Reviews and plans written; the audit of existing tools is planned |
 | [frontend](frontend/README.md) | First UI build rounds, state model, design tokens; [interaction design](frontend/INTERACTION_DESIGN.md) | Mostly historical; INTERACTION_DESIGN.md is still the live interaction guide |

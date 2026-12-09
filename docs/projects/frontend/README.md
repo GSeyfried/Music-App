@@ -460,7 +460,8 @@ REQUESTS #6: every practice page uses Theory's widget and settings model. Code i
 | File | What |
 | --- | --- |
 | `pageLayout.ts` | Pure model: `order`, `hidden`, `widths` (only overrides of the declared width), repair against the declared ids, move / drop / step / hide / width, `compactLayout` (stores only changes), `migrateLegacyLayouts` |
-| `pageWidgets.ts` | Each page's declaration: widgets in default order (label, default width, own settings, `optional`, blurb) and page settings. Keys: `theory`, `sing`, `sing-reference`, `sing-result`, `scales`, `sheet`, `tuner`, `range`, `steady` |
+| `pageWidgets.ts` | Each page's declaration: widgets in default order (label, default width, own settings, `optional`, blurb) and page settings. Keys: `theory`, `sing`, `sing-reference`, `sing-result`, `scales`, `sheet`, `tuner`, `range`, `steady`, the game pages (`glider`, `catcher`, `rapid`, `wave`, `defence`, `groove`, `beats`, `pulse`, `rhythm-assessment`: `game` + `options` widgets) and the widget gallery's `widget-tuner`, `widget-chord`, `widget-pitch` (REQUESTS #20) |
+| `WidgetGalleryPage.tsx` | One live widget alone on a small page (Practice › widget gallery) |
 | `WidgetPage.tsx` | `WidgetsProvider page=…`, `Widget` (card or `variant="bar"` toolbar group), `useWidgetMove` (⠿ drag handle + arrow keys), `PageMenu` |
 | `PageSettings.tsx` | `PageSettingsButton` (the page's Options popover) and its body |
 | `PageDashboard.tsx` | The page dashboard: widgets (show/hide, go to, settings, move up/down), page settings, the page's keys, Show all, Reset layout, Back, All keys |

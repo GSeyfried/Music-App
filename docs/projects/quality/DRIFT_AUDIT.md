@@ -304,6 +304,16 @@ Run `npm run graph -- --diff` before and after.
   `components/ui` is a re-export. Every practice page adopts it; the per-category
   `settingIdsIn("Practice")` lists on Sing it back widgets (which duplicated the Difficulty
   control with a different code path) are replaced by declared lists. Not done: Games pages.
+- **3 finished for games** (REQUESTS #20, 2026-12-09). Every game page (Glider, Catcher, Rapid Fire,
+  Wave, Note Defence, Beat Practice, Beat Lab, Pulse Gap, Rhythm assessment) is a widget page:
+  `game` widget (gameplay settings in its popover), `options` widget (the between-rounds setup
+  row), page Options (input setup) and the Esc dashboard. The Games hub and Practice hub are one
+  catalog-driven gallery (`src/nav/catalog.ts`), so a tool is listed once.
+- **Page-key guard** (2026-12-09). `pageKeyBlocked(event)` in `lib/shortcuts.ts` is the one
+  "ignore when typing, modifier held, already handled, inside or while a popover is open" check.
+  It replaced the copies in Theory (trainer and exercise), the Glider, the reading input, Note
+  Defence, Pitch Catcher, the drum keys, Scales, Wait, Steady, Sing it back, Tuner & range and Play
+  along. The Explain panel's Escape owner keeps its own (narrower) check on purpose.
 
 | # | Step | Impact | Effort |
 | --- | --- | --- | --- |
