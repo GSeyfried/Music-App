@@ -84,5 +84,5 @@ export const PITCH_STATUS_TOKEN: Record<PitchStatus, string> = {
 
 /** Live-pitch status from cents off the nearest note (tuner thresholds). */
 export function pitchStatus(cents: number): PitchStatus {
-  return accuracy(cents);
+  return accuracy(cents, getAppSetting("tuner.inTuneCents"), getAppSetting("tuner.closeCents"));
 }

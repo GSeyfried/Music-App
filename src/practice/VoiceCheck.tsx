@@ -11,9 +11,9 @@ import { useRef, useState } from "react";
 import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
 import { InputGate } from "../components/InputGate";
-import { noteLabel, STALE_MS } from "../lib/tuner";
+import { noteLabel } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { normalizeRange, nudgeRange, saveVoiceRange, updateExtreme, useVoiceRange, type MidiRange, type RangePhase } from "./voiceRange";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
@@ -60,13 +60,13 @@ export function RangeFinder() {
   const pos = (m: number) => ((m - ladder.low) / (ladder.high - ladder.low)) * 100;
 
   useFrame((now) => {
-    const frame = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    const frame = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
     // Any semitone counts (no centring tolerance); the tracker's wobble must be small.
     const cfg = {
-      minClarity: getAppSetting("voice.rangeFinder.minClarity"),
-      maxDriftCents: getAppSetting("voice.rangeFinder.maxStabilityCents"),
+      minClarity: resolveAppSetting("voice.rangeFinder.minClarity"),
+      maxDriftCents: resolveAppSetting("voice.rangeFinder.maxStabilityCents"),
       toleranceCents: Infinity,
-      holdMs: getAppSetting("voice.rangeFinder.holdMs"),
+      holdMs: resolveAppSetting("voice.rangeFinder.holdMs"),
     };
     const pitched = frame && frame.midi !== null ? frame.midi : null;
     setText(noteEl.current, pitched !== null ? noteLabel(pitched) : "–");

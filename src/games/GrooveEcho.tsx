@@ -61,8 +61,8 @@ export function GrooveEcho() {
   const practiceLayer = useAppSetting("groove.practiceLayer");
   const practiceTiming = useAppSetting("groove.practiceTiming");
   const keyboardMap = useAppSetting("groove.keyboardMap");
-  const midiLowNote = useAppSetting("groove.midiLowNote");
-  const midiHighNote = useAppSetting("groove.midiHighNote");
+  const midiKickNote = useAppSetting("groove.midiKickNote");
+  const midiSnareNote = useAppSetting("groove.midiSnareNote");
   const midiHatNote = useAppSetting("groove.midiHatNote");
   const continuous = useAppSetting("groove.continuous");
   const [phase, setPhase] = useState<EchoPhase>("ready");
@@ -306,7 +306,7 @@ export function GrooveEcho() {
       </div>
       {inputMode === "keyboard" && <p className="hint groove-mic-note">Computer keyboard: {keys.kick.toUpperCase()} kick · {keys.snare.toUpperCase()} snare · {keys.hat.toUpperCase()} hi-hat.</p>}
       {inputMode === "microphone" && <p className="hint groove-mic-note">Acoustic mode accepts attacks above both noise thresholds. It scores one combined timing line, not individual drum parts.</p>}
-      {inputMode === "midi" && <p className="hint groove-mic-note">External drums: note {midiLowNote} kick · {midiHighNote} snare · {midiHatNote} hi-hat. Open the device in Settings › MIDI input.</p>}
+      {inputMode === "midi" && <p className="hint groove-mic-note">External drums: note {midiKickNote} kick · {midiSnareNote} snare · {midiHatNote} hi-hat. Open the device in Settings › MIDI input.</p>}
 
       {(phase === "ready" || phase === "result") && (
         <ToolOptions>
@@ -325,8 +325,8 @@ export function GrooveEcho() {
           {inputMode === "keyboard" && <SettingRow id="groove.keyboardMap" />}
           {inputMode === "microphone" && <SettingRow id="groove.micMinLevelDb" />}
           {inputMode === "microphone" && <SettingRow id="groove.micMinRiseDb" />}
-          {inputMode === "midi" && <SettingRow id="groove.midiLowNote" />}
-          {inputMode === "midi" && <SettingRow id="groove.midiHighNote" />}
+          {inputMode === "midi" && <SettingRow id="groove.midiKickNote" />}
+          {inputMode === "midi" && <SettingRow id="groove.midiSnareNote" />}
           {inputMode === "midi" && <SettingRow id="groove.midiHatNote" />}
         </ToolOptions>
       )}

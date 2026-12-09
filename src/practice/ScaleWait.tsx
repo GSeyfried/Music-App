@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { useLive } from "../engine/EngineContext";
 import { playPreview, stopPreview } from "../audio/instruments";
-import { noteLabel, STALE_MS } from "../lib/tuner";
+import { noteLabel } from "../lib/tuner";
 import { useFrame } from "../lib/useFrame";
 import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
@@ -78,13 +78,13 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
   useFrame((now) => {
     const r = run.current;
     if (!r || waitRunDone(r)) return;
-    const frame = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    const frame = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
     const next = stepWaitRun(
       r,
       frame,
       now,
       {
-        minClarity: getAppSetting("practice.startNote.minClarity"),
+        minClarity: getAppSetting("pitch.minClarity"),
         maxDriftCents: null,
         toleranceCents: getAppSetting("practice.scale.waitToleranceCents"),
         holdMs: getAppSetting("practice.scale.waitHoldMs"),
@@ -94,7 +94,7 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
     run.current = next;
     if (next.index !== r.index) sync(next);
     const target = waitRunDone(next) ? null : next.notes[next.index];
-    readout.paint(target, next.hold, frame && frame.midi !== null && frame.clarity >= getAppSetting("practice.startNote.minClarity") ? frame.midi : null, "Hold it…");
+    readout.paint(target, next.hold, frame && frame.midi !== null && frame.clarity >= getAppSetting("pitch.minClarity") ? frame.midi : null, "Hold it…");
   });
 
   const current = index ?? 0;

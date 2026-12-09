@@ -9,7 +9,7 @@ import { Button } from "../components/ui/controls";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { useLive } from "../engine/EngineContext";
 import { playPreview, stopPreview } from "../audio/instruments";
-import { STALE_MS } from "../lib/tuner";
+
 import { useFrame } from "../lib/useFrame";
 import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
@@ -22,7 +22,7 @@ const SKIP_KEY = "n";
 
 function steadyConfig(): SteadyConfig {
   return {
-    minClarity: getAppSetting("practice.startNote.minClarity"),
+    minClarity: getAppSetting("pitch.minClarity"),
     toleranceCents: getAppSetting("tuner.steady.toleranceCents"),
     minHoldMs: getAppSetting("tuner.steady.minHoldMs"),
     maxHoldMs: getAppSetting("tuner.steady.maxHoldMs"),
@@ -80,7 +80,7 @@ export function StabilityPractice() {
     const s = state.current;
     if (!s) return;
     const cfg = steadyConfig();
-    const frame = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    const frame = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
     const { state: next, changed } = stepSteady(s, frame, now, cfg, Math.random);
     state.current = next;
     if (changed) announce(next);

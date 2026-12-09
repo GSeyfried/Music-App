@@ -245,10 +245,10 @@ Run `npm run graph -- --diff` before and after.
 - **1 done.** `session/hold.ts` (`stepHold`, idle/tracking/held/lost) replaces
   `practice/startNote.ts`, the Range Finder hold in `games/logic.ts` (`isSteadyPitch`, `stepHold`,
   `holdProgress`) and the Glider's `stepVoiceStart`. All three callers read their existing
-  settings and pass them as parameters. Once the settings track merges the hold families into
-  `session.hold.*`, the callers should read those instead: `practice.startNote.*`,
-  `voice.rangeFinder.*`, `games.voiceStart*` with `games.minClarity`, plus the new
-  `practice.scale.waitToleranceCents` and `tuner.steady.toleranceCents`. Scales Wait mode
+  settings through `resolveAppSetting` (shared `session.hold.*` and `pitch.minClarity`, or
+  the per-tool override) and pass them as parameters. Wait and Steady use `pitch.minClarity` and
+  `pitch.staleMs` with their own hold times. `practice.scale.waitToleranceCents` and
+  `tuner.steady.toleranceCents` could join the shared pitch-matching tolerance table (PENDING). Scales Wait mode
   (`session/waitRun.ts`) and Steady (`session/steady.ts`) are built on the detector.
 - **4 partly.** `games/useBeatRound.ts` is the shared ready → (demo) → count-in → play → result
   shell for Beat Lab and Pulse Gap: phase, schedule, timers, hit recording, drum input and pads.

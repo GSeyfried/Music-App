@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { migrateLegacyScores, SCORE_KEYS } from "./scoreKeys";
 import { bestScoresWithPrefix } from "./useBestScore";
+import { migrateStored } from "../settings/appSettings";
 
 describe("best-score migration into scores.best", () => {
   it("folds the four legacy stores into scores.best and removes them", () => {
@@ -35,5 +36,12 @@ describe("best-score migration into scores.best", () => {
 
   it("reads one game's bests back by prefix", () => {
     expect(bestScoresWithPrefix({ "beatLab:a": 1, "beatLab:b": 0, catcher: 4 }, "beatLab:")).toEqual({ a: 1, b: 0 });
+  });
+
+  it("runs inside the settings loader's migrateStored, alongside renames", () => {
+    const out = migrateStored({ $schema: 1, "groove.bestScores": { hard: 40 }, "groove.midiLowNote": 35 }) as Record<string, unknown>;
+    expect(out["scores.best"]).toEqual({ "grooveEcho:hard": 40 });
+    expect("groove.bestScores" in out).toBe(false);
+    expect(out["groove.midiKickNote"]).toBe(35);
   });
 });

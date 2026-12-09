@@ -12,9 +12,9 @@ import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useUi } from "../components/UiContext";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
-import { noteLabel, STALE_MS } from "../lib/tuner";
+import { noteLabel } from "../lib/tuner";
 import { fitCanvas, setText, useFrame } from "../lib/useFrame";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting, setAppSetting, setAppSettings, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { isTypingTarget } from "../lib/shortcuts";
@@ -211,7 +211,7 @@ export function PitchGlider() {
       getAppSetting("games.restEveryNotes"),
       getAppSetting("games.restBeats"),
     );
-    const midi = steeringPitch(live.lastPitch, now - live.pitchAt, getAppSetting("games.minClarity"), STALE_MS);
+    const midi = steeringPitch(live.lastPitch, now - live.pitchAt, resolveAppSetting("games.minClarity"), getAppSetting("pitch.staleMs"));
     const stabilityCents = midi === null ? null : live.lastPitch?.stabilityCents ?? null;
     const target = midi === null ? null : pitchToHeight(midi, r);
     const before = game.current;
@@ -225,7 +225,7 @@ export function PitchGlider() {
           minClarity: 0,
           maxDriftCents: null,
           toleranceCents: getAppSetting("games.voiceStartToleranceCents"),
-          holdMs: getAppSetting("games.voiceStartHoldMs"),
+          holdMs: resolveAppSetting("games.voiceStartHoldMs"),
         },
         { pitchClass: startPitchClassRef.current },
       );
@@ -279,8 +279,7 @@ export function PitchGlider() {
   const setCustom = (end: "low" | "high", v: number) => {
     const cur = normalizeRange(getAppSetting("games.rangeLowMidi"), getAppSetting("games.rangeHighMidi"));
     const n = nudgeRange(cur, end, v - (end === "low" ? cur.low : cur.high));
-    setAppSetting("games.rangeLowMidi", n.low);
-    setAppSetting("games.rangeHighMidi", n.high);
+    setAppSettings({ "games.rangeLowMidi": n.low, "games.rangeHighMidi": n.high });
   };
 
   // A course chosen in the Library that is not one of the quick options above.

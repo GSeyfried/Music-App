@@ -362,8 +362,9 @@ Built on one steady-note detector (drift audit step 1; REQUESTS_2026-12-09 #2, #
 
 Settings: `practice.scale.pace` (default Tempo, which is unchanged),
 `practice.scale.wait*`, `tuner.steady.*` and `preview.noteSeconds`. Clarity
-reads `practice.startNote.minClarity` until the hold setting families are
-merged (SETTINGS_INDEX.md, "Steady-note tools").
+is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. The
+existing callers resolve their overrides through `resolveAppSetting`
+(SETTINGS_INDEX.md, "Steady-note tools").
 
 ### Reference check (2026-12-09)
 

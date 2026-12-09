@@ -14,12 +14,12 @@ import { InputStrip } from "../components/InputGate";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { evenNotes } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
-import { noteLabel, STALE_MS } from "../lib/tuner";
+import { noteLabel } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { parseLibraryId } from "../library/catalog";
 import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { ScaleWait } from "./ScaleWait";
@@ -52,12 +52,12 @@ function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
   const status = useRef<HTMLSpanElement>(null);
   useFrame((now) => {
     if (!listening) return;
-    const p = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    const p = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
     state.current = stepHold(state.current, p, now, {
-      minClarity: getAppSetting("practice.startNote.minClarity"),
+      minClarity: resolveAppSetting("practice.startNote.minClarity"),
       maxDriftCents: null,
-      toleranceCents: getAppSetting("practice.startNote.maxDriftCents"),
-      holdMs: getAppSetting("practice.startNote.holdMs"),
+      toleranceCents: resolveAppSetting("practice.startNote.maxDriftCents"),
+      holdMs: resolveAppSetting("practice.startNote.holdMs"),
     });
     const s = state.current;
     if (s.status === "held" && s.note !== null) {
