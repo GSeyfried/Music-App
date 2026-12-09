@@ -12,22 +12,33 @@ import { useDemoVoice, useExplainerFrame, usePitchStream, type ExplainerProps } 
 const R = 42;
 const C = 2 * Math.PI * R;
 
-function rulesFor({ variant, value, read }: ExplainerProps): { rules: HoldRules; caption: string } {
+/** The same detector settings each tool passes to session/hold.ts. */
+export function rulesFor({ variant, value, read }: Pick<ExplainerProps, "variant" | "value" | "read">): { rules: HoldRules; caption: string } {
   const holdMs = Number(value);
   switch (variant) {
     case "voiceStart": {
+      // PitchGlider.tsx: the prompted pitch class in any octave, no clarity or wobble check.
       const tol = read("games.voiceStartToleranceCents");
-      return { rules: { kind: "voiceStart", holdMs, toleranceCents: tol }, caption: `Fills while the voice stays within ±${tol}¢ of the note for ${holdMs} ms.` };
+      return {
+        rules: { target: "pitchClass", cfg: { minClarity: 0, maxDriftCents: null, toleranceCents: tol, holdMs } },
+        caption: `Fills while the voice stays within ±${tol}¢ of the note (any octave) for ${holdMs} ms.`,
+      };
     }
     case "startNote": {
-      const maxStabilityCents = read("practice.startNote.maxDriftCents");
-      const minClarity = read("practice.startNote.minClarity");
-      return { rules: { kind: "steady", holdMs, maxStabilityCents, minClarity }, caption: `Fills while the voice is clear and wobbles less than ±${maxStabilityCents}¢, for ${holdMs} ms.` };
+      // ScalesPage.tsx "Start from my note": centred within ±N¢ of the nearest note.
+      const tol = read("practice.startNote.maxDriftCents");
+      return {
+        rules: { target: "any", cfg: { minClarity: read("practice.startNote.minClarity"), maxDriftCents: null, toleranceCents: tol, holdMs } },
+        caption: `Fills while the voice is clear and within ±${tol}¢ of a note, for ${holdMs} ms.`,
+      };
     }
     default: {
-      const maxStabilityCents = read("voice.rangeFinder.maxStabilityCents");
-      const minClarity = read("voice.rangeFinder.minClarity");
-      return { rules: { kind: "steady", holdMs, maxStabilityCents, minClarity }, caption: `Fills while the voice is clear and wobbles less than ±${maxStabilityCents}¢, for ${holdMs} ms. A new note or a wobble starts it over.` };
+      // VoiceCheck.tsx Range Finder: any semitone; the wobble must stay small.
+      const wobble = read("voice.rangeFinder.maxStabilityCents");
+      return {
+        rules: { target: "any", cfg: { minClarity: read("voice.rangeFinder.minClarity"), maxDriftCents: wobble, toleranceCents: Infinity, holdMs } },
+        caption: `Fills while the voice is clear and wobbles less than ±${wobble}¢, for ${holdMs} ms. A new note or a wobble starts it over.`,
+      };
     }
   }
 }
@@ -62,7 +73,7 @@ export default function HoldRingExplainer(props: ExplainerProps) {
 
   return (
     <div className="explainer-hold" ref={root} data-state="idle">
-      <svg viewBox="0 0 100 100" role="img" aria-label={`Hold progress: ${rules.holdMs} ms`} className="explainer-ring">
+      <svg viewBox="0 0 100 100" role="img" aria-label={`Hold progress: ${rules.cfg.holdMs} ms`} className="explainer-ring">
         <circle className="explainer-ring-track" cx="50" cy="50" r={R} />
         <circle className="explainer-ring-fill" ref={arc} cx="50" cy="50" r={R} strokeDasharray={C.toFixed(1)} strokeDashoffset={C.toFixed(1)} transform="rotate(-90 50 50)" />
       </svg>

@@ -7,7 +7,7 @@
 import { useState, type ReactNode, type RefObject } from "react";
 import { getAppSetting, setAppSetting, useAppSetting } from "../../settings/appSettings";
 import { settingById, type AppSettingId, type SettingDef } from "../../settings/registry";
-import { SettingControl } from "../../settings/SettingControl";
+import { ToolOptions } from "./ToolOptions";
 import { Button } from "./controls";
 import { Popover, type PopoverAnchor } from "./Popover";
 import { normalizeWidgetSizes, resizeFromDrag, resizeFromKey, withSize, type ResizeLimits, type WidgetSize } from "./widgetSize";
@@ -168,10 +168,11 @@ export function WidgetSettingsPopover({
           )}
           <Button size="sm" variant="ghost" icon="close" aria-label="Close" onPress={onClose} />
         </div>
-        {defs.map((def) => (
-          <SettingControl key={def.id} def={def} />
-        ))}
-        {extra}
+        {(defs.length > 0 || extra) && (
+          <ToolOptions ids={defs.map((d) => d.id)} label={`${label} settings`} className="tool-options-stack">
+            {extra}
+          </ToolOptions>
+        )}
         {defs.length === 0 && !extra && <p className="hint">This has no display options.</p>}
         <p className="hint">Right-click or long-press a setting for its details.</p>
       </div>

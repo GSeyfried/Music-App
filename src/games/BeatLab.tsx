@@ -2,29 +2,25 @@
 // a few bars, get a grade. Every attempt runs to the end and is graded — mistakes never stop
 // the game, and a grading problem falls back to a message instead of an error.
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { playDrumHit, scheduleBeatAttempt, type BeatAttemptSchedule } from "../audio/drums";
-import { Button, usePress } from "../components/ui/controls";
+import { useMemo, useRef, useState } from "react";
+import { scheduleBeatAttempt } from "../audio/drums";
+import { Button } from "../components/ui/controls";
 import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { settingById, type SettingDef } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { bestScoresWithPrefix, recordBestScore, useBestScores } from "../lib/useBestScore";
+import { BEAT_LAB_PREFIX, SCORE_KEYS } from "../lib/scoreKeys";
 import { BEAT_TYPES, attemptPattern, beatTypeById, gradeBeat, hitTone, letterFor, type BeatGrade, type BeatType } from "./beatLabLogic";
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
-import type { DrumLane, PlayedHit, RhythmPattern } from "./grooveLogic";
-import { useDrumInput } from "./useDrumInput";
+import type { DrumLane, RhythmPattern } from "./grooveLogic";
+import { useBeatRound } from "./useBeatRound";
 import { BeatNotation } from "./BeatNotation";
 import { assessRhythm } from "./rhythmAssessment";
 
-type Phase = "ready" | "demo" | "countIn" | "play" | "result";
-
 const BAND_WORD: Record<ScoreBand, string> = { great: "Great", good: "Good", fair: "Fair", work: "Keep working" };
 
-function Setting({ id }: { id: string }) {
-  return <SettingControl def={settingById(id) as SettingDef} />;
-}
 
 const thresholds = () => ({ a: getAppSetting("groove.beatLab.gradeA"), b: getAppSetting("groove.beatLab.gradeB"), c: getAppSetting("groove.beatLab.gradeC"), d: getAppSetting("groove.beatLab.gradeD") });
 
@@ -36,44 +32,13 @@ export function BeatLab() {
   const showPattern = useAppSetting("groove.beatLab.showPattern");
   const gradeStyle = useAppSetting("groove.beatLab.gradeStyle");
   const inputMode = useAppSetting("groove.inputMode");
-  const best = useAppSetting("groove.beatLab.best");
+  const best = useBestScores(BEAT_LAB_PREFIX);
   const recommendationMode = useAppSetting("groove.beatLab.recommendationMode");
   const beat = beatTypeById(beatId);
 
-  const [phase, setPhase] = useState<Phase>("ready");
-  const [hits, setHits] = useState(0);
   const [result, setResult] = useState<{ grade: BeatGrade | null; pattern: RhythmPattern; beat: BeatType; bpm: number; newBest: boolean } | null>(null);
-  const phaseRef = useRef<Phase>("ready");
-  phaseRef.current = phase;
-  const schedule = useRef<BeatAttemptSchedule | null>(null);
   const attempt = useRef<{ pattern: RhythmPattern; beat: BeatType; bpm: number; scoreLanes: boolean } | null>(null);
-  const played = useRef<PlayedHit[]>([]);
-  const timers = useRef<number[]>([]);
-
-  const clear = () => {
-    schedule.current?.stop();
-    schedule.current = null;
-    timers.current.forEach((t) => window.clearTimeout(t));
-    timers.current = [];
-  };
-  useEffect(() => clear, []);
-
-  const record = (lane: DrumLane, atMs: number) => {
-    const s = schedule.current;
-    if (!s || (phaseRef.current !== "countIn" && phaseRef.current !== "play")) return;
-    // Early first hits just before the downbeat still count (within the timing window).
-    const rel = atMs - s.playerStartMs;
-    if (rel < -getAppSetting("groove.timingToleranceMs")) return;
-    played.current = [...played.current, { lane, atMs: rel }];
-    setHits(played.current.length);
-    if (getAppSetting("groove.inputMode") === "pads") playDrumHit(lane);
-  };
-  const recordRef = useRef(record);
-  recordRef.current = record;
-  useDrumInput(() => phaseRef.current === "countIn" || phaseRef.current === "play", (lane, at) => recordRef.current(lane, at));
-  const padsOff = !(phase === "countIn" || phase === "play") || inputMode !== "pads";
-  const kickPress = usePress(() => recordRef.current("kick", performance.now()), padsOff);
-  const snarePress = usePress(() => recordRef.current("snare", performance.now()), padsOff);
+  const { phase, setPhase, hits, played, begin, at, clear, stop, busy, padsOff, kickPress, snarePress } = useBeatRound();
   const keys = BEAT_KEYBOARD_MAPS[useAppSetting("groove.keyboardMap")];
 
   const finish = () => {
@@ -86,9 +51,7 @@ export function BeatLab() {
     } catch (error) {
       console.error("[Beat Lab] grading failed", error);
     }
-    const bests = getAppSetting("groove.beatLab.best");
-    const newBest = !!grade && grade.score.score > (bests[a.beat.id] ?? -1);
-    if (grade && newBest) setAppSetting("groove.beatLab.best", { ...bests, [a.beat.id]: grade.score.score });
+    const newBest = !!grade && recordBestScore(SCORE_KEYS.beatLab(a.beat.id), grade.score.score);
     setResult({ grade, pattern: a.pattern, beat: a.beat, bpm: a.bpm, newBest });
     setPhase("result");
   };
@@ -103,22 +66,14 @@ export function BeatLab() {
     const pattern = attemptPattern(chosen, Math.max(1, getAppSetting("groove.beatLab.bars")));
     const demo = getAppSetting("groove.beatLab.demo") ? attemptPattern(chosen, 1) : null;
     const s = scheduleBeatAttempt(demo, pattern.beats, chosen.beatsPerBar, tempo, getAppSetting("groove.beatLab.metronome"));
-    schedule.current = s;
+    begin(s);
     attempt.current = { pattern, beat: chosen, bpm: tempo, scoreLanes: getAppSetting("groove.inputMode") !== "microphone" };
-    played.current = [];
-    setHits(0);
     setResult(null);
-    const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, Math.max(0, ms - performance.now())));
     setPhase(demo ? "demo" : "countIn");
     if (demo) at(s.playerStartMs - (chosen.beatsPerBar * 60_000) / tempo, () => setPhase("countIn"));
     at(s.playerStartMs, () => setPhase("play"));
     // Leave the timing window after the last beat for a late final hit.
     at(s.playerEndMs + getAppSetting("groove.timingToleranceMs"), () => finishRef.current());
-  };
-
-  const stop = () => {
-    clear();
-    setPhase("ready");
   };
 
   const chooseBeat = (id: string) => {
@@ -132,7 +87,7 @@ export function BeatLab() {
     setPhase("ready");
   };
   const recommendedBeat = () => {
-    chooseBeat(assessRhythm(getAppSetting("groove.beatLab.best"), recommendationMode).recommended.id);
+    chooseBeat(assessRhythm(bestScoresWithPrefix(getAppSetting("scores.best"), BEAT_LAB_PREFIX), recommendationMode).recommended.id);
     setResult(null);
     setPhase("ready");
   };
@@ -143,7 +98,6 @@ export function BeatLab() {
     () => BEAT_TYPES.map((b) => ({ value: b.id, label: `${b.family} · ${b.name}${best[b.id] !== undefined ? ` — best ${gradeLabel(best[b.id])}` : ""}` })),
     [best, gradeStyle],
   );
-  const busy = phase === "demo" || phase === "countIn" || phase === "play";
   const patternVisible = showPattern === "always" || (showPattern === "beforeStart" && !busy);
 
   return (
@@ -151,11 +105,11 @@ export function BeatLab() {
       <PageHeader title="GROOVE · Beat Lab" trailing={best[beat.id] !== undefined ? <div className="groove-best num">Best <strong>{gradeLabel(best[beat.id])}</strong></div> : undefined} />
       <p className="hint">Pick a beat type, hear it, then play it with the metronome. Every attempt is graded — keep playing through mistakes.</p>
 
-      <div className="glider-settings">
-        <Field label="Beat type" className="glider-course-control">
+      <ToolOptions>
+        <Field label="Beat type" className="tool-options-field">
           <Select value={beat.id} onChange={chooseBeat} options={options} disabled={busy} />
         </Field>
-      </div>
+      </ToolOptions>
 
       <div className="beat-lab-about">
         <strong>{beat.name}</strong> <span className="hint">· {beat.meter} · suggested {beat.bpm} BPM</span>
@@ -197,15 +151,15 @@ export function BeatLab() {
       {inputMode === "microphone" && <p className="hint groove-mic-note">Microphone mode grades timing only (one drum). If grades always say “late”, set Rhythm latency offset.</p>}
 
       {!busy && (
-        <div className="glider-settings">
-          <Setting id="groove.inputMode" />
-          <Setting id="groove.beatLab.bpm" />
-          <Setting id="groove.beatLab.bars" />
-          <Setting id="groove.beatLab.metronome" />
-          <Setting id="groove.beatLab.demo" />
-          <Setting id="groove.beatLab.showPattern" />
-          <Setting id="groove.latencyOffsetMs" />
-        </div>
+        <ToolOptions>
+          <SettingRow id="groove.inputMode" />
+          <SettingRow id="groove.beatLab.bpm" />
+          <SettingRow id="groove.beatLab.bars" />
+          <SettingRow id="groove.beatLab.metronome" />
+          <SettingRow id="groove.beatLab.demo" />
+          <SettingRow id="groove.beatLab.showPattern" />
+          <SettingRow id="groove.latencyOffsetMs" />
+        </ToolOptions>
       )}
     </section>
   );

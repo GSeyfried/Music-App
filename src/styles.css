@@ -2697,6 +2697,13 @@ main[data-density="large"] {
 .widget-settings {
   max-height: min(70vh, 640px);
 }
+/* ToolOptions stacked in a popover (widget/panel settings) instead of a wrapping row. */
+.tool-options.tool-options-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-3);
+  margin-top: 0;
+}
 .view-menu {
   position: relative;
 }
@@ -3110,4 +3117,33 @@ main[data-density="large"] {
 }
 .explainer-keys .digital-keyboard svg {
   max-height: 110px;
+}
+
+/* ---- Tool options (components/ui/ToolOptions.tsx): one options row for games and practice tools ---- */
+
+.tool-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+}
+
+.tool-options-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.tool-options-field select {
+  min-width: 210px;
+  min-height: var(--hit);
+  padding: 0 var(--s-3);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
 }

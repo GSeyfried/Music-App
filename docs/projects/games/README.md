@@ -94,6 +94,20 @@ craft-centre clearance is fixed at ±25¢.
    that pitch class in any octave for 250 ms starts the game; Play and Space
    remain available. Octave-specific prompts are PENDING.
 
+## Shared pieces (consolidated 2026-12-09)
+
+- The hands-free start uses the shared steady-note detector `src/session/hold.ts`
+  with a pitch-class target. The Range Finder moved to Practice › Tuner & range
+  and uses the same detector.
+- Option rows use `components/ui/ToolOptions.tsx` (`SettingRow`, `ToolOptions`)
+  instead of a `Setting` helper per game.
+- Best scores live in `scores.best` (`lib/useBestScore.ts`, keys in
+  `lib/scoreKeys.ts`). The older per-game maps are migrated when settings load.
+- Beat Lab and Pulse Gap share the round shell `games/useBeatRound.ts`. Pulse
+  Gap grades on the shared score bands, not on Beat Lab's letters. Whether all
+  three rhythm games should share `groove.inputMode` is still PENDING.
+- Pitch Catcher's note length is `preview.noteSeconds`.
+
 ## Reference check
 
 Checked 2026-12-08 before and after this extension:

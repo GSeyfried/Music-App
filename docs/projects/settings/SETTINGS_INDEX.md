@@ -316,8 +316,8 @@ tuning; only the first few are likely user-facing.
 | `games.viewportSemitones` | Pitch viewport | Number of semitones shown at once. The camera smoothly follows the next pipe target while the full selected range remains eligible. Default is PENDING real-voice/display tuning. | 12 semitones | app | Pitch Glider; Advanced Games | exists |
 | `games.pitchSmoothingMs` | Glider response | Time constant of the exponential move toward a clear sung pitch. The 30 ms default is intentionally very fast; PENDING real-voice tuning. | 30 ms | app | Pitch Glider; Advanced Games | exists |
 | `games.gravity` | Glider sink rate | How fast the glider visibly sinks without a confident pitch (play-field heights per second). PENDING real-voice tuning. | 0.25 | app | Pitch Glider; Advanced Games | exists |
+| `games.bestScores` | Best scores | Removed 2026-12-09: migrated into `scores.best` as `glider:<difficulty>` (`lib/scoreKeys.ts`). | — | app | Pitch Glider game-over screen | removed (migrated) |
 | `games.minClarity` | Glider clarity | Clarity a pitch frame needs for the glider to follow it. Per-tool override of `pitch.minClarity` (stored null = follow it). Internal. | follows `pitch.minClarity` (0.8) | app | Pitch Glider | exists |
-| `games.bestScores` | Best scores | Best Pitch Glider score per difficulty. Stored value, not a control. | 0 / 0 / 0 | app | Pitch Glider game-over screen | exists |
 | `pitchCatcher.choiceCount` | Note choices | Number of possible notes shown in Pitch Catcher. | 2 | app | Pitch Catcher controls | exists |
 | `pitchCatcher.autoAdvance` | Automatically get harder | Adds another note choice after a correct streak, up to four. | on | app | Pitch Catcher controls | exists |
 | `pitchCatcher.advanceStreak` | Catches to advance | Consecutive correct answers needed to add a choice. | 3 | app | internal Pitch Catcher progression | exists |
@@ -331,7 +331,7 @@ tuning; only the first few are likely user-facing.
 | `groove.beatLab.recommendationMode` | Rhythm recommendation | Prefer new curriculum coverage or the least-developed rhythm family. | Build coverage | app | Rhythm Assessment and Beat Lab next-step recommendation | exists |
 | `groove.pulse.bpm` | Pulse tempo | Tempo for the audible guide and silent pulse attempt. | 80 BPM | app | GROOVE Pulse Gap | exists |
 | `groove.pulse.silentBars` | Silent bars | Bars tapped after the one-bar click guide disappears. | 2 | app | GROOVE Pulse Gap | exists |
-| `groove.pulse.best` | Pulse best | Internal saved best score. | 0 | app | GROOVE Pulse Gap card/result | exists |
+| `groove.pulse.best` | Pulse best | Removed 2026-12-09: migrated into `scores.best` as `pulseGap` (`lib/scoreKeys.ts`). | — | app | GROOVE Pulse Gap card/result | removed (migrated) |
 | `groove.practiceLayer` | Practice parts | Perform the kick phrase alone, with an eighth-note hi-hat, or with hi-hat and snare backbeats. | Kick phrase | app | Beat Practice generator, playback, pads and scoring | exists |
 | `groove.practiceTiming` | Practice timing | Follow a sounding quarter-note guide at the written tempo or answer freely with tempo-fitted proportional scoring. | Follow the pulse | app | Beat Practice player turn and scoring | exists |
 | `groove.keyboardMap` | Keyboard drum map | Computer keys assigned to kick, snare and hi-hat in that order. | F / J / K | app | Beat Practice/Echo/Free drums keyboard input and pad labels | exists |
@@ -345,10 +345,10 @@ tuning; only the first few are likely user-facing.
 | `groove.beatLab.metronome` | Beat Lab metronome | Throughout / count-in only / off. | Throughout | app | Beat Lab | exists |
 | `groove.beatLab.showPattern` | Show the pattern | Static grid always, before start only, or never. No playhead ever. | Always | app | Beat Lab pattern grid | exists |
 | `groove.beatLab.gradeStyle` | Grade style | Letters A–E or the app's score bands; the 0–100 score always shows. | Letters | app | Beat Lab result | exists |
-| `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
+| `groove.beatLab.gradeA` / `gradeB` / `gradeC` / `gradeD` | Grade thresholds | Minimum scores for A/B/C/D; below D is E. Beat Lab only (Pulse Gap uses the shared `scores.band*` since 2026-12-09). | 90 / 80 / 70 / 60 | app | `letterFor()` | internal |
 | `groove.beatLab.greatMs` | “On time” window | A hit within this many ms counts as on time in the result timeline; outside it is early/late. | 45 ms | app | Beat Lab timeline | internal |
 | `groove.beatLab.tempoStep` | Tempo step | BPM change for the Slower/Faster buttons. | 8 | app | Beat Lab result | internal |
-| `groove.beatLab.best` | Best per beat | Best score per beat type. | {} | app | Beat Lab picker/result | internal |
+| `groove.beatLab.best` | Best per beat | Removed 2026-12-09: migrated into `scores.best` as `beatLab:<beatId>` (`lib/scoreKeys.ts`). | — | app | Beat Lab picker/result | removed (migrated) |
 | `groove.micMinLevelDb` | Microphone noise gate | Reject acoustic attacks quieter than this level. Raising toward −6 dB filters more background noise. | −24 dBFS | app | GROOVE microphone input | exists |
 | `groove.micMinRiseDb` | Attack contrast | Reject acoustic sounds that do not rise sharply enough over the recent background. | 18 dB | app | GROOVE microphone input | exists |
 | `groove.midiKickNote` | External kick note | MIDI note mapped to the kick. Was `groove.midiLowNote` (stored values migrate). | 36 (GM kick) | app | GROOVE external MIDI input | exists |
@@ -359,7 +359,25 @@ tuning; only the first few are likely user-facing.
 | `groove.failureThreshold` | Easier below | Scores below this value make the next round easier. Always kept below `groove.successThreshold`: an edit is clamped against it (`ORDERED_SETTINGS` in appSettings.ts). Kept separate from `scores.band*`: these drive round-to-round progression, not how a score is labelled. | 55 | app | internal GROOVE progression | exists |
 | `groove.successThreshold` | Harder at | Scores at or above this value make the next round harder. Always kept above `groove.failureThreshold` (clamped). | 80 | app | internal GROOVE progression | exists |
 | `groove.nextRoundDelayMs` | Next-round pause | Time the result remains visible before continuous Echo starts again. | 1800 ms | app | internal GROOVE timing | exists |
-| `groove.bestScores` | Echo best scores | Best GROOVE Echo score for Easy, Medium, and Hard. Stored value, not a control. | 0 / 0 / 0 | app | GROOVE Echo result | exists |
+| `groove.bestScores` | Echo best scores | Removed 2026-12-09: migrated into `scores.best` as `grooveEcho:<difficulty>` (`lib/scoreKeys.ts`). | — | app | GROOVE Echo result | removed (migrated) |
+
+## Steady-note tools (exists: `src/session/hold.ts`; Scales Wait mode, Tuner & range › Steady; REQUESTS_2026-12-09 #2, #15)
+
+Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. The hold time and in-tune range are per tool (this table), because Wait and Steady ask for longer, exact-target holds than `session.hold.*`.
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `practice.scale.pace` | Pace | Tempo: add the scale to your references and sing it in time (scored in Sing it back). Wait: sing it on the card; each note waits until you hold it in tune. | Tempo | app | Scale exercise card | exists |
+| `practice.scale.waitHoldMs` | Wait: hold time | How long each note must be held in tune before Wait mode moves on. | 1000 ms | app | Scale Wait run | exists (advanced) |
+| `practice.scale.waitToleranceCents` | Wait: in-tune range | Cents from the note that still count as holding it. PENDING: fold into the shared pitch-matching tolerance table (settings consolidation). | 25 ¢ | app | Scale Wait run | exists (advanced) |
+| `practice.scale.waitAnyOctave` | Wait: any octave | Accept the right note in any octave, not only the written one. | Off | app | Scale Wait run | exists (advanced) |
+| `practice.scale.waitPlayNote` | Wait: play each note | Play each note when it becomes the target. | On | app | Scale Wait run | exists (advanced) |
+| `tuner.steady.minHoldMs` | Steady: shortest hold | Shortest random hold before the target changes. | 1000 ms | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.maxHoldMs` | Steady: longest hold | Longest random hold before the target changes. | 5000 ms | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.toleranceCents` | Steady: in-tune range | Cents from the target that still count as holding it; drifting out restarts that hold. PENDING: fold into the shared tolerance table. | 25 ¢ | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.maxLeapSemitones` | Steady: largest jump | Largest step between targets; targets stay inside the saved voice range. | 7 | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.playTarget` | Steady: play each target | Play each new target note. | On | app | Tuner & range › Steady | exists (advanced) |
+| `preview.noteSeconds` | Note preview length | Length of a single played note (was Pitch Catcher's hard-coded 0.9 s). | 0.9 s | app | Pitch Catcher, Scales Wait, Steady | exists (advanced) |
 
 ## Navigation, layout density and score bands (see [navigation](../navigation/README.md), [COHESION.md](../navigation/COHESION.md))
 

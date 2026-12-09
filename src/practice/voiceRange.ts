@@ -37,6 +37,18 @@ export function nudgeRange(range: MidiRange, end: "low" | "high", delta: number)
 }
 
 /** The saved singer's range (voice.rangeLowMidi / voice.rangeHighMidi), normalised. */
+/** Which end the Range Finder is capturing. */
+export type RangePhase = "low" | "high";
+
+/**
+ * Keep the most extreme captured note for the phase: the lowest while finding
+ * the bottom, the highest while finding the top.
+ */
+export function updateExtreme(phase: RangePhase, current: number | null, captured: number): number {
+  if (current === null) return captured;
+  return phase === "low" ? Math.min(current, captured) : Math.max(current, captured);
+}
+
 export function useVoiceRange(): MidiRange {
   const low = useAppSetting("voice.rangeLowMidi");
   const high = useAppSetting("voice.rangeHighMidi");

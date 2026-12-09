@@ -32,6 +32,6 @@ describe("GROOVE · Pulse Gap", () => {
     }
     act(() => vi.advanceTimersByTime(700));
     expect(within(game).getByText(/4 on pulse · 0 missed · 0 extra/)).toBeTruthy();
-    expect(getAppSetting("groove.pulse.best")).toBe(100);
+    expect(getAppSetting("scores.best").pulseGap).toBe(100);
   });
 });

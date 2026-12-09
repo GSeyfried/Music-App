@@ -21,9 +21,11 @@ import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
+import { ToolOptions } from "../components/ui/ToolOptions";
+import { ScaleWait } from "./ScaleWait";
 import { usePractice, usePracticeStore } from "./PracticeContext";
-import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference } from "./scales";
-import { START_NOTE_IDLE, stepStartNote, tonicAndOctave, type StartNoteState } from "./startNote";
+import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference, tonicAndOctave } from "./scales";
+import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
 import type { ScaleKind } from "./types";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 import { octaveForRange } from "./voiceRange";
@@ -46,26 +48,27 @@ function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
   const ensureInput = useEnsureVoiceInput();
   const [listening, setListening] = useState(false);
   const [needsInput, setNeedsInput] = useState(false);
-  const state = useRef<StartNoteState>(START_NOTE_IDLE);
+  const state = useRef<HoldState>(HOLD_IDLE);
   const status = useRef<HTMLSpanElement>(null);
   useFrame((now) => {
     if (!listening) return;
-    const p = live.lastPitch;
-    state.current = stepStartNote(state.current, p ? { midi: p.midi, clarity: p.clarity } : null, now, {
+    const p = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
+    state.current = stepHold(state.current, p, now, {
       minClarity: resolveAppSetting("practice.startNote.minClarity"),
-      maxDriftCents: resolveAppSetting("practice.startNote.maxDriftCents"),
+      maxDriftCents: null,
+      toleranceCents: resolveAppSetting("practice.startNote.maxDriftCents"),
       holdMs: resolveAppSetting("practice.startNote.holdMs"),
     });
     const s = state.current;
-    if (s.found !== null) {
+    if (s.status === "held" && s.note !== null) {
       setListening(false);
-      onFound(s.found);
+      onFound(s.note);
       return;
     }
-    setText(status.current, s.midi === null ? "Sing and hold any comfortable note…" : `${noteLabel(s.midi)} · hold it (${Math.round(s.progress * 100)}%)`);
+    setText(status.current, s.note === null ? "Sing and hold any comfortable note…" : `${noteLabel(s.note)} · hold it (${Math.round(s.progress * 100)}%)`);
   });
   const toggle = async () => {
-    state.current = START_NOTE_IDLE;
+    state.current = HOLD_IDLE;
     if (listening) {
       setListening(false);
       return;
@@ -105,6 +108,8 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   const rangeLow = useAppSetting("voice.rangeLowMidi");
   const rangeHigh = useAppSetting("voice.rangeHighMidi");
   const followRange = useAppSetting("practice.scale.followRange");
+  const pace = useAppSetting("practice.scale.pace");
+  const [waiting, setWaiting] = useState(false);
   const fitOctave = (t: number, k: ScaleKind = kind) => {
     const notes = scaleNotes(t, k, 4, "up");
     setAppSetting("practice.scale.octave", octaveForRange(t, Math.max(...notes) - Math.min(...notes), rangeLow, rangeHigh));
@@ -194,14 +199,22 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
         {count} notes from {noteLabel(scaleNotes(tonic, kind, octave, "up")[0])}, {direction === "up" ? "up" : "up and down"},{" "}
         {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
       </p>
+      <ToolOptions label="Pace" ids={["practice.scale.pace", pace === "wait" && "practice.scale.waitHoldMs", pace === "wait" && "practice.scale.waitAnyOctave"]} />
       <div className="pl-row">
         <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
           {playing ? "Stop" : "Play scale"}
         </Button>
-        <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={() => void add()}>
-          Add {scaleName(tonic, kind)}
-        </Button>
+        {pace === "wait" ? (
+          <Button variant="solid" icon="mic" disabled={waiting} onPress={() => setWaiting(true)}>
+            Sing {scaleName(tonic, kind)}
+          </Button>
+        ) : (
+          <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={() => void add()}>
+            Add {scaleName(tonic, kind)}
+          </Button>
+        )}
       </div>
+      {pace === "wait" && waiting && <ScaleWait notes={scaleNotes(tonic, kind, octave, direction)} onClose={() => setWaiting(false)} />}
     </Widget>
   );
 }

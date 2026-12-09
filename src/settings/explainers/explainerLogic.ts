@@ -1,10 +1,10 @@
 // Pure logic behind the explainer visuals, so each picture is testable
 // without a DOM. Everything reuses the app's own rules (games/logic,
-// practice/difficulty, scoreBand) instead of restating them.
+// session/hold, the shared difficulty table, scoreBand) instead of restating them.
 
-import { smoothToward, isSteadyPitch, stepHold, holdProgress, stepVoiceStart, VOICE_START_IDLE, type Hold, type VoiceStartState } from "../../games/logic";
+import { smoothToward } from "../../games/logic";
+import { HOLD_IDLE as DETECTOR_IDLE, stepHold, type HoldConfig, type HoldState as DetectorState } from "../../session/hold";
 import { scoreBand, type ScoreBand, type ScoreBands } from "../../lib/scoreBand";
-import type { PitchFrame } from "../../engine/protocol";
 import { PITCH_MATCH_DIFFICULTY, settingById, type GameDifficulty } from "../registry";
 import type { VoiceFrame } from "./demoSignals";
 
@@ -119,40 +119,23 @@ export function rmsCents(a: (number | null)[], b: (number | null)[]): number {
 
 // ---- E3 hold ring -----------------------------------------------------------
 
-/** A demo frame in the engine's PitchFrame shape, for the shared hold rules. */
-export function asPitchFrame(f: VoiceFrame): PitchFrame {
-  const midi = f.smoothed;
-  return {
-    frame: Math.round(f.t),
-    hz: midi === null ? null : 440 * 2 ** ((midi - 69) / 12),
-    midi,
-    note: midi === null ? null : { note: Math.round(midi), cents: (midi - Math.round(midi)) * 100 },
-    clarity: f.clarity,
-    rmsDb: midi === null ? -70 : -18,
-    stabilityCents: f.stabilityCents,
-    unpitched: midi === null ? "silence" : null,
-    octaveCorrected: false,
-  };
-}
-
+/**
+ * What the tool holds against, configured exactly like the tool configures
+ * the shared detector (session/hold.ts): the demo voice's note, its pitch
+ * class in any octave (Glider voice start), or any note (Range Finder).
+ */
 export interface HoldRules {
-  kind: "steady" | "voiceStart";
-  holdMs: number;
-  /** steady: clarity gate and wobble limit (Range Finder, Start from my note). */
-  minClarity?: number;
-  maxStabilityCents?: number;
-  /** voiceStart: ± cents from the note. */
-  toleranceCents?: number;
+  cfg: HoldConfig;
+  target: "note" | "pitchClass" | "any";
 }
 
 export interface HoldState {
-  hold: Hold | null;
-  voice: VoiceStartState;
+  hold: DetectorState;
   /** When the ring last filled (it shows "Got it" briefly, then starts over). */
   doneAt: number | null;
 }
 
-export const HOLD_IDLE: HoldState = { hold: null, voice: VOICE_START_IDLE, doneAt: null };
+export const HOLD_IDLE: HoldState = { hold: DETECTOR_IDLE, doneAt: null };
 /** How long the full ring stays before it starts over. */
 export const HOLD_DONE_SHOW_MS = 700;
 
@@ -162,18 +145,11 @@ export function stepHoldRing(state: HoldState, f: VoiceFrame, rules: HoldRules):
     if (f.t - state.doneAt < HOLD_DONE_SHOW_MS) return { state, progress: 1, steady: true };
     state = HOLD_IDLE;
   }
-  if (rules.kind === "voiceStart") {
-    const pc = f.target === null ? 0 : ((f.target % 12) + 12) % 12;
-    const voice = stepVoiceStart(state.voice, f.smoothed, pc, f.t, rules.holdMs, rules.toleranceCents ?? 45);
-    const next = { ...state, voice, doneAt: voice.ready ? f.t : null };
-    return { state: voice.ready ? { ...next, voice: VOICE_START_IDLE } : next, progress: voice.progress, steady: voice.sinceMs !== null };
-  }
-  const cfg = { minClarity: rules.minClarity ?? 0.85, maxStabilityCents: rules.maxStabilityCents ?? 30, holdMs: rules.holdMs };
-  const frame = asPitchFrame(f);
-  const hold = stepHold(state.hold, frame, f.t, cfg);
-  const progress = holdProgress(hold, f.t, rules.holdMs);
-  if (progress >= 1) return { state: { hold: null, voice: VOICE_START_IDLE, doneAt: f.t }, progress: 1, steady: true };
-  return { state: { ...state, hold }, progress, steady: isSteadyPitch(frame, cfg) };
+  const target =
+    rules.target === "any" || f.target === null ? null : rules.target === "note" ? { midi: f.target } : { pitchClass: ((f.target % 12) + 12) % 12 };
+  const hold = stepHold(state.hold, { midi: f.smoothed, clarity: f.clarity, stabilityCents: f.stabilityCents }, f.t, rules.cfg, target);
+  if (hold.status === "held") return { state: { hold: DETECTOR_IDLE, doneAt: f.t }, progress: 1, steady: true };
+  return { state: { hold, doneAt: null }, progress: hold.progress, steady: hold.status === "tracking" };
 }
 
 // ---- E6 bar mode (score bands) ----------------------------------------------

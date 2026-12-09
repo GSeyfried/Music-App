@@ -15,6 +15,7 @@ import {
   unreachableBands,
 } from "./explainerLogic";
 import { rangeFor } from "./KeyboardRangeExplainer";
+import { rulesFor } from "./HoldRingExplainer";
 import { APP_DEFAULTS, PITCH_MATCH_DIFFICULTY } from "../registry";
 
 describe("demo signals", () => {
@@ -101,17 +102,19 @@ describe("E2 pitch trace", () => {
 
 describe("E3 hold ring", () => {
   const steadyVoice = { ...DEFAULT_VOICE, vibratoCents: 0, driftCents: 0, jitterCents: 0, scoopCents: 0 };
+  const read = ((id: string) => APP_DEFAULTS[id as keyof typeof APP_DEFAULTS] ?? (id === "voice.rangeFinder.minClarity" ? 0.85 : 30)) as never;
+  const steady = rulesFor({ variant: "rangeFinder", value: 600, read: ((id: string) => (id === "voice.rangeFinder.minClarity" ? 0.85 : 30)) as never }).rules;
   it("fills while the voice is steady and resets on a wobble", () => {
     const frames = new VoiceRun(steadyVoice).advanceTo(900);
     let state = HOLD_IDLE;
     let progress = 0;
-    for (const f of frames) ({ state, progress } = stepHoldRing(state, f, { kind: "steady", holdMs: 600, minClarity: 0.85, maxStabilityCents: 30 }));
+    for (const f of frames) ({ state, progress } = stepHoldRing(state, f, steady));
     expect(progress).toBe(1);
     const wobbly = new VoiceRun({ ...steadyVoice, vibratoCents: 80 }).advanceTo(900);
     state = HOLD_IDLE;
     let max = 0;
     for (const f of wobbly) {
-      ({ state, progress } = stepHoldRing(state, f, { kind: "steady", holdMs: 600, minClarity: 0.85, maxStabilityCents: 30 }));
+      ({ state, progress } = stepHoldRing(state, f, steady));
       max = Math.max(max, progress);
     }
     expect(max).toBeLessThan(1);
@@ -121,7 +124,7 @@ describe("E3 hold ring", () => {
     const frames = new VoiceRun(steadyVoice).advanceTo(400);
     let state = HOLD_IDLE;
     let progress = 0;
-    for (const f of frames) ({ state, progress } = stepHoldRing(state, f, { kind: "voiceStart", holdMs: 250, toleranceCents: 45 }));
+    for (const f of frames) ({ state, progress } = stepHoldRing(state, f, rulesFor({ variant: "voiceStart", value: 250, read }).rules));
     expect(progress).toBe(1);
   });
 });

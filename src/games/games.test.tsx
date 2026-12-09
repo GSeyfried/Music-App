@@ -26,7 +26,7 @@ describe("Games hub", () => {
   });
 
   it("groups the games by skill with best scores, and links Range Finder to Practice", () => {
-    setAppSetting("games.bestScores", { superEasy: 0, easy: 0, medium: 7, hard: 0 });
+    setAppSetting("scores.best", { "glider:medium": 7 });
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Games" }));
     expect(screen.getByRole("heading", { name: "Games" })).toBeTruthy();
