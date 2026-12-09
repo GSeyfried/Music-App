@@ -17,7 +17,8 @@
     ],
     "Tuner": [
       "src/components/Tuner.tsx",
-      "src/lib/tuner.ts"
+      "src/lib/tuner.ts",
+      "src/components/TunerDial.tsx"
     ],
     "Widget": [
       "src/components/ui",
@@ -74,6 +75,14 @@
     "Staff src/score/layout.ts",
     "Staff src/theory/TheoryStaff.tsx",
     "Tuner src/components/SettingsSheet.tsx",
-    "Widget src/practice/LivePage.tsx"
-  ]
+    "Widget src/practice/LivePage.tsx",
+    "Hold src/settings/explainers/HoldRingExplainer.tsx",
+    "Hold src/settings/explainers/explainerLogic.ts",
+    "Keyboard src/settings/explainers/KeyboardRangeExplainer.tsx"
+  ],
+  "knownReasons": {
+    "Hold src/settings/explainers/HoldRingExplainer.tsx": "Explainer view; runs the shared session/hold.ts detector, no own hold logic.",
+    "Hold src/settings/explainers/explainerLogic.ts": "Configures session/hold.ts per tool for the E3 explainer; no own detector.",
+    "Keyboard src/settings/explainers/KeyboardRangeExplainer.tsx": "Renders the shared DigitalKeyboard for the E8 range explainer."
+  }
 }
