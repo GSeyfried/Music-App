@@ -23,9 +23,10 @@ import { PitchCatcher } from "./PitchCatcher";
 import { PitchGlider } from "./PitchGlider";
 import { RapidFire } from "./RapidFire";
 import { ReadingWave } from "./ReadingWave";
+import { NoteDefence } from "./NoteDefence";
 import "./games.css";
 
-export type GamePageId = "glider" | "catcher" | "rapid" | "wave" | "groove" | "beats" | "pulse" | "rhythm-assessment";
+export type GamePageId = "glider" | "catcher" | "rapid" | "wave" | "defence" | "groove" | "beats" | "pulse" | "rhythm-assessment";
 
 /** Nav pages for the games (titles match the cards). */
 export const GAME_PAGES: Record<GamePageId, NavPage> = {
@@ -33,6 +34,7 @@ export const GAME_PAGES: Record<GamePageId, NavPage> = {
   catcher: { id: "catcher", title: "Pitch Catcher" },
   rapid: { id: "rapid", title: "Rapid Fire" },
   wave: { id: "wave", title: "Wave" },
+  defence: { id: "defence", title: "Note Defence" },
   groove: { id: "groove", title: "GROOVE · Beat Practice" },
   beats: { id: "beats", title: "GROOVE · Beat Lab" },
   pulse: { id: "pulse", title: "GROOVE · Pulse Gap" },
@@ -55,6 +57,7 @@ function GamesPage() {
   const { page } = useNavPage("games");
   const grooveInput = useAppSetting("groove.inputMode");
   const readingInput = useAppSetting("reading.inputMode");
+  const defenceInput = useAppSetting("reading.defenceInputMode");
   switch (page?.id) {
     case "glider":
       return (
@@ -74,6 +77,8 @@ function GamesPage() {
       return <div className="games"><InputGate needs={{ mic: readingInput === "microphone" }} purpose="hear note answers"><RapidFire /></InputGate></div>;
     case "wave":
       return <div className="games"><InputGate needs={{ mic: readingInput === "microphone" }} purpose="hear note answers"><ReadingWave /></InputGate></div>;
+    case "defence":
+      return <div className="games"><InputGate needs={{ mic: defenceInput === "direct" && readingInput === "microphone" }} purpose="hear note answers"><NoteDefence /></InputGate></div>;
     case "beats":
       return (
         <div className="games">
@@ -122,6 +127,7 @@ function GamesHub() {
   const rapidMode = useAppSetting("reading.rapidMode");
   const [rapidBest] = useBestScore(rapidMode === "wait" ? SCORE_KEYS.readingRapidWait : SCORE_KEYS.readingRapidHardcore);
   const [waveBest] = useBestScore(SCORE_KEYS.readingWave);
+  const [defenceBest] = useBestScore(SCORE_KEYS.readingDefence);
   const beatBests = useBestScores(BEAT_LAB_PREFIX);
   const [pulseBest] = useBestScore(SCORE_KEYS.pulseGap);
   const graded = Object.keys(beatBests).length;
@@ -162,6 +168,12 @@ function GamesHub() {
             blurb="Read a moving line from left to right before each note reaches the miss line."
             meta={bestMeta(waveBest)}
             onOpen={() => open("wave")}
+          />
+          <HubCard
+            title="Note Defence"
+            blurb="Aim a launcher, manage its colored answer queue, and stop notes arriving in faster waves."
+            meta={bestMeta(defenceBest)}
+            onOpen={() => open("defence")}
           />
         </HubSection>
         <HubSection title="Rhythm">
