@@ -11,6 +11,9 @@ export const SCORE_KEYS = {
   beatLab: (beatId: string) => `beatLab:${beatId}`,
   /** Pulse Gap (was groove.pulse.best). */
   pulseGap: "pulseGap",
+  readingRapidWait: "reading:rapid:wait",
+  readingRapidHardcore: "reading:rapid:hardcore",
+  readingWave: "reading:wave",
 } as const;
 
 export const BEAT_LAB_PREFIX = "beatLab:";

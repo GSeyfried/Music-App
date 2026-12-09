@@ -86,6 +86,10 @@ export type GroovePracticeTiming = "pulse" | "ownTempo";
 export type GrooveKeyboardMap = "homeRow" | "leftHand" | "numberRow";
 export type PocketSubdivision = "1/4" | "1/8" | "1/8T" | "1/16";
 export type PitchCatcherOctaves = "single" | "range";
+export type ReadingClef = "treble" | "bass" | "both";
+export type ReadingAccidentals = "none" | "sharps" | "flats" | "mixed";
+export type ReadingInputMode = "letters" | "midi" | "microphone";
+export type ReadingRapidMode = "wait" | "hardcore";
 export type LibraryHighlight = "perLaunch" | "perDay" | "off";
 // PRODUCE (docs/projects/produce/README.md)
 export type ProduceSnap = "off" | "bar" | "beat" | "1/8" | "1/16";
@@ -513,6 +517,24 @@ export interface AppSettings extends EffectParamSettings {
   /** Allowed pitch classes, C = 0. */
   "pitchCatcher.notePitchClasses": number[];
   "pitchCatcher.octaves": PitchCatcherOctaves;
+  "reading.clef": ReadingClef;
+  "reading.accidentals": ReadingAccidentals;
+  "reading.rangeLowMidi": number;
+  "reading.rangeHighMidi": number;
+  "reading.inputMode": ReadingInputMode;
+  "reading.exactOctave": boolean;
+  "reading.sessionNotes": number;
+  "reading.lives": number;
+  "reading.feedbackMs": number;
+  "reading.rapidMode": ReadingRapidMode;
+  "reading.rapidStartMs": number;
+  "reading.rapidMinimumMs": number;
+  "reading.rapidRamp": number;
+  "reading.waveNotes": number;
+  "reading.waveStartMs": number;
+  "reading.waveMinimumMs": number;
+  "reading.waveRamp": number;
+  "reading.waveSpacing": number;
   "groove.difficulty": GrooveDifficulty;
   "groove.mode": GrooveMode;
   "groove.inputMode": GrooveInputMode;
@@ -886,6 +908,24 @@ export const APP_DEFAULTS: AppSettings = {
   "pitchCatcher.fallSeconds": 6,
   "pitchCatcher.notePitchClasses": Array.from({ length: 12 }, (_, index) => index),
   "pitchCatcher.octaves": "single",
+  "reading.clef": "treble",
+  "reading.accidentals": "none",
+  "reading.rangeLowMidi": 48,
+  "reading.rangeHighMidi": 84,
+  "reading.inputMode": "letters",
+  "reading.exactOctave": false,
+  "reading.sessionNotes": 20,
+  "reading.lives": 3,
+  "reading.feedbackMs": 700,
+  "reading.rapidMode": "wait",
+  "reading.rapidStartMs": 5000,
+  "reading.rapidMinimumMs": 900,
+  "reading.rapidRamp": 0.94,
+  "reading.waveNotes": 4,
+  "reading.waveStartMs": 9000,
+  "reading.waveMinimumMs": 2800,
+  "reading.waveRamp": 0.97,
+  "reading.waveSpacing": 0.22,
   "groove.difficulty": "easy",
   "groove.mode": "practice",
   "groove.inputMode": "pads",
@@ -2598,6 +2638,101 @@ export const SETTINGS: SettingDef[] = [
       { value: "single", label: "One octave per round" },
       { value: "range", label: "Different octaves" },
     ],
+  },
+  // ---- Reading games ------------------------------------------------------
+  {
+    id: "reading.clef", source: "app", kind: "choice", label: "Clef",
+    description: "Choose treble, bass, or let the reading games use both clefs (bass below middle C, treble at and above it).",
+    category: "Reading games", tier: "daily", scope: "app",
+    options: [{ value: "treble", label: "Treble" }, { value: "bass", label: "Bass" }, { value: "both", label: "Both" }],
+  },
+  {
+    id: "reading.accidentals", source: "app", kind: "choice", label: "Accidentals",
+    description: "Natural notes only, sharps, flats, or a mixture of sharp and flat spellings for black-key pitches.",
+    category: "Reading games", tier: "daily", scope: "app",
+    options: [{ value: "none", label: "Naturals only" }, { value: "sharps", label: "Sharps" }, { value: "flats", label: "Flats" }, { value: "mixed", label: "Mixed" }],
+  },
+  {
+    id: "reading.rangeLowMidi", source: "app", kind: "number", min: 21, max: 107, step: 1,
+    label: "Reading low note", description: "Lowest written note in Rapid Fire and Wave (MIDI number; 48 = C3).",
+    category: "Reading games", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.rangeHighMidi", source: "app", kind: "number", min: 22, max: 108, step: 1,
+    label: "Reading high note", description: "Highest written note in Rapid Fire and Wave (MIDI number; 84 = C6).",
+    category: "Reading games", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.inputMode", source: "app", kind: "choice", label: "Answer input",
+    description: "Answer with letter keys and buttons, a MIDI keyboard, or the microphone's nearest clear note.",
+    category: "Reading games", tier: "daily", scope: "app",
+    options: [{ value: "letters", label: "Letters" }, { value: "midi", label: "MIDI" }, { value: "microphone", label: "Microphone" }],
+  },
+  {
+    id: "reading.exactOctave", source: "app", kind: "bool", label: "Require exact octave",
+    description: "For MIDI or microphone answers, require the written octave instead of accepting the right pitch class in any octave.",
+    category: "Reading games", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.sessionNotes", source: "app", kind: "number", min: 5, max: 100, step: 5,
+    label: "Wait session notes", description: "Number of notes in a Rapid Fire Wait session.",
+    category: "Reading games", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.lives", source: "app", kind: "number", min: 0, max: 3, step: 1,
+    label: "Lives", description: "Misses allowed in Rapid Fire Hardcore and Wave. Zero makes the first miss end the run.",
+    category: "Reading games", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.feedbackMs", source: "app", kind: "number", min: 200, max: 2000, step: 100,
+    label: "Answer reveal", description: "How long a wrong answer shows the correct written name before the next note, in ms.",
+    category: "Reading games", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.rapidMode", source: "app", kind: "choice", label: "Rapid Fire mode",
+    description: "Wait has no time limit and ends after a set number of notes; Hardcore speeds up and ends when its lives are gone.",
+    category: "Rapid Fire", tier: "daily", scope: "app",
+    options: [{ value: "wait", label: "Wait" }, { value: "hardcore", label: "Hardcore" }],
+  },
+  {
+    id: "reading.rapidStartMs", source: "app", kind: "number", min: 1000, max: 15000, step: 250,
+    label: "Hardcore starting time", description: "Time allowed for the first Rapid Fire Hardcore note, in ms.",
+    category: "Rapid Fire", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.rapidMinimumMs", source: "app", kind: "number", min: 300, max: 5000, step: 100,
+    label: "Hardcore fastest time", description: "Shortest answer window Rapid Fire Hardcore reaches, in ms.",
+    category: "Rapid Fire", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.rapidRamp", source: "app", kind: "number", min: 0.8, max: 1, step: 0.01,
+    label: "Hardcore speed ramp", description: "Multiplier applied to the answer window after each correct note; lower speeds up sooner.",
+    category: "Rapid Fire", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.waveNotes", source: "app", kind: "number", min: 2, max: 8, step: 1,
+    label: "Notes in the wave", description: "How many notes are visible and moving across the Wave staff.",
+    category: "Wave", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.waveStartMs", source: "app", kind: "number", min: 3000, max: 20000, step: 500,
+    label: "Wave starting crossing time", description: "Time a note takes to cross the Wave staff at the start of a run, in ms.",
+    category: "Wave", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.waveMinimumMs", source: "app", kind: "number", min: 1000, max: 10000, step: 250,
+    label: "Wave fastest crossing time", description: "Shortest staff-crossing time Wave reaches as the speed ramps up, in ms.",
+    category: "Wave", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.waveRamp", source: "app", kind: "number", min: 0.85, max: 1, step: 0.01,
+    label: "Wave speed ramp", description: "Multiplier applied to Wave's crossing time after each answer; lower speeds up sooner.",
+    category: "Wave", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.waveSpacing", source: "app", kind: "number", min: 0.12, max: 0.4, step: 0.01,
+    label: "Wave note spacing", description: "Horizontal spacing between newly generated Wave notes, as a fraction of the staff width.",
+    category: "Wave", tier: "internal", scope: "app",
   },
   {
     id: "groove.difficulty",

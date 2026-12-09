@@ -324,6 +324,19 @@ tuning; only the first few are likely user-facing.
 | `pitchCatcher.fallSeconds` | Fall time | Seconds colored choices take to reach the catch line; they wait there rather than failing. | 6 s | app | Pitch Catcher controls | exists |
 | `pitchCatcher.notePitchClasses` | Notes to include | Colored pitch classes allowed as heard targets and falling choices; at least two remain selected. | all 12 | app | Pitch Catcher note picker | exists |
 | `pitchCatcher.octaves` | Octaves | Keep each round in one octave or allow different octaves across the saved voice range. | One octave per round | app | Pitch Catcher controls | exists |
+| `reading.clef` | Clef | Treble, bass, or both (bass below middle C and treble at/above it). | Treble | app | Rapid Fire and Wave options/staves | exists |
+| `reading.accidentals` | Accidentals | Natural notes only, sharps, flats, or mixed black-key spellings. | Naturals only | app | Reading-note generator and notation | exists |
+| `reading.rangeLowMidi` / `reading.rangeHighMidi` | Reading range | Inclusive written-note range for both reading games. | 48 (C3) / 84 (C6) | app | Rapid Fire and Wave options | exists |
+| `reading.inputMode` | Answer input | Letters/buttons, MIDI, or microphone. MIDI/microphone activate analysis only on reading pages; microphone also activates the mic. | Letters | app | Reading answer hook; page needs | exists |
+| `reading.exactOctave` | Require exact octave | Require the written octave for MIDI or microphone answers; otherwise any matching octave counts. | off | app | Reading answer matcher | exists |
+| `reading.sessionNotes` | Wait session notes | Number of questions in a Rapid Fire Wait session. | 20 | app | Rapid Fire Wait | exists |
+| `reading.lives` | Lives | Misses allowed in Rapid Fire Hardcore and Wave; 0 is sudden death. | 3 | app | Reading-game run state | exists |
+| `reading.feedbackMs` | Answer reveal | Time a wrong answer shows the right written name before advancing. | 700 ms | app | Rapid Fire and Wave feedback | exists (advanced) |
+| `reading.rapidMode` | Rapid Fire mode | Wait has no time limit and a finite session; Hardcore speeds up and uses lives. | Wait | app | Rapid Fire options | exists |
+| `reading.rapidStartMs` / `reading.rapidMinimumMs` / `reading.rapidRamp` | Hardcore speed | Initial and minimum answer windows, with the multiplier applied after each correct note. | 5000 ms / 900 ms / 0.94 | app | Rapid Fire timer and speed meter | exists (advanced) |
+| `reading.waveNotes` | Notes in the wave | Number of simultaneous scrolling notes. | 4 | app | Wave generator | exists |
+| `reading.waveStartMs` / `reading.waveMinimumMs` / `reading.waveRamp` | Wave speed | Initial and minimum staff-crossing times, with the multiplier applied after each answer. | 9000 ms / 2800 ms / 0.97 | app | Wave animation | exists (advanced) |
+| `reading.waveSpacing` | Wave note spacing | Horizontal distance between generated notes as a fraction of staff width. | 0.22 | app | Wave generator | exists (internal) |
 | `groove.difficulty` | Echo difficulty | Controls remembered phrase length, density, and syncopation without displaying future hits. | Easy | app | Games › GROOVE Echo | exists |
 | `groove.mode` | GROOVE mode | Beat Practice teaches named subdivision phrases; Echo tests memory; Free drums gives unscored input feedback. | Beat Practice | app | GROOVE mode dropdown | exists |
 | `groove.inputMode` | Percussion input | Use three touch pads, a computer-keyboard map, gated microphone onsets, or three MIDI drum notes. Microphone scores combined timing only. | Touch pads | app | GROOVE input dropdown, pads and visual trails | exists |

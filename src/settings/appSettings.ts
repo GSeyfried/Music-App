@@ -42,6 +42,7 @@ export const ORDERED_SETTINGS: { ids: AppSettingId[]; gap: number }[] = [
   { ids: ["games.rangeLowMidi", "games.rangeHighMidi"], gap: 1 },
   { ids: ["voice.rangeLowMidi", "voice.rangeHighMidi"], gap: 1 },
   { ids: ["practice.theory.rangeLowMidi", "practice.theory.rangeHighMidi"], gap: 1 },
+  { ids: ["reading.rangeLowMidi", "reading.rangeHighMidi"], gap: 1 },
   { ids: ["practice.theory.keyboard.lowMidi", "practice.theory.keyboard.highMidi"], gap: 1 },
 ];
 
