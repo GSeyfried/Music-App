@@ -3,6 +3,7 @@
 // crates/voiceloop-analysis/src/practice.rs). Keep in sync by hand.
 
 import type { NoteEvent, Onset } from "../engine/protocol";
+import type { ContourAlignment, ContourReport, GlideShape } from "../models/domain";
 
 // ---- requests -----------------------------------------------------------------
 
@@ -21,7 +22,39 @@ export interface PracticeConfig {
 
 export type ReferencePitch = "nearestSemitone" | "asSung";
 
+/** Note by note, or frame by frame against the target curve (contour.rs). */
+export type ScoringModel = "notes" | "contour";
+export type ContourTargetSource = "curve" | "centredCurve" | "steps";
+
+/** practice.rs `ContourScoring` (settings `practice.scoring.*`). */
+export interface ContourScoring {
+  target: ContourTargetSource;
+  alignment: ContourAlignment;
+  dtwBandMs: number;
+  transitionWindowMs: number;
+  transitionWeight: number;
+  glideWeight: number;
+  curveSmoothMs: number;
+  residualSmoothMs: number;
+  minCoverage: number;
+}
+
+export const DEFAULT_CONTOUR_SCORING: ContourScoring = {
+  target: "curve",
+  alignment: "auto",
+  dtwBandMs: 300,
+  transitionWindowMs: 120,
+  transitionWeight: 0,
+  glideWeight: 1,
+  curveSmoothMs: 50,
+  residualSmoothMs: 200,
+  minCoverage: 0.3,
+};
+
 export interface ScoringConfig {
+  /** Older engines omit it (= notes). */
+  model?: ScoringModel;
+  contour?: ContourScoring;
   referencePitch: ReferencePitch;
   transposition: boolean;
   octaveInvariant: boolean;
@@ -42,6 +75,8 @@ export interface ScoringConfig {
 }
 
 export const DEFAULT_SCORING: ScoringConfig = {
+  model: "notes",
+  contour: DEFAULT_CONTOUR_SCORING,
   referencePitch: "nearestSemitone",
   transposition: false,
   octaveInvariant: false,
@@ -222,6 +257,12 @@ export interface Take {
   onsets: Onset[];
   grid: TakeGrid | null;
   timing: TakeTiming;
+  /** Generated takes (scales, arpeggios): the notes are exact steps joined by this glide. */
+  target?: TakeTarget | null;
+}
+
+export interface TakeTarget {
+  glide: GlideShape;
 }
 
 export interface PitchPoint {
@@ -269,6 +310,10 @@ export interface AttemptReport {
   feedback: Feedback[];
   limitations: Limitation[];
   config: ScoringConfig;
+  /** Older reports omit it (= notes). */
+  model?: ScoringModel;
+  /** Contour model only. */
+  contour?: ContourReport | null;
 }
 
 export type NoteStatus = "matched" | "missed" | "extra";

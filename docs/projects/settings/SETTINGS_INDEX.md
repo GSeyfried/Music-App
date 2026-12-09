@@ -281,6 +281,32 @@ tuning; only the first few are likely user-facing.
 | `practice.scale.noteGate` | Scale note gate | How much of each note's beat the exercise holds the note; the rest is a short breath. Internal (not shown). | 0.9 | app | (none; affects the "notes short/long" feedback) | exists |
 | `notation.view` | Note display | Show the reference, the live attempt and results as a piano roll, a staff (clef mode; the note to sing now is highlighted live), or both. | Piano roll | app | Practice reference card, live attempt, result view | exists |
 
+## Target contour scoring and scale glides (exists: `src/session/contour.ts`, `voiceloop-analysis/src/contour.rs`)
+
+The `practice.scoring.*` values are copied into the engine's `ScoringConfig` (`model`, `contour.*`) by
+`src/practice/contourScoring.ts`; the scale glide values are baked into a generated scale's `Take.target`
+when it is added (like the scale's tempo and octave). Formula: [practice-lab](../practice-lab/README.md#contour-model-2026-12-09).
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `practice.scoring.model` | Score by | Pitch curve: your voice is compared with the reference curve moment by moment, so sliding between notes is not an error. Note by note: each sung note is matched to a reference note and judged on its centre. | Pitch curve (`contour`) | app | Sing it back result (Score by toggle re-scores); engine `ScoringConfig.model` | exists |
+| `practice.scoring.contourTarget` | Curve to match | Recorded references: the curve as sung, the curve with each note centred on its semitone, or exact notes as steps. Generated scales always use their own steps and glides. | As sung | app | Practice settings; engine `contour.target` | exists |
+| `practice.scoring.alignment` | Curve alignment | Automatic (fixed time when both takes started on the bar with the click, else follow your timing), follow your timing (bounded DTW), or fixed time. | Automatic | app | Practice settings; engine `contour.alignment` | exists |
+| `practice.scoring.transitionWindowMs` | Note-change window | Time (ms) around each jump between notes, and each note start/end next to silence, that counts as a transition. | 120 | app | Practice settings; E12 explainer; engine `contour.transitionWindowMs` | exists |
+| `practice.scoring.transitionWeight` | Transition weight | How much transition moments count (0 = ignored). | 0 | app | Practice settings; E12 explainer | exists |
+| `practice.scoring.glideWeight` | Glide weight | How much moments on a target glide count; they are scored against the curve. | 1 | app | Practice settings; E12 explainer | exists |
+| `practice.scoring.residualSmoothMs` | Vibrato averaging | Credit is taken on the distance from the curve averaged over this window (ms, within one note), so vibrato is not counted as error. 0 = every moment as it is. | 200 | app | Practice settings; E12 explainer | exists |
+| `practice.scoring.dtwBandMs` | Timing freedom | How far (ms) the alignment may drift from an even stretch of the reference when following your timing. Internal. | 300 | app | engine `contour.dtwBandMs` | exists |
+| `practice.scoring.curveSmoothMs` | Reference curve smoothing | Running-median window (ms) on a recorded reference curve; gaps stay gaps. Internal. | 50 | app | engine `contour.curveSmoothMs` | exists |
+| `practice.scoring.minCoverage` | Missed below | A note sung for less than this share of its length counts as missed. Internal. | 0.3 | app | engine `contour.minCoverage` | exists |
+| `practice.scale.glideCurve` | Glide shape | How the scale target moves between notes: step, straight, smooth (S-curve) or rounded corners. Tempo mode scores against it; Wait mode draws it. | Smooth (`ease`) | app | Scale exercise options; Wait card curve; E12 explainer | exists |
+| `practice.scale.glideLengthMode` | Glide length in | Milliseconds, or a share of the shorter of the two notes. | ms | app | Scale exercise options | exists |
+| `practice.scale.glideMs` | Glide length | Glide length (ms), never more than half of either note. | 120 | app | Scale exercise options; E12 explainer | exists |
+| `practice.scale.glideFraction` | Glide share | Glide length as a share of the shorter note. | 0.25 | app | Scale exercise options; E12 explainer | exists |
+| `practice.scale.glideRadius` | Corner rounding | Rounded shape: share of the glide taken by the two rounded corners (0 = straight, 1 = all curve). | 0.5 | app | Scale exercise options; E12 explainer | exists |
+| `practice.scale.glidePlacement` | Glide timing | Centre the glide on the note change, or arrive on the next note's start. | Across the change | app | Scale exercise options; E12 explainer | exists |
+| `practice.scale.glideMaxGapMs` | Join notes across gaps up to | Notes separated by a longer silence (ms) are not joined. Internal. | 300 | app | Generated scale target | exists |
+
 ## Voice range and games (exists: `src/games/`, Games workspace)
 
 | ID | Label | Description | Default | Scope | Connected element | Status |

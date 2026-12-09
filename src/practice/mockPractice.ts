@@ -12,6 +12,7 @@
 
 import type { TransportState } from "../models/domain";
 import type { EngineError, EngineEvent, NoteEvent } from "../engine/protocol";
+import { evaluateAttempt } from "./contourScoring";
 import {
   DEFAULT_PRACTICE_CONFIG,
   DEFAULT_SCORING,
@@ -687,8 +688,13 @@ export class MockPractice {
 
     const limitations: Limitation[] = [{ code: "monophonic" }];
     if (!grid) limitations.push({ code: "relativeTiming" });
+    // Contour model: the same TS evaluator the overlay uses (the engine runs its Rust twin).
+    const model = scoring.model ?? "notes";
+    const contour = model === "contour" ? evaluateAttempt(ref.take, take, scoring).report : null;
 
     return {
+      model,
+      contour,
       notes: rows,
       counts: {
         referenceNotes: ref.take.notes.length,
@@ -700,7 +706,7 @@ export class MockPractice {
         wrongNotes: certain.length - right.length,
         uncertain: uncertainCount,
       },
-      scores,
+      scores: contour ? { ...scores, overall: contour.overall } : scores,
       pitch: { medianErrorCents: bias, medianAbsErrorCents: absC, notes: rightCents.length },
       timing: {
         basis: grid ? "grid" : "relative",
