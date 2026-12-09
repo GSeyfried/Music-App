@@ -43,6 +43,7 @@ export const PAGE_NEEDS_SETTINGS = [
   "practice.theory.listening",
   "practice.theory.listenInput",
   "groove.inputMode",
+  "reading.inputMode",
   "score.listen",
   "nav.practiceLiveWidgets",
 ] as const satisfies readonly AppSettingId[];
@@ -54,6 +55,8 @@ const liveWidgets = () => getAppSetting("nav.practiceLiveWidgets");
 /** Sheet music follows the microphone unless it is set to MIDI. */
 const sheetHears = () => getAppSetting("score.listen") === "microphone";
 const grooveHears = () => getAppSetting("groove.inputMode") === "microphone";
+const readingHears = () => getAppSetting("reading.inputMode") !== "letters";
+const readingUsesMic = () => getAppSetting("reading.inputMode") === "microphone";
 
 const NONE: PageNeeds = { mic: false, analysis: false };
 const VOICE: PageNeeds = { mic: true, analysis: true };
@@ -81,6 +84,8 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     hub: NONE,
     glider: VOICE,
     catcher: NONE,
+    rapid: { mic: readingUsesMic, analysis: readingHears },
+    wave: { mic: readingUsesMic, analysis: readingHears },
     groove: { mic: grooveHears, analysis: grooveHears },
   },
   library: {

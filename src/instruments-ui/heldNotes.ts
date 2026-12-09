@@ -99,7 +99,7 @@ export type PlayedInput = "midi" | "microphone" | null;
  * note while the pitch frame is fresh) right now, as sorted MIDI numbers.
  * Re-renders only when the set changes.
  */
-export function usePlayedNotes(input: PlayedInput): number[] {
+export function usePlayedNotes(input: PlayedInput, minimumClarity = 0): number[] {
   const live = useLive();
   const [played, setPlayed] = useState<number[]>([]);
   const held = useRef(new Map<string, HeldNote>());
@@ -115,7 +115,7 @@ export function usePlayedNotes(input: PlayedInput): number[] {
     if (input === "midi") next = heldPitches(held.current);
     else if (input === "microphone") {
       const f = freshPitch(live.lastPitch, live.pitchAt, now);
-      if (f && f.midi !== null && f.midi !== undefined) next = [Math.round(f.midi)];
+      if (f && f.midi !== null && f.midi !== undefined && f.clarity >= minimumClarity) next = [Math.round(f.midi)];
     }
     setPlayed((prev) => (samePitches(prev, next) ? prev : next));
   });

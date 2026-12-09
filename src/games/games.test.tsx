@@ -31,9 +31,11 @@ describe("Games hub", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Games" }));
     expect(screen.getByRole("heading", { name: "Games" })).toBeTruthy();
     expect(screen.getByText("Short, replayable challenges grouped by skill.")).toBeTruthy();
-    for (const skill of ["Pitch", "Ear", "Rhythm"]) expect(screen.getByRole("heading", { name: skill })).toBeTruthy();
+    for (const skill of ["Pitch", "Ear", "Read", "Rhythm"]) expect(screen.getByRole("heading", { name: skill })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Pitch Glider.*Best 7 on medium/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Pitch Catcher.*No best score yet/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Rapid Fire.*No best score yet/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Wave.*No best score yet/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Range Finder/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Find your range in Practice › Voice check" }));
     expect(nav.getSnapshot().active).toBe("practice");
@@ -136,5 +138,28 @@ describe("Games hub", () => {
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
     const caught = /Caught it/.test(screen.getByText(/Caught it|That was/).textContent ?? "");
     expect(getAppSetting("scores.best").catcher).toBe(caught ? 1 : undefined);
+  });
+
+  it("opens Rapid Fire and answers from the on-screen letters", async () => {
+    renderApp();
+    openGame(/Rapid Fire/);
+    expect(await screen.findByRole("heading", { name: "Rapid Fire" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start reading" }));
+    expect(screen.getByRole("figure", { name: /Rapid Fire .* staff/ })).toBeTruthy();
+    const letters = screen.getByRole("group", { name: "Note letters" });
+    expect(within(letters).getAllByRole("button")).toHaveLength(7);
+    fireEvent.click(within(letters).getByRole("button", { name: "C" }));
+    expect(screen.getByText(/Name the note|Correct answer/)).toBeTruthy();
+  });
+
+  it("opens Wave with an ordered moving staff and letter controls", async () => {
+    renderApp();
+    openGame(/^Wave/);
+    expect(await screen.findByRole("heading", { name: "Wave" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start wave" }));
+    expect(screen.getByRole("figure", { name: "Scrolling note-reading staff" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Note letters" })).toBeTruthy();
+    expect(screen.getByText("Read from left to right")).toBeTruthy();
   });
 });

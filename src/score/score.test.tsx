@@ -324,11 +324,14 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
     await within(library).findByRole("button", { name: "Open Repeat Study" });
     await followFromLibrary(library, "Repeat Study");
     expect(await screen.findByRole("figure", { name: "Sheet music: Repeat Study" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reading games" })).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
     // The open work stays open when you come back to the page.
     fireEvent.click(screen.getByRole("button", { name: "Back to Practice" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Play along.*Open: Repeat Study/ }));
     expect(await screen.findByRole("figure", { name: "Sheet music: Repeat Study" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reading games" }));
+    expect(await screen.findByRole("heading", { name: "Rapid Fire" })).toBeTruthy();
     setAppSetting("score.listen", "microphone");
   });
 
