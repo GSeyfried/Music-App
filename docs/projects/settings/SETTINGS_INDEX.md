@@ -408,6 +408,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `tuner.steady.toleranceCents` | Steady: in-tune range | Cents from the target that still count as holding it; drifting out restarts that hold. Per-tool override of `pitch.matchToleranceCents`; stored null follows the shared Medium live-hold value. Existing stored values migrate. | shared (25 ¢) | app | Tuner & range › Steady | exists (advanced) |
 | `tuner.steady.maxLeapSemitones` | Steady: largest jump | Largest step between targets; targets stay inside the saved voice range. | 7 | app | Tuner & range › Steady | exists (advanced) |
 | `tuner.steady.playTarget` | Steady: play each target | Play each new target note. | On | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.showStats` | Steady: show steadiness numbers | Live pitch averaged over `practice.scoring.residualSmoothMs`, and per note its median offset and wobble from the contour evaluator (`session/steadyStats.ts`); a session line after Stop. No failure either way. | On | app | Tuner & range › Steady | exists (advanced) |
 | `preview.noteSeconds` | Note preview length | Length of a single played note (was Pitch Catcher's hard-coded 0.9 s). | 0.9 s | app | Pitch Catcher, Scales Wait, Steady | exists (advanced) |
 
 ## Navigation, layout density and score bands (see [navigation](../navigation/README.md), [COHESION.md](../navigation/COHESION.md))

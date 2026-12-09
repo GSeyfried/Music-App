@@ -663,6 +663,7 @@ export interface AppSettings extends EffectParamSettings {
   "practice.scoring.skipShare": number;
   "practice.scoring.skipNeighbourCents": number;
   "practice.scoring.skipMinSpan": number;
+  "tuner.steady.showStats": boolean;
   // ---- end polish pass ----
 }
 
@@ -1059,6 +1060,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.scoring.skipShare": 0.6,
   "practice.scoring.skipNeighbourCents": 50,
   "practice.scoring.skipMinSpan": 0.25,
+  "tuner.steady.showStats": true,
   // ---- end polish pass ----
 };
 
@@ -4870,6 +4872,12 @@ export const SETTINGS: SettingDef[] = [
     label: "Left out: squeezed below",
     description: "Pitch-curve scoring that follows your timing: a note matched to less than this share of its expected length (a passing moment of a slide) was left out and counts as missed. 0 turns this check off.",
     category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "tuner.steady.showStats", source: "app", kind: "bool",
+    label: "Steady: show steadiness numbers",
+    description: "Steady: show your pitch averaged over a short window while you hold, and after each note its average offset and wobble (measured like Sing it back's pitch curve). Nothing fails either way.",
+    category: "Voice", tier: "advanced", scope: "app",
   },
   // ---- end polish pass ----
 ];
