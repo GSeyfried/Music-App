@@ -218,7 +218,12 @@ fn mark_transitions(kinds: &mut [FrameKind], hop: f64, edges: &[f64], window_ms:
 /// Steps joined by glides. `transition_window_ms` marks frames around jumps
 /// (step joins, note starts/ends next to silence) as transitions; glides are
 /// continuous, so a glided join has no transition frames, only glide frames.
-pub fn target_from_steps(notes: &[StepNote], glide: &GlideShape, hop_ms: f64, transition_window_ms: f64) -> TargetContour {
+pub fn target_from_steps(
+    notes: &[StepNote],
+    glide: &GlideShape,
+    hop_ms: f64,
+    transition_window_ms: f64,
+) -> TargetContour {
     let n = notes.len();
     let mut hold: Vec<(f64, f64)> = notes.iter().map(|s| (s.start_ms, s.end_ms.max(s.start_ms))).collect();
     // Glide i joins note i and note i + 1: (start, end).
@@ -588,10 +593,8 @@ fn dtw(
         band = band.max((1.0 / s).ceil() + 1.0);
     }
     band = band.min(m as f64 + 1.0);
-    let lo: Vec<usize> =
-        (0..n).map(|r| ((j0 as f64 + s * r as f64 - band).floor().max(j0 as f64)) as usize).collect();
-    let hi: Vec<usize> =
-        (0..n).map(|r| ((j0 as f64 + s * r as f64 + band).ceil().min(j1 as f64)) as usize).collect();
+    let lo: Vec<usize> = (0..n).map(|r| ((j0 as f64 + s * r as f64 - band).floor().max(j0 as f64)) as usize).collect();
+    let hi: Vec<usize> = (0..n).map(|r| ((j0 as f64 + s * r as f64 + band).ceil().min(j1 as f64)) as usize).collect();
     let inf = f64::INFINITY;
     let mut d: Vec<Vec<f64>> = Vec::with_capacity(n);
     let mut mv: Vec<Vec<u8>> = Vec::with_capacity(n); // 0 diag, 1 up (k-1, j), 2 left (k, j-1), 3 start

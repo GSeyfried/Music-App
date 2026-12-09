@@ -24,7 +24,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::contour::{self, ContourAlignment, ContourReport, CurveSample, EvalParams, GlideShape, StepNote, TargetContour};
+use crate::contour::{
+    self, ContourAlignment, ContourReport, CurveSample, EvalParams, GlideShape, StepNote, TargetContour,
+};
 use crate::melody::{self, Alignment, CompareConfig, MelodyNote, ReferenceMelody, Verdict};
 use crate::onset::{Onset, OnsetConfig, OnsetDetector};
 use crate::rhythm::{self, Grid, TempoEstimate, TimingReport};
@@ -1351,7 +1353,10 @@ pub fn score_attempt(reference: &Take, attempt: &Take, cfg: &ScoringConfig) -> A
 /// Take-relative pitch readings in ms (for [`crate::contour`]).
 pub fn take_samples(take: &Take) -> Vec<CurveSample> {
     let sr = take.sample_rate.max(1) as f64;
-    take.pitch.iter().map(|p| CurveSample { t_ms: p.frame as f64 * 1_000.0 / sr, midi: p.midi, clarity: p.clarity }).collect()
+    take.pitch
+        .iter()
+        .map(|p| CurveSample { t_ms: p.frame as f64 * 1_000.0 / sr, midi: p.midi, clarity: p.clarity })
+        .collect()
 }
 
 /// The contour target of a reference take: its own [`TakeTarget`] when it has
@@ -1420,7 +1425,12 @@ pub fn contour_params(cfg: &ScoringConfig, fixed: Option<(f64, f64)>) -> EvalPar
 }
 
 /// Contour scoring of `attempt` against `reference` (both take-relative).
-pub fn score_contour(reference: &Take, attempt: &Take, cfg: &ScoringConfig, fixed: Option<(f64, f64)>) -> ContourReport {
+pub fn score_contour(
+    reference: &Take,
+    attempt: &Take,
+    cfg: &ScoringConfig,
+    fixed: Option<(f64, f64)>,
+) -> ContourReport {
     let target = contour_target(reference, cfg);
     contour::evaluate(&target, &take_samples(attempt), &contour_params(cfg, fixed)).report
 }
@@ -1472,8 +1482,7 @@ fn contour_feedback(c: &ContourReport, notes_feedback: Vec<Feedback>, cfg: &Scor
     if !unsteady.is_empty() {
         out.push(Feedback::UnsteadyPitch { notes: unsteady });
     }
-    let unclear: Vec<usize> =
-        c.regions.iter().filter(|g| g.uncertain && !g.missed).map(|g| g.index as usize).collect();
+    let unclear: Vec<usize> = c.regions.iter().filter(|g| g.uncertain && !g.missed).map(|g| g.index as usize).collect();
     if !unclear.is_empty() {
         out.push(Feedback::UncertainNotes { reference_indices: unclear });
     }

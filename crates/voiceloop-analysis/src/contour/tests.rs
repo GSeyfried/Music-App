@@ -281,8 +281,10 @@ fn recorded_curves_keep_gaps_and_can_be_centred() {
     assert!(raw.points[60].is_some());
     assert_eq!(raw.region_of[30], Some(0));
     let centred = target_from_curve(&samples, &notes, 2000.0, HOP, 0.8, 50.0, true, 80.0);
-    let mut vals: Vec<f64> =
-        (0..centred.points.len()).filter(|&k| centred.region_of[k] == Some(1)).filter_map(|k| centred.points[k].map(f64::from)).collect();
+    let mut vals: Vec<f64> = (0..centred.points.len())
+        .filter(|&k| centred.region_of[k] == Some(1))
+        .filter_map(|k| centred.points[k].map(f64::from))
+        .collect();
     assert!((median(&mut vals).unwrap() - 60.0).abs() < 1e-4);
     // Singing the same curve back scores fully against the raw curve.
     let r = evaluate(&raw, &samples, &params(ContourAlignment::Dtw)).report;
@@ -367,7 +369,12 @@ fn vectors() -> Value {
             "dtw transposed",
             0,
             up3,
-            EvalParams { transposition: true, glide_weight: 0.5, transition_weight: 0.25, ..params(ContourAlignment::Dtw) },
+            EvalParams {
+                transposition: true,
+                glide_weight: 0.5,
+                transition_weight: 0.25,
+                ..params(ContourAlignment::Dtw)
+            },
         ),
         ("dtw recorded curve", 2, samples.clone(), params(ContourAlignment::Dtw)),
         (

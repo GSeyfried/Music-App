@@ -663,7 +663,12 @@ fn contour_scoring_finds_an_injected_flat_note() {
     }
     let off =
         r.feedback.iter().find_map(|f| if let Feedback::OutOfTuneNotes { notes } = f { Some(notes) } else { None });
-    assert_eq!(off.map(|n| n.iter().map(|v| v.reference_index).collect::<Vec<_>>()), Some(vec![2]), "{:#?}", r.feedback);
+    assert_eq!(
+        off.map(|n| n.iter().map(|v| v.reference_index).collect::<Vec<_>>()),
+        Some(vec![2]),
+        "{:#?}",
+        r.feedback
+    );
 }
 
 #[test]
