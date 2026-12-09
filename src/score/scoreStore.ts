@@ -73,6 +73,12 @@ export interface ScoreSnapshot {
   history: SessionSummary[];
   /** Expected event index the playback cursor is on, while the score plays. */
   playbackIndex: number | null;
+  /**
+   * Playback clock while the score plays: score seconds from the first
+   * expected event = (now − startedMs) / 1000 / scale. Falling notes read it
+   * per frame; null when not playing.
+   */
+  playbackClock: { startedMs: number; scale: number } | null;
 }
 
 const DEFAULT_SELECTION: PartSelection = { partId: "", staff: null, voice: null, topLineOnly: false };
@@ -135,6 +141,7 @@ export class ScoreStore {
     resultExpected: null,
     history: [],
     playbackIndex: null,
+    playbackClock: null,
   };
   private listeners = new Set<() => void>();
   /** Bumps on every scoreSession event (orders start/stop replies against events). */
@@ -371,6 +378,13 @@ export class ScoreStore {
 
   // ---- following -------------------------------------------------------------------
 
+  /** Play along control keys (score/hotkeys.ts); the follower ignores them when played on a keyboard. */
+  private controls: [number, number, number, number] = [-1, -1, -1, -1];
+
+  setControlNotes(notes: [number, number, number, number]): void {
+    this.controls = notes;
+  }
+
   specFor(): SessionSpec | null {
     const s = this.snapshot;
     if (!s.work || !s.arrangementId) return null;
@@ -380,7 +394,7 @@ export class ScoreStore {
       arrangementId: s.arrangementId,
       selection: s.selection,
       range: s.range ? [s.range.first, s.range.last] : null,
-      follow: followFromSettings(loop),
+      follow: { ...followFromSettings(loop), controlNotes: this.controls },
       tempoPercent: getAppSetting("score.tempoPercent"),
     };
   }
@@ -507,7 +521,7 @@ export class ScoreStore {
       while (i + 1 < expected.length && (expected[i + 1].time - t0) * scale <= elapsed) i++;
       if (i !== this.snapshot.playbackIndex) this.set({ playbackIndex: i });
     }, 40);
-    this.set({ playbackIndex: 0 });
+    this.set({ playbackIndex: 0, playbackClock: { startedMs: started, scale } });
     this.playbackStop = () => {
       clearInterval(timer);
       stopAudio?.();
@@ -518,6 +532,6 @@ export class ScoreStore {
     const stop = this.playbackStop;
     this.playbackStop = null;
     stop?.();
-    if (this.snapshot.playbackIndex !== null) this.set({ playbackIndex: null });
+    if (this.snapshot.playbackIndex !== null || this.snapshot.playbackClock !== null) this.set({ playbackIndex: null, playbackClock: null });
   }
 }

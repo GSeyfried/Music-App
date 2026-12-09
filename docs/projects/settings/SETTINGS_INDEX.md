@@ -16,7 +16,7 @@ values and profiles hold learned/calibrated data.
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `score.displayMode` | View | Score shows notation with a frozen piano guide while the score scrolls. Piano hides notation and uses the full area for the keyboard. | Score | app | Sheet music toolbar and practice view | exists |
+| `score.displayMode` | View | Sheet shows notation with a frozen piano guide while the score scrolls. Piano hides notation and uses the full area for the keyboard. Falling notes drops bars (length = duration) onto the keyboard. | Sheet | app | Play along toolbar and practice view | exists |
 | `tools.defaultMode` | Default tool mode | Mode first selected for a tool that supports it. Each tool remembers its own project mode; this preference does not switch the entire app at once. | Supportive | app | Preferences › Tools; new tool/workspace setup | proposed |
 | `looper.experienceMode` | Looper mode | Supportive recommends reversible setup/cleanup, Hardware follows a controller-style state machine, and Advanced exposes the complete track configuration. Changing mode does not erase hidden values. | Supportive | project | PLAY header; Add Track; Track Details | proposed |
 | `looper.supportivePreset` | Supportive setup | Starting behavior for a new Audio Looper, such as Vocal Loop, Beatbox, Acoustic Instrument, Ambient Texture, or Free Idea. The chosen preset copies inspectable values into the track. | Vocal Loop | track | Add Track template; compact track preset chip; Details › Overview | proposed |
@@ -763,3 +763,16 @@ Shared keyboard, pitch-input and Play along settings (see [score-library](../sco
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | `hardware.midiMonitorKeys` | MIDI monitor keyboard | Key range of the held-note keyboard under the MIDI inputs. Was hard-coded C2–C7. | 61 keys | app | Settings drawer › MIDI (`components/HardwarePanels.tsx` `MidiActivity`) | exists |
+| `score.falling.lookaheadSeconds` | Falling notes: seconds shown | Seconds of music above the keyboard in the Falling notes view. | 4 | app | Play along › Falling notes (`instruments-ui/FallingNotes.tsx`) | exists |
+| `score.falling.noteColors` | Falling notes: note colours | Colour each bar with its C–B note colour; off uses the accent colour. Per-tool override of `keyboard.noteColors` (null follows it). | Follow keyboard | app | Play along › Falling notes | exists |
+| `score.falling.noteNames` | Falling notes: note names | Note name at the foot of each bar, spelled in the piece's key. | On | app | Play along › Falling notes | exists |
+| `score.falling.height` | Falling notes: height | Height (px) of the falling-notes area. | 280 | app | Play along › Falling notes | exists |
+| `score.hotkeys.midi` | Control keys on the MIDI keyboard | Notes the song does not use act as Back / Forward / Start-stop / Loop; the follower ignores them (`FollowConfig.controlNotes`). | On | app | Play along (`score/hotkeys.ts`) | exists |
+| `score.hotkeys.keys` | Control keys on the computer keyboard | `[` / `]` back and forward one measure, K start/stop, L loop start/end/clear. Listed in the shortcut sheet while the page is open. | On | app | Play along (`usePageShortcuts`) | exists |
+| `score.hotkeys.backNote` | Back key | MIDI note for Back; 0 = automatic (lowest unused white key). Learn sets it by pressing. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.hotkeys.forwardNote` | Forward key | MIDI note for Forward; 0 = automatic. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.hotkeys.pauseNote` | Start/stop key | MIDI note for Start/stop; 0 = automatic. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.hotkeys.loopNote` | Loop key | MIDI note for Loop (A, then B, then clear); 0 = automatic. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.loopRepeats` | Loop repeats | Passes of a looped selection before following stops; 0 = until stopped. | 0 | app | Play along toolbar (selection row) | exists |
+| `score.zoomMode` | Score size | Fit scales the sheet so a short piece or selection fills the width (REQUESTS #13); Fixed uses `score.zoom`. | Fit | app | Play along › Sheet (`score/render.ts` `fitScale`) | exists |
+| `score.zoomFitMax` | Largest fit size | Upper bound for Fit, as a multiple of normal size. | 1.6 | app | Play along › Sheet | exists |

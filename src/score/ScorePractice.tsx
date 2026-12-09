@@ -1,9 +1,9 @@
-// Sheet music practice: the score is primary; a compact toolbar starts
+// Play along (was Sheet music): the score is primary; a compact toolbar starts
 // following (microphone or MIDI, Follow or Wait), plays the part, loops
 // selected measures; one feedback line while playing; results and history
 // below, details collapsed.
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, HelpTip, Segmented, Stepper } from "../components/ui/controls";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
@@ -17,6 +17,9 @@ import { useScore, useScoreStore } from "./ScoreContext";
 import { useNavStore } from "../nav/NavContext";
 import { ScoreView } from "./ScoreView";
 import { PianoKeyboard } from "./PianoKeyboard";
+import { FallingOptions, FallingView, HotkeyOptions, useHotkeyNotes, useLearn, usePlayAlongHotkeys } from "./PlayAlong";
+import { loopDone, stepLoopMark, type HotkeyAction, type LoopMark } from "./hotkeys";
+import { resolveRange } from "../instruments-ui/keyboardGeometry";
 import {
   chordLabel,
   duration,
@@ -283,6 +286,66 @@ export function ScorePractice() {
   const currentMeasureIndex = currentMeasure === null ? -1 : practiceMeasures.indexOf(currentMeasure);
   const previousMeasure = currentMeasureIndex > 0 ? practiceMeasures[currentMeasureIndex - 1] : null;
   const firstMeasure = practiceMeasures[0] ?? null;
+  const nextMeasure = currentMeasureIndex >= 0 && currentMeasureIndex < practiceMeasures.length - 1 ? practiceMeasures[currentMeasureIndex + 1] : null;
+
+  // ---- Play along: control keys, A–B loop, repeats (REQUESTS #5) ----
+  const passesCompleted = useScore((s) => s.passesCompleted);
+  const loopRepeats = useAppSetting("score.loopRepeats");
+  const songPitches = useMemo(() => [...new Set((expected ?? []).flatMap((e) => e.pitches.map((p) => p + transpose)))], [expected, transpose]);
+  const keyRange = useMemo(
+    () => resolveRange(keyboard === "off" ? "auto" : keyboard, partRange?.[0] ?? null, partRange?.[1] ?? null),
+    [keyboard, partRange],
+  );
+  const hotkeyNotes = useHotkeyNotes(keyRange, songPitches);
+  const [learning, setLearning] = useLearn();
+  const [loopMark, setLoopMark] = useState<LoopMark>({ stage: "idle" });
+  const [hotkeyHint, setHotkeyHint] = useState<string | null>(null);
+  const startFollowing = async () => {
+    // MIDI follow needs no microphone; the mic starts input first.
+    if (listen === "microphone" && !(await ensureInput())) return;
+    void store.start(listen);
+  };
+  const onHotkey = (action: HotkeyAction) => {
+    switch (action) {
+      case "back":
+        if (following && previousMeasure !== null) void store.reposition(previousMeasure);
+        else if (!following) setHotkeyHint("Back and Forward move the follower: start first.");
+        return;
+      case "forward":
+        if (following && nextMeasure !== null) void store.reposition(nextMeasure);
+        else if (!following) setHotkeyHint("Back and Forward move the follower: start first.");
+        return;
+      case "pause":
+        if (playbackIndex !== null) store.stopPlayback();
+        else if (following) void store.stop();
+        else if (expected?.length && !otherSession && !busy) void startFollowing();
+        return;
+      case "loop": {
+        const measure = playbackIndex !== null ? (expected?.[playbackIndex]?.measure ?? currentMeasure) : currentMeasure;
+        if (measure === null) return;
+        const step = stepLoopMark(loopMark, measure, !!range);
+        setLoopMark(step.mark);
+        if (step.range === "keep") {
+          setHotkeyHint(`Loop from m. ${measureLabel(score, measure)}: press Loop again at its last measure.`);
+          return;
+        }
+        const next = step.range;
+        setHotkeyHint(next ? `Looping ${rangeLabel(score, next)}.` : "Loop cleared.");
+        if (next) setAppSetting("score.loopSelection", true);
+        const restart = following;
+        void (async () => {
+          if (restart) await store.cancel();
+          await store.setRange(next);
+          if (restart) await store.start(listen);
+        })();
+      }
+    }
+  };
+  usePlayAlongHotkeys(hotkeyNotes, onHotkey, learning, () => setLearning(null));
+  // Stop after the chosen number of loop passes.
+  useEffect(() => {
+    if (following && range && loopSelection && loopDone(passesCompleted, loopRepeats)) void store.stop();
+  }, [following, range, loopSelection, passesCompleted, loopRepeats, store]);
 
   const nav = useNavStore();
   if (!work) return null;
@@ -290,7 +353,7 @@ export function ScorePractice() {
   return (
     <div className="score-practice">
       <PageHeader
-        eyebrow="Practice · Sheet music"
+        eyebrow="Practice · Play along"
         title={
           <>
             {work.title}
@@ -305,14 +368,15 @@ export function ScorePractice() {
       />
       <InputGate needs={{ mic: listen === "microphone", midiOk: true }} purpose="follow your singing or playing" action="Start" />
 
-      <div className="score-toolbar" role="toolbar" aria-label="Sheet music practice">
+      <div className="score-toolbar" role="toolbar" aria-label="Play along practice">
         <Segmented
           label="View"
           help={settingHelp("score.displayMode")}
           value={displayMode}
           options={[
-            { value: "score", label: "Score" },
+            { value: "score", label: "Sheet" },
             { value: "piano", label: "Piano" },
+            { value: "falling", label: "Falling notes" },
           ]}
           onChange={(v) => setAppSetting("score.displayMode", v)}
         />
@@ -391,11 +455,7 @@ export function ScorePractice() {
             variant="play"
             icon={listen === "microphone" ? "mic" : "keyboard"}
             disabled={!expected || expected.length === 0 || otherSession || busy}
-            onPress={async () => {
-              // MIDI follow needs no microphone; the mic starts input first.
-              if (listen === "microphone" && !(await ensureInput())) return;
-              void store.start(listen);
-            }}
+            onPress={() => void startFollowing()}
           >
             Start
           </Button>
@@ -474,11 +534,38 @@ export function ScorePractice() {
         {listen === "microphone" && <span className="hint">Headphones keep playback and the click out of the microphone.</span>}
       </div>
 
+      {hotkeyHint && (
+        <p className="hint score-hotkey-hint" role="status">
+          {hotkeyHint}
+        </p>
+      )}
+      <details className="score-card score-playalong-options">
+        <summary>Play along options{displayMode === "falling" ? ": falling notes, control keys" : ": control keys"}</summary>
+        {displayMode === "falling" && <FallingOptions />}
+        <HotkeyOptions notes={hotkeyNotes} learning={learning} onLearn={setLearning} />
+      </details>
+
       <FeedbackLine />
 
       {score && (
         <div className="score-reading-stage" data-view={displayMode}>
-          {(displayMode === "piano" || keyboard !== "off") &&
+          {displayMode === "falling" && expected && keyRange && (
+            <FallingView expected={expected} score={score} transpose={transpose} range={keyRange} keyFifths={soundingKeyFifths(score, currentMeasure ?? 0, selection.partId)}>
+              <PianoKeyboard
+                setting={keyboard === "off" ? "auto" : keyboard}
+                partRange={partRange}
+                targets={keyTargets}
+                next={keyNext}
+                playback={keyPlayback}
+                input={following ? (status?.listen ?? null) : null}
+                labels={keyboardLabels}
+                scroll="fit"
+                pressedNoteColors={keyboardNoteColors ? noteColors : null}
+                octaveTolerant={octaveTolerant}
+              />
+            </FallingView>
+          )}
+          {displayMode !== "falling" && (displayMode === "piano" || keyboard !== "off") &&
             (displayMode === "score" && keyboardCollapsed ? (
               <Button
                 className="score-keyboard-pill"

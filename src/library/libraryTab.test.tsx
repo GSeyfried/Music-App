@@ -97,15 +97,15 @@ describe("Library tab", () => {
     expect(nav.current("practice")).toEqual({ id: "scales", title: "Scales & arpeggios", params: { scaleId: "scale:0:major" } });
   });
 
-  it("follows a work in Practice › Sheet music", async () => {
+  it("follows a work in Practice › Play along", async () => {
     const { nav, client } = renderLibrary();
     fireEvent.click(await screen.findByRole("button", { name: "Open Test Melody" }));
     const page = screen.getByRole("region", { name: "Test Melody" });
     expect(within(page).getByText("Parts")).toBeTruthy();
     const workId = (nav.current("library")?.params?.itemId as string).slice("work:".length);
-    fireEvent.click(within(screen.getByRole("region", { name: "Use it in…" })).getByRole("button", { name: "Sheet music" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Use it in…" })).getByRole("button", { name: "Play along" }));
     await waitFor(() => expect(nav.getSnapshot().active).toBe("practice"));
-    expect(nav.current("practice")).toEqual({ id: "sheet", title: "Sheet music", params: { workId } });
+    expect(nav.current("practice")).toEqual({ id: "sheet", title: "Play along", params: { workId } });
     expect(scoreStoreFor(client)?.getSnapshot().work?.id).toBe(workId);
   });
 

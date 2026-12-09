@@ -4,7 +4,7 @@
 //   sing                       Sing it back            { referenceId? }
 //     sing-reference / sing-result                    (practice/singNav.ts)
 //   scales                     Scales                  { scaleId? } library id "scale:<tonic>:<kind>"
-//   sheet                      Sheet music             { workId? }
+//   sheet                      Play along              { workId? }
 //   theory                     Theory
 //   voice                      Voice check
 //   tuner                      Tuner & pitch
@@ -37,7 +37,7 @@ import "../practice/practice.css";
 export const PRACTICE_PAGES: readonly { page: NavPage; blurb: string }[] = [
   { page: { id: "sing", title: "Sing it back" }, blurb: "Record a phrase, sing it back, see what to work on." },
   { page: { id: "scales", title: "Scales & arpeggios" }, blurb: "Any scale or chord arpeggio, fitted to your range, ready to sing." },
-  { page: { id: "sheet", title: "Sheet music" }, blurb: "Follow a score with your voice or a MIDI keyboard." },
+  { page: { id: "sheet", title: "Play along" }, blurb: "Play or sing along with a score: sheet, piano or falling notes, with your voice or a MIDI keyboard." },
   { page: { id: "theory", title: "Theory" }, blurb: "Notes, intervals, scales and chords — read, name, play, with explanations." },
   { page: { id: "tuner", title: "Tuner & range" }, blurb: "Tuner, live chord, pitch over time — and find your voice range." },
 ];

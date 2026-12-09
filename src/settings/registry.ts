@@ -36,7 +36,9 @@ export type ScoreListen = "microphone" | "midi";
 export type ScoreChordRule = "auto" | "any" | "top" | "all";
 export type ScoreMeasureNumbers = "system" | "every" | "off";
 export type ScoreCursorStyle = "line" | "highlight" | "both";
-export type ScoreDisplayMode = "score" | "piano";
+/** Play along views; "score" is shown as Sheet. */
+export type ScoreDisplayMode = "score" | "piano" | "falling";
+export type ScoreZoomMode = "fit" | "fixed";
 export type ScoreKeyboard = "off" | "auto" | "25" | "37" | "49" | "61" | "76" | "88";
 export type ScoreKeyboardScroll = "fit" | "follow";
 export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
@@ -585,6 +587,20 @@ export interface AppSettings extends EffectParamSettings {
   "preview.noteSeconds": number;
   // ---- instruments-ui / Play along (drift consolidation) ----
   "hardware.midiMonitorKeys": Exclude<ScoreKeyboard, "off" | "auto">;
+  "score.falling.lookaheadSeconds": number;
+  /** null follows keyboard.noteColors. */
+  "score.falling.noteColors": boolean | null;
+  "score.falling.noteNames": boolean;
+  "score.falling.height": number;
+  "score.hotkeys.midi": boolean;
+  "score.hotkeys.keys": boolean;
+  "score.hotkeys.backNote": number;
+  "score.hotkeys.forwardNote": number;
+  "score.hotkeys.pauseNote": number;
+  "score.hotkeys.loopNote": number;
+  "score.loopRepeats": number;
+  "score.zoomMode": ScoreZoomMode;
+  "score.zoomFitMax": number;
 }
 
 /** Scales: Tempo = sing along at the tempo (scored in Sing it back); Wait = each note advances once held. */
@@ -906,6 +922,19 @@ export const APP_DEFAULTS: AppSettings = {
   "preview.noteSeconds": 0.9,
   // ---- instruments-ui / Play along (drift consolidation) ----
   "hardware.midiMonitorKeys": "61",
+  "score.falling.lookaheadSeconds": 4,
+  "score.falling.noteColors": null,
+  "score.falling.noteNames": true,
+  "score.falling.height": 280,
+  "score.hotkeys.midi": true,
+  "score.hotkeys.keys": true,
+  "score.hotkeys.backNote": 0,
+  "score.hotkeys.forwardNote": 0,
+  "score.hotkeys.pauseNote": 0,
+  "score.hotkeys.loopNote": 0,
+  "score.loopRepeats": 0,
+  "score.zoomMode": "fit",
+  "score.zoomFitMax": 1.6,
 };
 
 interface Base {
@@ -3773,13 +3802,14 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "choice",
     label: "View",
-    description: "Score shows the notation with a piano that stays in place while the score scrolls. Piano hides the notation and gives the keyboard the whole view.",
+    description: "Sheet shows the notation with a piano that stays in place while the score scrolls. Piano hides the notation and gives the keyboard the whole view. Falling notes drops bars onto the keyboard: length is duration.",
     category: "Sheet music",
     tier: "daily",
     scope: "app",
     options: [
-      { value: "score", label: "Score" },
+      { value: "score", label: "Sheet" },
       { value: "piano", label: "Piano" },
+      { value: "falling", label: "Falling notes" },
     ],
   },
   {
@@ -4213,6 +4243,165 @@ export const SETTINGS: SettingDef[] = [
       { value: "76", label: "76 keys (E1–G7)" },
       { value: "88", label: "88 keys (A0–C8)" },
     ],
+  },
+  {
+    id: "score.falling.lookaheadSeconds",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 12,
+    step: 0.5,
+    label: "Falling notes: seconds shown",
+    description: "How many seconds of music fall above the keyboard in the Falling notes view. Fewer seconds make longer, faster bars.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.falling.noteColors",
+    source: "app",
+    kind: "bool",
+    inherits: "keyboard.noteColors",
+    label: "Falling notes: note colours",
+    description: "Colour each falling bar with its C–B note colour. Off uses the accent colour. Follows the app-wide keyboard note colours unless set here.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.falling.noteNames",
+    source: "app",
+    kind: "bool",
+    label: "Falling notes: note names",
+    description: "Write the note name at the foot of each falling bar (spelled in the piece's key).",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.falling.height",
+    source: "app",
+    kind: "number",
+    min: 160,
+    max: 640,
+    step: 20,
+    label: "Falling notes: height",
+    description: "Height (px) of the falling-notes area above the keyboard.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.hotkeys.midi",
+    source: "app",
+    kind: "bool",
+    label: "Control keys on the MIDI keyboard",
+    description: "Notes the song does not use act as Back, Forward, Start/stop and Loop while following with MIDI. They are never scored.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.hotkeys.keys",
+    source: "app",
+    kind: "bool",
+    label: "Control keys on the computer keyboard",
+    description: "[ and ] move back and forward one measure, K starts or stops, L sets a loop (start, end, clear).",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.hotkeys.backNote",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 127,
+    step: 1,
+    label: "Back key",
+    description: "MIDI note that moves back one measure in Play along. 0 = automatic (one of the lowest white keys the song does not use). Use Learn to press the key instead.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.hotkeys.forwardNote",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 127,
+    step: 1,
+    label: "Forward key",
+    description: "MIDI note that moves forward one measure in Play along. 0 = automatic (one of the lowest white keys the song does not use). Use Learn to press the key instead.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.hotkeys.pauseNote",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 127,
+    step: 1,
+    label: "Start/stop key",
+    description: "MIDI note that starts or stops following in Play along. 0 = automatic (one of the lowest white keys the song does not use). Use Learn to press the key instead.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.hotkeys.loopNote",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 127,
+    step: 1,
+    label: "Loop key",
+    description: "MIDI note that marks a loop start, then its end, then clears the loop in Play along. 0 = automatic (one of the lowest white keys the song does not use). Use Learn to press the key instead.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.loopRepeats",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 50,
+    step: 1,
+    label: "Loop repeats",
+    description: "How many times a looped selection is played before following stops. 0 loops until you stop.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "score.zoomMode",
+    source: "app",
+    kind: "choice",
+    label: "Score size",
+    description: "Fit scales the sheet so a short piece or selection fills the width (up to the largest fit size); Fixed always uses the score size.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "fit", label: "Fit the notes" },
+      { value: "fixed", label: "Fixed size" },
+    ],
+  },
+  {
+    id: "score.zoomFitMax",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 3,
+    step: 0.1,
+    label: "Largest fit size",
+    description: "Fit never draws the sheet larger than this many times the normal size.",
+    category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
   },
 ];
 

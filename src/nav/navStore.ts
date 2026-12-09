@@ -11,7 +11,7 @@
 //
 // Cross-tab links (the only calls that would become deep links if the app
 // were ever split, COHESION.md):
-//   store.navigate("practice", [{ id: "sheet", title: "Sheet music", params: { workId } }]);
+//   store.navigate("practice", [{ id: "sheet", title: "Play along", params: { workId } }]);
 //   store.selectTab("studio");
 // A page reads its params with useNavPage(tab).page?.params. Keep params
 // JSON-serialisable: practice/games pages are saved as nav.lastActivity.

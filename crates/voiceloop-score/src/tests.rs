@@ -431,6 +431,18 @@ fn transpose_setting_shifts_expectations() {
 }
 
 #[test]
+fn control_notes_are_never_scored() {
+    let s = melody();
+    let (mut f, e) = follower(&s, FollowConfig { control_notes: [21, 22, -1, -1], ..Default::default() });
+    let mut notes: Vec<i32> = vec![21, 22];
+    notes.extend_from_slice(&MELODY_PITCHES);
+    play(&mut f, &notes, 0.0, 0.6, 1);
+    let r = results(&mut f, &e);
+    assert_eq!(r.summary.correct, 14);
+    assert_eq!(r.summary.extra, 0);
+}
+
+#[test]
 fn wait_mode_holds_on_wrong_notes() {
     let s = melody();
     let (mut f, e) = follower(&s, FollowConfig { mode: FollowMode::Wait, ..Default::default() });

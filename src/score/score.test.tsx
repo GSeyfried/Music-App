@@ -249,7 +249,7 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
     render(<App client={createEngine(mock)} />);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     // The Practice hub comes first; Sheet music with nothing open points to the Library.
-    fireEvent.click(await screen.findByRole("button", { name: /^Sheet music/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along/ }));
     expect(await screen.findByText("No music open")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Music library" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Choose music in Library" }));
@@ -273,7 +273,7 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
 
     await followFromLibrary(library, "Test Melody");
     const sheet = await screen.findByRole("figure", { name: "Sheet music: Test Melody" });
-    expect(crumbs()).toEqual(["Practice", "Sheet music"]);
+    expect(crumbs()).toEqual(["Practice", "Play along"]);
     expect(screen.queryByRole("button", { name: /← Library/ })).toBeNull();
     // Select measures 2-3 for looping.
     fireEvent.click(within(sheet).getByRole("button", { name: "Measure 2" }));
@@ -327,8 +327,44 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
     // The open work stays open when you come back to the page.
     fireEvent.click(screen.getByRole("button", { name: "Back to Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Sheet music.*Open: Repeat Study/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along.*Open: Repeat Study/ }));
     expect(await screen.findByRole("figure", { name: "Sheet music: Repeat Study" })).toBeTruthy();
+    setAppSetting("score.listen", "microphone");
+  });
+
+  it("Play along: falling notes view, control keys and an A–B loop from the keyboard", { timeout: 20_000 }, async () => {
+    setAppSetting("score.listen", "midi");
+    const mock = new MockEngine({ realtime: false });
+    render(<App client={createEngine(mock)} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Library" }));
+    const library = await screen.findByRole("region", { name: "Music library" });
+    await within(library).findByRole("button", { name: "Open Test Melody" });
+    await followFromLibrary(library, "Test Melody");
+    await screen.findByRole("figure", { name: "Sheet music: Test Melody" });
+    expect(screen.getByRole("heading", { name: /Test Melody/ })).toBeTruthy();
+    // Falling notes: bars over the shared keyboard, no notation.
+    fireEvent.click(screen.getByRole("radio", { name: "Falling notes" }));
+    expect(await screen.findByRole("img", { name: /^Falling notes/ })).toBeTruthy();
+    expect(screen.queryByRole("figure", { name: "Sheet music: Test Melody" })).toBeNull();
+    expect(screen.getByRole("img", { name: /^Press C4/ })).toBeTruthy();
+    // Control keys: automatic notes below the song, listed with their computer keys.
+    const keys = screen.getByRole("list", { name: "Control keys" });
+    expect(within(keys).getByText(/Back one measure/)).toBeTruthy();
+    expect(within(keys).getAllByText(/\(auto\)/).length).toBe(4);
+    // L marks a loop start, L again sets the loop.
+    fireEvent.keyDown(window, { key: "l" });
+    expect(await screen.findByText(/Loop from m\. 1/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: "l" });
+    expect(await screen.findByText(/Looping m\. 1\./)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/Selected m\. 1/)).toBeTruthy());
+    fireEvent.keyDown(window, { key: "l" });
+    expect(await screen.findByText("Loop cleared.")).toBeTruthy();
+    // K starts following (MIDI needs no microphone) and stops it again.
+    fireEvent.keyDown(window, { key: "k" });
+    await screen.findByRole("button", { name: "Stop" });
+    fireEvent.keyDown(window, { key: "k" });
+    await screen.findByRole("region", { name: "Session results" });
+    setAppSetting("score.displayMode", "score");
     setAppSetting("score.listen", "microphone");
   });
 });

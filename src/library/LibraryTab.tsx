@@ -40,7 +40,7 @@ import "./library.css";
 export const USE_LABEL: Record<LibraryUse, string> = {
   sing: "Sing it back",
   scales: "Scales",
-  sheet: "Sheet music",
+  sheet: "Play along",
   glider: "Pitch Glider",
   theory: "Theory",
   beats: "Beat Lab",
@@ -248,10 +248,10 @@ function ItemList({ items, onOpen, label, compact = false }: { items: readonly L
 
 // ---- Cross-tab links -------------------------------------------------------------------
 
-/** Open a work in the score store, then Practice › Sheet music {workId}. */
+/** Open a work in the score store, then Practice › Play along {workId}. */
 async function followWork(nav: NavStore, store: ScoreStore, workId: string) {
   await store.openWork(workId);
-  nav.navigate("practice", [{ id: "sheet", title: "Sheet music", params: { workId } }]);
+  nav.navigate("practice", [{ id: "sheet", title: "Play along", params: { workId } }]);
 }
 
 /** Open `item` in an activity ("Use it in…"). Unavailable routes do nothing. */
