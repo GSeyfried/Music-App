@@ -55,3 +55,31 @@ export function fitCanvas(canvas: HTMLCanvasElement): { width: number; height: n
   }
   return { width, height, dpr };
 }
+
+/** Reset the transform to CSS pixels and paint the whole canvas `bg`. */
+export function paintBackground(
+  ctx: CanvasRenderingContext2D,
+  size: { width: number; height: number; dpr: number },
+  bg: string,
+): void {
+  ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+  ctx.clearRect(0, 0, size.width, size.height);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size.width, size.height);
+}
+
+/**
+ * Start a frame on a canvas: fit it to its box, reset the transform and paint
+ * the background. Null when there is no canvas or no 2D context (jsdom).
+ */
+export function beginCanvas(
+  canvas: HTMLCanvasElement | null,
+  bg: string,
+): { ctx: CanvasRenderingContext2D; width: number; height: number; dpr: number } | null {
+  if (!canvas) return null;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const size = fitCanvas(canvas);
+  paintBackground(ctx, size, bg);
+  return { ctx, ...size };
+}

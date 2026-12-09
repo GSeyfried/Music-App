@@ -7,15 +7,13 @@ import { useEffect, useRef } from "react";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import type { LiveData } from "../engine/store";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
-import { noteLabel } from "../lib/tuner";
 import { getAppSetting } from "../settings/appSettings";
 import { noteColor, noteQuality } from "../settings/noteColors";
-import { fitCanvas, useFrame } from "../lib/useFrame";
+import { fitCanvas, paintBackground, useFrame } from "../lib/useFrame";
+import { drawPitchLanes, PITCH_GUTTER as GUTTER } from "../instruments-ui/pitchLanes";
 
-const GUTTER = 40;
 /** Extrapolate the scroll between pitch updates, but never further than this. */
 const MAX_EXTRAPOLATE_MS = 120;
-const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
 
 interface View {
   center: number;
@@ -26,16 +24,14 @@ function draw(
   ctx: CanvasRenderingContext2D,
   live: LiveData,
   theme: CanvasTheme,
-  size: { width: number; height: number },
+  size: { width: number; height: number; dpr: number },
   view: View,
   windowSeconds: number,
   now: number,
   analysis: boolean,
 ): void {
   const { width, height } = size;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, width, height);
+  paintBackground(ctx, size, theme.bg);
 
   const sr = live.pitchSampleRate || 48_000;
   const last = live.pitch.last();
@@ -48,25 +44,7 @@ function draw(
   const laneH = height / view.span;
   const yOf = (midi: number) => height - (midi - lo) * laneH;
 
-  // Lanes and labels.
-  ctx.font = "600 11px system-ui, -apple-system, \"Segoe UI\", sans-serif";
-  ctx.textBaseline = "middle";
-  for (let n = Math.floor(lo); n <= Math.ceil(lo + view.span); n++) {
-    const yTop = yOf(n + 0.5);
-    const pc = ((n % 12) + 12) % 12;
-    if (BLACK_KEYS.has(pc)) {
-      ctx.fillStyle = theme.grid;
-      ctx.fillRect(GUTTER, yTop, plotW, laneH);
-    }
-    if (pc === 0) {
-      ctx.fillStyle = theme.gridStrong;
-      ctx.fillRect(GUTTER, yOf(n - 0.5) - 1, plotW, 1);
-    }
-    if (pc === 0 || (laneH >= 14 && !BLACK_KEYS.has(pc))) {
-      ctx.fillStyle = pc === 0 ? theme.text : theme.textDim;
-      ctx.fillText(noteLabel(n), 6, yOf(n));
-    }
-  }
+  drawPitchLanes(ctx, { lo, hi: lo + view.span, left: GUTTER, width: plotW, y: yOf, theme });
 
   // Completed notes.
   for (let i = live.notes.length - 1; i >= 0; i--) {
@@ -180,10 +158,9 @@ export function PitchCurve({ windowSeconds = 6, span = 16, height = 220 }: { win
       theme.current = readCanvasTheme(c);
       themeSeen.current = themeVersion();
     }
-    const { width, height: h, dpr } = fitCanvas(c);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const size = fitCanvas(c);
     updateView(view.current, live, 62);
-    draw(ctx, live, theme.current, { width, height: h }, view.current, windowSeconds, now, analysis);
+    draw(ctx, live, theme.current, size, view.current, windowSeconds, now, analysis);
   });
 
   return (

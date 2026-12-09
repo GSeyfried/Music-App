@@ -5,14 +5,12 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { readCanvasTheme, type CanvasTheme } from "../lib/theme";
 import { noteLabel } from "../lib/tuner";
-import { fitCanvas, useFrame } from "../lib/useFrame";
+import { beginCanvas, useFrame } from "../lib/useFrame";
+import { drawLinearLanes, PITCH_GUTTER as GUTTER, PITCH_LABEL_FONT } from "../instruments-ui/pitchLanes";
 import { boxAt, foldToOctave, layoutRoll, liveTone, scale, type TargetBox } from "./geometry";
 import { usePracticeStore } from "./PracticeContext";
 import { centsTone, cents as fmtCents } from "./text";
 import type { AttemptReport, Take, TakeGrid } from "./types";
-
-const GUTTER = 40;
-const BLACK = new Set([1, 3, 6, 8, 10]);
 
 interface Frame {
   ctx: CanvasRenderingContext2D;
@@ -22,40 +20,14 @@ interface Frame {
 }
 
 function begin(canvas: HTMLCanvasElement | null, theme: CanvasTheme | null): Frame | null {
-  if (!canvas || !theme) return null;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null; // jsdom
-  const { width, height, dpr } = fitCanvas(canvas);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, width, height);
-  return { ctx, w: width, h: height, theme };
+  if (!theme) return null;
+  const f = beginCanvas(canvas, theme.bg);
+  return f && { ctx: f.ctx, w: f.width, h: f.height, theme };
 }
 
-/** Semitone lanes with note labels; returns the y mapping (centre of a semitone). */
+/** Semitone lanes with note labels (shared pitchLanes); returns the y mapping (centre of a semitone). */
 function lanes(f: Frame, lo: number, hi: number): (midi: number) => number {
-  const { ctx, w, h, theme } = f;
-  const laneH = h / Math.max(1, hi - lo);
-  const y = (m: number) => h - (m - lo) * laneH;
-  ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
-  ctx.textBaseline = "middle";
-  for (let n = Math.ceil(lo); n <= Math.floor(hi); n++) {
-    const pc = ((n % 12) + 12) % 12;
-    if (BLACK.has(pc)) {
-      ctx.fillStyle = theme.grid;
-      ctx.fillRect(GUTTER, y(n + 0.5), w - GUTTER, laneH);
-    }
-    if (pc === 0) {
-      ctx.fillStyle = theme.gridStrong;
-      ctx.fillRect(GUTTER, y(n - 0.5) - 1, w - GUTTER, 1);
-    }
-    if (pc === 0 || (laneH >= 14 && !BLACK.has(pc))) {
-      ctx.fillStyle = pc === 0 ? theme.text : theme.textDim;
-      ctx.fillText(noteLabel(n), 6, y(n));
-    }
-  }
-  return y;
+  return drawLinearLanes(f.ctx, { lo, hi, width: f.w, height: f.h, theme: f.theme }).y;
 }
 
 function toneColour(theme: CanvasTheme, tone: ReturnType<typeof centsTone>): string {
@@ -154,7 +126,7 @@ export function ResultRoll({ report, reference, height = 260 }: { report: Attemp
     const x = scale(layout.startMs, layout.endMs, GUTTER, f.w - 4);
     const laneH = f.h / (layout.highMidi - layout.lowMidi);
     const { ctx, theme } = f;
-    ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = PITCH_LABEL_FONT;
     for (const n of layout.notes) {
       if (n.expected) {
         const e = n.expected;
@@ -258,7 +230,7 @@ export function LiveOverlay({ reference, windowMs = 8000, height = 240 }: { refe
       midi: n.note,
     }));
     const current = waiting ? boxes[0] ?? null : boxAt(boxes, head);
-    ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = PITCH_LABEL_FONT;
     ctx.textBaseline = "middle";
     for (const tb of boxes) {
       if (tb.endMs < t0 || tb.startMs > t1) continue;
