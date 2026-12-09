@@ -102,22 +102,61 @@ export const GROOVE_MODE_OPTIONS: { value: GrooveMode; label: string }[] = [
   { value: "freePlay", label: "Free drums" },
 ];
 
+/**
+ * Pitch-matching difficulty: one table for every pitch-matching tool
+ * (docs/projects/settings/README.md "Settings consolidation (2026-12-09)").
+ * Each level has a column per tool because the jobs differ on purpose:
+ * Practice (Sing it back, Scales and every generated reference) scores notes
+ * after the take, so it needs a tight in-tune band plus timing; the Pitch
+ * Glider steers live, so its openings are wider and it has no timing window.
+ * `practice.difficulty` and `games.difficulty` pick a row independently.
+ * Easy/Hard practice values and the first three Glider rows are starting
+ * guesses (PENDING: real-voice tuning).
+ */
+export interface PitchMatchLevel {
+  practice: { wrongNoteCents: number; notePitchThresholdCents: number; noteTimingThresholdMs: number };
+  glider: {
+    /** Visible craft-centre clearance around a gate's target, ± cents. */
+    toleranceCents: number;
+    /** Live wobble (stabilityCents) at which the envelope reaches a pipe edge. */
+    stabilityCents: number;
+    /** Pipe width in play-field widths; wider pipes need a longer steady hold. */
+    gateWidth: number;
+    /** Course tempo multiplier when `games.coursePacing` is "difficulty". */
+    courseFactor: number;
+  };
+}
+
+export const PITCH_MATCH_DIFFICULTY: Record<GameDifficulty, PitchMatchLevel> = {
+  // Super Easy accepts a note a sharp or flat away (a semitone is 100 cents).
+  superEasy: {
+    practice: { wrongNoteCents: 125, notePitchThresholdCents: 50, noteTimingThresholdMs: 150 },
+    glider: { toleranceCents: 100, stabilityCents: 100, gateWidth: 0.1, courseFactor: 1 / 16 },
+  },
+  easy: {
+    practice: { wrongNoteCents: 50, notePitchThresholdCents: 35, noteTimingThresholdMs: 100 },
+    glider: { toleranceCents: 60, stabilityCents: 60, gateWidth: 0.13, courseFactor: 1 / 8 },
+  },
+  // Medium's practice values are the engine's defaults (DEFAULT_SCORING).
+  medium: {
+    practice: { wrongNoteCents: 50, notePitchThresholdCents: 25, noteTimingThresholdMs: 60 },
+    glider: { toleranceCents: 40, stabilityCents: 40, gateWidth: 0.16, courseFactor: 1 / 2 },
+  },
+  hard: {
+    practice: { wrongNoteCents: 35, notePitchThresholdCents: 12, noteTimingThresholdMs: 35 },
+    glider: { toleranceCents: 25, stabilityCents: 25, gateWidth: 0.2, courseFactor: 1 },
+  },
+};
+
+const gliderColumn = <K extends keyof PitchMatchLevel["glider"]>(k: K) =>
+  Object.fromEntries(Object.entries(PITCH_MATCH_DIFFICULTY).map(([d, l]) => [d, l.glider[k]])) as Record<GameDifficulty, number>;
+
 /** Pitch accuracy required to clear a Pitch Glider gate, in cents. */
-export const GAME_DIFFICULTY_TOLERANCE_CENTS: Record<GameDifficulty, number> = {
-  superEasy: 100,
-  easy: 60,
-  medium: 40,
-  hard: 25,
-};
+export const GAME_DIFFICULTY_TOLERANCE_CENTS = gliderColumn("toleranceCents");
 /** Live pitch wobble that expands the glider envelope to the pipe edge. */
-export const GAME_DIFFICULTY_STABILITY_CENTS: Record<GameDifficulty, number> = {
-  superEasy: 100,
-  easy: 60,
-  medium: 40,
-  hard: 25,
-};
+export const GAME_DIFFICULTY_STABILITY_CENTS = gliderColumn("stabilityCents");
 /** Horizontal pipe width per difficulty; wider pipes require a longer steady hold. */
-export const GAME_GATE_WIDTHS: Record<GameDifficulty, number> = { superEasy: 0.1, easy: 0.13, medium: 0.16, hard: 0.2 };
+export const GAME_GATE_WIDTHS = gliderColumn("gateWidth");
 /** Drawn craft radius as a fraction of visible viewport height; also used for collision. */
 export const GAME_CRAFT_RADIUS = 0.035;
 /** Keep openings this far from the play-field edge where the range permits. */
@@ -143,12 +182,7 @@ export const GAME_FREE_INTERVAL_PATTERNS: readonly (readonly number[])[] = [
   [-5, 2, 1, -3],
 ];
 /** Course tempo multiplier when difficulty pacing is enabled. */
-export const GAME_DIFFICULTY_COURSE_FACTORS: Record<GameDifficulty, number> = {
-  superEasy: 1 / 16,
-  easy: 1 / 8,
-  medium: 1 / 2,
-  hard: 1,
-};
+export const GAME_DIFFICULTY_COURSE_FACTORS = gliderColumn("courseFactor");
 /** Insert one visible breath after this many sung targets (0 disables rests). */
 export const GAME_REST_EVERY_NOTES = 4;
 /** Length of an inserted breath, in beats. */
@@ -1073,7 +1107,7 @@ export const SETTINGS: SettingDef[] = [
     kind: "choice",
     label: "Difficulty",
     description:
-      "Super Easy, Easy, Medium or Hard set how close pitch and timing must be. Super Easy accepts a note a sharp or flat away. Editing a tolerance by hand switches to Custom.",
+      "Super Easy, Easy, Medium or Hard set how close pitch and timing must be. Super Easy accepts a note a sharp or flat away. Editing a tolerance under Tolerances shows the level the values match, or Custom; the Ignore key, tempo and octave switches never change it.",
     category: "Practice",
     tier: "daily",
     scope: "app",
@@ -2050,7 +2084,8 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "choice",
     label: "Game difficulty",
-    description: "Matches Practice: Super Easy, Easy, Medium or Hard. Openings are derived from the pitch tolerance across your selected range.",
+    description:
+      "Super Easy, Easy, Medium or Hard, the same levels as Practice but chosen separately and with values made for live steering: pipe openings of ±100, ±60, ±40 or ±25 cents, with no timing window. Harder levels also widen the pipes (a longer hold) and, for courses, play faster.",
     category: "Games",
     tier: "daily",
     scope: "app",
