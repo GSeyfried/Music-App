@@ -15,7 +15,7 @@ import { LatencySection, MidiSection, MissingDeviceHint, MonitorSection, OutputS
 import { DeviceSelect, OutputDeviceSelect, StartStopInput } from "./InputControls";
 import { SettingControl } from "../settings/SettingControl";
 import { SETTINGS_TABS, basicSettings, tabSections, type SettingsTabId } from "../settings/settingsTabs";
-import { Button, Segmented, Sheet, Stepper } from "./ui/controls";
+import { Button, Segmented, Sheet } from "./ui/controls";
 import { useUi } from "./UiContext";
 
 const RANGES = [
@@ -130,21 +130,11 @@ export function TunerSettings() {
   const config = useEngineState((s) => s.analysisConfig);
   const busy = useEngineState((s) => s.busy);
   const { setAnalysisConfig } = useEngineActions();
-  const tuning = config.tracker?.tuning ?? 440;
   const minHz = config.tracker?.pitch?.minHz ?? 65;
   const range: RangeId = RANGES.find((r) => r.minHz === minHz)?.value ?? "voice";
   const enabled = config.enabled ?? true;
   return (
     <>
-      <Stepper
-        label="Reference A4 (Hz)"
-        value={tuning}
-        min={415}
-        max={466}
-        editable
-        disabled={busy}
-        onChange={(v) => void setAnalysisConfig({ tracker: { tuning: v } })}
-      />
       <Segmented
         label="Pitch range"
         value={range}
@@ -236,7 +226,7 @@ function AdvancedTabBody({ tab }: { tab: SettingsTabId }) {
       )}
       {tab === "tuner" && (
         <section className="sheet-section">
-          <h3>Tuner</h3>
+          <h3>Pitch analysis</h3>
           <TunerSettings />
         </section>
       )}

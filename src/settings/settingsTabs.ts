@@ -22,7 +22,7 @@ export interface SettingsTab {
 
 export const SETTINGS_TABS: SettingsTab[] = [
   { id: "audio", label: "Audio & MIDI", categories: ["Audio input", "Noise reduction"] },
-  { id: "tuner", label: "Tuner", categories: [] },
+  { id: "tuner", label: "Tuner", categories: ["Tuner"] },
   { id: "make", label: "Play & Produce", categories: ["Looper", "Loop display", "New tracks", "Studio", "Produce", "Effects", "Effect defaults", "Pocket"] },
   { id: "practice", label: "Practice", categories: ["Practice", "Practice scales", "Sheet music", "Theory trainer"] },
   { id: "games", label: "Games", categories: ["Games", "Groove", "Pitch Catcher"] },
@@ -67,7 +67,7 @@ export const PAGE_OPTIONS: Partial<Record<NavTab, Record<string, PageOptions>>> 
     sheet: { categories: ["Sheet music"], tab: "practice", inputs: ["microphone", "midi"] },
     // Theory has its own topic-aware Options control; it still handles its input gate in-page.
     voice: { categories: [], tab: "practice", inputs: ["microphone"] },
-    tuner: { categories: [], tab: "tuner", inputs: ["microphone"], tuner: true },
+    tuner: { categories: ["Tuner"], tab: "tuner", inputs: ["microphone"], tuner: true },
   },
   games: {
     glider: { categories: ["Games"], tab: "games", inputs: ["microphone"] },

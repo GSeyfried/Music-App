@@ -117,7 +117,7 @@ Essentia is AGPL: it may be used as a reference only, never as code
 - Target sources first: guitar, piano, or voice-plus-instrument?
 - Where results appear: Studio, Practice, or both?
 - Engine wiring: block size, hop, and event rate (suggestion above).
-- Should `analysis.chord.tuningA4Hz` follow `tuner.referenceA4` automatically?
+- ~~Should `analysis.chord.tuningA4Hz` follow `tuner.referenceA4` automatically?~~ Resolved 2026-12-09: it follows the single `tuning.referenceA4` setting (settings README, "Settings consolidation").
 - Evaluate on real recordings and tune `minConfidence` / `harmonicWeight`.
 - More chord shapes (6, 9, add9, power chords) would need additions to
   `theory::CHORD_SHAPES` (shared with `identify_chord`).

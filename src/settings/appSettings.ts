@@ -10,11 +10,33 @@ import { APP_DEFAULTS, type AppSettingId, type AppSettings } from "./registry";
 
 const STORAGE_KEY = "voiceloop.appSettings.v1";
 
+/**
+ * Renamed or merged ids: old stored id → the id that now holds its value
+ * (docs/projects/settings/README.md "Settings consolidation (2026-12-09)").
+ * A stored value under the new id wins; otherwise the old value carries over.
+ * Old ids are never written again.
+ */
+export const SETTING_RENAMES: Record<string, AppSettingId> = {
+  "audio.previewTuningA4": "tuning.referenceA4",
+};
+
+/** Applies SETTING_RENAMES to a parsed stored object (exported for tests). */
+export function migrateStored(parsed: Record<string, unknown>): Partial<AppSettings> {
+  const out: Record<string, unknown> = { ...parsed };
+  for (const [from, to] of Object.entries(SETTING_RENAMES)) {
+    if (from in out) {
+      if (out[to] === undefined) out[to] = out[from];
+      delete out[from];
+    }
+  }
+  return out as Partial<AppSettings>;
+}
+
 function load(): AppSettings {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return { ...APP_DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const parsed = migrateStored(JSON.parse(raw) as Record<string, unknown>);
     const out = { ...APP_DEFAULTS };
     for (const k of Object.keys(APP_DEFAULTS) as AppSettingId[]) {
       const v = parsed[k];
@@ -27,6 +49,12 @@ function load(): AppSettings {
 }
 
 let current: AppSettings = load();
+
+/** Re-read storage (tests; also after an import replaces the stored object). */
+export function reloadAppSettings() {
+  current = load();
+  listeners.forEach((l) => l());
+}
 const listeners = new Set<() => void>();
 
 function save() {

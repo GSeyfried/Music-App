@@ -212,7 +212,7 @@ engine default (Same as song), the UI sends `setTrackLoop` right after adding th
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `tuner.referenceA4` | Reference A4 | The pitch of A above middle C. Most music uses 440 Hz. | 440 Hz (PENDING: confirm) | app (PENDING: confirm) | Tuner; pitch curve | exists |
+| `tuning.referenceA4` | Reference A4 (Hz) | The pitch of A above middle C. Most music uses 440 Hz; some orchestras tune to 442 and baroque ensembles to 415. The tuner, every pitch and chord reading, and the scales and references the app plays all follow this one value. Replaces `tuner.referenceA4` (engine-only, not persisted), `audio.previewTuningA4` (stored values migrate) and the separate chord A4; `useReferenceA4Sync` pushes it to the engine as `tracker.tuning` and `chords.detector.tuningA4Hz`. | 440 Hz (400–480) | app | Tuner settings; pitch curve; chord readout; preview piano | exists |
 | `tuner.range` | Pitch range | The range of notes the detector listens for: Voice 65–1400 Hz, Low 40–700 Hz, High 100–2000 Hz. | Voice | app (PENDING: confirm) | Tuner; pitch curve | exists |
 | `analysis.enabled` | Pitch analysis | Turn live pitch detection on or off. | PENDING: confirm | app | Tuner; diagnostics "Analysis" | exists |
 
@@ -226,7 +226,7 @@ tuning; only the first few are likely user-facing.
 | --- | --- | --- | --- | --- | --- | --- |
 | `analysis.chord.minConfidence` | Chord confidence | How closely the sound must match a chord before a name is shown (0–1). Higher shows fewer, surer chords. | 0.8 | app | Live chord readout | wired |
 | `analysis.chord.holdFrames` | Chord hold | How many analysis frames in a row a new chord must win before the display changes. Higher is steadier but slower. | 3 | app | (none yet) | exists |
-| `analysis.chord.tuningA4Hz` | Chord reference A4 | Pitch of A4 used to map frequencies to note names. Should follow `tuner.referenceA4`. | 440 Hz | app | (none yet) | exists |
+| `analysis.chord.tuningA4Hz` | Chord reference A4 | Not a separate setting: always follows `tuning.referenceA4`. | follows `tuning.referenceA4` | app | Chord readout | exists (derived) |
 | `analysis.chord.minRmsDb` | Chord silence level | Below this level (dBFS) no chord is reported. | -50 dB | app | (none yet) | exists |
 | `analysis.chord.minHz` / `maxHz` | Chord frequency range | Frequencies considered when reading chords and notes. | 55 / 2000 Hz | app | (none yet) | exists |
 | `analysis.chord.minFftSize` | Analysis resolution | Each block is padded to at least this many samples before the FFT. | 8192 | app | (none yet) | exists |
@@ -402,7 +402,6 @@ tuning; only the first few are likely user-facing.
 | `practice.scale.instrument` | Scale sound | The instrument used when you play a scale or reference to hear it. More instruments are coming. | Piano | app | Scale card "Play"; reference "Play" | exists |
 | `audio.previewVolume` | Preview volume | Volume of scales and references played to hear them (not recorded into loops). | 0.5 | app | Scale/reference playback | exists |
 | `audio.previewThroughEngine` | Play previews on the output device | Scales and references play with the sampled piano (Salamander Grand) on the chosen output device, mixed after the loops and never recorded. Off, or while audio is stopped: the synthesized Web Audio piano on the system default output. | on | app | Scale/reference playback; games' note previews | exists |
-| `audio.previewTuningA4` | Preview tuning (A4) | Pitch of A4 for played scales and references. PENDING: follow the tuner's reference pitch. | 440 Hz | app | Scale/reference playback | exists (internal) |
 | `practice.startNote.minClarity` | Start note clarity | How clear a sung note must be for "Start from my note". | 0.85 | app | Scale card | exists (internal) |
 | `practice.startNote.maxDriftCents` | Start note steadiness | How far (cents) the sung note may wander while it is being captured. | 35 | app | Scale card | exists (internal) |
 | `practice.startNote.holdMs` | Start note hold | How long (ms) to hold the note for "Start from my note". | 600 ms | app | Scale card | exists (internal) |

@@ -354,7 +354,8 @@ export interface AppSettings extends EffectParamSettings {
   "practice.startNote.maxDriftCents": number;
   "practice.startNote.holdMs": number;
   "audio.previewVolume": number;
-  "audio.previewTuningA4": number;
+  /** Concert pitch (A4, Hz) shared by the tuner, pitch and chord reading, and previews. */
+  "tuning.referenceA4": number;
   "audio.previewThroughEngine": boolean;
   /** Mic only when needed: "whenNeeded" opens the microphone only for recording, tuner, live pitch, Practice. */
   "audio.micMode": "whenNeeded" | "alwaysOn";
@@ -678,7 +679,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.startNote.maxDriftCents": 35,
   "practice.startNote.holdMs": 600,
   "audio.previewVolume": 0.5,
-  "audio.previewTuningA4": 440,
+  "tuning.referenceA4": 440,
   "audio.previewThroughEngine": true,
   "audio.micMode": "whenNeeded",
   "input.autoStartOnAction": true,
@@ -2733,16 +2734,18 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "audio.previewTuningA4",
+    id: "tuning.referenceA4",
     source: "app",
     kind: "number",
     min: 400,
     max: 480,
     step: 1,
-    label: "Preview tuning (A4)",
-    description: "Pitch of A4 for played scales and references. PENDING: follow the tuner's reference pitch.",
-    category: "Practice scales",
-    tier: "internal",
+    editable: true,
+    label: "Reference A4 (Hz)",
+    description:
+      "The pitch of A above middle C. Most music uses 440 Hz; some orchestras tune to 442 and baroque ensembles to 415. The tuner, every pitch and chord reading, and the scales and references the app plays all follow this one value.",
+    category: "Tuner",
+    tier: "preferences",
     scope: "app",
   },
   {
