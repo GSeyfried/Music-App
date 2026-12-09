@@ -25,14 +25,18 @@ function hit(ac: AudioContext, output: AudioNode, lane: DrumLane, at: number, ac
   return [oscillator];
 }
 
-function click(ac: AudioContext, output: AudioNode, at: number, downbeat: boolean): OscillatorNode {
+/** One metronome click: the downbeat accent, a beat, or a quieter subdivision tick. */
+export type ClickKind = "accent" | "beat" | "sub";
+
+function click(ac: AudioContext, output: AudioNode, at: number, downbeat: boolean | ClickKind): OscillatorNode {
+  const kind: ClickKind = downbeat === true ? "accent" : downbeat === false ? "beat" : downbeat;
   const gain = ac.createGain();
-  gain.gain.setValueAtTime(downbeat ? 0.34 : 0.2, at);
+  gain.gain.setValueAtTime(kind === "accent" ? 0.34 : kind === "beat" ? 0.2 : 0.1, at);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
   gain.connect(output);
   const oscillator = ac.createOscillator();
   oscillator.type = "square";
-  oscillator.frequency.value = downbeat ? 1320 : 980;
+  oscillator.frequency.value = kind === "accent" ? 1320 : kind === "beat" ? 980 : 760;
   oscillator.connect(gain);
   oscillator.start(at);
   oscillator.stop(at + 0.05);
@@ -168,6 +172,36 @@ export function scheduleBeatAttempt(
         } catch {
           // It already ended.
         }
+      }
+      if (active === handle) active = null;
+    },
+  };
+  active = handle;
+  return handle;
+}
+
+/**
+ * Play a list of clicks (seconds from now, with their kind) on the same click
+ * sound the games use; the setting-details metronome explainer (E4) plays
+ * its plan through this. Replaces whatever drums/clicks were playing.
+ */
+export function playClickTrack(clicks: readonly { at: number; kind: ClickKind }[]): { stop(): void; seconds: number } | null {
+  const ac = audio();
+  if (!ac || clicks.length === 0) return null;
+  active?.stop();
+  const master = ac.createGain();
+  master.gain.value = getAppSetting("audio.previewVolume") * 0.8;
+  master.connect(ac.destination);
+  const start = ac.currentTime + 0.06;
+  const nodes = clicks.map((c) => click(ac, master, start + c.at, c.kind));
+  const handle = {
+    seconds: Math.max(...clicks.map((c) => c.at)) + 0.1,
+    stop() {
+      const stopAt = ac.currentTime;
+      master.gain.cancelScheduledValues(stopAt);
+      master.gain.setTargetAtTime(0, stopAt, 0.015);
+      for (const node of nodes) {
+        try { node.stop(stopAt + 0.05); } catch { /* already ended */ }
       }
       if (active === handle) active = null;
     },

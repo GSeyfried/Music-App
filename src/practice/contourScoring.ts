@@ -23,6 +23,9 @@ export function contourScoringFromSettings(): { model: ScoringModel; contour: Co
       curveSmoothMs: getAppSetting("practice.scoring.curveSmoothMs"),
       residualSmoothMs: getAppSetting("practice.scoring.residualSmoothMs"),
       minCoverage: getAppSetting("practice.scoring.minCoverage"),
+      skipShare: getAppSetting("practice.scoring.skipShare"),
+      skipNeighbourCents: getAppSetting("practice.scoring.skipNeighbourCents"),
+      skipMinSpan: getAppSetting("practice.scoring.skipMinSpan"),
     },
   };
 }
@@ -108,6 +111,9 @@ export function contourParamsFor(reference: Take, attempt: Take, cfg: ScoringCon
     residualSmoothMs: c.residualSmoothMs,
     octaveInvariant: cfg.octaveInvariant,
     transposition: cfg.transposition,
+    skipShare: c.skipShare ?? DEFAULT_EVAL_PARAMS.skipShare,
+    skipNeighbourCents: c.skipNeighbourCents ?? DEFAULT_EVAL_PARAMS.skipNeighbourCents,
+    skipMinSpan: c.skipMinSpan ?? DEFAULT_EVAL_PARAMS.skipMinSpan,
   };
 }
 

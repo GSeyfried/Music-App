@@ -664,6 +664,17 @@ export interface AppSettings extends EffectParamSettings {
   "practice.scale.glideRadius": number;
   "practice.scale.glidePlacement": GlidePlacement;
   "practice.scale.glideMaxGapMs": number;
+  // ---- Polish pass 2026-12-09 (contour follow-ups, explainers, Play along transport) ----
+  "practice.scoring.skipShare": number;
+  "practice.scoring.skipNeighbourCents": number;
+  "practice.scoring.skipMinSpan": number;
+  "tuner.steady.showStats": boolean;
+  "score.loopSlowdownPercent": number;
+  "score.loopSlowdownFloorPercent": number;
+  "score.falling.handColors": boolean;
+  "score.falling.rightHandColor": string;
+  "score.falling.leftHandColor": string;
+  // ---- end polish pass ----
 }
 
 /** Practice scoring: note by note, or frame by frame against the target curve. */
@@ -1057,6 +1068,17 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.scale.glideRadius": 0.5,
   "practice.scale.glidePlacement": "centred",
   "practice.scale.glideMaxGapMs": 300,
+  // ---- Polish pass 2026-12-09 ----
+  "practice.scoring.skipShare": 0.6,
+  "practice.scoring.skipNeighbourCents": 50,
+  "practice.scoring.skipMinSpan": 0.25,
+  "tuner.steady.showStats": true,
+  "score.loopSlowdownPercent": 0,
+  "score.loopSlowdownFloorPercent": 50,
+  "score.falling.handColors": true,
+  "score.falling.rightHandColor": "#4f9cf9",
+  "score.falling.leftHandColor": "#f2994a",
+  // ---- end polish pass ----
 };
 
 interface Base {
@@ -4872,6 +4894,62 @@ export const SETTINGS: SettingDef[] = [
     description: "Notes separated by a longer silence (ms) are not joined by a glide; the silence stays a gap.",
     category: "Practice scales", tier: "internal", scope: "app",
   },
+  // ---- Polish pass 2026-12-09 (contour follow-ups, explainers, Play along transport) ----
+  {
+    id: "practice.scoring.skipShare", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Left out: on a neighbour",
+    description: "Pitch-curve scoring that follows your timing: a note whose sung part sits on the note before or after for at least this share was left out, and counts as missed rather than off. 0 turns this check off.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scoring.skipNeighbourCents", source: "app", kind: "number", min: 1, max: 200, step: 5,
+    label: "Left out: neighbour within",
+    description: "How close (cents) a sung pitch must be to the neighbouring note to count as that note for the left-out check.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scoring.skipMinSpan", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Left out: squeezed below",
+    description: "Pitch-curve scoring that follows your timing: a note matched to less than this share of its expected length (a passing moment of a slide) was left out and counts as missed. 0 turns this check off.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "tuner.steady.showStats", source: "app", kind: "bool",
+    label: "Steady: show steadiness numbers",
+    description: "Steady: show your pitch averaged over a short window while you hold, and after each note its average offset and wobble (measured like Sing it back's pitch curve). Nothing fails either way.",
+    category: "Voice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "score.loopSlowdownPercent", source: "app", kind: "number", min: 0, max: 50, step: 1,
+    label: "Slow down each loop by",
+    description: "Play along: each time a looped selection repeats, Listen and the click play this many percent (of the score's tempo) slower, down to the floor below. 0 keeps the tempo. Following still adapts to however fast you play.",
+    category: "Sheet music", tier: "advanced", scope: "app",
+  },
+  {
+    id: "score.loopSlowdownFloorPercent", source: "app", kind: "number", min: 10, max: 100, step: 5,
+    label: "Slow down no further than",
+    description: "Play along: the slowest tempo (percent of the score's) that slowing down per loop reaches.",
+    category: "Sheet music", tier: "advanced", scope: "app",
+  },
+  {
+    id: "score.falling.handColors", source: "app", kind: "bool",
+    label: "Falling notes: colour by hand",
+    description: "When the part has two staves (piano), bars from the upper staff take the right-hand colour and bars from the lower staff the left-hand colour, instead of note colours.",
+    category: "Sheet music", tier: "advanced", scope: "app",
+  },
+  {
+    id: "score.falling.rightHandColor", source: "app", kind: "color",
+    label: "Right hand (upper staff)",
+    description: "Falling-notes bar colour for the upper staff when colouring by hand.",
+    category: "Sheet music", tier: "preferences", scope: "app",
+  },
+  {
+    id: "score.falling.leftHandColor", source: "app", kind: "color",
+    label: "Left hand (lower staff)",
+    description: "Falling-notes bar colour for the lower staff when colouring by hand.",
+    category: "Sheet music", tier: "preferences", scope: "app",
+  },
+  // ---- end polish pass ----
 ];
 
 export const settingsByTier = (tier: SettingTier) => SETTINGS.filter((s) => s.tier === tier);

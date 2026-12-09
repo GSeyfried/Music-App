@@ -452,6 +452,14 @@ pub struct ContourScoring {
     pub residual_smooth_ms: f32,
     /// A note region sung for less than this fraction counts as missed.
     pub min_coverage: f32,
+    /// DTW: a note whose sung frames sit on a neighbouring note's pitch for at
+    /// least this share was left out (skipped, reported as missed). 0 = off.
+    pub skip_share: f32,
+    /// ... within this many cents of the neighbour's pitch.
+    pub skip_neighbour_cents: f32,
+    /// DTW: a note squeezed onto fewer attempt frames than this share of its
+    /// expected length was left out too. 0 = off.
+    pub skip_min_span: f32,
 }
 
 impl Default for ContourScoring {
@@ -466,6 +474,9 @@ impl Default for ContourScoring {
             curve_smooth_ms: 50.0,
             residual_smooth_ms: 200.0,
             min_coverage: 0.3,
+            skip_share: 0.6,
+            skip_neighbour_cents: 50.0,
+            skip_min_span: 0.25,
         }
     }
 }
@@ -561,8 +572,18 @@ impl ScoringConfig {
         if !(c.dtw_band_ms.is_finite() && (10.0..=5_000.0).contains(&c.dtw_band_ms)) {
             return Err("contour dtwBandMs must be within 10..=5000");
         }
-        if !unit(c.transition_weight) || !unit(c.glide_weight) || !unit(c.min_coverage) {
-            return Err("contour transitionWeight, glideWeight and minCoverage must be within 0..=1");
+        if !unit(c.transition_weight)
+            || !unit(c.glide_weight)
+            || !unit(c.min_coverage)
+            || !unit(c.skip_share)
+            || !unit(c.skip_min_span)
+        {
+            return Err(
+                "contour transitionWeight, glideWeight, minCoverage, skipShare and skipMinSpan must be within 0..=1",
+            );
+        }
+        if !(c.skip_neighbour_cents.is_finite() && (1.0..=200.0).contains(&c.skip_neighbour_cents)) {
+            return Err("contour skipNeighbourCents must be within 1..=200");
         }
         Ok(())
     }
@@ -1421,6 +1442,9 @@ pub fn contour_params(cfg: &ScoringConfig, fixed: Option<(f64, f64)>) -> EvalPar
         residual_smooth_ms: c.residual_smooth_ms as f64,
         octave_invariant: cfg.octave_invariant,
         transposition: cfg.transposition,
+        skip_share: c.skip_share as f64,
+        skip_neighbour_cents: c.skip_neighbour_cents as f64,
+        skip_min_span: c.skip_min_span as f64,
     }
 }
 

@@ -293,11 +293,12 @@ Note names on this page use `music/spelling` (`score/text.ts` `pitchLabel`):
 the sounding key at the player's measure (part transposition applied), else
 the common spelling the tuner uses (B♭, not A♯).
 
-PENDING for Play along: slow-down per loop repeat (the follower follows the
-player's tempo, so this applies to Listen and the click only; needs a tempo
-change mid-session); Back/Forward while not following (playback cannot start
-mid-piece yet); hand split colours in falling notes; a horizontal-scrolling
-falling view for narrow windows (the keyboard currently fits the whole range).
+| Transport (2026-12-09) | `src/score/playAlongTransport.ts` (pure, tested), `ScoreStore.startPlayback` / `movePlayStart` | **Slow-down per loop repeat**: `score.loopSlowdownPercent` (points of the score's tempo per completed pass, 0 = off) down to `score.loopSlowdownFloorPercent`. The follower follows the player's tempo, so it applies to Listen and the click: Listen now loops a looping selection itself (`score.loopRepeats` passes, 0 = endless; the Stop button shows the pass and tempo), and while following the click's transport tempo is re-sent after each completed loop pass (no restart). **Back / Forward while not following** move where Listen starts by a measure (`playStart`; playback starts mid-piece with `playbackClock.offsetSec`, so falling notes and the keyboard guide line up) and restart Listen there while it plays. **Hand colours**: on a two-staff part, falling bars from the upper staff take `score.falling.rightHandColor` and the lower staff `score.falling.leftHandColor` (`score.falling.handColors`, on by default; traced from each expected pitch's score event). |
+
+PENDING for Play along: a horizontal-scrolling falling view for narrow
+windows (the keyboard currently fits the whole range); speeding up (rather
+than slowing down) per loop pass; hand colours on the keyboard guide and the
+sheet. Not verified in a native launch with audio (jsdom tests only).
 
 ## Piano keyboard (where to press)
 

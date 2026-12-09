@@ -307,8 +307,9 @@ overall formula (practice-lab README, "Contour model").
 counted slides and scoops as pitch error (REQUESTS_2026-12-09 #1), and the
 Glider, Sing it back and Scales each had their own scoring (drift audit).
 
-**Revisit** if real-voice takes show DTW hiding skipped notes, or when Play
-along's evaluation adopts the same residuals.
+**Revisit** if real-voice takes show DTW hiding skipped notes (a first check
+reports squeezed or neighbour-pitch regions as left out, 2026-12-09), or when
+Play along's evaluation adopts the same residuals.
 
 ## Open tradeoffs
 

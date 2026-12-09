@@ -54,7 +54,7 @@ export const GLIDE_SETTINGS: AppSettingId[] = [
   "practice.scale.glidePlacement",
 ];
 export const WAIT_SETTINGS: AppSettingId[] = ["practice.scale.waitHoldMs", "practice.scale.waitToleranceCents", "practice.scale.waitAnyOctave", "practice.scale.waitPlayNote"];
-export const STEADY_SETTINGS: AppSettingId[] = ["tuner.steady.minHoldMs", "tuner.steady.maxHoldMs", "tuner.steady.toleranceCents", "tuner.steady.maxLeapSemitones", "tuner.steady.playTarget"];
+export const STEADY_SETTINGS: AppSettingId[] = ["tuner.steady.minHoldMs", "tuner.steady.maxHoldMs", "tuner.steady.toleranceCents", "tuner.steady.maxLeapSemitones", "tuner.steady.playTarget", "tuner.steady.showStats"];
 export const FALLING_SETTINGS: AppSettingId[] = ["score.falling.lookaheadSeconds", "score.falling.noteNames", "score.falling.noteColors", "score.falling.height"];
 export const SHEET_VIEW_SETTINGS: AppSettingId[] = ["score.zoomMode", "score.zoom", "score.zoomFitMax", "score.showLyrics", "score.showDynamics", "score.measureNumbers", "score.cursorStyle", "score.autoScroll"];
 export const SCORE_KEYBOARD_SETTINGS: AppSettingId[] = ["score.keyboard", "score.keyboardLabels", "score.keyboardShowNext", "score.keyboardScroll", "score.keyboardNoteColors", "score.keyboardCollapsed"];

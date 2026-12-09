@@ -17,7 +17,7 @@ import { PageHeader, ScoreBadge } from "../components/ui/primitives";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { setText, useFrame } from "../lib/useFrame";
 import { LiveOverlay, ReferenceCurve, ResultRoll } from "./canvas";
-import { ContourDetail, ScoringModelToggle, contourSummary } from "./ContourResult";
+import { ContourDetail, ScoringModelToggle, contourCountsLine, contourSummary } from "./ContourResult";
 import { displayOctaveShift } from "./geometry";
 import { usePractice, usePracticeStore } from "./PracticeContext";
 import {
@@ -38,6 +38,9 @@ import { scoreBand } from "../lib/scoreBand";
 import { PageMenu, PageSettingsButton, Widget } from "../widgets/WidgetPage";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { isTypingTarget } from "../lib/shortcuts";
+import type { GlideShape } from "../models/domain";
+import { scaleGlideFromSettings } from "./contourScoring";
+import { isGeneratedReference, sameGlide, takeGlide } from "./scales";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { octavesToFit } from "./voiceRange";
@@ -380,6 +383,40 @@ function TransposeControl({ referenceId, notes, disabled }: { referenceId: strin
   );
 }
 
+const GLIDE_NAMES: Record<GlideShape["curve"], string> = { step: "steps", linear: "straight glides", ease: "smooth glides", radius: "rounded glides" };
+
+/**
+ * Generated scales and arpeggios keep the glide they were added with. When the
+ * Glide settings have changed since, offer to rebuild the curve (explicit, so
+ * the reference attempts are compared with only changes when asked).
+ */
+function GlideUpdateControl({ referenceId, take, disabled }: { referenceId: string; take: Take; disabled?: boolean }) {
+  const store = usePracticeStore();
+  const busy = usePractice((s) => s.busy);
+  const key = [
+    useAppSetting("practice.scale.glideCurve"),
+    useAppSetting("practice.scale.glideLengthMode"),
+    useAppSetting("practice.scale.glideMs"),
+    useAppSetting("practice.scale.glideFraction"),
+    useAppSetting("practice.scale.glideRadius"),
+    useAppSetting("practice.scale.glidePlacement"),
+    useAppSetting("practice.scale.glideMaxGapMs"),
+  ].join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const want = useMemo(() => scaleGlideFromSettings(), [key]);
+  if (!isGeneratedReference({ id: referenceId, take })) return null;
+  const have = takeGlide(take);
+  if (sameGlide(have, want)) return null;
+  return (
+    <p className="hint pl-row">
+      This curve uses {GLIDE_NAMES[have?.curve ?? "step"]}; your Glide settings now use {GLIDE_NAMES[want.curve]}.
+      <Button variant="outline" size="sm" disabled={disabled || busy} onPress={() => void store.reglideReference(referenceId, want)}>
+        Update curve
+      </Button>
+    </p>
+  );
+}
+
 function Library() {
   const refs = usePractice((s) => s.references);
   const store = usePracticeStore();
@@ -566,6 +603,7 @@ function ReferenceView() {
           <PlayTakeButton take={detail.take} />
           <TransposeControl referenceId={s.id} notes={detail.take.notes.map((n) => n.note)} disabled={phase !== "idle"} />
         </div>
+        <GlideUpdateControl referenceId={s.id} take={detail.take} disabled={phase !== "idle"} />
         {phase === "idle" && (
           <>
             <NotationViewPicker />
@@ -736,13 +774,22 @@ function ResultView() {
         <ScoreRow scores={rep.scores} grid={rep.timing.basis === "grid"} />
         <ScoringModelToggle result={result} />
         {rep.contour && <p className="hint">{contourSummary(rep.contour)}</p>}
-        <p className="hint">
-          {c.matched} of {c.referenceNotes} notes sung{c.missed ? `, ${c.missed} missed` : ""}
-          {c.extra ? `, ${c.extra} extra` : ""}
-          {c.uncertain ? `, ${c.uncertain} with unclear pitch (not scored)` : ""}.
-          {rep.pitch.medianAbsErrorCents !== null ? ` Typical pitch error ${Math.round(rep.pitch.medianAbsErrorCents)}¢.` : ""}
-          {rep.timing.medianAbsOnsetErrorMs !== null ? ` Typical timing error ${Math.round(rep.timing.medianAbsOnsetErrorMs)} ms.` : ""}
-        </p>
+        {rep.contour ? (
+          // Curve mode: counts from the same regions as the curve table (the note model's
+          // matching can disagree); the typical pitch error is in the summary above.
+          <p className="hint">
+            {contourCountsLine(rep.contour)}
+            {rep.timing.medianAbsOnsetErrorMs !== null ? ` Typical timing error ${Math.round(rep.timing.medianAbsOnsetErrorMs)} ms.` : ""}
+          </p>
+        ) : (
+          <p className="hint">
+            {c.matched} of {c.referenceNotes} notes sung{c.missed ? `, ${c.missed} missed` : ""}
+            {c.extra ? `, ${c.extra} extra` : ""}
+            {c.uncertain ? `, ${c.uncertain} with unclear pitch (not scored)` : ""}.
+            {rep.pitch.medianAbsErrorCents !== null ? ` Typical pitch error ${Math.round(rep.pitch.medianAbsErrorCents)}¢.` : ""}
+            {rep.timing.medianAbsOnsetErrorMs !== null ? ` Typical timing error ${Math.round(rep.timing.medianAbsOnsetErrorMs)} ms.` : ""}
+          </p>
+        )}
         {trend && <TrendLine trend={trend} />}
       </Widget>
 

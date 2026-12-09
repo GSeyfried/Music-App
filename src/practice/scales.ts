@@ -146,19 +146,7 @@ export function notesTake(midis: readonly number[], opts: Pick<ScaleOptions, "bp
     notes.push({ startFrame, endFrame, note: midi, midi, cents: 0, stabilityCents: 0, clarity: 1, frames });
   });
   const glide = opts.glide ?? null;
-  if (glide) {
-    // The pitch curve follows the target (steps joined by the glides), on the same 10 ms hop.
-    const ms = (f: number) => (f * 1000) / sr;
-    const target = targetFromSteps(
-      notes.map((n) => ({ startMs: ms(n.startFrame), endMs: ms(n.endFrame), midi: n.midi })),
-      glide,
-      CONTOUR_HOP_MS,
-      0,
-    );
-    const hop = (sr * CONTOUR_HOP_MS) / 1000;
-    pitch = target.points.flatMap((m, k) => (m === null ? [] : [{ frame: Math.round(k * hop), midi: m, clarity: 1 }]));
-    for (const n of notes) n.frames = pitch.filter((p) => p.frame >= n.startFrame && p.frame < n.endFrame).length;
-  }
+  if (glide) pitch = glidedPitch(notes, glide, sr);
   return {
     ...(glide ? { target: { glide } } : {}),
     sampleRate: sr,
@@ -179,6 +167,47 @@ export function notesTake(midis: readonly number[], opts: Pick<ScaleOptions, "bp
       analysisDroppedFrames: 0,
     },
   };
+}
+
+/** The pitch curve of exact `notes` joined by `glide` on the 10 ms hop; updates each note's frame count. */
+function glidedPitch(notes: NoteEvent[], glide: GlideShape, sr: number): PitchPoint[] {
+  const ms = (f: number) => (f * 1000) / sr;
+  const target = targetFromSteps(
+    notes.map((n) => ({ startMs: ms(n.startFrame), endMs: ms(n.endFrame), midi: n.midi })),
+    glide,
+    CONTOUR_HOP_MS,
+    0,
+  );
+  const hop = (sr * CONTOUR_HOP_MS) / 1000;
+  const pitch = target.points.flatMap((m, k) => (m === null ? [] : [{ frame: Math.round(k * hop), midi: m, clarity: 1 }]));
+  for (const n of notes) n.frames = pitch.filter((p) => p.frame >= n.startFrame && p.frame < n.endFrame).length;
+  return pitch;
+}
+
+/** Generated exercises (scales, arpeggios): exact takes whose curve can be rebuilt from their notes. */
+export function isGeneratedReference(ref: { id: string; take: Take }): boolean {
+  return ref.take.target !== undefined || ref.id.startsWith("scale-") || ref.id.startsWith("arpeggio-");
+}
+
+/** The glide a generated take is scored against (none = exact steps). */
+export function takeGlide(take: Take): GlideShape | null {
+  return take.target?.glide ?? null;
+}
+
+/** True when a generated take already follows `glide` (a step curve matches a take without one). */
+export function sameGlide(a: GlideShape | null, b: GlideShape): boolean {
+  if (!a) return b.curve === "step";
+  if (a.curve === "step" && b.curve === "step") return true;
+  return (Object.keys(b) as (keyof GlideShape)[]).every((k) => a[k] === b[k]);
+}
+
+/**
+ * A generated take rebuilt with another glide: same notes, grid and timing;
+ * the pitch curve and the contour target follow `glide`.
+ */
+export function reglideTake(take: Take, glide: GlideShape): Take {
+  const notes = take.notes.map((n) => ({ ...n }));
+  return { ...take, target: { glide }, notes, pitch: glidedPitch(notes, glide, take.sampleRate || SCALE_SAMPLE_RATE) };
 }
 
 export function scaleReference(opts: ScaleOptions, now: number = Date.now()): Reference {

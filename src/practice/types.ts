@@ -37,6 +37,11 @@ export interface ContourScoring {
   curveSmoothMs: number;
   residualSmoothMs: number;
   minCoverage: number;
+  /** DTW: share of a note on a neighbour's pitch that makes it "left out" (0 = off). Older engines omit it. */
+  skipShare?: number;
+  skipNeighbourCents?: number;
+  /** DTW: a note squeezed onto less than this share of its length is "left out" (0 = off). */
+  skipMinSpan?: number;
 }
 
 export const DEFAULT_CONTOUR_SCORING: ContourScoring = {
@@ -49,6 +54,9 @@ export const DEFAULT_CONTOUR_SCORING: ContourScoring = {
   curveSmoothMs: 50,
   residualSmoothMs: 200,
   minCoverage: 0.3,
+  skipShare: 0.6,
+  skipNeighbourCents: 50,
+  skipMinSpan: 0.25,
 };
 
 export interface ScoringConfig {

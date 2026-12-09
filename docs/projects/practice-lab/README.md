@@ -228,23 +228,56 @@ deviation of the raw r (≈ 0.7 × vibrato extent), coverage, `missed` when cove
 `intonation` are null. In contour mode `scores.overall` is the contour overall (the trend uses
 it), the pitch feedback (flat/sharp bias, out-of-tune, unsteady, missed, unclear, strong
 intonation) comes from the regions with the same agreement rules as the note model, and the
-timing feedback still comes from the notes.
+timing feedback still comes from the notes. The result's "N of M notes sung" line also comes from
+the regions in contour mode (sung = neither missed nor unclear), so it agrees with the curve table;
+the note model's counts (with extra notes) stay for Note by note.
+
+**Left-out notes (DTW).** DTW has to map every target frame somewhere, so a note left out while
+singing through is not silence: its frames are either squeezed onto a few attempt frames (often
+the passing pitch of the slide from the note before to the note after; vertical steps only cost
+the slope penalty) or land on the end of the previous note / start of the next. A region is
+`skipped` (and `missed`; the table says "left out") when, under DTW alignment and with enough sung
+frames:
+
+- *squeezed*: its sung frames use fewer distinct attempt frames than `skipMinSpan` (0.25) × its
+  frames × the tempo ratio; or
+- *on a neighbour*: at least `skipShare` (0.6) of its sung frames are within
+  `skipNeighbourCents` (50¢) of the previous or next region's pitch and closer to it than to their
+  own (neighbours within that tolerance of the region's own pitch, i.e. repeated notes, cannot
+  tell).
+
+Fixed-time alignment does not warp, so the check is off there (a held previous note reads as off,
+and a consistently late singer is not called "left out" on every note). Singing the next note a
+semitone early for most of a note's length also reads as left out. Settings
+`practice.scoring.skip*`; 0 turns a check off.
 
 **Validation.** `contour/tests.rs`: glide shapes are monotonic and symmetric; exact singing scores
 100 in both alignments; a singer sliding 120 ms into each note scores > 97 against steps with the
 default window and clearly less with every frame counted; −30¢ throughout reads −30 per region
 and intonation 50; an attempt 20% slower and 400 ms late is aligned by DTW (ratio 1.2, offset
 400 ms, > 85) but not by fixed time (< 40); silence is uncertain; half sung gives coverage 0.5;
-+3 semitones is measured as a transposition. `practice/tests.rs` (synthesised audio through the
++3 semitones is measured as a transposition; a scale sung through without its third note (with a
+60 ms slide, and with instant jumps) reports that note as skipped and no other, each check alone
+finds the case it is for, and late/slow singing with vibrato or a note a semitone flat between its
+neighbours is not skipped. `practice/tests.rs` (synthesised audio through the
 real tracker): a 200 ms glide into every note with ±30¢ vibrato scores > 80 with every region
 within 15¢ and no out-of-tune feedback; an injected −30¢ note reads −30 ± 8 and is the only
 out-of-tune region; a generated glide target aligned by grid scores > 99; reports round-trip
 and old reports still load.
 
-**Limits (PENDING).** DTW maps every target frame to some attempt frame, so a note left out in
-the middle of continuous singing can read as "off" rather than "missed" (silence in its place
-does read as missed). No real-voice validation yet. Glide settings apply when a scale is added
-(like its tempo and octave), not to scales already in the library.
+**Glide settings and existing scales (decided 2026-12-09).** A generated scale or arpeggio keeps the
+glide it was added with. When the Glide settings differ from it, the reference page says so and
+offers **Update curve** (`PracticeStore.reglideReference`: same notes, grid and timing; the pitch
+curve and `Take.target` follow the new glide; re-imported under the same id, like Move). Chosen
+over picking up the settings automatically when practised because the reference is what every
+attempt is compared with: changing it silently would make the trend compare attempts scored
+against different curves, and re-scoring an old attempt would quietly change its score. Earlier
+attempts keep the scores they were given (as with transposing). Wait mode already draws the
+current settings live.
+
+**Limits (PENDING).** No real-voice validation yet (including the left-out thresholds). The
+left-out check needs a neighbour at a different pitch or a squeezed warp; a left-out repeated note
+can still read as sung.
 
 ### Reference check (contour model, 2026-12-09)
 
@@ -259,7 +292,7 @@ Monitor (continuous pitch-curve trainers, commercial), and Melodyne's pitch-curv
 | Vibrato counted as being out of tune | Singing-game reviews | Handled: credit on the residual averaged over `residualSmoothMs` within a note | Real-voice tuning PENDING |
 | Being scored against the reference singer's own intonation | Sing-along apps that use a recording as the target | Handled: `contourTarget = centredCurve` or `steps` | — |
 | Timing drift makes curve comparisons unfair | Pitch-line games without tempo fitting | Handled: bounded DTW (free takes), fixed time on the click | — |
-| A skipped note can be hidden by time warping | DTW-based scorers | PENDING: detect long warps and report them as missed | — |
+| A skipped note can be hidden by time warping | DTW-based scorers | Handled: squeezed or neighbour-pitch regions are reported as left out (missed) | Real-voice tuning PENDING |
 | Input latency shifts the curve | Recurring in rhythm/pitch games | Partly: DTW absorbs a constant offset; fixed mode relies on the existing latency compensation | — |
 
 ## Numerical validation
@@ -459,6 +492,7 @@ Built on one steady-note detector (drift audit step 1; REQUESTS_2026-12-09 #2, #
 | `src/practice/TargetReadout.tsx` | Shared readout: target note, sung note, cents and a hold bar. It is painted each frame through refs. |
 | `src/practice/ScaleWait.tsx` | Scales › Pace: Wait. Sing the scale on the card, with Hear note, Skip note (N) and Close. |
 | `src/practice/StabilityPractice.tsx` | Tuner & range › Steady tab, with Start, Hear target, Skip (N), Stop and the options inline. |
+| `src/session/steadyStats.ts` | Steady on the contour evaluator (D-025, 2026-12-09): each target is a one-note step target. Live: the residual's running mean over `practice.scoring.residualSmoothMs` ("Averaging +6¢": vibrato averages out, drift shows). Per target (held or skipped): the evaluator's median offset and wobble. After Stop: the session's typical offset and wobble. Behind `tuner.steady.showStats`; still no failure, and the hold itself still uses `hold.ts`. |
 
 Settings: `practice.scale.pace` (default Tempo, which is unchanged),
 `practice.scale.wait*`, `tuner.steady.*` and `preview.noteSeconds`. Clarity
@@ -478,7 +512,7 @@ within this session. The forum and issue-tracker skim is PENDING.
 | Wait modes that accept any sound let you skip ahead by humming anything | Piano-app wait-mode reviews | Handled: the exact target (or its pitch class with "any octave") must be held within tolerance | — |
 | Singers land an octave away from the written note | Vocal-trainer complaints | Handled: `practice.scale.waitAnyOctave` | — |
 | The mic picks up a played cue and counts it as the singer | Speaker bleed, a recurring pitch-app problem | Partly handled: the cue can be turned off (`waitPlayNote`, `tuner.steady.playTarget`) | PENDING: ignore frames while a cue plays |
-| Vibrato reads as "not steady" | Vocal-trainer complaints | Handled for normal vibrato: there is no wobble gate and the tolerance is ±25¢. Wide vibrato still drops the hold | PENDING: a median-smoothed hold option |
+| Vibrato reads as "not steady" | Vocal-trainer complaints | Handled for normal vibrato: there is no wobble gate and the tolerance is ±25¢; Steady's numbers average vibrato out and report it as wobble. Wide vibrato still drops the hold | PENDING: a smoothed-residual hold option |
 | Pass/fail on hold drills discourages beginners | Beginner-trainer feedback | Handled: Steady has no failure, and drifting out only restarts the hold | — |
 | Glide shapes between notes | REQUESTS #2 | Handled (2026-12-09): `practice.scale.glide*`; Tempo mode scores against the curve, Wait mode draws it ([contour model](#contour-model-2026-12-09)) | — |
 

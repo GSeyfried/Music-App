@@ -234,3 +234,61 @@ export function keyboardWindow(low: number, high: number, margin = 3): { low: nu
 
 /** Every MIDI note from low to high inclusive. */
 export const span = (low: number, high: number) => Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
+
+// ---- E4 metronome -----------------------------------------------------------
+
+export type MetroSection = "countIn" | "play" | "silent";
+/** Click on every beat ("on"), only in the count-in, or never. */
+export type MetroClicks = "on" | "countIn" | "off";
+
+export interface MetroTick {
+  /** Beats from the start of the plan. */
+  beat: number;
+  kind: "accent" | "beat" | "sub";
+  section: MetroSection;
+  /** Sounds (false: shown as a pulse only). */
+  audible: boolean;
+}
+
+export interface MetroPlan {
+  bars: { section: MetroSection; startBeat: number }[];
+  ticks: MetroTick[];
+  totalBeats: number;
+}
+
+/**
+ * The beats of count-in bars, played bars and silent bars, with subdivision
+ * ticks and the downbeat accent, and which of them click. Matches
+ * scheduleBeatAttempt: the count-in clicks unless the metronome is off, the
+ * played bars click only when it is on, and silent bars never click.
+ */
+export function metronomePlan(o: {
+  beatsPerBar: number;
+  countInBars: number;
+  playBars: number;
+  silentBars?: number;
+  /** Ticks per beat (1 = beats only). */
+  subdivision?: number;
+  clicks: MetroClicks;
+  accentDownbeat?: boolean;
+}): MetroPlan {
+  const bpb = Math.max(1, Math.round(o.beatsPerBar));
+  const sub = Math.max(1, Math.round(o.subdivision ?? 1));
+  const sections: MetroSection[] = [
+    ...Array<MetroSection>(Math.max(0, Math.round(o.countInBars))).fill("countIn"),
+    ...Array<MetroSection>(Math.max(0, Math.round(o.playBars))).fill("play"),
+    ...Array<MetroSection>(Math.max(0, Math.round(o.silentBars ?? 0))).fill("silent"),
+  ];
+  const bars = sections.map((section, i) => ({ section, startBeat: i * bpb }));
+  const ticks: MetroTick[] = [];
+  for (const bar of bars) {
+    const audible = bar.section === "countIn" ? o.clicks !== "off" : bar.section === "play" ? o.clicks === "on" : false;
+    for (let b = 0; b < bpb; b++) {
+      for (let s = 0; s < sub; s++) {
+        const kind = s > 0 ? "sub" : b === 0 && o.accentDownbeat !== false ? "accent" : "beat";
+        ticks.push({ beat: bar.startBeat + b + s / sub, kind, section: bar.section, audible });
+      }
+    }
+  }
+  return { bars, ticks, totalBeats: bars.length * bpb };
+}

@@ -16,6 +16,8 @@ import { allAppSettings, getAppSetting, setAppSetting } from "../settings/appSet
 import type { Difficulty } from "../settings/registry";
 import { DIFFICULTY_PRESETS, difficultyAfterEdit, difficultyOf, isPreset } from "./difficulty";
 import { contourScoringFromSettings, sameContourScoring } from "./contourScoring";
+import type { GlideShape } from "../models/domain";
+import { isGeneratedReference, reglideTake } from "./scales";
 import {
   DEFAULT_PRACTICE_CONFIG,
   type AttemptRecord,
@@ -412,6 +414,24 @@ export class PracticeStore {
       if (!ref) return;
       const moved: Reference = { ...ref, take: transposeTake(ref.take, semitones) };
       await this.client.call("practice_import_library", { library: { formatVersion: lib.formatVersion, references: [moved] }, replace: false });
+      await this.loadReferences();
+      await this.select(id);
+    });
+  }
+
+  /**
+   * Rebuild a generated reference's curve with `glide` (Scales › Update curve).
+   * Explicit rather than automatic: the reference is what attempts are
+   * compared with, so it only changes when asked. Earlier attempts keep the
+   * scores they were given against the old curve (as with transposing).
+   */
+  reglideReference(id: string, glide: GlideShape): Promise<unknown> {
+    return this.attempt(async () => {
+      const lib = await this.client.call("practice_export_library");
+      const ref = lib.references.find((r) => r.id === id);
+      if (!ref || !isGeneratedReference(ref)) return;
+      const updated: Reference = { ...ref, take: reglideTake(ref.take, glide) };
+      await this.client.call("practice_import_library", { library: { formatVersion: lib.formatVersion, references: [updated] }, replace: false });
       await this.loadReferences();
       await this.select(id);
     });
