@@ -140,11 +140,12 @@ describe("Theory topics", () => {
     expect(within(t).getByText("Chord 2 of 7")).toBeTruthy();
   });
 
-  it("opens a Library song's chords and can go back to settings", async () => {
+  it("opens a Library song's exported chord symbols and can go back to settings", async () => {
     const t = await openTheory({ chords: "song", workId: "wpiano" });
-    expect(await within(t).findByText(/chords read from the written notes/)).toBeTruthy();
-    fireEvent.click(within(t).getByRole("button", { name: "Back to my chord settings" }));
+    expect(await within(t).findByText("Little Piano Piece")).toBeTruthy();
     expect(within(t).queryByText(/chords read from the written notes/)).toBeNull();
+    fireEvent.click(within(t).getByRole("button", { name: "Back to my chord settings" }));
+    expect(within(t).queryByText("Little Piano Piece")).toBeNull();
   });
 
   it("explains an empty pool instead of breaking", async () => {

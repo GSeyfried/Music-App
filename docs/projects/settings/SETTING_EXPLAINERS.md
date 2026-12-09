@@ -21,7 +21,7 @@ Code: `src/components/ui/Popover.tsx` (the one popover), `src/settings/details/`
 | Contents (1.3): label + id, description, now / default / range / options with units, control + slider, explainer bound to live / draft / typed value, where used, Reset, Advanced settings ›, enclosing widget/panel menu | BUILT | "Where used" is read lazily from SETTINGS_INDEX.md's Connected element column (no registry `usedIn` yet). Links that navigate and flash the element: **PENDING** (needs the settings-search highlight). Reset is not an undo step: **PENDING** (no settings undo exists). Slider is linear: log scale for wide ranges **PENDING**. |
 | Apply mode (1.3.5): live and preview with Apply/Cancel | BUILT | Engine-owned descriptors (`externalDetails.ts`) and their 150 ms debounce: **PENDING** (most were registered by the settings consolidation; transport / metronome remain engine-only). |
 | Signal (1.4): synthetic demo voice (deterministic, `explainers.voice.*`), "Demo voice / My input" switch, reduced motion = still frame + Step | BUILT | Live input uses `useEnsureInput` + live pitch frames; a dedicated `settingsExplainer` mic reason needs an engine `InputReason` change: **PENDING**. The mock engine does not share `voiceAt` yet: **PENDING**. Stability matches the tracker's rules (median of 3, 25 frames, reset > 0.8 st, ≥ 5 frames); a fixture checked against the Rust tracker's own numbers: **PENDING**. `settings.details.autoPlaySound` not added (no explainer plays sound yet). |
-| E1 `centsMeter` | BUILT | `TunerDial` split out of `Tuner.tsx`; mode compare for `games.difficulty` and `practice.difficulty` from `PITCH_MATCH_DIFFICULTY`; single band for `games.voiceStartToleranceCents`, `practice.startNote.maxDriftCents`; wobble limit for `voice.rangeFinder.maxStabilityCents`; `tuning.referenceA4` (440 tone read against the reference). Zoom ±50 / ±150 / ±300. |
+| E1 `centsMeter` | BUILT | `TunerDial` split out of `Tuner.tsx`; mode compare for `games.difficulty` and `practice.difficulty` from `PITCH_MATCH_DIFFICULTY`; single band for `games.voiceStartToleranceCents`, `practice.startNote.centerToleranceCents`; wobble limit for `voice.rangeFinder.wobbleLimitCents`; `tuning.referenceA4` (440 tone read against the reference). Zoom ±50 / ±150 / ±300. |
 | E2 `pitchTrace` | BUILT | Own small canvas (raw, followed via `smoothToward`, wobble envelope, target band at the Glider difficulty) for `games.pitchSmoothingMs` and the demo-voice settings. Refactoring `PitchCurve` onto a `PitchSource`: **PENDING**. Gravity / clarity-gap variants: **PENDING**. |
 | E3 `holdRing` | BUILT | Drives `src/session/hold.ts` with each tool's own config: `games.voiceStartHoldMs`, `voice.rangeFinder.holdMs`, `practice.startNote.holdMs`. |
 | E5 `beatGrid` | BUILT | One bar at `groove.bpm`, ±`groove.timingToleranceMs` windows, demo hits (`explainers.hits.*`) graded by Beat Lab's `gradeBeat` / `hitTone`; latency variant for `groove.latencyOffsetMs` (input delay → offset pulls hits back). Extracting Beat Lab's `HitTimeline` markup to share: **PENDING**; snap / overdub-start variants: **PENDING**. |
@@ -277,10 +277,10 @@ no visual.
 | `practice.legatoGlideMs` / `legatoGapMs` (engine) | E2 (→ E12) | Slides shorter than N ms folded into the next note | P2 |
 | `tuner.referenceA4` (engine, `SettingsSheet.tsx:139`) | E1 | The same synthetic 440 Hz tone reads 0¢ at 440 and +32¢ at 432 | **P1** (cheap once E1 exists) |
 | `tuner.range` (engine) | E8 | Detection band in Hz shaded on the keyboard; note on latency | P2 |
-| `voice.rangeFinder.maxStabilityCents` (internal) | E2 + E3 | Steadiness envelope vs limit; hold ring resets when wobble is too big | P2 |
+| `voice.rangeFinder.wobbleLimitCents` (internal) | E2 + E3 | Steadiness envelope vs limit; hold ring resets when wobble is too big | P2 |
 | `voice.rangeFinder.holdMs`, `voice.rangeFinder.minClarity` (internal) | E3 / E6 bar | Hold ring; clarity gate | P3 |
 | `voice.rangeLowMidi`, `voice.rangeHighMidi` (internal) | E8 | Saved range | P3 |
-| `practice.startNote.maxDriftCents`, `.holdMs`, `.minClarity` (internal) | E3 + E1 | Same as the Range Finder | P3 |
+| `practice.startNote.centerToleranceCents`, `.holdMs`, `.minClarity` (internal) | E3 + E1 | Semitone-centred hold for Scales “Start from my note” | P3 |
 | `audio.previewTuningA4` (internal) | E1 | Preview pitch vs tuner reference (shows the mismatch, see 4.1) | P3 |
 
 ### Rhythm: Groove, Beat Lab, metronome, transport
@@ -413,14 +413,13 @@ separate (with the reason in the README); the rest are still open.
   `SettingsSheet.tsx:139`), `audio.previewTuningA4` (`registry.ts:2744`) and
   `analysis.chord.tuningA4Hz` (index :229). If the tuner is set to 442, previews still play
   at 440 and chords are read at 440. One source with derived values.
-- **FIXED** (shared `pitch.minClarity` with per-tool overrides; `practice.minClarity` kept). **Five clarity gates** with different defaults: `games.minClarity` 0.8,
+- **FIXED** (shared `pitch.minClarity` with per-tool overrides, including Theory at its old 0.7; `practice.minClarity` kept). **Five clarity gates** with different defaults: `games.minClarity` 0.8,
   `voice.rangeFinder.minClarity` 0.85, `practice.startNote.minClarity` 0.85,
   `practice.minClarity` 0.8 (engine), and the tuner's hard-coded `CONFIDENT_CLARITY` 0.9
   (`src/lib/tuner.ts:32`).
-- **FIXED** (shared `session.hold.*` + `src/session/hold.ts`; E3 now shows each tool's rules). Still
-  open: `session.hold.steadyCents` feeds a *centring* tolerance in Scales "Start from my note"
-  (`ScalesPage.tsx` passes it as `toleranceCents`) but its Range Finder override is a *wobble*
-  limit (`maxDriftCents`), so one shared value means two different things.
+- **FIXED** (shared `session.hold.*` + `src/session/hold.ts`; E3 now shows each tool's rules).
+  The former `session.hold.steadyCents` is split into `centerToleranceCents` for Scales and
+  `wobbleLimitCents` for the Range Finder, with old stored values migrated to both meanings.
   **Four "hold steady" triples** (clarity + steadiness ¢ + hold ms):
   `voice.rangeFinder.*` (30¢ / 800 ms), `practice.startNote.*` (35¢ / 600 ms),
   `games.voiceStart*` (45¢ / 250 ms), and the planned Scales Wait mode. E3 would make the

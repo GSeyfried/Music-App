@@ -11,7 +11,7 @@ import { noteLabel } from "../lib/tuner";
 import { useFrame } from "../lib/useFrame";
 import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { skipWaitNote, startWaitRun, stepWaitRun, waitRunDone, type WaitRun } from "../session/waitRun";
 import { TargetReadout, useTargetReadout } from "./TargetReadout";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
@@ -86,7 +86,7 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
       {
         minClarity: getAppSetting("pitch.minClarity"),
         maxDriftCents: null,
-        toleranceCents: getAppSetting("practice.scale.waitToleranceCents"),
+        toleranceCents: resolveAppSetting("practice.scale.waitToleranceCents"),
         holdMs: getAppSetting("practice.scale.waitHoldMs"),
       },
       getAppSetting("practice.scale.waitAnyOctave"),

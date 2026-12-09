@@ -53,6 +53,8 @@ pub enum ScoreRequest {
     RepositionMeasure(u32),
     /// Continue from an expected event index.
     RepositionEvent(u32),
+    /// UI hotkey learning: consume the next MIDI note-on before it reaches the follower.
+    CaptureNextMidi(bool),
     Status,
 }
 
@@ -224,6 +226,8 @@ fn polyphonic_target(live: &Live) -> Option<Vec<u8>> {
 pub struct ScoreFollowing {
     live: Option<Live>,
     events: Vec<crate::engine::EngineEvent>,
+    capture_next_midi: bool,
+    captured_midi_note: Option<u8>,
 }
 
 impl ScoreFollowing {
@@ -275,6 +279,8 @@ impl ScoreFollowing {
     pub fn handle(&mut self, request: ScoreRequest) -> Result<ScoreResponse, EngineError> {
         match request {
             ScoreRequest::Start(start) => {
+                self.capture_next_midi = false;
+                self.captured_midi_note = None;
                 let ScoreStart { score, spec, listen, mic } = *start;
                 let session =
                     PracticeSession::new(&score, spec, now_ms()).map_err(|e| EngineError::Invalid(e.to_string()))?;
@@ -291,6 +297,8 @@ impl ScoreFollowing {
                 Ok(ScoreResponse::Status(self.status()))
             }
             ScoreRequest::Stop { id } => {
+                self.capture_next_midi = false;
+                self.captured_midi_note = None;
                 let mut live = self.live.take().ok_or_else(|| EngineError::Invalid("no score session is running".into()))?;
                 let strict_chord = polyphonic_target(&live).is_some();
                 if let Some(mic) = live.mic.as_mut() {
@@ -307,6 +315,8 @@ impl ScoreFollowing {
                 Ok(ScoreResponse::Finished(Box::new(record)))
             }
             ScoreRequest::Cancel => {
+                self.capture_next_midi = false;
+                self.captured_midi_note = None;
                 self.live = None;
                 self.emit_status();
                 Ok(ScoreResponse::Status(self.status()))
@@ -329,6 +339,10 @@ impl ScoreFollowing {
                     chords.clear();
                 }
                 self.flush_updates();
+                Ok(ScoreResponse::Status(self.status()))
+            }
+            ScoreRequest::CaptureNextMidi(enabled) => {
+                self.capture_next_midi = enabled;
                 Ok(ScoreResponse::Status(self.status()))
             }
             ScoreRequest::Status => Ok(ScoreResponse::Status(self.status())),
@@ -409,6 +423,20 @@ impl ScoreFollowing {
         let Some(live) = self.live.as_mut() else { return };
         if live.listen != ListenSource::Midi {
             return;
+        }
+        match event.message {
+            MidiMessage::NoteOn { note, velocity, .. } if self.capture_next_midi && velocity > 0 => {
+                self.capture_next_midi = false;
+                self.captured_midi_note = Some(note);
+                return;
+            }
+            MidiMessage::NoteOff { note, .. } | MidiMessage::NoteOn { note, velocity: 0, .. }
+                if self.captured_midi_note == Some(note) =>
+            {
+                self.captured_midi_note = None;
+                return;
+            }
+            _ => {}
         }
         let t = event.host_time_ns as f64 / 1e9;
         let ev = match event.message {
@@ -571,6 +599,13 @@ mod tests {
             transport_frame: None,
             input_frame: None,
         };
+        let _ = s.take_events();
+        s.handle(ScoreRequest::CaptureNextMidi(true)).unwrap();
+        s.on_midi(&ev(100_000_000, MidiMessage::NoteOn { channel: 0, note: 61, velocity: 90 }));
+        s.on_midi(&ev(200_000_000, MidiMessage::NoteOff { channel: 0, note: 61, velocity: 0 }));
+        s.tick(900_000_000);
+        assert_eq!(s.status().cursor, 0);
+        assert!(s.take_events().is_empty());
         s.handle(ScoreRequest::RepositionMeasure(2)).unwrap();
         for (k, n) in [64u8, 65, 67].iter().enumerate() {
             let t = 1_000_000_000 + k as u64 * 500_000_000;

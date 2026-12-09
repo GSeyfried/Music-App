@@ -580,6 +580,8 @@ export interface ScoreCommands {
   score_stop: { args: { save?: boolean }; result: SessionRecord };
   score_cancel: { args: undefined; result: ScoreStatus };
   score_reposition: { args: { measure?: number | null; event?: number | null }; result: ScoreStatus };
+  /** Consume the next MIDI note before an active follower sees it (control-key Learn). */
+  score_capture_next_midi: { args: { enabled: boolean }; result: ScoreStatus };
   score_status: { args: undefined; result: ScoreStatus };
 }
 

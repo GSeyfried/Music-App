@@ -301,6 +301,14 @@ export function ScorePractice() {
   );
   const hotkeyNotes = useHotkeyNotes(keyRange, songPitches);
   const [learning, setLearning] = useLearn();
+  // While Learn waits for a MIDI key during a MIDI follow, the engine swallows
+  // that one note so the follower does not score it as an extra note. Armed
+  // whenever Learn is open, including when following starts after Learn.
+  const midiFollowing = following && listen === "midi";
+  useEffect(() => {
+    if (midiFollowing) void store.captureNextMidi(learning !== null);
+  }, [store, midiFollowing, learning]);
+  useEffect(() => () => void store.captureNextMidi(false), [store]);
   const [loopMark, setLoopMark] = useState<LoopMark>({ stage: "idle" });
   const [hotkeyHint, setHotkeyHint] = useState<string | null>(null);
   const startFollowing = async () => {

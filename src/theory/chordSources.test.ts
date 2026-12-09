@@ -42,8 +42,17 @@ describe("song chords", () => {
     expect(song.chords.map((c) => renderChord(c.ref)!.symbol)).toEqual(["F", "B♭"]);
   });
 
-  it("falls back to chords written in the notes, keeping their spelling", () => {
+  it("uses the chord symbols exported from the MusicXML fixture", () => {
     const song = songChords(pianoScore as unknown as Score);
+    expect(song.origin).toBe("symbols");
+    expect(song.chords.length).toBeGreaterThan(0);
+    expect(renderChord(song.chords[0].ref)!.name).toBe("F major");
+  });
+
+  it("falls back to chords written in the notes, keeping their spelling", () => {
+    const score = structuredClone(pianoScore) as unknown as Score;
+    for (const part of score.parts) for (const measure of part.measures) measure.harmonies = [];
+    const song = songChords(score);
     expect(song.origin).toBe("notes");
     expect(song.chords.length).toBeGreaterThan(0);
     expect(renderChord(song.chords[0].ref)!.name).toBe("F major");

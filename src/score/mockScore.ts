@@ -339,6 +339,8 @@ export class MockScore {
         this.emitUpdate({ played: null, marks: [], jumped: true });
         return this.status();
       }
+      case "score_capture_next_midi":
+        return this.status();
       case "score_status":
         return this.status();
       default:

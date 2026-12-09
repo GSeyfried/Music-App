@@ -4,6 +4,7 @@ import { useLive } from "../engine/EngineContext";
 import type { ChordEvent } from "../engine/protocol";
 import { useFrame } from "../lib/useFrame";
 import { freshPitch, isNoteStart, useMidiEvents } from "../instruments-ui/heldNotes";
+import { resolveAppSetting } from "../settings/appSettings";
 
 export function useMidiAnswer(onNote: (midi: number) => void) {
   useMidiEvents((event) => {
@@ -30,7 +31,7 @@ export function useMicrophoneAnswer(enabled: boolean, onNote: (midi: number) => 
       chordCallback.current(live.chord);
     }
     const frame = freshPitch(live.lastPitch, live.pitchAt, now);
-    if (!frame || frame.midi === null || frame.clarity < 0.7) {
+    if (!frame || frame.midi === null || frame.clarity < resolveAppSetting("practice.theory.micMinClarity")) {
       lastNote.current = null;
       return;
     }

@@ -110,9 +110,9 @@ the [drift audit](../quality/DRIFT_AUDIT.md#settings-drift):
 | Family | Result |
 | --- | --- |
 | A4 reference | One setting, `tuning.referenceA4` (Settings › Tuner). The tuner (`tracker.tuning`) and chord reader (`chords.detector.tuningA4Hz`) get it from `useReferenceA4Sync`; previews read it directly. The tuner's A4 used to be engine-only and was lost on restart. |
-| Pitch-matching difficulty | One table, `PITCH_MATCH_DIFFICULTY` in registry.ts (index `pitch.difficultyTable`), with a Practice column (wrong note / in tune / timing) and a Glider column (opening / wobble / pipe width / course pace). `practice.difficulty` and `games.difficulty` stay separate choices. The three Practice tolerances are editable under Difficulty › Tolerances; only tolerance values decide the level (the Ignore key/tempo/octave switches no longer flip it to Custom). |
-| Clarity gates | Shared `pitch.minClarity` (0.8). Glider follows; Range Finder and the Scales start note override at 0.85; the tuner's "probably" label (`tuner.minClarity`) at 0.9. `practice.minClarity` stays separate (engine scoring config, decides which take frames are scored). |
-| Hold a steady note | Shared `session.hold.steadyCents` (35¢) / `session.hold.holdMs` (600 ms). Scales start note follows; Range Finder overrides (30¢ / 800 ms); the games' hands-free start overrides the hold (250 ms). `games.voiceStartToleranceCents` stays separate (distance from the prompted note, not wobble). The shared detector code (`src/session/hold.ts`) is the drift audit's step 1, not built here. |
+| Pitch-matching difficulty | One table, `PITCH_MATCH_DIFFICULTY` in registry.ts (index `pitch.difficultyTable`), with Practice, live target-hold and Glider columns. `pitch.matchToleranceCents` defaults to the Medium live-hold value (25¢); Scales Wait and Tuner Steady follow it through per-tool overrides. `practice.difficulty` and `games.difficulty` stay separate choices. The three Practice tolerances are editable under Difficulty › Tolerances; only tolerance values decide the level. |
+| Clarity gates | Shared `pitch.minClarity` (0.8). Glider follows; Range Finder and the Scales start note override at 0.85; Theory microphone answers keep their former 0.7 through `practice.theory.micMinClarity`; the tuner's "probably" label (`tuner.minClarity`) overrides at 0.9. `practice.minClarity` stays separate (engine scoring config). |
+| Hold a note | The old `session.hold.steadyCents` mixed two measurements and is split into `session.hold.centerToleranceCents` (35¢, distance from a semitone centre; Scales start note) and `session.hold.wobbleLimitCents` (35¢, tracker standard deviation; Range Finder overrides at 30¢). Hold time remains `session.hold.holdMs` (600 ms); Range Finder overrides at 800 ms and the games' hands-free start at 250 ms. `games.voiceStartToleranceCents` stays separate (distance from a prompted note). All use `src/session/hold.ts`. |
 | Key names | Shared `keyboard.keyLabels` (off / C / white / all, default C). Sheet music follows; Theory overrides at Off. Sheet music's old "all" drew only white keys, so it migrates to "white". `keyboard.noteLabels` stays separate (Pocket iOS only). |
 | Note colours on keys | Shared `keyboard.noteColors` (off). Sheet music follows; Theory overrides at On. |
 | Note colours on staff | `notation.colorNotes` is the shared one; Theory's `practice.theory.staff.noteColors` follows it. |
@@ -128,7 +128,11 @@ Migration map (`SETTING_RENAMES` and schema-1 value migrations):
 | `groove.midiLowNote` | `groove.midiKickNote` |
 | `groove.midiHighNote` | `groove.midiSnareNote` |
 | `games.minClarity` = 0.8 | null (follows `pitch.minClarity`) |
-| `practice.startNote.maxDriftCents` = 35, `practice.startNote.holdMs` = 600 | null (follow `session.hold.*`) |
+| `practice.startNote.holdMs` = 600 | null (follows `session.hold.holdMs`) |
+| `session.hold.steadyCents` | copied to `session.hold.centerToleranceCents` and `session.hold.wobbleLimitCents` (old default 35 follows both new defaults) |
+| `practice.startNote.maxDriftCents` | `practice.startNote.centerToleranceCents` (old default 35 becomes null / shared) |
+| `voice.rangeFinder.maxStabilityCents` | `voice.rangeFinder.wobbleLimitCents` |
+| `practice.scale.waitToleranceCents` = 25, `tuner.steady.toleranceCents` = 25 | null (follow `pitch.matchToleranceCents`) |
 | `score.keyboardLabels` = "c" / "all" | null (follows `keyboard.keyLabels`) / "white" |
 | `score.keyboardNoteColors` = false | null (follows `keyboard.noteColors`) |
 | `practice.theory.staff.noteColors` = false | null (follows `notation.colorNotes`) |
