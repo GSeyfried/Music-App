@@ -1,18 +1,35 @@
 // Renders any registry setting with the shared controls, reading and writing
-// its value from whichever source owns it.
+// its value from whichever source owns it. Every row is also the way into
+// that setting's details (SETTING_EXPLAINERS.md): right-click, long-press,
+// Shift+F10, or "More…" in its ? help.
 
-import type { CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useId, type CSSProperties, type ReactNode } from "react";
 import { useEngineActions, useEngineState } from "../engine/EngineContext";
 import type { TransportState } from "../models/domain";
-import { Segmented, Stepper } from "../components/ui/controls";
+import { HelpMoreContext, Segmented, Stepper } from "../components/ui/controls";
 import { setAppSetting, useAppSetting } from "./appSettings";
+import { closeSettingDetails, openSettingDetails, useOpenDetails } from "./details/detailsStore";
+import { detailsMeta } from "./details/detailsMeta";
+import { useDetailsTrigger } from "./details/useDetailsTrigger";
 import { NOTE_NAMES, noteColor } from "./noteColors";
 import type { AppSettingId, AppSettings, SettingDef } from "./registry";
 
-function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
-  const value = useAppSetting(def.id as AppSettingId) as AppSettings[AppSettingId];
+const SettingDetails = lazy(() => import("./details/SettingDetails"));
+
+interface Override {
+  /** Show this value instead of the stored one (details "preview" mode). */
+  value?: unknown;
+  /** Called instead of writing the setting. */
+  onChange?: (v: unknown) => void;
+  /** Typing in an editable number, before it is committed. */
+  onDraft?: (v: number | null) => void;
+}
+
+function AppControl({ def, value: shown, onChange, onDraft }: { def: Extract<SettingDef, { source: "app" }> } & Override) {
+  const stored = useAppSetting(def.id as AppSettingId) as AppSettings[AppSettingId];
+  const value = (shown === undefined ? stored : shown) as AppSettings[AppSettingId];
   const noteColors = useAppSetting("notes.colorMap");
-  const set = (v: unknown) => setAppSetting(def.id, v as never);
+  const set = (v: unknown) => (onChange ? onChange(v) : setAppSetting(def.id, v as never));
   switch (def.kind) {
     case "bool":
       return (
@@ -41,8 +58,9 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
           max={def.max}
           step={def.step}
           editable={def.editable}
-          format={(v) => (def.step < 1 ? v.toFixed(2) : String(v))}
+          format={(v) => formatSettingNumber(v, def.step)}
           onChange={set}
+          onDraft={onDraft}
         />
       );
     case "pitchClasses": {
@@ -148,8 +166,43 @@ function TransportControl({ def }: { def: Extract<SettingDef, { source: "transpo
   );
 }
 
-export function SettingControl({ def }: { def: SettingDef }) {
-  return def.source === "app" ? <AppControl def={def} /> : <TransportControl def={def} />;
+/** Number text for a setting: as many decimals as its step has (0.707 stays 0.707; 0.05 → 0.05). */
+export function formatSettingNumber(v: number, step: number): string {
+  if (step >= 1) return String(Math.round(v));
+  const decimals = Math.min(4, Math.max(1, Math.ceil(-Math.log10(step) - 1e-9)));
+  return v.toFixed(decimals);
+}
+
+/**
+ * The row around a control: the details triggers, the "More…" link for its
+ * help, and the details popover when this row opened it.
+ */
+function SettingRow({ def, details, children }: { def: SettingDef; details: boolean; children: ReactNode }) {
+  const key = useId();
+  const open = useOpenDetails();
+  const meta = detailsMeta(def.id);
+  const show = useCallback((anchor: Parameters<typeof openSettingDetails>[0]["anchor"]) => openSettingDetails({ key, settingId: def.id, anchor }), [key, def.id]);
+  const more = useCallback((from: Element) => show({ element: from, placement: "below-start" }), [show]);
+  const trigger = useDetailsTrigger(show, { longPressMs: meta.longPressMs, enabled: details });
+  if (!details) return <>{children}</>;
+  return (
+    <div className="setting-row" data-setting-id={def.id} data-pressing={trigger.pressing || undefined} {...trigger.handlers}>
+      <HelpMoreContext.Provider value={more}>{children}</HelpMoreContext.Provider>
+      {open?.key === key && (
+        <Suspense fallback={null}>
+          <SettingDetails def={def} anchor={open.anchor} onClose={() => closeSettingDetails(key)} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+export function SettingControl({ def, details = true, ...override }: { def: SettingDef; /** Right-click/long-press opens details (default). */ details?: boolean } & Override) {
+  return (
+    <SettingRow def={def} details={details}>
+      {def.source === "app" ? <AppControl def={def} {...override} /> : <TransportControl def={def} />}
+    </SettingRow>
+  );
 }
 
 /** `<input type=color>` needs #rrggbb; convert hsl()/named colors via a canvas when available. */

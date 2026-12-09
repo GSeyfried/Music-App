@@ -1,0 +1,59 @@
+// Per-setting extras for the details popover: which explainer visual it
+// shows, its unit, and a long-press override (SETTING_EXPLAINERS.md 1.6).
+// Kept beside the registry rather than inside each entry, so the registry
+// stays one list of definitions; PENDING: fold into a registry `details`
+// field once the registry consolidation lands.
+
+import type { AppSettingId } from "../registry";
+
+export type ExplainerId = "centsMeter" | "pitchTrace" | "holdRing" | "levelGate" | "keyboardRange";
+
+export interface DetailsMeta {
+  explainer?: ExplainerId;
+  /** How the explainer reads this setting (one visual serves several settings). */
+  variant?: string;
+  unit?: string;
+  longPressMs?: number;
+}
+
+export const DETAILS_META: Partial<Record<AppSettingId, DetailsMeta>> = {
+  // E1 cents meter: tolerance bands, and the mode-compare view for difficulty ladders.
+  "games.difficulty": { explainer: "centsMeter", variant: "gamesCompare" },
+  "practice.difficulty": { explainer: "centsMeter", variant: "practiceCompare" },
+  "games.voiceStartToleranceCents": { explainer: "centsMeter", variant: "band", unit: "¢" },
+  "practice.startNote.maxDriftCents": { explainer: "centsMeter", variant: "stability", unit: "¢" },
+  "voice.rangeFinder.maxStabilityCents": { explainer: "centsMeter", variant: "stability", unit: "¢" },
+  "explainers.voice.vibratoCents": { explainer: "pitchTrace", unit: "¢" },
+  "explainers.voice.driftCents": { explainer: "pitchTrace", unit: "¢" },
+  "explainers.voice.jitterCents": { explainer: "pitchTrace", unit: "¢" },
+  "explainers.voice.vibratoHz": { explainer: "pitchTrace", unit: "Hz" },
+  "explainers.voice.settleMs": { explainer: "pitchTrace", unit: "ms" },
+  // E2 pitch trace: raw vs smoothed.
+  "games.pitchSmoothingMs": { explainer: "pitchTrace", variant: "smoothing", unit: "ms" },
+  // E3 hold ring.
+  "games.voiceStartHoldMs": { explainer: "holdRing", variant: "voiceStart", unit: "ms" },
+  "voice.rangeFinder.holdMs": { explainer: "holdRing", variant: "rangeFinder", unit: "ms" },
+  "practice.startNote.holdMs": { explainer: "holdRing", variant: "startNote", unit: "ms" },
+  // E6 level meter / threshold bar.
+  "groove.micMinLevelDb": { explainer: "levelGate", variant: "level", unit: "dB" },
+  "groove.micMinRiseDb": { explainer: "levelGate", variant: "rise", unit: "dB" },
+  "scores.bandGreat": { explainer: "levelGate", variant: "scoreBands" },
+  "scores.bandGood": { explainer: "levelGate", variant: "scoreBands" },
+  "scores.bandFair": { explainer: "levelGate", variant: "scoreBands" },
+  // E8 range on a keyboard.
+  "games.rangeLowMidi": { explainer: "keyboardRange", variant: "games" },
+  "games.rangeHighMidi": { explainer: "keyboardRange", variant: "games" },
+  "games.viewportSemitones": { explainer: "keyboardRange", variant: "games", unit: "semitones" },
+  "practice.theory.rangeLowMidi": { explainer: "keyboardRange", variant: "theory" },
+  "practice.theory.rangeHighMidi": { explainer: "keyboardRange", variant: "theory" },
+  "practice.theory.keyboard.lowMidi": { explainer: "keyboardRange", variant: "theoryKeys" },
+  "practice.theory.keyboard.highMidi": { explainer: "keyboardRange", variant: "theoryKeys" },
+  "voice.rangeLowMidi": { explainer: "keyboardRange", variant: "voice" },
+  "voice.rangeHighMidi": { explainer: "keyboardRange", variant: "voice" },
+  // Units only.
+  "settings.details.longPressMs": { unit: "ms" },
+  "groove.timingToleranceMs": { unit: "ms" },
+  "groove.latencyOffsetMs": { unit: "ms" },
+};
+
+export const detailsMeta = (id: string): DetailsMeta => DETAILS_META[id as AppSettingId] ?? {};

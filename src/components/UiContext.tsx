@@ -72,6 +72,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
   return <UiCtx.Provider value={value}>{children}</UiCtx.Provider>;
 }
 
+/** The UI state when inside <UiProvider>, else null (shared components rendered on their own, tests). */
+export function useUiOptional(): UiState | null {
+  return useContext(UiCtx);
+}
+
 export function useUi(): UiState {
   const ctx = useContext(UiCtx);
   if (!ctx) throw new Error("useUi must be used inside <UiProvider>");

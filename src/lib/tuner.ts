@@ -122,7 +122,7 @@ export function tunerDisplay({ analysis, frame, ageMs }: TunerInputs): TunerDisp
   };
 }
 
-/** Needle angle in degrees for the cents arc: −50¢ → −60°, +50¢ → +60°. */
-export function centsToAngle(cents: number, sweep = 60): number {
-  return (Math.max(-50, Math.min(50, cents)) / 50) * sweep;
+/** Needle angle in degrees for the cents arc: −range¢ → −sweep°, +range¢ → +sweep° (default ±50¢ → ±60°). */
+export function centsToAngle(cents: number, sweep = 60, range = 50): number {
+  return (Math.max(-range, Math.min(range, cents)) / range) * sweep;
 }

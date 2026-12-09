@@ -2,27 +2,12 @@
 // Display rules live in lib/tuner.ts (tested). Rendering is imperative inside
 // an animation frame so ~100 pitch frames/s never re-render React.
 
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { centsToAngle, IN_TUNE_CENTS, tunerDisplay } from "../lib/tuner";
 import { setAttr, setText, useFrame } from "../lib/useFrame";
 import { LevelMeter } from "./LevelMeter";
-
-const SWEEP = 60;
-const CX = 120;
-const CY = 128;
-const R = 100;
-
-function polar(deg: number, r = R): [number, number] {
-  const a = (deg * Math.PI) / 180;
-  return [CX + r * Math.sin(a), CY - r * Math.cos(a)];
-}
-
-function arcPath(from: number, to: number, r = R): string {
-  const [x1, y1] = polar(from, r);
-  const [x2, y2] = polar(to, r);
-  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-}
+import { DIAL_SWEEP as SWEEP, needleTransform, TunerDial } from "./TunerDial";
 
 export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
   const live = useLive();
@@ -39,18 +24,6 @@ export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
   const clarityText = useRef<HTMLSpanElement>(null);
   const stability = useRef<HTMLSpanElement>(null);
   const angle = useRef(0);
-
-  const ticks = useMemo(() => {
-    const out: { d: string; major: boolean }[] = [];
-    for (let c = -50; c <= 50; c += 5) {
-      const deg = centsToAngle(c, SWEEP);
-      const major = c % 25 === 0;
-      const [x1, y1] = polar(deg, R - 4);
-      const [x2, y2] = polar(deg, R - (major ? 18 : 11));
-      out.push({ d: `M ${x1.toFixed(2)} ${y1.toFixed(2)} L ${x2.toFixed(2)} ${y2.toFixed(2)}`, major });
-    }
-    return out;
-  }, []);
 
   useFrame((now) => {
     const d = tunerDisplay({ analysis, frame: live.lastPitch, ageMs: now - live.pitchAt });
@@ -85,33 +58,13 @@ export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
       if (clarityFill.current) clarityFill.current.style.transform = `scaleX(${clarity.toFixed(3)})`;
       setText(clarityText.current, d.kind === "unpitched" && d.reason ? `${Math.round(clarity * 100)}%` : "—");
     }
-    setAttr(needle.current, "transform", `rotate(${angle.current.toFixed(2)} ${CX} ${CY})`);
+    setAttr(needle.current, "transform", needleTransform(angle.current));
   });
 
-  const inTuneDeg = centsToAngle(IN_TUNE_CENTS, SWEEP);
   return (
     <div className={`tuner tuner-${size}`} ref={root} data-state="off" aria-live="off">
       <div className="tuner-dial">
-        <svg viewBox="0 0 240 150" role="img" aria-label="Cents deviation from the nearest note">
-          <path className="dial-track" d={arcPath(-SWEEP, SWEEP)} />
-          <path className="dial-zone" d={arcPath(-inTuneDeg, inTuneDeg)} />
-          {ticks.map((t, i) => (
-            <path key={i} className={t.major ? "dial-tick major" : "dial-tick"} d={t.d} />
-          ))}
-          <text className="dial-label" x={polar(-SWEEP, R + 12)[0]} y={polar(-SWEEP, R + 12)[1]} textAnchor="middle">
-            −50
-          </text>
-          <text className="dial-label" x={CX} y={CY - R - 8} textAnchor="middle">
-            0
-          </text>
-          <text className="dial-label" x={polar(SWEEP, R + 12)[0]} y={polar(SWEEP, R + 12)[1]} textAnchor="middle">
-            +50
-          </text>
-          <g ref={needle} className="dial-needle">
-            <line x1={CX} y1={CY} x2={CX} y2={CY - R + 8} />
-            <circle cx={CX} cy={CY} r={6} />
-          </g>
-        </svg>
+        <TunerDial bands={[{ cents: IN_TUNE_CENTS, tone: "good" }]} needleRef={needle} />
         <div className="tuner-readout">
           <div className="tuner-note">
             <span className="note-name" ref={name}>

@@ -3,6 +3,8 @@
 // relying on hover.
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -33,13 +35,17 @@ export function Kbd({ keys, announce = false }: { keys: string[]; announce?: boo
 export function HelpTip({ label, text }: { label: string; text: string }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const more = useContext(HelpMoreContext);
   return (
     <span
       className="help-tip"
       onPointerEnter={() => setOpen(true)}
       onPointerLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onBlur={(e) => {
+        // Moving focus to "More…" inside the tip keeps it open.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
     >
       <button
         type="button"
@@ -62,10 +68,31 @@ export function HelpTip({ label, text }: { label: string; text: string }) {
       </button>
       <span id={id} role="tooltip" className="help-tip-content" hidden={!open}>
         {text}
+        {more && (
+          <>
+            {" "}
+            <button
+              type="button"
+              className="help-tip-more"
+              onClick={(e) => {
+                setOpen(false);
+                more(e.currentTarget);
+              }}
+            >
+              More…
+            </button>
+          </>
+        )}
       </span>
     </span>
   );
 }
+
+/**
+ * Set by a setting row: gives every HelpTip inside it a "More…" link that
+ * opens the setting's details (the keyboard/touch route, SETTING_EXPLAINERS 1.1).
+ */
+export const HelpMoreContext = createContext<((from: Element) => void) | null>(null);
 
 function ControlLabel({ label, help }: { label: string; help?: string }) {
   return (
@@ -169,6 +196,8 @@ interface StepperProps {
   /** Allow typing a value. */
   editable?: boolean;
   onChange: (v: number) => void;
+  /** While typing (before commit): the parsed value, or null when it isn't a number. */
+  onDraft?: (v: number | null) => void;
 }
 
 export function Stepper({
@@ -184,6 +213,7 @@ export function Stepper({
   format = String,
   editable = false,
   onChange,
+  onDraft,
 }: StepperProps) {
   const inc = bigStep ?? step;
   const [draft, setDraft] = useState<string | null>(null);
@@ -192,6 +222,7 @@ export function Stepper({
     if (draft === null) return;
     const v = Number(draft);
     setDraft(null);
+    onDraft?.(null);
     if (Number.isFinite(v) && clampRound(v) !== value) onChange(clampRound(v));
   };
   return (
@@ -224,7 +255,12 @@ export function Stepper({
               setDraft(String(value));
               e.currentTarget.select();
             }}
-            onChange={(e) => setDraft(e.currentTarget.value)}
+            onChange={(e) => {
+              const text = e.currentTarget.value;
+              setDraft(text);
+              const v = Number(text);
+              onDraft?.(text.trim() !== "" && Number.isFinite(v) ? clampRound(v) : null);
+            }}
             onBlur={commit}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();

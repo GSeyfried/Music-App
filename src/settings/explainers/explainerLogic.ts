@@ -1,0 +1,217 @@
+// Pure logic behind the explainer visuals, so each picture is testable
+// without a DOM. Everything reuses the app's own rules (games/logic,
+// practice/difficulty, scoreBand) instead of restating them.
+
+import { smoothToward, isSteadyPitch, stepHold, holdProgress, stepVoiceStart, VOICE_START_IDLE, type Hold, type VoiceStartState } from "../../games/logic";
+import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from "../../practice/difficulty";
+import { scoreBand, type ScoreBand, type ScoreBands } from "../../lib/scoreBand";
+import type { PitchFrame } from "../../engine/protocol";
+import { GAME_DIFFICULTY_STABILITY_CENTS, GAME_DIFFICULTY_TOLERANCE_CENTS, settingById, type GameDifficulty } from "../registry";
+import type { VoiceFrame } from "./demoSignals";
+
+// ---- E1 cents meter ---------------------------------------------------------
+
+/** One dial: the accepted band (±cents), an optional "close" band, an optional steadiness limit. */
+export interface Dial {
+  id: string;
+  label: string;
+  /** ± cents counted as on target / in tune. */
+  goodCents: number;
+  /** ± cents counted as close (Practice's wrong-note limit); absent = no close band. */
+  closeCents?: number;
+  /** Wobble (stability std dev, cents) above which the reading doesn't count. */
+  stabilityLimit?: number;
+}
+
+export type Verdict = "in" | "close" | "out" | "wobbly";
+
+/** How a reading of `cents` off target with `stability` wobble counts on `dial`. */
+export function centsVerdict(cents: number, stability: number | null, dial: Dial): Verdict {
+  const a = Math.abs(cents);
+  if (a <= dial.goodCents) {
+    if (dial.stabilityLimit !== undefined && stability !== null && stability > dial.stabilityLimit) return "wobbly";
+    return "in";
+  }
+  if (dial.closeCents !== undefined && a <= dial.closeCents) return "close";
+  return "out";
+}
+
+/** An option's label from the registry entry of `settingId`. */
+function label(settingId: string, v: string): string {
+  const def = settingById(settingId as never);
+  return (def && def.kind === "choice" ? def.options.find((o) => o.value === v)?.label : undefined) ?? v;
+}
+
+/** Pitch Glider: pipe opening ±N¢ and wobble threshold per difficulty (registry constants). */
+export function gameDials(): Dial[] {
+  return (Object.keys(GAME_DIFFICULTY_TOLERANCE_CENTS) as GameDifficulty[]).map((d) => ({
+    id: d,
+    label: label("games.difficulty", d),
+    goodCents: GAME_DIFFICULTY_TOLERANCE_CENTS[d],
+    stabilityLimit: GAME_DIFFICULTY_STABILITY_CENTS[d],
+  }));
+}
+
+/** Practice scoring: in-tune and wrong-note bands per difficulty preset. */
+export function practiceDials(): Dial[] {
+  return DIFFICULTY_ORDER.map((d) => ({
+    id: d,
+    label: label("practice.difficulty", d),
+    goodCents: DIFFICULTY_PRESETS[d].notePitchThresholdCents,
+    closeCents: DIFFICULTY_PRESETS[d].wrongNoteCents,
+  }));
+}
+
+/** A dial's zoom: the smallest of ±50 / ±150 / ±300 that shows all of its bands. */
+export function dialRange(dials: Dial[]): number {
+  const widest = Math.max(...dials.map((d) => Math.max(d.goodCents, d.closeCents ?? 0)));
+  return widest <= 45 ? 50 : widest <= 140 ? 150 : 300;
+}
+
+/** Share of recent readings that counted ("in"), over a rolling window of frames. */
+export class OnTargetShare {
+  private hits: boolean[] = [];
+  constructor(private readonly size = 300) {}
+  push(counted: boolean): number {
+    this.hits.push(counted);
+    if (this.hits.length > this.size) this.hits.shift();
+    return this.share();
+  }
+  share(): number {
+    return this.hits.length ? this.hits.filter(Boolean).length / this.hits.length : 0;
+  }
+}
+
+// ---- E2 pitch trace ---------------------------------------------------------
+
+/** The followed path the Glider draws: raw pitch smoothed with time constant `tauMs` (gaps hold). */
+export function followPath(frames: { t: number; midi: number | null }[], tauMs: number): (number | null)[] {
+  const out: (number | null)[] = [];
+  let cur: number | null = null;
+  let last = frames[0]?.t ?? 0;
+  for (const f of frames) {
+    if (f.midi !== null) cur = cur === null ? f.midi : smoothToward(cur, f.midi, f.t - last, tauMs);
+    out.push(f.midi === null ? null : cur);
+    last = f.t;
+  }
+  return out;
+}
+
+/** Root-mean-square distance (cents) between two paths where both have values. */
+export function rmsCents(a: (number | null)[], b: (number | null)[]): number {
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === null || y === null) continue;
+    sum += ((x - y) * 100) ** 2;
+    n++;
+  }
+  return n ? Math.sqrt(sum / n) : 0;
+}
+
+// ---- E3 hold ring -----------------------------------------------------------
+
+/** A demo frame in the engine's PitchFrame shape, for the shared hold rules. */
+export function asPitchFrame(f: VoiceFrame): PitchFrame {
+  const midi = f.smoothed;
+  return {
+    frame: Math.round(f.t),
+    hz: midi === null ? null : 440 * 2 ** ((midi - 69) / 12),
+    midi,
+    note: midi === null ? null : { note: Math.round(midi), cents: (midi - Math.round(midi)) * 100 },
+    clarity: f.clarity,
+    rmsDb: midi === null ? -70 : -18,
+    stabilityCents: f.stabilityCents,
+    unpitched: midi === null ? "silence" : null,
+    octaveCorrected: false,
+  };
+}
+
+export interface HoldRules {
+  kind: "steady" | "voiceStart";
+  holdMs: number;
+  /** steady: clarity gate and wobble limit (Range Finder, Start from my note). */
+  minClarity?: number;
+  maxStabilityCents?: number;
+  /** voiceStart: ± cents from the note. */
+  toleranceCents?: number;
+}
+
+export interface HoldState {
+  hold: Hold | null;
+  voice: VoiceStartState;
+  /** When the ring last filled (it shows "Got it" briefly, then starts over). */
+  doneAt: number | null;
+}
+
+export const HOLD_IDLE: HoldState = { hold: null, voice: VOICE_START_IDLE, doneAt: null };
+/** How long the full ring stays before it starts over. */
+export const HOLD_DONE_SHOW_MS = 700;
+
+/** One frame of hold progress under `rules`; returns the next state and 0..1 progress. */
+export function stepHoldRing(state: HoldState, f: VoiceFrame, rules: HoldRules): { state: HoldState; progress: number; steady: boolean } {
+  if (state.doneAt !== null) {
+    if (f.t - state.doneAt < HOLD_DONE_SHOW_MS) return { state, progress: 1, steady: true };
+    state = HOLD_IDLE;
+  }
+  if (rules.kind === "voiceStart") {
+    const pc = f.target === null ? 0 : ((f.target % 12) + 12) % 12;
+    const voice = stepVoiceStart(state.voice, f.smoothed, pc, f.t, rules.holdMs, rules.toleranceCents ?? 45);
+    const next = { ...state, voice, doneAt: voice.ready ? f.t : null };
+    return { state: voice.ready ? { ...next, voice: VOICE_START_IDLE } : next, progress: voice.progress, steady: voice.sinceMs !== null };
+  }
+  const cfg = { minClarity: rules.minClarity ?? 0.85, maxStabilityCents: rules.maxStabilityCents ?? 30, holdMs: rules.holdMs };
+  const frame = asPitchFrame(f);
+  const hold = stepHold(state.hold, frame, f.t, cfg);
+  const progress = holdProgress(hold, f.t, rules.holdMs);
+  if (progress >= 1) return { state: { hold: null, voice: VOICE_START_IDLE, doneAt: f.t }, progress: 1, steady: true };
+  return { state: { ...state, hold }, progress, steady: isSteadyPitch(frame, cfg) };
+}
+
+// ---- E6 bar mode (score bands) ----------------------------------------------
+
+export interface Zone {
+  band: ScoreBand;
+  from: number;
+  to: number;
+}
+
+/**
+ * The 0–100 bar split into Work / Fair / Good / Great zones as scoreBand()
+ * reads them. Thresholds out of order collapse a zone to zero width (that
+ * band can never be reached), which the picture then shows.
+ */
+export function bandZones(bands: ScoreBands): Zone[] {
+  const out: Zone[] = [];
+  for (let s = 0; s <= 100; s++) {
+    const b = scoreBand(s, bands);
+    const last = out[out.length - 1];
+    if (last && last.band === b) last.to = s + 1;
+    else out.push({ band: b, from: s, to: s + 1 });
+  }
+  return out.map((z) => ({ ...z, to: Math.min(100, z.to) }));
+}
+
+/** Bands that no score can reach with these thresholds (the "Good > Great" mistake). */
+export function unreachableBands(bands: ScoreBands): ScoreBand[] {
+  const seen = new Set(bandZones(bands).map((z) => z.band));
+  return (["great", "good", "fair", "work"] as ScoreBand[]).filter((b) => !seen.has(b));
+}
+
+// ---- E8 keyboard range ------------------------------------------------------
+
+const isBlack = (m: number) => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
+
+/** Keys to draw around a range: a margin each side, starting and ending on white keys. */
+export function keyboardWindow(low: number, high: number, margin = 3): { low: number; high: number } {
+  let a = Math.min(low, high) - margin;
+  let b = Math.max(low, high) + margin;
+  while (isBlack(a)) a--;
+  while (isBlack(b)) b++;
+  return { low: Math.max(0, a), high: Math.min(127, b) };
+}
+
+/** Every MIDI note from low to high inclusive. */
+export const span = (low: number, high: number) => Array.from({ length: Math.max(0, high - low + 1) }, (_, i) => low + i);
