@@ -12,7 +12,7 @@ included in the feature commit.
   when replacing or wrapping the current workspace navigation.
 - `src/theory/TheoryTrainer.tsx` owns the six exercise modes. It can be mounted
   directly if the new navigation gives Theory its own destination.
-- `src/components/DigitalKeyboard.tsx` is the reusable keyboard surface. It is
+- `src/instruments-ui/DigitalKeyboard.tsx` is the reusable keyboard surface. It is
   registry-backed for white/black, pressed, target, correct, wrong, playback,
   border, label, active-label, and background colors, and can optionally use
   the saved 12-note palette.

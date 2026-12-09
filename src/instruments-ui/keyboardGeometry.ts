@@ -1,5 +1,6 @@
-// Piano keyboard geometry and "where to press" logic. Pure (no DOM, no React):
-// PianoKeyboard.tsx draws it, keyboard.test.ts checks it.
+// Piano keyboard geometry and "where to press" logic, shared by every
+// keyboard view (DigitalKeyboard, the hardware MIDI monitor, falling notes).
+// Pure (no DOM, no React); keyboard.test.tsx checks it.
 //
 // Units: one white key is 1 wide. Black keys are BLACK_WIDTH wide and sit
 // over the boundary between two white keys, shifted per pitch class the way
@@ -143,15 +144,4 @@ export function keyStates(
     opts.targets.some((t) => t === p || (opts.octaveTolerant === true && (((p - t) % 12) + 12) % 12 === 0));
   for (const p of opts.played) out.set(p, hit(p) ? "right" : "wrong");
   return out;
-}
-
-/** Held keys after applying a batch of MIDI note messages (note-on with velocity 0 is a release). */
-export function applyMidi(held: Set<number>, events: { kind: string; note?: number; velocity?: number }[]): Set<number> {
-  const next = new Set(held);
-  for (const e of events) {
-    if (e.note === undefined) continue;
-    if (e.kind === "noteOn" && (e.velocity ?? 1) > 0) next.add(e.note);
-    else if (e.kind === "noteOn" || e.kind === "noteOff") next.delete(e.note);
-  }
-  return next;
 }

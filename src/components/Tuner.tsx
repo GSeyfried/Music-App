@@ -6,6 +6,7 @@ import { useMemo, useRef } from "react";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { centsToAngle, IN_TUNE_CENTS, tunerDisplay } from "../lib/tuner";
 import { setAttr, setText, useFrame } from "../lib/useFrame";
+import { pitchFreshMs } from "../instruments-ui/heldNotes";
 import { LevelMeter } from "./LevelMeter";
 
 const SWEEP = 60;
@@ -53,7 +54,7 @@ export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
   }, []);
 
   useFrame((now) => {
-    const d = tunerDisplay({ analysis, frame: live.lastPitch, ageMs: now - live.pitchAt });
+    const d = tunerDisplay({ analysis, frame: live.lastPitch, ageMs: now - live.pitchAt, staleMs: pitchFreshMs() });
     const el = root.current;
     if (!el) return;
     setAttr(el, "data-state", d.kind);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IDLE_STATUS, type DeviceInfo, type MidiEvent } from "../engine/protocol";
+import { applyMidi, type HeldNote } from "../instruments-ui/heldNotes";
 import {
-  applyMidi,
   bufferSizeOptions,
   calibrationReadiness,
   deviceLabel,
@@ -11,7 +11,6 @@ import {
   missingSavedDevice,
   monitorNeedsConfirm,
   sampleRateOptions,
-  type HeldNote,
 } from "./hardware";
 
 const device = (over: Partial<DeviceInfo>): DeviceInfo => ({

@@ -3,8 +3,8 @@
 // blocks by mode (All / Quick / Step by step / Visual / Compare / Why it works).
 
 import { Fragment, useEffect, useMemo, useRef } from "react";
-import { DigitalKeyboard } from "../components/DigitalKeyboard";
-import type { DigitalKeyState as KeyState } from "../components/DigitalKeyboard";
+import { DigitalKeyboard } from "../instruments-ui/DigitalKeyboard";
+import type { DigitalKeyState as KeyState } from "../instruments-ui/DigitalKeyboard";
 import { Button, Segmented } from "../components/ui/controls";
 import { playPreview } from "../audio/instruments";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";

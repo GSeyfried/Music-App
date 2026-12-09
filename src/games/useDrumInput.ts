@@ -8,12 +8,12 @@ import { useFrame } from "../lib/useFrame";
 import { getAppSetting } from "../settings/appSettings";
 import { acceptsAcousticHit, drumLaneForMidi, type DrumLane } from "./grooveLogic";
 import { drumLaneForKey } from "./beatEngine";
+import { isNoteStart, useMidiEvents } from "../instruments-ui/heldNotes";
 
 /** `listening()` is read every frame/key so callers can gate on refs without re-rendering. */
 export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, atMs: number) => void) {
   const live = useLive();
   const lastOnsetFrame = useRef<number | null>(null);
-  const lastMidiTotal = useRef(live.midiTotal);
   const hitRef = useRef(onHit);
   const listeningRef = useRef(listening);
   hitRef.current = onHit;
@@ -28,18 +28,16 @@ export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, a
         hitRef.current("kick", performance.now());
       }
     }
-    if (live.midiTotal !== lastMidiTotal.current) {
-      const count = Math.max(0, live.midiTotal - lastMidiTotal.current);
-      lastMidiTotal.current = live.midiTotal;
-      if (listeningRef.current() && input === "midi") {
-        for (const event of live.midi.toArray().slice(-count)) {
-          if (event.kind !== "noteOn" || event.velocity <= 0) continue;
-          const lane = drumLaneForMidi(event.note, getAppSetting("groove.midiLowNote"), getAppSetting("groove.midiHighNote"), getAppSetting("groove.midiHatNote"));
-          if (lane) hitRef.current(lane, performance.now());
-        }
-      }
-    }
   });
+
+  useMidiEvents(
+    (event) => {
+      if (!isNoteStart(event)) return;
+      const lane = drumLaneForMidi(event.note, getAppSetting("groove.midiLowNote"), getAppSetting("groove.midiHighNote"), getAppSetting("groove.midiHatNote"));
+      if (lane) hitRef.current(lane, performance.now());
+    },
+    () => listeningRef.current() && getAppSetting("groove.inputMode") === "midi",
+  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -12,7 +12,8 @@ import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useUi } from "../components/UiContext";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
-import { noteLabel, STALE_MS } from "../lib/tuner";
+import { noteLabel } from "../lib/tuner";
+import { pitchFreshMs } from "../instruments-ui/heldNotes";
 import { fitCanvas, setText, useFrame } from "../lib/useFrame";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS, settingById, type SettingDef } from "../settings/registry";
@@ -213,7 +214,7 @@ export function PitchGlider() {
       getAppSetting("games.restEveryNotes"),
       getAppSetting("games.restBeats"),
     );
-    const midi = steeringPitch(live.lastPitch, now - live.pitchAt, getAppSetting("games.minClarity"), STALE_MS);
+    const midi = steeringPitch(live.lastPitch, now - live.pitchAt, getAppSetting("games.minClarity"), pitchFreshMs());
     const stabilityCents = midi === null ? null : live.lastPitch?.stabilityCents ?? null;
     const target = midi === null ? null : pitchToHeight(midi, r);
     const before = game.current;

@@ -26,7 +26,12 @@ export function pitchClassName(pc: number, spelling: NoteSpelling = "common"): s
   return table[((Math.round(pc) % 12) + 12) % 12];
 }
 
-/** A frame older than this is treated as "no data" rather than shown. */
+/**
+ * A frame older than this is treated as "no data" rather than shown. Mirrors
+ * the registry default of `input.pitchFreshMs`; live readers call
+ * `pitchFreshMs()` (instruments-ui/heldNotes.ts). Kept here because this file
+ * must not import settings (noteColors imports it).
+ */
 export const STALE_MS = 250;
 /** Below this clarity the reading is shown as "probable" (dimmed). */
 export const CONFIDENT_CLARITY = 0.9;
@@ -97,11 +102,13 @@ export interface TunerInputs {
   frame: PitchFrame | null;
   /** Milliseconds since `frame` arrived. */
   ageMs: number;
+  /** Frames older than this are "no data" (default STALE_MS; callers pass `input.pitchFreshMs`). */
+  staleMs?: number;
 }
 
-export function tunerDisplay({ analysis, frame, ageMs }: TunerInputs): TunerDisplay {
+export function tunerDisplay({ analysis, frame, ageMs, staleMs = STALE_MS }: TunerInputs): TunerDisplay {
   if (!analysis) return { kind: "off", label: "Tuner off" };
-  if (!frame || ageMs > STALE_MS) return { kind: "unpitched", reason: null, label: "Listening…", clarity: 0 };
+  if (!frame || ageMs > staleMs) return { kind: "unpitched", reason: null, label: "Listening…", clarity: 0 };
   if (frame.hz === null || frame.note === null) {
     return { kind: "unpitched", reason: frame.unpitched, label: describeUnpitched(frame.unpitched), clarity: frame.clarity };
   }

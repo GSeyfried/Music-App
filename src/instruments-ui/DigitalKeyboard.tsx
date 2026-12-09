@@ -8,7 +8,7 @@
 // user has changed is applied inline and wins in both themes.
 
 import type { CSSProperties, KeyboardEvent } from "react";
-import { BLACK_HEIGHT, keyName, layoutKeys, whiteCount } from "../score/keyboard";
+import { BLACK_HEIGHT, keyName, layoutKeys, whiteCount } from "./keyboardGeometry";
 import { useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
 import { APP_DEFAULTS, type AppSettingId } from "../settings/registry";

@@ -512,6 +512,9 @@ export interface AppSettings extends EffectParamSettings {
   "score.keyboardScroll": ScoreKeyboardScroll;
   "score.keyboardNoteColors": boolean;
   "score.keyboardCollapsed": boolean;
+  // ---- instruments-ui / Play along (drift consolidation) ----
+  "input.pitchFreshMs": number;
+  "hardware.midiMonitorKeys": Exclude<ScoreKeyboard, "off" | "auto">;
 }
 
 export type AppSettingId = keyof AppSettings;
@@ -805,6 +808,9 @@ export const APP_DEFAULTS: AppSettings = {
   "score.keyboardScroll": "fit",
   "score.keyboardNoteColors": false,
   "score.keyboardCollapsed": false,
+  // ---- instruments-ui / Play along (drift consolidation) ----
+  "input.pitchFreshMs": 250,
+  "hardware.midiMonitorKeys": "61",
 };
 
 interface Base {
@@ -3797,6 +3803,39 @@ export const SETTINGS: SettingDef[] = [
     category: "Sheet music",
     tier: "advanced",
     scope: "app",
+  },
+  // ---- instruments-ui / Play along (drift consolidation) ----
+  {
+    id: "input.pitchFreshMs",
+    source: "app",
+    kind: "number",
+    min: 50,
+    max: 1000,
+    step: 10,
+    label: "Pitch reading stays current for",
+    description:
+      "How long (ms) after the last pitch frame a sung note still counts: the tuner clears, the Sheet music keyboard stops marking the sung key and Theory stops accepting it after this. One value for every pitch reader.",
+    category: "Audio input",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "hardware.midiMonitorKeys",
+    source: "app",
+    kind: "choice",
+    label: "MIDI monitor keyboard",
+    description: "Key range of the held-note keyboard under the MIDI inputs (settings drawer).",
+    category: "Audio input",
+    tier: "advanced",
+    scope: "app",
+    options: [
+      { value: "25", label: "25 keys (C3–C5)" },
+      { value: "37", label: "37 keys (C3–C6)" },
+      { value: "49", label: "49 keys (C2–C6)" },
+      { value: "61", label: "61 keys (C2–C7)" },
+      { value: "76", label: "76 keys (E1–G7)" },
+      { value: "88", label: "88 keys (A0–C8)" },
+    ],
   },
 ];
 

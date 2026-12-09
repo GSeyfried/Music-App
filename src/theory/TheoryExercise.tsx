@@ -9,7 +9,7 @@ import { playPreview } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { Button, Segmented } from "../components/ui/controls";
 import { useEnsureInput } from "../components/InputGate";
-import { DigitalKeyboard, keyStatesFrom } from "../components/DigitalKeyboard";
+import { DigitalKeyboard, keyStatesFrom } from "../instruments-ui/DigitalKeyboard";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import { TheoryStaff } from "./TheoryStaff";

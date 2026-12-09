@@ -3,21 +3,11 @@ import { useRef } from "react";
 import { useLive } from "../engine/EngineContext";
 import type { ChordEvent } from "../engine/protocol";
 import { useFrame } from "../lib/useFrame";
+import { freshPitch, isNoteStart, useMidiEvents } from "../instruments-ui/heldNotes";
 
 export function useMidiAnswer(onNote: (midi: number) => void) {
-  const live = useLive();
-  const seen = useRef(live.midiTotal);
-  const callback = useRef(onNote);
-  callback.current = onNote;
-  useFrame(() => {
-    const fresh = live.midiTotal - seen.current;
-    if (fresh <= 0) return;
-    const count = Math.min(fresh, live.midi.length);
-    for (let i = live.midi.length - count; i < live.midi.length; i++) {
-      const event = live.midi.at(i) as { kind?: string; note?: number; velocity?: number } | undefined;
-      if (event?.kind === "noteOn" && (event.velocity ?? 1) > 0 && event.note !== undefined) callback.current(event.note);
-    }
-    seen.current = live.midiTotal;
+  useMidiEvents((event) => {
+    if (isNoteStart(event)) onNote(event.note);
   });
 }
 
@@ -39,8 +29,8 @@ export function useMicrophoneAnswer(enabled: boolean, onNote: (midi: number) => 
       chordAt.current = live.chordAt;
       chordCallback.current(live.chord);
     }
-    const frame = live.lastPitch;
-    if (!frame || now - live.pitchAt > 180 || frame.midi === null || frame.clarity < 0.7) {
+    const frame = freshPitch(live.lastPitch, live.pitchAt, now);
+    if (!frame || frame.midi === null || frame.clarity < 0.7) {
       lastNote.current = null;
       return;
     }

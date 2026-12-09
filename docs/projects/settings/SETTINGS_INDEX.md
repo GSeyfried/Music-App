@@ -647,7 +647,7 @@ Frontend settings (registry `score.*`):
 | `score.keyboardScroll` | Keyboard on small screens | Fit the whole keyboard, or below 640 px show two octaves (from a C) around the keys to press. | Whole keyboard | app | Sheet music keyboard | exists |
 | `score.keyboardNoteColors` | Note colors on pressed keys | Use the global C–B note colors on keys the player presses or sings; off keeps right/wrong green/red fills. | off | app | Sheet music keyboard | exists |
 | `score.keyboardCollapsed` | Start with piano collapsed | In Score view, replace the frozen keyboard with a small vertical Piano pill until opened. | off | app | Sheet music score/piano stage | exists |
-| — | Keyboard constants | White key height 4.6 × width; black keys 0.6 wide, 0.62 high; microphone note shown for 150 ms after the last pitch frame; follow window below 640 px. Module constants in `src/score/keyboard.ts` / `PianoKeyboard.tsx`. | — | app | — (internal) | exists |
+| — | Keyboard constants | White key height 4.6 × width; black keys 0.6 wide, 0.62 high; follow window below 640 px (the microphone freshness is now `input.pitchFreshMs`). Module constants in `src/instruments-ui/keyboardGeometry.ts` / `score/PianoKeyboard.tsx`. | — | app | — (internal) | exists |
 
 Engine-owned (`FollowConfig` in `voiceloop-score/src/follow.rs`, `MicTrackerConfig` in `perf.rs`; sent per session in `SessionSpec.follow` / `score_start.mic`, defaults in Rust):
 
@@ -721,3 +721,12 @@ Internal constants (not user settings):
 | `accompaniment.enabled` | Accompaniment | Play chords with the score. | Off | session | Transport | proposed |
 | `accompaniment.style` | Accompaniment style | Block chords first; later arpeggio, bass, swing, bossa. | Block chords | session | Transport | proposed |
 | `accompaniment.volume` | Accompaniment volume | Level of accompaniment. | 0.6 | session | Transport | proposed |
+
+## Instruments UI and Play along (drift consolidation)
+
+Shared keyboard, pitch-input and Play along settings (see [score-library](../score-library/README.md) and [DRIFT_AUDIT.md](../quality/DRIFT_AUDIT.md)).
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `input.pitchFreshMs` | Pitch reading stays current for | How long (ms) after the last pitch frame a sung note still counts. Replaces the tuner's 250 ms, the Sheet music keyboard's 150 ms and Theory's 180 ms (no stated reason for three values). | 250 | app | Tuner, Sheet music keyboard, Theory mic answers, Voice check, Pitch Glider (`instruments-ui/heldNotes.ts` `pitchFreshMs`) | exists |
+| `hardware.midiMonitorKeys` | MIDI monitor keyboard | Key range of the held-note keyboard under the MIDI inputs. Was hard-coded C2–C7. | 61 keys | app | Settings drawer › MIDI (`components/HardwarePanels.tsx` `MidiActivity`) | exists |
