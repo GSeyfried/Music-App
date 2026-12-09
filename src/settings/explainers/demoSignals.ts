@@ -163,6 +163,31 @@ export const centsOffNearest = (midi: number) => (midi - Math.round(midi)) * 100
 /** Cents from a given target note. */
 export const centsOff = (midi: number, target: number) => (midi - target) * 100;
 
+// ---- Synthetic drum hits ---------------------------------------------------
+
+export interface HitOptions {
+  /** Beats in the bar; hits fall on every `step` beats (0.5 = eighth notes). */
+  beats: number;
+  step: number;
+  jitterMs: number;
+  biasMs: number;
+  /** Added on top of bias: an input delay (latency picture). */
+  latencyMs: number;
+  seed: number;
+}
+
+/** One bar of demo hits for bar number `bar`: when each expected hit actually lands (ms from the bar start). Pure. */
+export function syntheticHits(o: HitOptions, bpm: number, bar: number): { beat: number; expectedMs: number; atMs: number }[] {
+  const beatMs = 60_000 / bpm;
+  const out: { beat: number; expectedMs: number; atMs: number }[] = [];
+  let i = 0;
+  for (let beat = 0; beat < o.beats - 1e-9; beat += o.step, i++) {
+    const expectedMs = beat * beatMs;
+    out.push({ beat, expectedMs, atMs: expectedMs + o.biasMs + o.latencyMs + hashNoise(o.seed + bar * 131, i) * o.jitterMs });
+  }
+  return out;
+}
+
 // ---- Synthetic level (room noise + bursts) ---------------------------------
 
 export interface LevelOptions {

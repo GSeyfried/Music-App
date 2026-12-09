@@ -1,6 +1,6 @@
 # Setting details and explainer visuals
 
-Status: **BUILT (first pass)**: shell, details popover and E1, E2, E3, E6, E8 (product backlog #22,
+Status: **BUILT (first pass)**: shell, details popover and E1, E2, E3, E5, E6, E8 (product backlog #22,
 [REQUESTS_2026-12-09](../product-backlog/REQUESTS_2026-12-09.md)). See [Build status](#build-status-2026-12-09)
 for what is built and what is still PENDING. This doc covers the interaction, a small set of reusable
 explainer visuals, which settings get which visual, and problems found while going
@@ -24,7 +24,8 @@ Code: `src/components/ui/Popover.tsx` (the one popover), `src/settings/details/`
 | E1 `centsMeter` | BUILT | `TunerDial` split out of `Tuner.tsx`; mode compare for `games.difficulty` and `practice.difficulty` from `PITCH_MATCH_DIFFICULTY`; single band for `games.voiceStartToleranceCents`, `practice.startNote.maxDriftCents`; wobble limit for `voice.rangeFinder.maxStabilityCents`; `tuning.referenceA4` (440 tone read against the reference). Zoom ±50 / ±150 / ±300. |
 | E2 `pitchTrace` | BUILT | Own small canvas (raw, followed via `smoothToward`, wobble envelope, target band at the Glider difficulty) for `games.pitchSmoothingMs` and the demo-voice settings. Refactoring `PitchCurve` onto a `PitchSource`: **PENDING**. Gravity / clarity-gap variants: **PENDING**. |
 | E3 `holdRing` | BUILT | Drives `src/session/hold.ts` with each tool's own config: `games.voiceStartHoldMs`, `voice.rangeFinder.holdMs`, `practice.startNote.holdMs`. |
-| E4 `metronome`, E5 `beatGrid` | **PENDING** | Not started in this pass (top-10 items 5, 6, 8). |
+| E5 `beatGrid` | BUILT | One bar at `groove.bpm`, ±`groove.timingToleranceMs` windows, demo hits (`explainers.hits.*`) graded by Beat Lab's `gradeBeat` / `hitTone`; latency variant for `groove.latencyOffsetMs` (input delay → offset pulls hits back). Extracting Beat Lab's `HitTimeline` markup to share: **PENDING**; snap / overdub-start variants: **PENDING**. |
+| E4 `metronome` | **PENDING** | Not started in this pass (top-10 item 8). |
 | E6 `levelGate` | BUILT | Level mode on `grooveLogic.acceptsAcousticHit` for `groove.micMinLevelDb` / `groove.micMinRiseDb` (rise bracket); bar mode for `scores.bandGreat/Good/Fair` with unreachable-band warning. Dragging the threshold line on the picture: **PENDING** (use the slider). Reusing `LevelMeter` with `source`/`markers`: **PENDING**. |
 | E7, E9, E10, E11 | **PENDING** | E9 is top-10 item 9. |
 | E8 `keyboardRange` | BUILT | `DigitalKeyboard` with the range, endpoints and Glider viewport: `games.rangeLow/HighMidi`, `games.viewportSemitones`, `practice.theory.rangeLow/HighMidi`, `practice.theory.keyboard.low/highMidi`, `voice.rangeLow/HighMidi`. ▶ to play the ends: **PENDING**. |

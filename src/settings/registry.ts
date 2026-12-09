@@ -591,6 +591,9 @@ export interface AppSettings extends EffectParamSettings {
   "explainers.voice.driftCents": number;
   "explainers.voice.jitterCents": number;
   "explainers.voice.settleMs": number;
+  "explainers.hits.jitterMs": number;
+  "explainers.hits.biasMs": number;
+  "explainers.hits.latencyMs": number;
   // ---- Steady-note tools (session/hold.ts): Scales pace, Tuner › Steady, previews ----
   "practice.scale.pace": ScalePace;
   "practice.scale.waitHoldMs": number;
@@ -936,6 +939,9 @@ export const APP_DEFAULTS: AppSettings = {
   "explainers.voice.driftCents": 12,
   "explainers.voice.jitterCents": 4,
   "explainers.voice.settleMs": 120,
+  "explainers.hits.jitterMs": 25,
+  "explainers.hits.biasMs": 0,
+  "explainers.hits.latencyMs": 45,
   "practice.scale.pace": "tempo",
   "practice.scale.waitHoldMs": 1000,
   "practice.scale.waitToleranceCents": 25,
@@ -4207,6 +4213,21 @@ export const SETTINGS: SettingDef[] = [
   {
     id: "explainers.voice.settleMs", source: "app", kind: "number", min: 0, max: 1000, step: 10,
     label: "Demo scoop", description: "How long the demo voice takes to slide into each new note (ms).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.hits.jitterMs", source: "app", kind: "number", min: 0, max: 200, step: 5,
+    label: "Demo hit spread", description: "How far the demo drummer's hits wander around the beat in the timing pictures (± ms).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.hits.biasMs", source: "app", kind: "number", min: -200, max: 200, step: 5,
+    label: "Demo hit lean", description: "How early (−) or late (+) the demo drummer plays on average (ms).",
+    category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  {
+    id: "explainers.hits.latencyMs", source: "app", kind: "number", min: 0, max: 300, step: 5,
+    label: "Demo input delay", description: "The delay the latency picture adds to every demo hit, as a slow input would (ms).",
     category: "Widgets & details", tier: "internal", scope: "app",
   },
   // ---- Steady-note tools (session/hold.ts; REQUESTS_2026-12-09 #2, #15) ----

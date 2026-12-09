@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LEVEL, DEFAULT_VOICE, FRAME_MS, hashNoise, levelEvent, passesGate, StabilityTracker, stdDev, voiceAt, VoiceRun } from "./demoSignals";
+import { DEFAULT_LEVEL, DEFAULT_VOICE, FRAME_MS, hashNoise, levelEvent, passesGate, StabilityTracker, stdDev, syntheticHits, voiceAt, VoiceRun } from "./demoSignals";
 import {
   bandZones,
   centsVerdict,
   dialRange,
   followPath,
+  gradeDemoBar,
   gameDials,
   HOLD_IDLE,
   keyboardWindow,
@@ -126,6 +127,27 @@ describe("E3 hold ring", () => {
     let progress = 0;
     for (const f of frames) ({ state, progress } = stepHoldRing(state, f, rulesFor({ variant: "voiceStart", value: 250, read }).rules));
     expect(progress).toBe(1);
+  });
+});
+
+describe("E5 beat grid", () => {
+  const opts = { beats: 4, step: 0.5, jitterMs: 0, biasMs: 0, latencyMs: 0, seed: 1 };
+  it("places demo hits on eighth notes with jitter, bias and latency", () => {
+    const hits = syntheticHits(opts, 120, 0);
+    expect(hits.map((h) => h.expectedMs)).toEqual([0, 250, 500, 750, 1000, 1250, 1500, 1750]);
+    expect(hits.every((h) => h.atMs === h.expectedMs)).toBe(true);
+    const late = syntheticHits({ ...opts, latencyMs: 40, biasMs: 10 }, 120, 0);
+    expect(late[0].atMs).toBe(50);
+    const jittery = syntheticHits({ ...opts, jitterMs: 30 }, 120, 3);
+    expect(jittery.every((h) => Math.abs(h.atMs - h.expectedMs) <= 30)).toBe(true);
+    expect(syntheticHits({ ...opts, jitterMs: 30 }, 120, 3)).toEqual(jittery);
+  });
+
+  it("grades like Beat Lab: offset pulls late hits back; a narrow window misses them", () => {
+    const late = syntheticHits({ ...opts, latencyMs: 60 }, 120, 0);
+    expect(gradeDemoBar(late, 120, 140, 0, 45, 4).hits.every((h) => h.tone === "late")).toBe(true);
+    expect(gradeDemoBar(late, 120, 140, 60, 45, 4).hits.every((h) => h.tone === "great")).toBe(true);
+    expect(gradeDemoBar(late, 120, 40, 0, 45, 4).hits.every((h) => h.tone === "missed")).toBe(true);
   });
 });
 

@@ -6,7 +6,7 @@
 
 import type { AppSettingId } from "../registry";
 
-export type ExplainerId = "centsMeter" | "pitchTrace" | "holdRing" | "levelGate" | "keyboardRange";
+export type ExplainerId = "centsMeter" | "pitchTrace" | "holdRing" | "levelGate" | "keyboardRange" | "beatGrid";
 
 export interface DetailsMeta {
   explainer?: ExplainerId;
@@ -51,10 +51,14 @@ export const DETAILS_META: Partial<Record<AppSettingId, DetailsMeta>> = {
   "practice.theory.keyboard.highMidi": { explainer: "keyboardRange", variant: "theoryKeys" },
   "voice.rangeLowMidi": { explainer: "keyboardRange", variant: "voice" },
   "voice.rangeHighMidi": { explainer: "keyboardRange", variant: "voice" },
+  // E5 beat grid.
+  "groove.timingToleranceMs": { explainer: "beatGrid", variant: "tolerance", unit: "ms" },
+  "groove.latencyOffsetMs": { explainer: "beatGrid", variant: "latency", unit: "ms" },
+  "explainers.hits.jitterMs": { explainer: "beatGrid", variant: "tolerance", unit: "ms" },
+  "explainers.hits.biasMs": { explainer: "beatGrid", variant: "tolerance", unit: "ms" },
+  "explainers.hits.latencyMs": { explainer: "beatGrid", variant: "latency", unit: "ms" },
   // Units only.
   "settings.details.longPressMs": { unit: "ms" },
-  "groove.timingToleranceMs": { unit: "ms" },
-  "groove.latencyOffsetMs": { unit: "ms" },
 };
 
 export const detailsMeta = (id: string): DetailsMeta => DETAILS_META[id as AppSettingId] ?? {};

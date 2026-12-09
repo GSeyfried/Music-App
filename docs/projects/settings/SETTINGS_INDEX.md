@@ -779,3 +779,6 @@ Internal constants (not user settings):
 | `explainers.voice.driftCents` | Demo drift | Slow wander off the note (± cents). | 12 | app | Explainers E1–E3 | exists (internal) |
 | `explainers.voice.jitterCents` | Demo jitter | Frame-to-frame noise (± cents). | 4 | app | Explainers E1–E3 | exists (internal) |
 | `explainers.voice.settleMs` | Demo scoop | Attack slide into each note. | 120 ms | app | Explainers E1–E3 | exists (internal) |
+| `explainers.hits.jitterMs` | Demo hit spread | Spread of the synthetic drum hits around the beat (± ms). | 25 ms | app | Explainer E5 | exists (internal) |
+| `explainers.hits.biasMs` | Demo hit lean | Average early (−) / late (+) lean of the synthetic hits. | 0 ms | app | Explainer E5 | exists (internal) |
+| `explainers.hits.latencyMs` | Demo input delay | Delay added to every synthetic hit in the latency picture. | 45 ms | app | Explainer E5 (latency) | exists (internal) |

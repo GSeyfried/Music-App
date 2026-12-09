@@ -3118,6 +3118,38 @@ main[data-density="large"] {
 .explainer-keys .digital-keyboard svg {
   max-height: 110px;
 }
+.explainer-grid-svg {
+  width: 100%;
+  height: auto;
+}
+.explainer-grid-line,
+.explainer-grid-beat {
+  stroke: var(--viz-grid-strong);
+  stroke-width: 1;
+}
+.explainer-grid-window {
+  fill: var(--viz-note);
+}
+.explainer-grid-expected {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+}
+.explainer-grid-raw {
+  fill: var(--text-faint);
+}
+.explainer-grid-shift {
+  stroke: var(--text-faint);
+  stroke-dasharray: 2 2;
+}
+.explainer-grid-hit {
+  fill: var(--caution);
+}
+.explainer-grid-hit[data-tone="great"] {
+  fill: var(--good);
+}
+.explainer-grid-hit[data-tone="missed"] {
+  fill: var(--bad);
+}
 
 /* ---- Tool options (components/ui/ToolOptions.tsx): one options row for games and practice tools ---- */
 

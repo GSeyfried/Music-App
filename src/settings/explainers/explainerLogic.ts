@@ -3,6 +3,7 @@
 // session/hold, the shared difficulty table, scoreBand) instead of restating them.
 
 import { smoothToward } from "../../games/logic";
+import { gradeBeat, hitTone } from "../../games/beatLabLogic";
 import { HOLD_IDLE as DETECTOR_IDLE, stepHold, type HoldConfig, type HoldState as DetectorState } from "../../session/hold";
 import { scoreBand, type ScoreBand, type ScoreBands } from "../../lib/scoreBand";
 import { PITCH_MATCH_DIFFICULTY, settingById, type GameDifficulty } from "../registry";
@@ -150,6 +151,42 @@ export function stepHoldRing(state: HoldState, f: VoiceFrame, rules: HoldRules):
   const hold = stepHold(state.hold, { midi: f.smoothed, clarity: f.clarity, stabilityCents: f.stabilityCents }, f.t, rules.cfg, target);
   if (hold.status === "held") return { state: { hold: DETECTOR_IDLE, doneAt: f.t }, progress: 1, steady: true };
   return { state: { hold, doneAt: null }, progress: hold.progress, steady: hold.status === "tracking" };
+}
+
+// ---- E5 beat grid -----------------------------------------------------------
+
+export interface GridHit {
+  expectedMs: number;
+  /** When the hit arrived. */
+  atMs: number;
+  /** After latency compensation (what is graded). */
+  gradedMs: number;
+  tone: "great" | "early" | "late" | "missed";
+}
+
+/**
+ * Grades one demo bar exactly as Beat Lab does (gradeBeat: subtract the
+ * latency offset, match within ±toleranceMs, Great within ±greatMs).
+ */
+export function gradeDemoBar(
+  hits: { beat: number; expectedMs: number; atMs: number }[],
+  bpm: number,
+  toleranceMs: number,
+  offsetMs: number,
+  greatMs: number,
+  beats: number,
+): { hits: GridHit[]; score: number } {
+  const pattern = { id: "demo", name: "Demo", beats, hits: hits.map((h) => ({ beat: h.beat, lane: "hat" as const })) };
+  const graded = gradeBeat(pattern, hits.map((h) => ({ atMs: h.atMs, lane: "hat" as const })), bpm, toleranceMs, false, offsetMs, null);
+  return {
+    score: graded.score.score,
+    hits: graded.score.hits.map((s, i) => ({
+      expectedMs: hits[i].expectedMs,
+      atMs: hits[i].atMs,
+      gradedMs: hits[i].atMs - offsetMs,
+      tone: hitTone(s.errorMs, greatMs),
+    })),
+  };
 }
 
 // ---- E6 bar mode (score bands) ----------------------------------------------
