@@ -6,13 +6,21 @@ import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef } from "react";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, useAppSetting } from "../settings/appSettings";
+import { usePageShortcuts } from "../lib/pageShortcuts";
 import { acceptsAcousticHit, drumLaneForMidi, type DrumLane } from "./grooveLogic";
-import { drumLaneForKey } from "./beatEngine";
+import { BEAT_KEYBOARD_MAPS, drumLaneForKey } from "./beatEngine";
 import { isNoteStart, useMidiEvents } from "../instruments-ui/heldNotes";
 
 /** `listening()` is read every frame/key so callers can gate on refs without re-rendering. */
 export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, atMs: number) => void) {
+  // Page keys: the drum keys of the chosen keyboard map (handler below), when keyboard input is on.
+  const inputMode = useAppSetting("groove.inputMode");
+  const map = BEAT_KEYBOARD_MAPS[useAppSetting("groove.keyboardMap")];
+  usePageShortcuts(
+    "Drums",
+    inputMode === "keyboard" && map ? [{ keys: [map.kick.toUpperCase(), map.snare.toUpperCase(), map.hat.toUpperCase()], label: "Kick, snare, hi-hat (Keyboard input)" }] : [],
+  );
   const live = useLive();
   const lastOnsetFrame = useRef<number | null>(null);
   const hitRef = useRef(onHit);

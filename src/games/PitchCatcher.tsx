@@ -5,6 +5,7 @@ import { Button } from "../components/ui/controls";
 import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
 import { useBestScore } from "../lib/useBestScore";
+import { usePageShortcuts } from "../lib/pageShortcuts";
 import { SCORE_KEYS } from "../lib/scoreKeys";
 import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
@@ -75,6 +76,11 @@ export function PitchCatcher() {
     }
   };
 
+  // Page keys (listed in the ? sheet and the Esc dashboard); the handler is just below.
+  usePageShortcuts("Pitch Catcher", [
+    { keys: ["1–4"], label: "Catch the first … fourth falling note" },
+    { keys: ["R"], label: "Hear the pitch again" },
+  ]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!question || picked !== null || pageKeyBlocked(event, { repeat: true, handled: false })) return;
