@@ -51,6 +51,29 @@ step, continues far enough to report independent failures, and exits non-zero
 if any check fails. Do not use it for native compilation on the Windows editing
 machine.
 
+## Code graph (drift check)
+
+`npm run graph` maps the source (only `src/`, `crates/*/src/`, `src-tauri/src/`)
+into a weighted graph at `target/code-graph/graph.json` and prints a summary of
+about 40 lines: hubs, cross-area hotspots, duplicate candidates, repeated code,
+hidden co-change coupling, communities, settings sprawl and cycles. It is
+deterministic, has no dependencies and caches per-file parses, so a rerun takes
+well under a second.
+
+- `npm run graph -- --diff`: what changed since the previous run (new imports,
+  new or grown cross-folder clones, new concept duplicates, new setting
+  readers). Run it before and after a feature as a cheap drift check.
+- `npm run graph -- --focus src/games/PitchGlider.tsx` (or a folder prefix, or a
+  concept such as `Keyboard`): one neighbourhood only.
+- `npm run graph:check`: exits 1 when a new module carrying a designated
+  concept (Keyboard, Staff, Widget, Session, ...) appears outside its shared
+  home. Homes and the known baseline are in
+  [graph-allowlist.json](graph-allowlist.json); refresh the baseline with
+  `npm run graph -- --update-allowlist` only on purpose.
+
+Edge weights are in [graph-weights.json](graph-weights.json). The reasoning,
+measured precision and the findings are in [DRIFT_AUDIT.md](DRIFT_AUDIT.md).
+
 ## Recommended next steps
 
 1. Establish reproducible DSP and realtime-path benchmarks, record baselines,

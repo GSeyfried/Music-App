@@ -1,0 +1,79 @@
+{
+  "_doc": "Edge weights for scripts/code-graph.mjs. Reasoning: DRIFT_AUDIT.md, 'Graph mechanics'. Weights are evidence strength for 'these files belong to the same module', used by PageRank, Louvain and the duplicate-candidate ranking.",
+  "import": {
+    "base": 1.0,
+    "perExtraSymbol": 0.15,
+    "max": 2.0,
+    "typeOnlyFactor": 0.5,
+    "sideEffect": 0.3
+  },
+  "cochange": {
+    "weight": 1.0,
+    "minShared": 2,
+    "maxFilesPerCommit": 25,
+    "commits": 400
+  },
+  "clone": {
+    "perLine": 0.25,
+    "max": 1.5,
+    "minLineLength": 28,
+    "maxFilesPerLine": 4
+  },
+  "name": {
+    "perName": 0.4,
+    "max": 1.0,
+    "maxFiles": 4,
+    "ignore": [
+      "Props",
+      "State",
+      "Config",
+      "Options",
+      "default",
+      "Error",
+      "Result",
+      "Summary",
+      "Status",
+      "Request",
+      "Response",
+      "Event",
+      "Kind",
+      "Mode"
+    ]
+  },
+  "setting": {
+    "perId": 0.4,
+    "max": 1.2
+  },
+  "semantic": {
+    "perConcept": 0.25,
+    "max": 0.5,
+    "ignoreFiles": [
+      "src/settings/registry.ts",
+      "src/engine/protocol.ts",
+      "src/models/domain.ts"
+    ]
+  },
+  "folder": {
+    "sibling": 0.05
+  },
+  "louvain": {
+    "resolution": 1.0,
+    "omnipresentFanIn": 15
+  },
+  "pagerank": {
+    "damping": 0.85,
+    "iterations": 40
+  },
+  "settingsTwins": {
+    "dropWords": [
+      "range",
+      "default",
+      "note",
+      "score",
+      "the",
+      "enabled",
+      "show",
+      "source"
+    ]
+  }
+}

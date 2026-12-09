@@ -22,6 +22,8 @@
     "refs:lock": "node scripts/reference-packages.mjs lock",
     "refs:verify": "node scripts/reference-packages.mjs verify",
     "lieder": "node scripts/openscore-lieder.mjs",
+    "graph": "node scripts/code-graph.mjs",
+    "graph:check": "node scripts/code-graph.mjs --check",
     "refs:status": "node scripts/reference-packages.mjs status",
     "test": "vitest run",
     "test:watch": "vitest",

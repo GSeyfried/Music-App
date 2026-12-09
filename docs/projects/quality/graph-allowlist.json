@@ -1,0 +1,80 @@
+{
+  "_doc": "Designated shared homes per concept for `npm run graph:check` (scripts/code-graph.mjs). A file under `scope` whose name or exported PascalCase names carry a concept below must live in one of its homes, or be listed in `known` (the baseline, refreshed with `npm run graph -- --update-allowlist`). New entries fail the check. Plan: docs/projects/quality/DRIFT_AUDIT.md.",
+  "scope": [
+    "src/"
+  ],
+  "concepts": {
+    "Keyboard": [
+      "src/instruments-ui",
+      "src/components/DigitalKeyboard.tsx"
+    ],
+    "Piano": [
+      "src/instruments-ui",
+      "src/components/DigitalKeyboard.tsx"
+    ],
+    "Staff": [
+      "src/notation"
+    ],
+    "Tuner": [
+      "src/components/Tuner.tsx",
+      "src/lib/tuner.ts"
+    ],
+    "Widget": [
+      "src/components/ui",
+      "src/widgets"
+    ],
+    "Drawer": [
+      "src/components/ui",
+      "src/widgets"
+    ],
+    "Menu": [
+      "src/components/ui",
+      "src/widgets"
+    ],
+    "Session": [
+      "src/session"
+    ],
+    "Hold": [
+      "src/session"
+    ],
+    "Steady": [
+      "src/session"
+    ],
+    "Best": [
+      "src/lib/useBestScore.ts"
+    ],
+    "Preview": [
+      "src/audio"
+    ],
+    "Canvas": [
+      "src/lib"
+    ],
+    "Shortcut": [
+      "src/lib",
+      "src/components/Shortcuts.tsx"
+    ]
+  },
+  "externalSettings": [
+    "keyboard.octave",
+    "keyboard.noteLabels",
+    "pocket.songBpm",
+    "pocket.quantizeSubdivision",
+    "pocket.quantizeStrength"
+  ],
+  "known": [
+    "Canvas src/practice/canvas.tsx",
+    "Hold src/games/logic.ts",
+    "Keyboard src/games/beatEngine.ts",
+    "Keyboard src/score/PianoKeyboard.tsx",
+    "Keyboard src/score/keyboard.ts",
+    "Menu src/components/UiContext.tsx",
+    "Menu src/theory/TheoryPanel.tsx",
+    "Piano src/score/PianoKeyboard.tsx",
+    "Session src/score/types.ts",
+    "Shortcut src/produce/shortcuts.ts",
+    "Staff src/score/layout.ts",
+    "Staff src/theory/TheoryStaff.tsx",
+    "Tuner src/components/SettingsSheet.tsx",
+    "Widget src/practice/LivePage.tsx"
+  ]
+}
