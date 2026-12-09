@@ -451,3 +451,31 @@ Still PENDING:
   asks for explicit discard confirmation; quit has the full three-way prompt).
 - Execute save/open/recovery/import/export against real recorded audio.
 - Moving the keyboard shortcuts onto the shared command list.
+
+## Widget pages (shared page layout, 2026-12-09)
+
+REQUESTS #6: every practice page uses Theory's widget and settings model. Code in `src/widgets/`
+(`src/components/ui/Widgets.tsx` re-exports it for old imports):
+
+| File | What |
+| --- | --- |
+| `pageLayout.ts` | Pure model: `order`, `hidden`, `widths` (only overrides of the declared width), repair against the declared ids, move / drop / step / hide / width, `compactLayout` (stores only changes), `migrateLegacyLayouts` |
+| `pageWidgets.ts` | Each page's declaration: widgets in default order (label, default width, own settings, `optional`, blurb) and page settings. Keys: `theory`, `sing`, `sing-reference`, `sing-result`, `scales`, `sheet`, `tuner`, `range`, `steady` |
+| `WidgetPage.tsx` | `WidgetsProvider page=…`, `Widget` (card or `variant="bar"` toolbar group), `useWidgetMove` (⠿ drag handle + arrow keys), `PageMenu` |
+| `PageSettings.tsx` | `PageSettingsButton` (the page's Options popover) and its body |
+| `PageDashboard.tsx` | The page dashboard: widgets (show/hide, go to, settings, move up/down), page settings, the page's keys, Show all, Reset layout, Back, All keys |
+| `escDashboard.ts` | Esc hook-up: the mounted page registers its opener; `components/Shortcuts.tsx` asks it before going back |
+
+Three settings levels: widget (right-click, ⋯ › Settings…, dashboard ⚙), page (Options, dashboard),
+All settings. Storage: `widgets.layouts` per page, heights in `widgets.sizes` (`<page>:<widget>`).
+Stored `practice.theory.layout`, `widgets.hidden` and the width in `widgets.sizes` migrate on load
+(old `practice:<widget>` keys map to the new pages; `practice:pitch-curve` was shared by two
+widgets and maps to both).
+
+Order uses CSS `order` on the widgets of a page grid (Theory sorts its panels in the DOM), so the
+Tab order follows the source order, not the visual order (`PENDING`: sort in the DOM where a page
+renders all its widgets in one place). Pages: toolbar groups on Play along (Music & view, Follow,
+Tempo & playback, Selection & loop) are bar widgets; Scales Wait mode is its own widget; Steady's
+and Scales' inline options moved into their widget settings; Play along's options disclosure is
+gone (stage settings by view, control keys in Options).
+

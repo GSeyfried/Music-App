@@ -297,6 +297,14 @@ Run `npm run graph -- --diff` before and after.
   Play along evaluation on the same residuals; the Glider's gates themselves still use their own
   cents openings (a difficulty feature, deliberately unchanged).
 
+- **3 done** (REQUESTS #6, 2026-12-09). `src/widgets/` is the one page-layout model: `pageLayout.ts`
+  (pure, with migration), `pageWidgets.ts` (declarations), `WidgetPage.tsx` (provider, `Widget`,
+  reorder handle), `PageDashboard.tsx` (Esc / Page dashboard), `PageSettings.tsx`. Theory's
+  `panelLayout.ts` is deleted and `TheoryPanel` runs on the shared context; `Widgets.tsx` in
+  `components/ui` is a re-export. Every practice page adopts it; the per-category
+  `settingIdsIn("Practice")` lists on Sing it back widgets (which duplicated the Difficulty
+  control with a different code path) are replaced by declared lists. Not done: Games pages.
+
 | # | Step | Impact | Effort |
 | --- | --- | --- | --- |
 | 0a | Extract `SettingRow` and `ToolOptions` into `components/ui` (later `src/widgets/`); delete the 5 `function Setting` copies; rename `.glider-settings` to `.tool-options`; stop `practice/VoiceCheck.tsx:25` importing `games/games.css` | M | S |

@@ -154,10 +154,11 @@ registered (`tuner.*`, `pitch.staleMs`, `meter.*`, internal).
   right-click, long-press, Shift+F10 or "More…" in its help. Spec, build status and the explainer
   catalogue: [SETTING_EXPLAINERS.md](SETTING_EXPLAINERS.md). Per-setting explainer/unit metadata:
   `src/settings/details/detailsMeta.ts`; "where used" is read from this folder's SETTINGS_INDEX.md.
-- **Widgets** (backlog #7, #9): `Widget` and Theory's `TheoryPanel` share `WidgetFrame.tsx`: ⋯ menu,
+- **Widgets** (backlog #6, #7, #9): `Widget` and Theory's `TheoryPanel` share `WidgetFrame.tsx`: ⋯ menu,
   right-click → settings popover at the pointer (`widgets.rightClick`), corner resize saved in
-  `widgets.sizes`. A widget lists its settings with `settings={settingIdsIn("Category")}` and they
-  render through `ToolOptions`.
+  `widgets.sizes`. A page declares its widgets, each widget's settings and the page's settings in
+  `src/widgets/pageWidgets.ts`; layouts are saved in `widgets.layouts`; the page dashboard
+  (`nav.escAction`, `widgets.dashboard.*`) offers all three levels.
 - New settings: `widgets.*`, `settings.details.*`, `explainers.voice.*` (SETTINGS_INDEX.md,
   "Shared UI" section).
 

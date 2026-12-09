@@ -29,6 +29,14 @@ Status: **Built and merged to local `main` 2026-12-07** (447 automated tests,
   note-name module; shared VexFlow loader; `usePreviewToggle`, `useBestScore`;
   density tokens per tab group (`ui.density.*`).
 - `npm run app:install` and a Build row in Settings › Diagnostics.
+- **Page layouts and the Esc dashboard (2026-12-09, REQUESTS #6, #12).** Every practice page
+  (Sing it back library / reference / result, Scales, Play along, Theory, Tuner, Range, Steady)
+  is a widget page on the shared model in `src/widgets/` (see the
+  [frontend README](../frontend/README.md#widget-pages-shared-page-layout-2026-12-09)). Esc with
+  nothing open shows the page dashboard (`nav.escAction` = dashboard, default); with
+  `nav.escAction` = back, or on a page without widgets, Esc goes back as before
+  (`nav.escGoesBack`). The dashboard has a Back button; ⌘[ always goes back. Each page registers
+  its keys with `usePageShortcuts`, so the ? sheet and the dashboard list them first.
 
 ## Still PENDING
 
@@ -175,6 +183,7 @@ content, recent projects, settings and the local bug/feature inbox; see the
 | `nav.tabOpensTo` | choice `resume`/`hub` | `resume` | What a tab shows when you switch back to it |
 | `nav.retapTabGoesToHub` | bool | true | Clicking the active tab returns to its hub |
 | `nav.escGoesBack` | bool | true | Esc pops the stack when nothing else claims it |
+| `nav.escAction` | choice `dashboard`/`back` | `dashboard` | On a page with widgets, Esc with nothing open shows the page dashboard first |
 | `nav.showContinueCard` | bool | true | Continue card on hubs |
 | `nav.practiceLiveWidgets` | bool | false | Also show tuner/chord/pitch widgets on Practice pages |
 | `ui.density.make` / `ui.density.train` | choice `compact`/`comfortable`/`large` | `compact` / `comfortable` | Density profile per tab group (COHESION.md) |

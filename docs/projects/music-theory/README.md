@@ -182,7 +182,9 @@ questions; `TheoryExercise.tsx` provides the Staff / Name / Piano / (Sound) pane
 - **Panels** (Staff, Name, Piano, Sound) are movable: drag the ⠿ handle onto another panel;
   right-click (or ⋯) for Hide / Full–Half width / Move earlier–later / Show all / Reset layout;
   double-click an empty part for that panel's settings (or width, `panelDoubleClick`). The
-  **Panels** button lists every panel to show/hide. One layout is saved (`practice.theory.layout`).
+  **Panels** button opens the page dashboard (show/hide, go to, settings, keys). The layout is the
+  shared page layout (`widgets.layouts.theory`, [frontend](../frontend/README.md#widget-pages-shared-page-layout-2026-12-09));
+  the ⠿ handle also moves with the arrow keys.
   The prompt panel can't be hidden; choosing a hidden panel as the prompt shows it again.
   Hidden panels are not answer panels.
 - **Per-panel features**: Staff — size, contrast, note colours, note names (after answering),
