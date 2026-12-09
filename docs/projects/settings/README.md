@@ -50,7 +50,7 @@ page. Mapping in `src/settings/settingsTabs.ts`:
 | Place | What it shows | How it's chosen |
 | --- | --- | --- |
 | **Settings sheet** (top-bar gear, `D`, menu bar) | Input and output device, Start/Stop input, monitoring, and a short General list | Registry entries with `basic: true` (today `audio.micMode`, `input.autoStartOnAction`, `theme.mode`, `nav.tabOpensTo`) |
-| **Advanced settings** (button at the bottom of the sheet; `?panel=advanced`) | Tabs: Audio & MIDI (full hardware panels), Tuner, Play & Produce, Practice, Games, General, Diagnostics | Every non-`internal` entry, by `category` → tab (`SETTINGS_TABS`). Unmapped categories land in General |
+| **Advanced settings** (button at the bottom of the sheet; `?panel=advanced`) | Tabs: Audio & MIDI (full hardware panels), Tuner (A4, pitch analysis, pitch detection), Play & Produce, Practice, Games, General, Diagnostics | Every non-`internal` entry, by `category` → tab (`SETTINGS_TABS`). Unmapped categories land in General |
 | **Page Options** (right of the Back bar; the transport bar on Play) | Every non-internal setting applicable to that page, relevant microphone/MIDI setup, plus "All {tab} settings…" | `PAGE_OPTIONS[tab][pageId]` → categories, inputs and tab |
 
 Tier meaning: `daily` = controls that may also be drawn directly in the main
@@ -60,6 +60,84 @@ combines the first three tiers for the categories that apply to that page, so a
 performer does not have to hunt through the global window. A new setting needs
 a tier and a category that maps to a tab. Mark it `basic` only if most people
 change it.
+
+Categories listed in `DESKTOP_HIDDEN_CATEGORIES` (today `Pocket`: settings
+only the Pocket iOS app reads) stay in the registry and index but are never
+shown on desktop.
+
+## Shared settings with per-tool overrides (built 2026-12-09)
+
+When several tools need the same kind of value, there is one **shared**
+setting, and each tool has its own entry that names it with `inherits`:
+
+- A stored `null` means "follow the shared setting". Any other value overrides
+  it for that tool only. Read the effective value with `resolveAppSetting(id)` /
+  `useResolvedSetting(id)` (src/settings/appSettings.ts); `getAppSetting` returns
+  the raw value, which may be null.
+- `SettingControl` shows a **Shared (value)** choice for bool and choice
+  settings, and a "(shared)" label plus a **Use shared value** button for
+  numbers.
+- One level only: a shared setting does not itself inherit (tested).
+- A tool whose old default differed from the shared value keeps that value as
+  its default override, so behaviour does not change. A tool whose old default
+  matched now defaults to null and follows.
+- Keep two settings separate (no `inherits`) when they mean different things;
+  say why in the index row.
+
+## Ordered settings
+
+`ORDERED_SETTINGS` in appSettings.ts lists number settings that must stay in
+increasing order (score bands, Groove progression thresholds, Beat Lab grades,
+low/high note ranges). `setAppSetting` clamps an edit against its neighbours;
+use `setAppSettings({...})` to change both ends of a range at once.
+
+## Storage (schema 2, 2026-12-09)
+
+App settings live in local storage under `voiceloop.appSettings.v1`. Since
+schema 2 only values that differ from their default are written (plus
+`$schema: 2`), so changing a default reaches everyone who never changed it.
+On load, `migrateStored` applies `SETTING_RENAMES` (old id → new id; a value
+already under the new id wins) and, for schema-1 data, one-time value
+migrations. Schema-1 data stored every value, so defaults chosen before
+2026-12-09 stay frozen for existing users except where a migration resets them.
+
+## Settings consolidation (2026-12-09)
+
+What merged, from the audit in
+[SETTING_EXPLAINERS.md §4](SETTING_EXPLAINERS.md#4-spotted-while-auditing) and
+the [drift audit](../quality/DRIFT_AUDIT.md#settings-drift):
+
+| Family | Result |
+| --- | --- |
+| A4 reference | One setting, `tuning.referenceA4` (Settings › Tuner). The tuner (`tracker.tuning`) and chord reader (`chords.detector.tuningA4Hz`) get it from `useReferenceA4Sync`; previews read it directly. The tuner's A4 used to be engine-only and was lost on restart. |
+| Pitch-matching difficulty | One table, `PITCH_MATCH_DIFFICULTY` in registry.ts (index `pitch.difficultyTable`), with a Practice column (wrong note / in tune / timing) and a Glider column (opening / wobble / pipe width / course pace). `practice.difficulty` and `games.difficulty` stay separate choices. The three Practice tolerances are editable under Difficulty › Tolerances; only tolerance values decide the level (the Ignore key/tempo/octave switches no longer flip it to Custom). |
+| Clarity gates | Shared `pitch.minClarity` (0.8). Glider follows; Range Finder and the Scales start note override at 0.85; the tuner's "probably" label (`tuner.minClarity`) at 0.9. `practice.minClarity` stays separate (engine scoring config, decides which take frames are scored). |
+| Hold a steady note | Shared `session.hold.steadyCents` (35¢) / `session.hold.holdMs` (600 ms). Scales start note follows; Range Finder overrides (30¢ / 800 ms); the games' hands-free start overrides the hold (250 ms). `games.voiceStartToleranceCents` stays separate (distance from the prompted note, not wobble). The shared detector code (`src/session/hold.ts`) is the drift audit's step 1, not built here. |
+| Key names | Shared `keyboard.keyLabels` (off / C / white / all, default C). Sheet music follows; Theory overrides at Off. Sheet music's old "all" drew only white keys, so it migrates to "white". `keyboard.noteLabels` stays separate (Pocket iOS only). |
+| Note colours on keys | Shared `keyboard.noteColors` (off). Sheet music follows; Theory overrides at On. |
+| Note colours on staff | `notation.colorNotes` is the shared one; Theory's `practice.theory.staff.noteColors` follows it. |
+| Staff size | Kept separate: `notation.scale` (engraving size), `practice.theory.staff.size` (panel preset), `score.zoom` (live page zoom). |
+| Scale direction | Kept separate: `practice.scale.direction` is what you sing, `practice.theory.scales.direction` how a question is shown. |
+| Score thresholds | Kept separate (`scores.band*` label a score; Groove thresholds drive progression; Beat Lab letters are PENDING as a display style over the bands, drift audit step 4). All are now ordered and clamped. |
+
+Migration map (`SETTING_RENAMES` and schema-1 value migrations):
+
+| Stored | Becomes |
+| --- | --- |
+| `audio.previewTuningA4` | `tuning.referenceA4` |
+| `groove.midiLowNote` | `groove.midiKickNote` |
+| `groove.midiHighNote` | `groove.midiSnareNote` |
+| `games.minClarity` = 0.8 | null (follows `pitch.minClarity`) |
+| `practice.startNote.maxDriftCents` = 35, `practice.startNote.holdMs` = 600 | null (follow `session.hold.*`) |
+| `score.keyboardLabels` = "c" / "all" | null (follows `keyboard.keyLabels`) / "white" |
+| `score.keyboardNoteColors` = false | null (follows `keyboard.noteColors`) |
+| `practice.theory.staff.noteColors` = false | null (follows `notation.colorNotes`) |
+
+Other fixes in the same pass: Pocket-only settings are hidden on desktop;
+numbers show the precision of their step (0.707 no longer shows as 0.71);
+`transport.overdubStart` stays visible, disabled with a reason, while audio is
+stopped; tuner, pitch-freshness and level-meter display constants are
+registered (`tuner.*`, `pitch.staleMs`, `meter.*`, internal).
 
 ## Proposed structure
 
