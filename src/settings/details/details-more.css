@@ -1,0 +1,30 @@
+/* "Where it is used" links and the flash on the linked control (whereUsed.ts). */
+.setting-details-used-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.setting-flash {
+  animation: setting-flash 1.4s ease-out 1;
+  border-radius: var(--r-sm);
+}
+@keyframes setting-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setting-flash {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+}

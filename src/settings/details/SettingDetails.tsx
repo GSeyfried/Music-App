@@ -16,6 +16,9 @@ import { formatStepped, SettingControl } from "../SettingControl";
 import { SETTINGS_TABS } from "../settingsTabs";
 import { detailsMeta } from "./detailsMeta";
 import { connectedList, loadIndexRows, type IndexRow } from "./indexRows";
+import { useNavStoreOptional } from "../../nav/NavContext";
+import { flashSetting, whereUsedTarget } from "./whereUsed";
+import "./details-more.css";
 
 const Explainer = lazy(() => import("../explainers/Explainer"));
 
@@ -62,6 +65,7 @@ export default function SettingDetails({ def, anchor, onClose }: { def: SettingD
   const [row, setRow] = useState<IndexRow | null>(null);
   const enclosing = useContext(EnclosingMenuContext);
   const ui = useUiOptional();
+  const nav = useNavStoreOptional();
 
   useEffect(() => {
     let live = true;
@@ -166,9 +170,29 @@ export default function SettingDetails({ def, anchor, onClose }: { def: SettingD
           <div className="setting-details-used">
             <span className="stepper-label">Where it is used</span>
             <ul>
-              {usedIn.map((u) => (
-                <li key={u}>{u}</li>
-              ))}
+              {usedIn.map((u) => {
+                const target = nav ? whereUsedTarget(u) : null;
+                if (!target || !nav) return <li key={u}>{u}</li>;
+                return (
+                  <li key={u}>
+                    <button
+                      type="button"
+                      className="setting-details-used-link"
+                      title="Open it and highlight the control"
+                      onClick={() => {
+                        onClose();
+                        // Already on that tool (perhaps deeper in it): stay, just flash.
+                        const snap = nav.getSnapshot();
+                        const here = snap.active === target.tab && snap.stacks[target.tab][0]?.id === target.pages[0]?.id;
+                        if (!here) nav.navigate(target.tab, target.pages);
+                        flashSetting(def.id);
+                      }}
+                    >
+                      {u}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
