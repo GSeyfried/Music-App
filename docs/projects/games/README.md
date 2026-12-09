@@ -1,13 +1,16 @@
-# Games (Pitch Glider, Pitch Catcher, GROOVE Beat Practice, GROOVE Beat Lab)
+# Games (Pitch Glider, Pitch Catcher, GROOVE Beat Practice, Beat Lab, Pulse Gap)
 
 Navigation (2026-12-07): the Games tab opens on a hub grouped by skill
-(Pitch: Pitch Glider · Ear: Pitch Catcher · Rhythm: GROOVE Beat Practice/Echo and Beat Lab). Range Finder
+(Pitch: Pitch Glider · Ear: Pitch Catcher · Rhythm: GROOVE Beat Practice/Echo,
+Beat Lab, Pulse Gap, and Rhythm Assessment). Range Finder
 moved to Practice › Voice check (`src/practice/VoiceCheck.tsx`). Glider courses
 come from the shared Library catalog (`src/library/`). See
 [navigation](../navigation/README.md).
 
 Rhythm-game direction, Echo, and the shared mnemonic/layered Beat Practice
 engine live in [GROOVE](groove.md).
+The larger percussion score/editor/calibration seams and their ownership are
+tracked in [percussion follow-ups](PERCUSSION_FOLLOWUPS.md).
 
 Pitch Catcher is an implemented no-microphone ear-training game: hear one
 pitch, then catch its matching colored note while two, three, or four choices

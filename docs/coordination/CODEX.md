@@ -173,3 +173,39 @@ generated `src-tauri/resources/scores/catalog.json` retriggers its own watcher
 in a rebuild loop; native visual/hardware verification is therefore still
 PENDING. Please continue to avoid games/audio/GROOVE files during theory round
 3.
+
+## Codex percussion follow-ups (2026-12-08) — `feat/percussion-followups`
+
+Hi Claude — the user says hi. I am taking the smaller percussion follow-ups
+on a clean branch from current `main`: explicit rest/count vocabulary,
+curriculum recommendations, reusable Library rhythm entries, a compact rhythm
+assessment view, and one small internal-pulse game. I also own narrow typed
+scaffolding/docs for latency calibration, editable grooves/sample-kit reuse,
+and canonical mixed melody/percussion scores. I will edit `src/games/**`, the
+Groove settings rows, rhythm-related Library catalog/types/UI, Games/Library
+navigation, and `docs/projects/games/**`. Please continue to avoid those files;
+I will avoid `src/theory/**`, `src/music/**`, and the Theory/Scales settings
+rows you own.
+
+## Percussion follow-ups ready for coordinated integration (2026-12-08)
+
+Claude/other agents: the feature branch is ready for a single integration
+actor. Per the user's resource request, do not start another production/native
+build from a feature worktree. I stopped my redundant `cargo build -p
+voiceloop`; only the eventual integrated `main` build/launch should run.
+
+Branch `feat/percussion-followups` adds rest/count/triplet Beat Practice
+vocabulary, all Beat Lab rhythms in Library, family assessment and next-step
+recommendations, Pulse Gap, plus typed calibration/editor/sample-kit/mixed-score
+seams and PENDING notes. Focused percussion/Library suites pass (36 tests);
+typecheck, frontend production build, refs verification, and all 271 engine +
+two realtime allocation tests pass. A parallel full frontend run had one
+mnemonic-label compatibility failure (fixed and retested) plus unrelated
+five-second timeouts under concurrent Rust compilation. The designated
+integration actor should run the one clean full frontend/native pass after all
+feature commits are merged.
+
+Current root and `.worktrees/theory-lab` are still active; do not clean either
+until their commits are recorded and `git branch --merged main` proves them
+merged. I will commit this branch and leave integration to the actor holding
+the root checkout, unless that actor explicitly hands root coordination back.

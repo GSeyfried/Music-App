@@ -491,6 +491,12 @@
   border-top: 4px solid var(--accent);
 }
 
+.groove-word small {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+}
+
 .groove-pulse {
   width: 86px;
   height: 86px;
@@ -726,3 +732,50 @@
 .beat-tone-missed { color: var(--text-dim); }
 .groove-timeline-hit.beat-tone-early { background: #e0913a; }
 .groove-timeline-hit.beat-tone-late { background: #9b6bd6; }
+
+/* ---- Rhythm assessment --------------------------------------------------- */
+.rhythm-assessment-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+}
+.rhythm-assessment-summary > div {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.rhythm-assessment-summary strong { font-size: var(--fs-lg); }
+.rhythm-assessment-summary span,
+.rhythm-family-list small { color: var(--text-dim); }
+.rhythm-family-list {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rhythm-family-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+.rhythm-family-list li > span:first-child { display: grid; gap: var(--s-1); }
+.rhythm-recommendation {
+  margin-top: var(--s-5);
+  padding: var(--s-5);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+}
+.rhythm-recommendation h3 { margin: var(--s-1) 0; }
+.rhythm-recommendation p { color: var(--text-dim); }
+
+@media (max-width: 650px) {
+  .rhythm-assessment-summary { grid-template-columns: 1fr; }
+}

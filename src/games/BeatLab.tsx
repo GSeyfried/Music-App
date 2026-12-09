@@ -16,6 +16,7 @@ import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { DrumLane, PlayedHit, RhythmPattern } from "./grooveLogic";
 import { useDrumInput } from "./useDrumInput";
 import { BeatNotation } from "./BeatNotation";
+import { assessRhythm } from "./rhythmAssessment";
 
 type Phase = "ready" | "demo" | "countIn" | "play" | "result";
 
@@ -36,6 +37,7 @@ export function BeatLab() {
   const gradeStyle = useAppSetting("groove.beatLab.gradeStyle");
   const inputMode = useAppSetting("groove.inputMode");
   const best = useAppSetting("groove.beatLab.best");
+  const recommendationMode = useAppSetting("groove.beatLab.recommendationMode");
   const beat = beatTypeById(beatId);
 
   const [phase, setPhase] = useState<Phase>("ready");
@@ -129,6 +131,11 @@ export function BeatLab() {
     setResult(null);
     setPhase("ready");
   };
+  const recommendedBeat = () => {
+    chooseBeat(assessRhythm(getAppSetting("groove.beatLab.best"), recommendationMode).recommended.id);
+    setResult(null);
+    setPhase("ready");
+  };
   const nudgeTempo = (dir: 1 | -1) => setAppSetting("groove.beatLab.bpm", Math.max(40, Math.min(220, bpm + dir * getAppSetting("groove.beatLab.tempoStep"))));
 
   const gradeLabel = (score: number) => (gradeStyle === "letters" ? letterFor(score, thresholds()) : BAND_WORD[scoreBand(score)]);
@@ -176,7 +183,7 @@ export function BeatLab() {
             <Button variant="ghost" onPress={stop}>Stop</Button>
           </div>
         )}
-        {phase === "result" && result && <BeatResult result={result} gradeLabel={gradeLabel} onAgain={() => void start()} onSlower={() => nudgeTempo(-1)} onFaster={() => nudgeTempo(1)} onNext={nextBeat} bpm={bpm} />}
+        {phase === "result" && result && <BeatResult result={result} gradeLabel={gradeLabel} onAgain={() => void start()} onSlower={() => nudgeTempo(-1)} onFaster={() => nudgeTempo(1)} onNext={nextBeat} onRecommended={recommendedBeat} bpm={bpm} />}
       </div>
 
       <div className="groove-pads" aria-label="Drum pads">
@@ -251,6 +258,7 @@ function BeatResult({
   onSlower,
   onFaster,
   onNext,
+  onRecommended,
   bpm,
 }: {
   result: { grade: BeatGrade | null; pattern: RhythmPattern; beat: BeatType; bpm: number; newBest: boolean };
@@ -259,6 +267,7 @@ function BeatResult({
   onSlower: () => void;
   onFaster: () => void;
   onNext: () => void;
+  onRecommended: () => void;
   bpm: number;
 }) {
   const { grade, pattern, beat } = result;
@@ -306,6 +315,7 @@ function BeatResult({
         <Button variant="outline" onPress={onFaster}>Faster</Button>
         <span className="hint">{bpm} BPM</span>
         <Button variant="ghost" onPress={onNext}>Next beat type</Button>
+        <Button variant="ghost" onPress={onRecommended}>Recommended next</Button>
       </div>
     </div>
   );

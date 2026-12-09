@@ -10,6 +10,7 @@ import type { WorkSummary } from "../score/types";
 import { CHORD_ITEMS, parseChordLibraryId } from "./chords";
 import { MELODY_ITEMS } from "./melodies";
 import { SCALE_ITEMS } from "./scales";
+import { RHYTHM_ITEMS } from "./rhythms";
 import type { CourseNote, GliderCourse, LibraryItem, LibraryKind, LibraryUse } from "./types";
 
 /** Tempo for a reference course when its take has no grid tempo. */
@@ -19,7 +20,7 @@ export const REFERENCE_DEFAULT_BPM = APP_DEFAULTS["library.referenceBpm"];
 export function builtInItems(): readonly LibraryItem[] {
   return BUILT_IN_ITEMS;
 }
-const BUILT_IN_ITEMS: readonly LibraryItem[] = [...SCALE_ITEMS, ...MELODY_ITEMS, ...CHORD_ITEMS];
+const BUILT_IN_ITEMS: readonly LibraryItem[] = [...SCALE_ITEMS, ...MELODY_ITEMS, ...CHORD_ITEMS, ...RHYTHM_ITEMS];
 
 // ---- References ---------------------------------------------------------------
 
@@ -90,6 +91,7 @@ export type ParsedLibraryId =
   | { kind: "scale"; tonic: number; scale: string }
   | { kind: "melody"; slug: string }
   | { kind: "chord"; root: string; definitionId: string; inversion: number }
+  | { kind: "rhythm"; beatId: string }
   | { kind: "reference"; referenceId: string }
   | { kind: "work"; workId: string };
 
@@ -112,6 +114,10 @@ export function parseLibraryId(id: string): ParsedLibraryId | null {
       const chord = parseChordLibraryId(id);
       return chord ? { kind: "chord", ...chord } : null;
     }
+    case "rhythm":
+      return RHYTHM_ITEMS.some((item) => item.source.type === "rhythm" && item.source.beatId === rest)
+        ? { kind: "rhythm", beatId: rest }
+        : null;
     case "reference":
       return { kind: "reference", referenceId: rest };
     case "work":

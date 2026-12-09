@@ -5,7 +5,7 @@
 //
 // Ids use the same scheme as the `games.courseId` app setting and must stay
 // stable: "scale:<tonic>:<scaleKind>", "melody:<slug>", "chord:<root>:<definition>:<inversion>",
-// "reference:<id>", plus "work:<id>" for score-library works. "free" is Glider's no-course mode
+// "rhythm:<beat-id>", "reference:<id>", plus "work:<id>" for score-library works. "free" is Glider's no-course mode
 // and is not a library item.
 
 import type { ScaleKind } from "../practice/types";
@@ -17,7 +17,7 @@ export interface CourseNote {
   beats: number;
 }
 
-export type LibraryKind = "scale" | "melody" | "chord" | "reference" | "work";
+export type LibraryKind = "scale" | "melody" | "chord" | "rhythm" | "reference" | "work";
 
 /**
  * Activities that can open an item. Wave 2 wires the routes; until then this
@@ -26,10 +26,10 @@ export type LibraryKind = "scale" | "melody" | "chord" | "reference" | "work";
  * follow, glider = Pitch Glider, theory = Theory trainer scale presets,
  * play = send to the looper (references only, PENDING engine support).
  */
-export type LibraryUse = "sing" | "scales" | "sheet" | "glider" | "theory" | "play";
+export type LibraryUse = "sing" | "scales" | "sheet" | "glider" | "theory" | "beats" | "play";
 
 /** Library tab sections (also Glider's optgroups). */
-export type LibraryGroup = "Scales" | "Melodies" | "Chords" | "My references" | "Sheet music";
+export type LibraryGroup = "Scales" | "Melodies" | "Chords" | "Rhythms" | "My references" | "Sheet music";
 
 /** A compact semantic chord reference. Notes, labels and notation are always derived from it. */
 export interface ChordRef {
@@ -46,6 +46,7 @@ export type LibrarySource =
   | { type: "scale"; tonic: number; scale: ScaleKind; /** Default tonic octave (C4 = 4). */ octave: number }
   | { type: "melody" }
   | ({ type: "chord" } & ChordRef)
+  | { type: "rhythm"; beatId: string }
   | { type: "reference"; referenceId: string }
   | { type: "work"; workId: string; composer: string | null; arranger: string | null };
 

@@ -1,8 +1,8 @@
 # GROOVE rhythm mini-game family
 
 Status: **Echo implemented 2026-11-18; shared Beat Practice engine, broad Beat
-Lab curriculum, and percussion engraving implemented 2026-12-08.** Other family members
-remain exploratory/PENDING.
+Lab curriculum, percussion engraving, rhythm Library/assessment, and Pulse Gap
+implemented 2026-12-08.** Other family members remain exploratory/PENDING.
 
 ## Implemented: shared written percussion
 
@@ -35,13 +35,16 @@ The first word cells each occupy one quarter-note beat:
 
 | Word | Attacks | Note values |
 | --- | --- | --- |
+| Rest | none; keep counting | quarter rest |
 | Pear | `1` | quarter |
 | Lemon | `1 &` | two eighths |
+| Trip-o-let | `1 trip let` | three even eighth-note triplets |
 | Coconut | `1 e &` | two sixteenths, then one eighth |
 | Watermelon | `1 e & a` | four sixteenths |
 
 The built-in courses are Coconut coconut, Watermelon, Watermelon lemon, and a
-four-cell Fruit mix. A setting can add an eighth-note hi-hat or hi-hat plus
+four-cell Fruit mix, plus Play and rest and Trip-o-let. Each card shows its
+spoken syllables and metric counts. A setting can add an eighth-note hi-hat or hi-hat plus
 snare backbeats; those are real phrase events, not decorative playback. The
 word cards expose every syllable/attack before the attempt because this is
 guided practice, while Echo intentionally keeps its future phrase hidden.
@@ -80,6 +83,11 @@ shared inputs in `src/games/useDrumInput.ts` (Echo uses the same hook).
 - **Crash safety:** every game and practice page sits in an `ErrorBoundary`; a render
   error shows a restart card for that page only. Grading errors fall back to an
   “attempt could not be graded” message.
+- **Library and assessment:** all 21 patterns are searchable in the shared
+  Library with engraved notation and an Open in Beat Lab action. Rhythm
+  Assessment summarizes attempted coverage and best-score averages by family.
+  Its setting chooses between the next untried exercise and the least-developed
+  family; Beat Lab exposes the same recommendation after an attempt.
 
 ### Reference check (Beat Lab, 2026-12-08)
 
@@ -91,6 +99,30 @@ shared inputs in `src/games/useDrumInput.ts` (Echo uses the same hook).
 
 After-build: all three handled items are implemented and tested. Real-hardware latency on mic
 and MIDI drums, and whether letter E should read differently, remain PENDING.
+
+## Implemented: Pulse Gap (2026-12-08)
+
+Pulse Gap gives one audible four-click guide bar, then removes the click and
+all animated pulse cues for 1–8 silent bars. The player continues quarter-note
+taps through touch, keyboard, MIDI or acoustic microphone input. It reuses
+`scheduleBeatAttempt`, `useDrumInput`, the Beat Lab quarter-note pattern and
+the same grader/latency offset. Results report matched/missed/extra taps,
+average fast/slow drift, timing spread and a saved best. This is deliberately a
+small internal-pulse assessment, not another transport.
+
+### Reference check (Pulse Gap and assessment, 2026-12-08)
+
+| Product | Relevant behaviour | Lesson / status |
+| --- | --- | --- |
+| [Gap Click](https://www.gapclick.app/) | Alternates audible click patterns with visible silent measures | Handled: explicit guide then silent section. Deliberately different: no moving silent-bar cue, so the display cannot become the replacement metronome |
+| [Timing](https://apps.apple.com/gb/app/timing-metronome-rhythm/id6834845847) | Drops the click for selectable bar lengths and reports drift/steadiness | Handled: selectable 1–8 silent bars, signed average drift, spread and saved best |
+| [PulseMaster](https://apps.apple.com/gb/app/pulsemaster-rhythm-trainer/id6762281595) | Uses loud/silent bars and subdivision drills | Handled by separation: Pulse Gap assesses quarters; Beat Practice/Beat Lab own subdivisions |
+| [Melodics hit feedback](https://support.melodics.com/en/articles/6777061-get-started-with-melodics) | Early/late/perfect feedback also has non-colour icons/high-contrast alternatives | Partly handled: text labels and numeric timing do not depend on colour. PENDING: a dedicated high-contrast timing view |
+
+After-build: the guide/silence schedule, all four existing input adapters,
+grading, Library routes and recommendation logic are implemented. Native
+speaker/input timing and the right default silent length remain PENDING
+hardware checks.
 
 ## Implemented: Echo
 
@@ -133,7 +165,7 @@ values were checked against the South Carolina arts teaching guide and the
 | Tempo control, metronome/count-in, layered editable drum voices | Groove Scribe | Handled for tempo, count-in and three generated layers; no free editor | Editor is PENDING; reuse Song Builder rather than build another sequencer |
 | Device/input latency makes correct taps grade late | Rhythm Trainer store reviews and user reports | Partly handled: registry tolerance and own-tempo scoring; per-input calibration absent | PENDING calibrated offset per acoustic, MIDI, keyboard and touch adapter |
 | First attack lost or duplicated at a phrase/line boundary | Rhythm Trainer Play review | Handled structurally: player origin is scheduled once and attempts end only on explicit Finish | Add a native timing regression when input time can be injected deterministically |
-| Missing or ambiguous rests/subdivision notation confuses learners | Rhythm Trainer reviews; food-rhythm teaching sheets | Current first courses have no rests; word cards show every attack subdivision | PENDING explicit rest cells and standard notation/count labels |
+| Missing or ambiguous rests/subdivision notation confuses learners | Rhythm Trainer reviews; food-rhythm teaching sheets | Handled: explicit rest and triplet cells, standard engraving, syllables and metric count labels | Test wording with teachers remains PENDING |
 | Coconut incorrectly treated as a triplet because it has three syllables | Food-rhythm references and recurring teaching discussions | Handled: Coconut is `1 e &` (sixteenth, sixteenth, eighth); an even triplet will use another word | Unit-tested offsets |
 
 Deliberately different: guided Beat Practice reveals the complete phrase
@@ -164,8 +196,8 @@ model remains PENDING until tested with real users and hardware.
 
 - **Echo** — repeat a heard rhythmic phrase from memory after it finishes; vary voice,
   instrument, MIDI, and touch input as separate input modes.
-- **Pulse** — sustain a steady pulse while the metronome fades away and score
-  consistency through the silent interval.
+- **Pulse** — first slice implemented as Pulse Gap: sustain quarters after a
+  guide bar disappears and score drift/consistency. Gradual fades remain PENDING.
 - **Crossfire** — practice syncopation and polyrhythms across two rhythmic roles
   while preserving the shared meter.
 - **Missing Musician** — perform the absent percussion part of an arrangement while
@@ -194,8 +226,11 @@ model remains PENDING until tested with real users and hardware.
   steadiness, tempo change, and recovery). Exact thresholds, scoring, colors,
   latency compensation, and accessibility modes are PENDING and belong in the
   settings registry only when implementation begins.
-- PENDING: decide whether games share a transport/metronome contract, how
-  latency is calibrated per input mode, and how free timing is distinguished
-  from intentionally expressive timing.
+- Games now share the Beat Lab scheduling/input/scoring contracts. PENDING:
+  calibrate latency per input mode and distinguish free timing from
+  intentionally expressive timing.
+- Typed seams for calibration, sample kits, an editable groove document and a
+  mixed-score percussion part are recorded in
+  [percussion follow-ups](PERCUSSION_FOLLOWUPS.md).
 - PENDING: test whether touch can express the same timing exercises without
   turning the experience into a reaction game.

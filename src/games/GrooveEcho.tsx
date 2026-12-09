@@ -340,13 +340,14 @@ export function GrooveEcho() {
 
 function MnemonicCourse({ course }: { course: BeatCourse }) {
   return (
-    <div className="groove-words" aria-label={`Rhythm words: ${course.cells.map((id) => BEAT_CELLS[id].word).join(", ")}`}>
+    <div className="groove-words" aria-label={`Rhythm words: ${course.cells.map((id) => BEAT_CELLS[id].word).join(", ")}. Counts: ${course.cells.map((id) => BEAT_CELLS[id].counts.join(" ")).join(", ")}`}>
       {course.cells.map((cellId, index) => {
         const cell = BEAT_CELLS[cellId];
         return (
           <div key={`${cellId}-${index}`} className={`groove-word is-${cellId}`}>
             <strong>{cell.word}</strong>
             <span>{cell.syllables.map((syllable, syllableIndex) => <i key={`${syllable}-${syllableIndex}`}>{syllable}</i>)}</span>
+            <small>{cell.counts.join(" ")}</small>
           </div>
         );
       })}

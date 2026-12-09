@@ -62,6 +62,7 @@ export type TheoryScaleDirection = "up" | "down" | "upDown";
 export type BeatLabMetronome = "on" | "countIn" | "off";
 export type BeatLabShowPattern = "always" | "beforeStart" | "never";
 export type BeatLabGradeStyle = "letters" | "bands";
+export type RhythmRecommendationMode = "nextUngraded" | "weakest";
 export type TheoryKeyMode = "major" | "minor";
 export type TheoryMinorKeyChords = "natural" | "harmonic";
 export type TheoryChordSetOrder = "inOrder" | "shuffle";
@@ -72,7 +73,7 @@ export type GameSpeed = "slow" | "normal" | "fast";
 export type GrooveDifficulty = "easy" | "medium" | "hard";
 export type GrooveInputMode = "pads" | "keyboard" | "microphone" | "midi";
 export type GrooveMode = "practice" | "echo" | "freePlay";
-export type GroovePracticePattern = "coconut-coconut" | "watermelon" | "watermelon-lemon" | "fruit-mix";
+export type GroovePracticePattern = "coconut-coconut" | "watermelon" | "watermelon-lemon" | "fruit-mix" | "rest-and-play" | "triplet-steps";
 export type GroovePracticeLayer = "single" | "hatPulse" | "backbeat";
 export type GroovePracticeTiming = "pulse" | "ownTempo";
 export type GrooveKeyboardMap = "homeRow" | "leftHand" | "numberRow";
@@ -433,8 +434,12 @@ export interface AppSettings extends EffectParamSettings {
   "groove.beatLab.gradeD": number;
   "groove.beatLab.greatMs": number;
   "groove.beatLab.tempoStep": number;
+  "groove.beatLab.recommendationMode": RhythmRecommendationMode;
   /** Internal data: best score per beat type id. */
   "groove.beatLab.best": Record<string, number>;
+  "groove.pulse.bpm": number;
+  "groove.pulse.silentBars": number;
+  "groove.pulse.best": number;
   "score.mode": ScoreMode;
   "score.listen": ScoreListen;
   /** Playback and metronome tempo as a percentage of the score's. */
@@ -707,7 +712,11 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.beatLab.gradeD": 60,
   "groove.beatLab.greatMs": 45,
   "groove.beatLab.tempoStep": 8,
+  "groove.beatLab.recommendationMode": "nextUngraded",
   "groove.beatLab.best": {},
+  "groove.pulse.bpm": 80,
+  "groove.pulse.silentBars": 2,
+  "groove.pulse.best": 0,
   "score.mode": "follow",
   "score.listen": "microphone",
   "score.tempoPercent": 100,
@@ -2187,7 +2196,7 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "choice",
     label: "Practice phrase",
-    description: "Choose a spoken rhythm course: Pear is one quarter, Lemon two eighths, Coconut two sixteenths plus an eighth, and Watermelon four sixteenths.",
+    description: "Choose a spoken rhythm course: Pear is one quarter, Lemon two eighths, Coconut two sixteenths plus an eighth, Watermelon four sixteenths, plus rests and triplets.",
     category: "Groove",
     tier: "daily",
     scope: "app",
@@ -2196,6 +2205,8 @@ export const SETTINGS: SettingDef[] = [
       { value: "watermelon", label: "Watermelon" },
       { value: "watermelon-lemon", label: "Watermelon lemon" },
       { value: "fruit-mix", label: "Fruit mix" },
+      { value: "rest-and-play", label: "Play and rest" },
+      { value: "triplet-steps", label: "Trip-o-let" },
     ],
   },
   {
@@ -2310,6 +2321,28 @@ export const SETTINGS: SettingDef[] = [
       { value: "letters", label: "Letters" },
       { value: "bands", label: "Bands" },
     ],
+  },
+  {
+    id: "groove.beatLab.recommendationMode", source: "app", kind: "choice",
+    label: "Rhythm recommendation",
+    description: "Recommend the next untried curriculum pattern, or revisit the least-developed rhythm family.",
+    category: "Groove", tier: "preferences", scope: "app",
+    options: [
+      { value: "nextUngraded", label: "Build coverage" },
+      { value: "weakest", label: "Strengthen weak spots" },
+    ],
+  },
+  {
+    id: "groove.pulse.bpm", source: "app", kind: "number", min: 40, max: 180, step: 1,
+    label: "Pulse tempo",
+    description: "Tempo for the audible guide bar and silent pulse challenge.",
+    category: "Groove", tier: "daily", scope: "app",
+  },
+  {
+    id: "groove.pulse.silentBars", source: "app", kind: "number", min: 1, max: 8, step: 1,
+    label: "Silent bars",
+    description: "How many bars to keep tapping after the one-bar click guide disappears.",
+    category: "Groove", tier: "daily", scope: "app",
   },
   {
     id: "groove.timingToleranceMs",
