@@ -12,6 +12,15 @@ describe("shared beat engine", () => {
     expect(BEAT_CELLS.lemon.offsets).toEqual([0, 0.5]);
     expect(BEAT_CELLS.coconut.offsets).toEqual([0, 0.25, 0.5]);
     expect(BEAT_CELLS.watermelon.offsets).toEqual([0, 0.25, 0.5, 0.75]);
+    expect(BEAT_CELLS.triplet.offsets).toEqual([0, 1 / 3, 2 / 3]);
+    expect(BEAT_CELLS.rest.offsets).toEqual([]);
+    expect(BEAT_CELLS.watermelon.counts).toEqual(["1", "e", "&", "a"]);
+  });
+
+  it("keeps rest cells silent while preserving their beat in the course", () => {
+    const pattern = buildBeatPattern("rest-and-play", "single");
+    expect(pattern.beats).toBe(4);
+    expect(pattern.hits.map((hit) => hit.beat)).toEqual([0, 2, 2.5]);
   });
 
   it("builds the coconut course from the same timed phrase model as GROOVE", () => {

@@ -7,8 +7,8 @@
  */
 import type { DrumLane, RhythmHit, RhythmPattern } from "./grooveLogic";
 
-export type BeatCellId = "pear" | "lemon" | "coconut" | "watermelon";
-export type BeatCourseId = "coconut-coconut" | "watermelon" | "watermelon-lemon" | "fruit-mix";
+export type BeatCellId = "rest" | "pear" | "lemon" | "triplet" | "coconut" | "watermelon";
+export type BeatCourseId = "coconut-coconut" | "watermelon" | "watermelon-lemon" | "fruit-mix" | "rest-and-play" | "triplet-steps";
 export type BeatLayer = "single" | "hatPulse" | "backbeat";
 export type BeatTimingMode = "pulse" | "ownTempo";
 export type BeatKeyboardMap = "homeRow" | "leftHand" | "numberRow";
@@ -17,15 +17,19 @@ export interface BeatCell {
   id: BeatCellId;
   word: string;
   syllables: readonly string[];
+  /** Spoken metric position for each attack, or the count sustained through a rest. */
+  counts: readonly string[];
   /** Even attack offsets inside one beat. */
   offsets: readonly number[];
 }
 
 export const BEAT_CELLS: Record<BeatCellId, BeatCell> = {
-  pear: { id: "pear", word: "Pear", syllables: ["pear"], offsets: [0] },
-  lemon: { id: "lemon", word: "Lemon", syllables: ["lem", "on"], offsets: [0, 0.5] },
-  coconut: { id: "coconut", word: "Coconut", syllables: ["co", "co", "nut"], offsets: [0, 0.25, 0.5] },
-  watermelon: { id: "watermelon", word: "Watermelon", syllables: ["wa", "ter", "mel", "on"], offsets: [0, 0.25, 0.5, 0.75] },
+  rest: { id: "rest", word: "Rest", syllables: ["rest"], counts: ["count"], offsets: [] },
+  pear: { id: "pear", word: "Pear", syllables: ["pear"], counts: ["1"], offsets: [0] },
+  lemon: { id: "lemon", word: "Lemon", syllables: ["lem", "on"], counts: ["1", "&"], offsets: [0, 0.5] },
+  triplet: { id: "triplet", word: "Trip-o-let", syllables: ["trip", "o", "let"], counts: ["1", "trip", "let"], offsets: [0, 1 / 3, 2 / 3] },
+  coconut: { id: "coconut", word: "Coconut", syllables: ["co", "co", "nut"], counts: ["1", "e", "&"], offsets: [0, 0.25, 0.5] },
+  watermelon: { id: "watermelon", word: "Watermelon", syllables: ["wa", "ter", "mel", "on"], counts: ["1", "e", "&", "a"], offsets: [0, 0.25, 0.5, 0.75] },
 };
 
 export interface BeatCourse {
@@ -59,6 +63,18 @@ export const BEAT_COURSES: readonly BeatCourse[] = [
     title: "Fruit mix",
     description: "One, two, three and four sounds across four beats.",
     cells: ["pear", "lemon", "coconut", "watermelon"],
+  },
+  {
+    id: "rest-and-play",
+    title: "Play and rest",
+    description: "Keep the beat moving through silent spaces instead of stopping the count.",
+    cells: ["pear", "rest", "lemon", "rest"],
+  },
+  {
+    id: "triplet-steps",
+    title: "Trip-o-let",
+    description: "Three even sounds in every beat, counted trip-o-let.",
+    cells: ["triplet", "triplet", "triplet", "triplet"],
   },
 ];
 

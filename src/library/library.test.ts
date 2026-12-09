@@ -83,11 +83,13 @@ describe("library ids", () => {
     expect(parseLibraryId("scale:9:naturalMinor")).toEqual({ kind: "scale", tonic: 9, scale: "naturalMinor" });
     expect(parseLibraryId("melody:ode")).toEqual({ kind: "melody", slug: "ode" });
     expect(parseLibraryId("chord:fb:major:0")).toEqual({ kind: "chord", root: "Fb", definitionId: "major", inversion: 0 });
+    expect(parseLibraryId("rhythm:tresillo")).toEqual({ kind: "rhythm", beatId: "tresillo" });
     expect(parseLibraryId("reference:abc:1")).toEqual({ kind: "reference", referenceId: "abc:1" });
     expect(parseLibraryId("work:w1")).toEqual({ kind: "work", workId: "w1" });
     expect(parseLibraryId("free")).toBeNull();
     expect(parseLibraryId("scale:12:major")).toBeNull();
     expect(parseLibraryId("chord:c:major:3")).toBeNull();
+    expect(parseLibraryId("rhythm:not-a-beat")).toBeNull();
     expect(parseLibraryId("bogus:1")).toBeNull();
   });
 

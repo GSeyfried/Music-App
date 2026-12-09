@@ -304,7 +304,11 @@ tuning; only the first few are likely user-facing.
 | `groove.difficulty` | Echo difficulty | Controls remembered phrase length, density, and syncopation without displaying future hits. | Easy | app | Games › GROOVE Echo | exists |
 | `groove.mode` | GROOVE mode | Beat Practice teaches named subdivision phrases; Echo tests memory; Free drums gives unscored input feedback. | Beat Practice | app | GROOVE mode dropdown | exists |
 | `groove.inputMode` | Percussion input | Use three touch pads, a computer-keyboard map, gated microphone onsets, or three MIDI drum notes. Microphone scores combined timing only. | Touch pads | app | GROOVE input dropdown, pads and visual trails | exists |
-| `groove.practicePattern` | Practice phrase | Named rhythm course. Pear = quarter; Lemon = two eighths; Coconut = two sixteenths plus an eighth; Watermelon = four sixteenths. | Coconut coconut | app | GROOVE Beat Practice word cards and phrase generator | exists |
+| `groove.practicePattern` | Practice phrase | Named rhythm course. Pear = quarter; Lemon = two eighths; Coconut = two sixteenths plus an eighth; Watermelon = four sixteenths; also includes count-through rests and triplets. | Coconut coconut | app | GROOVE Beat Practice word cards and phrase generator | exists |
+| `groove.beatLab.recommendationMode` | Rhythm recommendation | Prefer new curriculum coverage or the least-developed rhythm family. | Build coverage | app | Rhythm Assessment and Beat Lab next-step recommendation | exists |
+| `groove.pulse.bpm` | Pulse tempo | Tempo for the audible guide and silent pulse attempt. | 80 BPM | app | GROOVE Pulse Gap | exists |
+| `groove.pulse.silentBars` | Silent bars | Bars tapped after the one-bar click guide disappears. | 2 | app | GROOVE Pulse Gap | exists |
+| `groove.pulse.best` | Pulse best | Internal saved best score. | 0 | app | GROOVE Pulse Gap card/result | exists |
 | `groove.practiceLayer` | Practice parts | Perform the kick phrase alone, with an eighth-note hi-hat, or with hi-hat and snare backbeats. | Kick phrase | app | Beat Practice generator, playback, pads and scoring | exists |
 | `groove.practiceTiming` | Practice timing | Follow a sounding quarter-note guide at the written tempo or answer freely with tempo-fitted proportional scoring. | Follow the pulse | app | Beat Practice player turn and scoring | exists |
 | `groove.keyboardMap` | Keyboard drum map | Computer keys assigned to kick, snare and hi-hat in that order. | F / J / K | app | Beat Practice/Echo/Free drums keyboard input and pad labels | exists |

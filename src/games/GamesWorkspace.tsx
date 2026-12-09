@@ -15,12 +15,14 @@ import { useAppSetting } from "../settings/appSettings";
 import { GrooveEcho } from "./GrooveEcho";
 import { BeatLab } from "./BeatLab";
 import { BEAT_TYPES } from "./beatLabLogic";
+import { PulseGap } from "./PulseGap";
+import { RhythmAssessmentPage } from "./RhythmAssessmentPage";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { PitchCatcher } from "./PitchCatcher";
 import { PitchGlider } from "./PitchGlider";
 import "./games.css";
 
-export type GamePageId = "glider" | "catcher" | "groove" | "beats";
+export type GamePageId = "glider" | "catcher" | "groove" | "beats" | "pulse" | "rhythm-assessment";
 
 /** Nav pages for the games (titles match the cards). */
 export const GAME_PAGES: Record<GamePageId, NavPage> = {
@@ -28,6 +30,8 @@ export const GAME_PAGES: Record<GamePageId, NavPage> = {
   catcher: { id: "catcher", title: "Pitch Catcher" },
   groove: { id: "groove", title: "GROOVE · Beat Practice" },
   beats: { id: "beats", title: "GROOVE · Beat Lab" },
+  pulse: { id: "pulse", title: "GROOVE · Pulse Gap" },
+  "rhythm-assessment": { id: "rhythm-assessment", title: "Rhythm assessment" },
 };
 
 /** Best-score key for Pitch Catcher (useBestScore / scores.best). */
@@ -71,6 +75,16 @@ function GamesPage() {
           </InputGate>
         </div>
       );
+    case "pulse":
+      return (
+        <div className="games">
+          <InputGate needs={{ mic: grooveInput === "microphone" }} purpose="hear acoustic drum attacks" action="Start">
+            <PulseGap />
+          </InputGate>
+        </div>
+      );
+    case "rhythm-assessment":
+      return <div className="games"><RhythmAssessmentPage /></div>;
     case "groove":
       return (
         <div className="games">
@@ -99,6 +113,7 @@ function GamesHub() {
   const grooveDifficulty = useAppSetting("groove.difficulty");
   const [catcherBest] = useBestScore(CATCHER_BEST_KEY);
   const beatBests = useAppSetting("groove.beatLab.best");
+  const pulseBest = useAppSetting("groove.pulse.best");
   const graded = Object.keys(beatBests).length;
   const beatLabMeta = graded ? `${graded} of ${BEAT_TYPES.length} beat types graded` : "No grades yet";
   const open = (id: GamePageId) => nav.push("games", GAME_PAGES[id]);
@@ -137,6 +152,18 @@ function GamesHub() {
             blurb="Learn named beats — backbeat, swing, clave, 6/8 — play along and get graded."
             meta={beatLabMeta}
             onOpen={() => open("beats")}
+          />
+          <HubCard
+            title="GROOVE · Pulse Gap"
+            blurb="Hear one guide bar, then keep tapping after the click disappears."
+            meta={bestMeta(pulseBest)}
+            onOpen={() => open("pulse")}
+          />
+          <HubCard
+            title="Rhythm assessment"
+            blurb="See curriculum coverage by family and get one practical next exercise."
+            meta={beatLabMeta}
+            onOpen={() => open("rhythm-assessment")}
           />
         </HubSection>
         </div>

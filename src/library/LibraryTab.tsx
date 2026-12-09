@@ -25,6 +25,8 @@ import type { ScoreStore } from "../score/scoreStore";
 import { setAppSetting } from "../settings/appSettings";
 import { APP_DEFAULTS } from "../settings/registry";
 import { TheoryStaff } from "../theory/TheoryStaff";
+import { BeatNotation } from "../games/BeatNotation";
+import { attemptPattern, beatTypeById } from "../games/beatLabLogic";
 import { setLibraryBrowseFor, useLibraryBrowseFor } from "./browse";
 import { courseNotesFromTake, filterLibrary, findLibraryItem, REFERENCE_DEFAULT_BPM, useLibraryItems } from "./catalog";
 import { CHORD_ROOTS, renderChord, type ChordRoot } from "./chords";
@@ -41,6 +43,7 @@ export const USE_LABEL: Record<LibraryUse, string> = {
   sheet: "Sheet music",
   glider: "Pitch Glider",
   theory: "Theory",
+  beats: "Beat Lab",
   play: "Play",
 };
 
@@ -50,6 +53,7 @@ const USE_VERB: Record<LibraryUse, string> = {
   sheet: "follow it",
   glider: "fly it",
   theory: "train with it",
+  beats: "practise the beat",
   play: "send to the looper",
 };
 
@@ -95,6 +99,7 @@ function LibraryHome() {
   const songs = items.filter((i) => i.kind === "melody");
   const scales = items.filter((i) => i.kind === "scale");
   const allChords = items.filter((i) => i.kind === "chord");
+  const rhythms = items.filter((i) => i.kind === "rhythm");
   const chords = query ? allChords : allChords.filter((i) => i.source.type === "chord" && i.source.root === chordRoot);
   const references = items.filter((i) => i.kind === "reference");
   const showSheet = !browseFor || browseFor === "sheet";
@@ -104,7 +109,7 @@ function LibraryHome() {
     const item = all.find((i) => i.id === `work:${workId}`);
     if (item) open(item);
   };
-  const nothing = !!query && songs.length + scales.length + chords.length + references.length === 0 && (!showSheet || all.every((i) => i.kind !== "work"));
+  const nothing = !!query && songs.length + scales.length + chords.length + rhythms.length + references.length === 0 && (!showSheet || all.every((i) => i.kind !== "work"));
 
   return (
     <div className="library-home">
@@ -133,7 +138,7 @@ function LibraryHome() {
         <input
           type="search"
           className="score-search"
-          placeholder="Search songs, scales, chords, references, sheet music"
+          placeholder="Search songs, scales, chords, rhythms, references, sheet music"
           aria-label="Search the library"
           value={query}
           onChange={(e) => void scoreStore.search(e.currentTarget.value)}
@@ -185,6 +190,11 @@ function LibraryHome() {
           <ItemList items={chords} onOpen={open} label="Chords" compact />
         </LibrarySection>
       )}
+      {rhythms.length > 0 && (
+        <LibrarySection title="Rhythms">
+          <ItemList items={rhythms} onOpen={open} label="Rhythms" />
+        </LibrarySection>
+      )}
       {(references.length > 0 || (!query && !browseFor)) && (
         <LibrarySection title="Your references">
           {references.length > 0 ? (
@@ -214,6 +224,7 @@ function itemMeta(item: LibraryItem): string {
   if (item.kind === "reference" && item.bpm) parts.push(`${Math.round(item.bpm)} BPM`);
   if (item.kind === "work") parts.push("Sheet music");
   if (item.kind === "chord" && item.source.type === "chord" && item.source.inversion > 0) parts.push(`Inversion ${item.source.inversion}`);
+  if (item.kind === "rhythm" && item.bpm) parts.push(`${Math.round(item.bpm)} BPM`);
   return parts.join(" · ");
 }
 
@@ -265,6 +276,14 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
       if (item.source.type === "chord") nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "chord", root: item.source.root, definitionId: item.source.definitionId } }]);
       else if (item.source.type === "work") nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "song", workId: item.source.workId } }]);
       else nav.navigate("practice", [{ id: "theory", title: "Theory" }]);
+      return;
+    case "beats":
+      if (item.source.type === "rhythm") {
+        const beat = beatTypeById(item.source.beatId);
+        setAppSetting("groove.beatLab.beatId", beat.id);
+        setAppSetting("groove.beatLab.bpm", beat.bpm);
+        nav.navigate("games", [{ id: "beats", title: "Beat Lab" }]);
+      }
       return;
     case "play":
       return;
@@ -319,6 +338,7 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
   const fetched = useReferenceNotes(item);
   const notes = item?.notes ?? fetched;
   const chord = item?.source.type === "chord" ? renderChord(item.source) : null;
+  const rhythm = item?.source.type === "rhythm" ? beatTypeById(item.source.beatId) : null;
   const bpm = item?.bpm ?? REFERENCE_DEFAULT_BPM;
   const preview = usePreviewToggle(() => chord
     ? chord.midis.map((midi) => ({ midi, start: 0, duration: APP_DEFAULTS["library.chordPreviewSeconds"] }))
@@ -345,6 +365,11 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
     const midis = notes.map((n) => n.midi);
     details.push(["Notes", `${notes.length} · ${noteLabel(Math.min(...midis))}–${noteLabel(Math.max(...midis))}`]);
   }
+  if (rhythm) {
+    details.push(["Family", rhythm.family]);
+    details.push(["Meter", rhythm.meter]);
+    details.push(["Listen for", rhythm.tip]);
+  }
   if (item.bpm && item.kind !== "work") details.push(["Tempo", `${Math.round(item.bpm)} BPM`]);
   if (work) {
     if (work.parts.length) details.push(["Parts", work.parts.join(", ")]);
@@ -359,7 +384,7 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
   return (
     <section className="library-item-page" aria-label={item.title}>
       <PageHeader
-        eyebrow={`Library · ${item.kind === "melody" ? "Song" : item.kind === "scale" ? "Scale" : item.kind === "chord" ? "Chord" : item.kind === "reference" ? "Your reference" : "Sheet music"}`}
+        eyebrow={`Library · ${item.kind === "melody" ? "Song" : item.kind === "scale" ? "Scale" : item.kind === "chord" ? "Chord" : item.kind === "rhythm" ? "Rhythm" : item.kind === "reference" ? "Your reference" : "Sheet music"}`}
         title={item.title}
         trailing={
           (chord || (notes && notes.length > 0)) ? (
@@ -382,6 +407,7 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
           />
         </div>
       )}
+      {rhythm && <BeatNotation pattern={attemptPattern(rhythm, 1)} bpm={item.bpm ?? rhythm.bpm} meter={rhythm.meter} stepsPerBeat={rhythm.stepsPerBeat} label={`${rhythm.name} percussion score`} />}
       {details.length > 0 && (
         <dl className="library-details">
           {details.map(([k, v]) => (
