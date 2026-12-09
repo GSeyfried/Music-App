@@ -248,6 +248,76 @@ fn transposition_is_measured_not_penalised() {
     assert!(r.overall.unwrap() > 95.0);
 }
 
+/// `scale8` sung through without its third note (64), legato at the same pace,
+/// sliding `slide_ms` between notes (a 62 → 65 slide passes through 64).
+fn skip_third(slide_ms: f64) -> Vec<CurveSample> {
+    let mut kept = scale8();
+    kept.remove(2);
+    let kept: Vec<StepNote> = kept
+        .iter()
+        .enumerate()
+        .map(|(i, n)| StepNote { start_ms: i as f64 * 400.0, end_ms: i as f64 * 400.0 + 360.0, midi: n.midi })
+        .collect();
+    let len = kept.len() as f64 * 400.0;
+    sing(len, move |t| glider(&kept, slide_ms, 20.0, 0.0)(t))
+}
+
+#[test]
+fn a_note_left_out_while_singing_through_is_skipped_not_off() {
+    let notes = scale8();
+    let target = target_from_steps(&notes, &GlideShape::default(), HOP, 120.0);
+    let only =
+        |share: f64, span: f64| EvalParams { skip_share: share, skip_min_span: span, ..params(ContourAlignment::Dtw) };
+    for slide in [60.0, 0.0] {
+        let r = evaluate(&target, &skip_third(slide), &params(ContourAlignment::Dtw)).report;
+        let g = &r.regions[2];
+        assert!(g.skipped && g.missed, "slide {slide}: left-out note {g:?}");
+        for (i, g) in r.regions.iter().enumerate().filter(|(i, _)| *i != 2) {
+            assert!(!g.skipped && !g.missed, "slide {slide}: region {i}: {g:?}");
+        }
+        // With the checks off it is not missed (the old behaviour).
+        let off = evaluate(&target, &skip_third(slide), &only(0.0, 0.0)).report;
+        assert!(!off.regions[2].missed && !off.regions[2].skipped, "{:?}", off.regions[2]);
+    }
+    // Sliding through, DTW squeezes the note onto the passing pitch (the span check finds it);
+    // jumping, it lands on a neighbour's pitch (the neighbour check finds it).
+    assert!(evaluate(&target, &skip_third(60.0), &only(0.0, 0.25)).report.regions[2].skipped);
+    let g = evaluate(&target, &skip_third(0.0), &only(0.6, 0.0)).report.regions[2];
+    assert!(g.skipped, "{g:?}");
+}
+
+#[test]
+fn off_late_and_vibrato_notes_are_not_skipped() {
+    let notes = scale8();
+    let target = target_from_steps(&notes, &shape(GlideCurve::Linear, 100.0), HOP, 120.0);
+    // Late and slow with vibrato (DTW): every note is there.
+    let late = sing(4400.0, |t| {
+        let u = (t - 400.0) / 1.2;
+        if u < 0.0 {
+            None
+        } else {
+            glider(&notes, 100.0, 30.0, 0.0)(u)
+        }
+    });
+    let r = evaluate(&target, &late, &params(ContourAlignment::Dtw)).report;
+    assert!(r.regions.iter().all(|g| !g.skipped), "{:?}", r.regions);
+    // A note sung a semitone flat into a gap between its neighbours (64 → 63: 62 and 65 are
+    // further away) is off, not skipped.
+    let mut wrong = notes.clone();
+    wrong[2].midi = 63.0;
+    let r = evaluate(&target, &sing(3200.0, glider(&wrong, 0.0, 0.0, 0.0)), &params(ContourAlignment::Dtw)).report;
+    assert!(!r.regions[2].skipped && !r.regions[2].missed, "{:?}", r.regions[2]);
+    assert!(r.regions[2].median_cents.unwrap() < -60.0, "{:?}", r.regions[2]);
+}
+
+#[test]
+fn skip_check_is_dtw_only() {
+    let notes = scale8();
+    let target = target_from_steps(&notes, &GlideShape::default(), HOP, 120.0);
+    let r = evaluate(&target, &skip_third(60.0), &params(ContourAlignment::Fixed)).report;
+    assert!(r.regions.iter().all(|g| !g.skipped));
+}
+
 fn reference_curve() -> (Vec<CurveSample>, Vec<StepNote>) {
     let notes = vec![
         StepNote { start_ms: 100.0, end_ms: 600.0, midi: 57.0 },
@@ -377,6 +447,8 @@ fn vectors() -> Value {
             },
         ),
         ("dtw recorded curve", 2, samples.clone(), params(ContourAlignment::Dtw)),
+        ("dtw skipped note", 0, skip_third(60.0), params(ContourAlignment::Dtw)),
+        ("dtw skipped note jumping", 0, skip_third(0.0), params(ContourAlignment::Dtw)),
         (
             "fixed offset ratio",
             1,

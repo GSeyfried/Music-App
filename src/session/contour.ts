@@ -51,6 +51,9 @@ export const DEFAULT_EVAL_PARAMS: EvalParams = {
   residualSmoothMs: 200,
   octaveInvariant: false,
   transposition: false,
+  skipShare: 0.6,
+  skipNeighbourCents: 50,
+  skipMinSpan: 0.25,
 };
 
 const f32 = Math.fround;
@@ -345,6 +348,40 @@ function dtw(target: (number | null)[], attempt: (number | null)[], k0: number, 
   });
 }
 
+// A note left out while singing through (contour.rs `squeezed`, `on_neighbour`):
+// DTW squeezes its frames onto a few attempt frames, or lets them land on a
+// neighbouring note's pitch. Either way the region is skipped (DTW only).
+
+function squeezed(js: number[], ratio: number, p: EvalParams): boolean {
+  const span = p.skipMinSpan ?? 0;
+  if (span <= 0 || js.length === 0) return false;
+  return new Set(js).size < span * js.length * ratio;
+}
+
+function onNeighbour(regions: TargetContour["regions"], r: number, sung: number[], p: EvalParams): boolean {
+  const share = p.skipShare ?? 0;
+  if (share <= 0 || sung.length === 0) return false;
+  const own = f32(regions[r].midi);
+  const tol = (p.skipNeighbourCents ?? 50) / 100;
+  const neighbours = [regions[r - 1], regions[r + 1]]
+    .filter((g): g is TargetContour["regions"][number] => !!g)
+    .map((g) => f32(g.midi))
+    .filter((m) => Math.abs(fold(m - own, p.octaveInvariant)) > tol);
+  if (neighbours.length === 0) return false;
+  let hits = 0;
+  for (const a of sung) {
+    const dOwn = Math.abs(fold(a - own, p.octaveInvariant));
+    if (
+      neighbours.some((m) => {
+        const d = Math.abs(fold(a - m, p.octaveInvariant));
+        return d <= tol && d < dOwn;
+      })
+    )
+      hits += 1;
+  }
+  return hits >= share * sung.length;
+}
+
 /** Score `attempt` against `target` (see contour.rs `evaluate` and its module docs). */
 export function evaluateContour(target: TargetContour, attempt: readonly CurveSample[], p: EvalParams = DEFAULT_EVAL_PARAMS): ContourEvaluation {
   const hop = target.hopMs;
@@ -430,6 +467,8 @@ export function evaluateContour(target: TargetContour, attempt: readonly CurveSa
   const regRes: number[][] = Array.from({ length: nr }, () => []);
   const regSmooth: number[][] = Array.from({ length: nr }, () => []);
   const regW = Array.from({ length: nr }, () => ({ wa: 0, ws: 0, f: 0, sf: 0 }));
+  const regSung: number[][] = Array.from({ length: nr }, () => []);
+  const regJs: number[][] = Array.from({ length: nr }, () => []);
   for (let k = 0; k < nk; k++) {
     const w = wOf[k];
     trace[k].smoothedCents = smoothed[k] === null ? null : f32(smoothed[k] as number);
@@ -454,6 +493,12 @@ export function evaluateContour(target: TargetContour, attempt: readonly CurveSa
         regW[region].sf += 1;
         regRes[region].push(res);
         regSmooth[region].push(sm);
+        const j = aligned[k];
+        if (j !== null) {
+          regJs[region].push(j);
+          const a = sung[j];
+          if (a !== null) regSung[region].push(a - shift);
+        }
       }
     }
   }
@@ -472,6 +517,7 @@ export function evaluateContour(target: TargetContour, attempt: readonly CurveSa
     const raw = regUncertain ? null : median(regRes[r]);
     const spread = raw === null ? null : median(regRes[r].map((x) => Math.abs(x - raw)));
     const cov = wa > 0 ? ws / wa : 0;
+    const skipped = alignment === "dtw" && !regUncertain && (squeezed(regJs[r], ratio, p) || onNeighbour(target.regions, r, regSung[r], p));
     return {
       index: r,
       startMs: f32(g.startMs),
@@ -483,7 +529,8 @@ export function evaluateContour(target: TargetContour, attempt: readonly CurveSa
       medianCents: opt(med),
       spreadCents: opt(spread),
       uncertain: regUncertain,
-      missed: f > 0 && cov < p.minCoverage,
+      missed: skipped || (f > 0 && cov < p.minCoverage),
+      skipped,
     };
   });
   return {

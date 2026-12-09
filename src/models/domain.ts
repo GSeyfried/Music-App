@@ -293,6 +293,12 @@ export interface EvalParams {
   residualSmoothMs: number;
   octaveInvariant: boolean;
   transposition: boolean;
+  /** DTW: share of a region's sung frames on a neighbour's pitch that makes it skipped (0 = off). Older engines omit it. */
+  skipShare?: number;
+  /** ... within this many cents of the neighbour. */
+  skipNeighbourCents?: number;
+  /** DTW: a region squeezed onto fewer distinct attempt frames than this share of its length is skipped (0 = off). */
+  skipMinSpan?: number;
 }
 
 export interface ContourRegionResult {
@@ -308,7 +314,10 @@ export interface ContourRegionResult {
   /** Median absolute deviation of the raw residual, cents. */
   spreadCents: number | null;
   uncertain: boolean;
+  /** Coverage below minCoverage, or skipped. */
   missed: boolean;
+  /** Left out while singing through (DTW absorbed it). Implies missed. Older reports omit it. */
+  skipped?: boolean;
 }
 
 export interface ContourReport {

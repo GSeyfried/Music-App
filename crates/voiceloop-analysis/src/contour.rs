@@ -34,6 +34,10 @@
 //! `max(min_frames, 10% of the scored target frames)` confident frames in all,
 //! the whole evaluation is uncertain and `intonation`/`overall` are `None`.
 //!
+//! **Left-out notes** (DTW only): a region squeezed onto too few attempt
+//! frames, or sung mostly at a neighbouring region's pitch, is `skipped` (and
+//! `missed`) instead of reading as a badly-off note (`EvalParams::skip_*`).
+//!
 //! The TypeScript twin is `src/session/contour.ts`; both are checked against
 //! the shared vectors in `testdata/contour_vectors.json` (written by this
 //! module's tests).
@@ -432,7 +436,7 @@ pub enum ContourAlignment {
 
 /// Evaluation parameters (the scoring config supplies them).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct EvalParams {
     /// `Dtw` or `Fixed` (`Auto` is treated as `Dtw`).
     pub alignment: ContourAlignment,
@@ -458,6 +462,17 @@ pub struct EvalParams {
     pub octave_invariant: bool,
     /// Measure a constant key change (nearest semitone) and score relative to it.
     pub transposition: bool,
+    /// DTW only: a region whose sung frames sit on a neighbouring note's pitch
+    /// for at least this share was left out and absorbed by the warp; it is
+    /// reported as skipped (and missed). 0 turns the check off.
+    pub skip_share: f64,
+    /// ... "on a neighbouring note's pitch": within this many cents of it and
+    /// closer to it than to the region's own note.
+    pub skip_neighbour_cents: f64,
+    /// DTW only: a region whose sung frames were matched to fewer distinct
+    /// attempt frames than this share of its expected length (frames × tempo
+    /// ratio) was squeezed onto a passing pitch; it is skipped too. 0 = off.
+    pub skip_min_span: f64,
 }
 
 impl Default for EvalParams {
@@ -477,6 +492,9 @@ impl Default for EvalParams {
             residual_smooth_ms: 200.0,
             octave_invariant: false,
             transposition: false,
+            skip_share: 0.6,
+            skip_neighbour_cents: 50.0,
+            skip_min_span: 0.25,
         }
     }
 }
@@ -502,8 +520,12 @@ pub struct ContourRegionResult {
     pub spread_cents: Option<f32>,
     /// Fewer than `min_frames` sung frames: no pitch statistics.
     pub uncertain: bool,
-    /// Coverage below `min_coverage`.
+    /// Coverage below `min_coverage`, or skipped.
     pub missed: bool,
+    /// Left out while singing through: DTW matched the region to a
+    /// neighbouring note's pitch (see [`EvalParams::skip_share`]). Implies `missed`.
+    #[serde(default)]
+    pub skipped: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -683,6 +705,57 @@ fn dtw(
     )
 }
 
+// A note left out while singing through: DTW has to map its frames to
+// something. It either squeezes them onto a few attempt frames (often the
+// passing pitch of the slide from the note before to the note after; vertical
+// steps only cost the slope penalty) or lets them land on the end of the note
+// before or the start of the note after. Either way the region is skipped.
+
+/// The region's sung frames use fewer distinct attempt frames than
+/// `skip_min_span` × (its frames × the tempo ratio).
+fn squeezed(js: &[usize], ratio: f64, p: &EvalParams) -> bool {
+    if p.skip_min_span <= 0.0 || js.is_empty() {
+        return false;
+    }
+    let mut distinct = js.to_vec();
+    distinct.sort_unstable();
+    distinct.dedup();
+    (distinct.len() as f64) < p.skip_min_span * js.len() as f64 * ratio
+}
+
+/// At least `skip_share` of the region's sung frames sit within
+/// `skip_neighbour_cents` of a neighbouring region's pitch (and closer to it
+/// than to its own). Neighbours within that tolerance of the
+/// region's own pitch (repeated notes) cannot tell.
+fn on_neighbour(regions: &[TargetRegion], r: usize, sung: &[f64], p: &EvalParams) -> bool {
+    if p.skip_share <= 0.0 || sung.is_empty() {
+        return false;
+    }
+    let own = regions[r].midi as f64;
+    let tol = p.skip_neighbour_cents / 100.0;
+    let neighbours: Vec<f64> = [r.checked_sub(1), Some(r + 1)]
+        .into_iter()
+        .flatten()
+        .filter_map(|i| regions.get(i))
+        .map(|g| g.midi as f64)
+        .filter(|&m| fold_semitones(m - own, p.octave_invariant).abs() > tol)
+        .collect();
+    if neighbours.is_empty() {
+        return false;
+    }
+    let hits = sung
+        .iter()
+        .filter(|&&a| {
+            let d_own = fold_semitones(a - own, p.octave_invariant).abs();
+            neighbours.iter().any(|&m| {
+                let d = fold_semitones(a - m, p.octave_invariant).abs();
+                d <= tol && d < d_own
+            })
+        })
+        .count();
+    hits as f64 >= p.skip_share * sung.len() as f64
+}
+
 /// Score `attempt` against `target`. See the module docs for the formula.
 pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams) -> ContourEvaluation {
     let hop = target.hop_ms;
@@ -796,6 +869,9 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
     let mut reg_res: Vec<Vec<f64>> = vec![Vec::new(); nr];
     let mut reg_smooth: Vec<Vec<f64>> = vec![Vec::new(); nr];
     let mut reg_w: Vec<(f64, f64, u32, u32)> = vec![(0.0, 0.0, 0, 0); nr];
+    // Sung pitch (after transposition) of each sung frame, per region, for the skip check.
+    let mut reg_sung: Vec<Vec<f64>> = vec![Vec::new(); nr];
+    let mut reg_js: Vec<Vec<usize>> = vec![Vec::new(); nr];
     for k in 0..nk {
         let w = w_of[k];
         trace[k].smoothed_cents = smoothed[k].map(|r| r as f32);
@@ -819,6 +895,12 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
                 reg_w[r].3 += 1;
                 reg_res[r].push(res);
                 reg_smooth[r].push(sm);
+                if let Some(j) = aligned[k] {
+                    reg_js[r].push(j);
+                    if let Some(a) = sung[j] {
+                        reg_sung[r].push(a - shift);
+                    }
+                }
             }
         }
     }
@@ -842,6 +924,9 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
                     .and_then(|m| median(&mut reg_res[r].iter().map(|x| (x - m).abs()).collect::<Vec<_>>()))
             };
             let cov = if wa > 0.0 { ws / wa } else { 0.0 };
+            let skipped = alignment == ContourAlignment::Dtw
+                && !reg_uncertain
+                && (squeezed(&reg_js[r], ratio, p) || on_neighbour(&target.regions, r, &reg_sung[r], p));
             let g = &target.regions[r];
             ContourRegionResult {
                 index: r as u32,
@@ -854,7 +939,8 @@ pub fn evaluate(target: &TargetContour, attempt: &[CurveSample], p: &EvalParams)
                 median_cents: med.map(|v| v as f32),
                 spread_cents: spread.map(|v| v as f32),
                 uncertain: reg_uncertain,
-                missed: f > 0 && cov < p.min_coverage,
+                missed: skipped || (f > 0 && cov < p.min_coverage),
+                skipped,
             }
         })
         .collect();

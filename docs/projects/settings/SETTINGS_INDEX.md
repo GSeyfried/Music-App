@@ -308,6 +308,9 @@ when it is added (like the scale's tempo and octave). Formula: [practice-lab](..
 | `practice.scale.glideRadius` | Corner rounding | Rounded shape: share of the glide taken by the two rounded corners (0 = straight, 1 = all curve). | 0.5 | app | Scale exercise options; E12 explainer | exists |
 | `practice.scale.glidePlacement` | Glide timing | Centre the glide on the note change, or arrive on the next note's start. | Across the change | app | Scale exercise options; E12 explainer | exists |
 | `practice.scale.glideMaxGapMs` | Join notes across gaps up to | Notes separated by a longer silence (ms) are not joined. Internal. | 300 | app | Generated scale target | exists |
+| `practice.scoring.skipShare` | Left out: on a neighbour | DTW only: a note whose sung frames sit on a neighbouring note's pitch for at least this share was left out (skipped, counted as missed). 0 = off. Internal. | 0.6 | app | engine `contour.skipShare`; Pitch curve table "left out" | exists |
+| `practice.scoring.skipNeighbourCents` | Left out: neighbour within | Cents from the neighbouring note that count as "on the neighbour" for the left-out check. Internal. | 50 | app | engine `contour.skipNeighbourCents` | exists |
+| `practice.scoring.skipMinSpan` | Left out: squeezed below | DTW only: a note matched to fewer distinct attempt frames than this share of its expected length was left out. 0 = off. Internal. | 0.25 | app | engine `contour.skipMinSpan`; Pitch curve table "left out" | exists |
 
 ## Voice range and games (exists: `src/games/`, Games workspace)
 

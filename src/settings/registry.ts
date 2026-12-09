@@ -659,6 +659,11 @@ export interface AppSettings extends EffectParamSettings {
   "practice.scale.glideRadius": number;
   "practice.scale.glidePlacement": GlidePlacement;
   "practice.scale.glideMaxGapMs": number;
+  // ---- Polish pass 2026-12-09 (contour follow-ups, explainers, Play along transport) ----
+  "practice.scoring.skipShare": number;
+  "practice.scoring.skipNeighbourCents": number;
+  "practice.scoring.skipMinSpan": number;
+  // ---- end polish pass ----
 }
 
 /** Practice scoring: note by note, or frame by frame against the target curve. */
@@ -1050,6 +1055,11 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.scale.glideRadius": 0.5,
   "practice.scale.glidePlacement": "centred",
   "practice.scale.glideMaxGapMs": 300,
+  // ---- Polish pass 2026-12-09 ----
+  "practice.scoring.skipShare": 0.6,
+  "practice.scoring.skipNeighbourCents": 50,
+  "practice.scoring.skipMinSpan": 0.25,
+  // ---- end polish pass ----
 };
 
 interface Base {
@@ -4842,6 +4852,26 @@ export const SETTINGS: SettingDef[] = [
     description: "Notes separated by a longer silence (ms) are not joined by a glide; the silence stays a gap.",
     category: "Practice scales", tier: "internal", scope: "app",
   },
+  // ---- Polish pass 2026-12-09 (contour follow-ups, explainers, Play along transport) ----
+  {
+    id: "practice.scoring.skipShare", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Left out: on a neighbour",
+    description: "Pitch-curve scoring that follows your timing: a note whose sung part sits on the note before or after for at least this share was left out, and counts as missed rather than off. 0 turns this check off.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scoring.skipNeighbourCents", source: "app", kind: "number", min: 1, max: 200, step: 5,
+    label: "Left out: neighbour within",
+    description: "How close (cents) a sung pitch must be to the neighbouring note to count as that note for the left-out check.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scoring.skipMinSpan", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Left out: squeezed below",
+    description: "Pitch-curve scoring that follows your timing: a note matched to less than this share of its expected length (a passing moment of a slide) was left out and counts as missed. 0 turns this check off.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  // ---- end polish pass ----
 ];
 
 export const settingsByTier = (tier: SettingTier) => SETTINGS.filter((s) => s.tier === tier);

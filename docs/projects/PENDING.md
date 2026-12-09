@@ -153,8 +153,8 @@ and items listed under `## PENDING` headings.
 - Persistence: the project agent should save `practice_export_library` in the project package and call `practice_import_library` on open. ([§](practice-lab/README.md#pending))
 - Proposed decision for `DECISIONS.md` (lead): "Practice timing uses a host-time input→transport mapping (wall-clock correspondence) with… ([§](practice-lab/README.md#pending))
 - Real-voice evaluation set (recorded takes with annotated errors) to replace the synthetic-only validation. ([§](practice-lab/README.md#pending))
-- Contour model: a note left out of continuous singing can be absorbed by DTW (reads "off", not "missed"); no real-voice validation; glide settings apply when a scale is added. ([§](practice-lab/README.md#contour-model-2026-12-09))
-- Contour reference check: forum/issue-tracker skim; detect long DTW warps and report them as missed; real-voice tuning of vibrato averaging. ([§](practice-lab/README.md#reference-check-contour-model-2026-12-09))
+- Contour model: no real-voice validation (vibrato averaging, left-out thresholds); a left-out repeated note can still read as sung. ([§](practice-lab/README.md#contour-model-2026-12-09))
+- Contour reference check: forum/issue-tracker skim; real-voice tuning of vibrato averaging and the left-out check. ([§](practice-lab/README.md#reference-check-contour-model-2026-12-09))
 
 ### [score-library/README.md](score-library/README.md)
 
