@@ -13,6 +13,8 @@ import { SETTINGS, type AppSettingId, type TheoryChordSource, type TheoryClef, t
 import { SettingRow } from "../components/ui/ToolOptions";
 import { useExplain } from "../explain/ExplainContext";
 import { usePageShortcuts } from "../lib/pageShortcuts";
+import { isInPopover } from "../components/ui/Popover";
+import { WIDGET_SHORTCUTS } from "../components/ui/WidgetFrame";
 import { LESSONS } from "./lessons";
 import { TheoryExercise } from "./TheoryExercise";
 import { useOpenedChordSet } from "./useOpenedChordSet";
@@ -66,7 +68,7 @@ export function TheoryTrainer() {
   // Page shortcuts: [ ] switch topic, O toggles Options, L opens the topic lesson, Esc closes Options (and doesn't go Back).
   const pageKeys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   pageKeys.current = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || isInPopover(e.target)) return;
     const t = e.target instanceof HTMLElement ? e.target : null;
     if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     if (e.key === "Escape" && optionsOpen) {
@@ -107,6 +109,7 @@ export function TheoryTrainer() {
         ]
       : []),
   ]);
+  usePageShortcuts("Theory panels", WIDGET_SHORTCUTS);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => pageKeys.current(e);
     window.addEventListener("keydown", handler, true);

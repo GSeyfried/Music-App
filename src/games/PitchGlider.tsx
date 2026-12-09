@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEngineClient, useLive } from "../engine/EngineContext";
 import { Button, Stepper } from "../components/ui/controls";
+import { isInPopover } from "../components/ui/Popover";
 import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useUi } from "../components/UiContext";
@@ -166,7 +167,7 @@ export function PitchGlider() {
     if (overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.code === "Space" || e.key === " ") || e.shiftKey) return;
-      if (isTypingTarget(e.target)) return;
+      if (isTypingTarget(e.target) || isInPopover(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) void toggleRef.current();

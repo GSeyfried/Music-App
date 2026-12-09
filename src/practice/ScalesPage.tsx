@@ -21,6 +21,7 @@ import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
+import { settingIdsIn } from "../components/ui/WidgetFrame";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { ScaleWait } from "./ScaleWait";
 import { usePractice, usePracticeStore } from "./PracticeContext";
@@ -147,7 +148,7 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   const current = scaleId(tonic, kind);
   const inLibrary = SCALE_ITEMS.some((item) => item.id === current);
   return (
-    <Widget id="scale-exercise" label="Scale exercise" className="pl-scale">
+    <Widget id="scale-exercise" label="Scale exercise" className="pl-scale" settings={settingIdsIn("Practice scales")}>
       <div className="pl-head">
         <h2 className="card-title">Scale exercise</h2>
         <span className="spacer" />
@@ -241,7 +242,7 @@ function ArpeggioExerciseCard({ onAdded }: { onAdded: (referenceId: string, name
     if (store.getSnapshot().selectedId === reference.id) onAdded(reference.id, reference.name);
   };
   return (
-    <Widget id="arpeggio-exercise" label="Arpeggio exercise" className="pl-scale">
+    <Widget id="arpeggio-exercise" label="Arpeggio exercise" className="pl-scale" settings={settingIdsIn("Practice scales")}>
       <div className="pl-head">
         <h2 className="card-title">Arpeggio exercise</h2>
         <span className="spacer" />

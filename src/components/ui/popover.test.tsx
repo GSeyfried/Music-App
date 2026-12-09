@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { anchorPoint, clampToViewport, openPopoverCount, Popover } from "./Popover";
+import { anchorPoint, clampToViewport, isInPopover, openPopoverCount, Popover } from "./Popover";
 import { PopoverButton } from "./PopoverButton";
 import { normalizeWidgetSizes, resizeFromDrag, resizeFromKey, withSize } from "./widgetSize";
 import { ViewMenu, Widget, WidgetsProvider } from "./Widgets";
@@ -122,6 +122,14 @@ describe("Popover", () => {
     expect(inner).toHaveBeenCalledTimes(1);
     expect(outer).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Outer" })).toBeTruthy();
+  });
+
+  it("lets capture-phase page handlers tell a key came from inside a popover", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(isInPopover(screen.getByRole("button", { name: "First" }))).toBe(true);
+    expect(isInPopover(screen.getByRole("button", { name: "Elsewhere" }))).toBe(false);
+    expect(isInPopover(null)).toBe(false);
   });
 
   it("PopoverButton toggles, and pressing its own button closes it instead of reopening", () => {

@@ -47,6 +47,13 @@ const isTop = (token: number) => stack.length > 0 && Math.max(...stack) === toke
 /** Number of open popovers (tests, and callers that must not open a second layer). */
 export const openPopoverCount = () => stack.length;
 
+/**
+ * True for events from inside a popover. Page key handlers that listen in
+ * the capture phase run before the popover can stop the event, so they
+ * check this and leave the key to the popover.
+ */
+export const isInPopover = (target: EventTarget | null) => target instanceof Element && !!target.closest(".popover");
+
 /** Keep a box of `w`×`h` at (`left`, `top`) inside a `vw`×`vh` viewport. Pure, for tests. */
 export function clampToViewport(left: number, top: number, w: number, h: number, vw: number, vh: number, margin = POPOVER_MARGIN_PX) {
   return {

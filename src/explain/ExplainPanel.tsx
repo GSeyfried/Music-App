@@ -4,6 +4,7 @@
 
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import { DigitalKeyboard } from "../components/DigitalKeyboard";
+import { openPopoverCount } from "../components/ui/Popover";
 import type { DigitalKeyState as KeyState } from "../components/DigitalKeyboard";
 import { Button, Segmented } from "../components/ui/controls";
 import { playPreview } from "../audio/instruments";
@@ -137,7 +138,8 @@ export function ExplainPanel() {
     body.current?.scrollTo?.({ top: 0 });
     // Capture phase + preventDefault: the panel owns Esc while open, so Esc never also goes Back.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // A popover above the panel closes first.
+      if (e.key !== "Escape" || e.defaultPrevented || openPopoverCount() > 0) return;
       e.preventDefault();
       if (fullscreen) setFullscreen(false);
       else closeAndReturn();

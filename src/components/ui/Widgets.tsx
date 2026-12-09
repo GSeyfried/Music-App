@@ -19,7 +19,8 @@ import { ContextMenu } from "./ContextMenu";
 import { Button } from "./controls";
 import { EnclosingMenuContext } from "./enclosingMenu";
 import { PopoverButton } from "./PopoverButton";
-import { cardContextMenu, ResizeHandle, useWidgetSize, WidgetSettingsPopover } from "./WidgetFrame";
+import { cardContextMenu, ResizeHandle, useWidgetSize, WIDGET_SHORTCUTS, WidgetSettingsPopover } from "./WidgetFrame";
+import { usePageShortcuts } from "../../lib/pageShortcuts";
 import type { PopoverAnchor } from "./Popover";
 
 interface Registered {
@@ -42,6 +43,7 @@ const Ctx = createContext<WidgetsState | null>(null);
 
 export function WidgetsProvider({ scope, children }: { scope: string; children: ReactNode }) {
   const hiddenList = useAppSetting("widgets.hidden");
+  usePageShortcuts("Widgets", WIDGET_SHORTCUTS);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [registered, setRegistered] = useState<Registered[]>([]);
   const key = useCallback((id: string) => `${scope}:${id}`, [scope]);

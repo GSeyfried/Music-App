@@ -36,6 +36,7 @@ import {
 import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, ReferenceSummary, Scores, Take, TakeGrid, Trend } from "./types";
 import { scoreBand } from "../lib/scoreBand";
 import { Widget } from "../components/ui/Widgets";
+import { settingIdsIn } from "../components/ui/WidgetFrame";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { octavesToFit } from "./voiceRange";
@@ -575,7 +576,7 @@ function ReferenceView() {
         )}
       </Widget>
       {phase === "idle" && (
-        <Widget id="attempt" label="Attempt">
+        <Widget id="attempt" label="Attempt" settings={settingIdsIn("Practice")}>
           <h2 className="card-title">Your turn</h2>
           <CaptureControls mode={effectiveMode} setMode={setMode} bars={bars} setBars={setBars} />
           <ToleranceToggles value={scoring} onChange={(patch) => void store.setScoring(patch)} />
@@ -757,7 +758,7 @@ function ResultView() {
         {!result.take && <p className="hint pl-small">This attempt is too old to re-score with different options.</p>}
       </Widget>
 
-      <Widget id="note-by-note" label="Note by note" wide>
+      <Widget id="note-by-note" label="Note by note" wide settings={settingIdsIn("Practice")}>
         <h2 className="card-title">Note by note</h2>
         <NotationViewPicker />
         {notationView !== "staff" && <ResultRoll report={rep} reference={detail.take} />}

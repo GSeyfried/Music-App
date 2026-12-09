@@ -6,8 +6,9 @@
 
 import { useState, type ReactNode, type RefObject } from "react";
 import { getAppSetting, setAppSetting, useAppSetting } from "../../settings/appSettings";
-import { settingById, type AppSettingId, type SettingDef } from "../../settings/registry";
+import { SETTINGS, settingById, type AppSettingId, type SettingDef } from "../../settings/registry";
 import { ToolOptions } from "./ToolOptions";
+import type { PageShortcut } from "../../lib/pageShortcuts";
 import { Button } from "./controls";
 import { Popover, type PopoverAnchor } from "./Popover";
 import { normalizeWidgetSizes, resizeFromDrag, resizeFromKey, withSize, type ResizeLimits, type WidgetSize } from "./widgetSize";
@@ -110,6 +111,19 @@ export function ResizeHandle({
       </svg>
     </span>
   );
+}
+
+/** Keys every widget / panel page offers (listed first in the shortcut sheet via usePageShortcuts). */
+export const WIDGET_SHORTCUTS: PageShortcut[] = [
+  { keys: ["Shift", "F10"], label: "Widget or panel menu (focus inside it); on a setting, its details" },
+  { keys: ["↑", "↓"], label: "Resize corner focused: shorter / taller" },
+  { keys: ["←", "→"], label: "Resize corner focused: half / full width" },
+  { keys: ["Esc"], label: "Close a popover, or restore an enlarged widget" },
+];
+
+/** The user-facing (non-internal) registry settings of some categories, for a widget's `settings`. */
+export function settingIdsIn(...categories: string[]): AppSettingId[] {
+  return SETTINGS.filter((s) => s.source === "app" && s.tier !== "internal" && categories.includes(s.category)).map((s) => s.id as AppSettingId);
 }
 
 /** Right-click on a card: its settings popover or its menu, per `widgets.rightClick`. */

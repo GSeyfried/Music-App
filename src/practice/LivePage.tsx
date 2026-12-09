@@ -8,6 +8,7 @@ import { PitchCurve } from "../components/PitchCurve";
 import { Tuner } from "../components/Tuner";
 import { PageHeader } from "../components/ui/primitives";
 import { ViewMenu, Widget } from "../components/ui/Widgets";
+import { settingIdsIn } from "../components/ui/WidgetFrame";
 import { Segmented } from "../components/ui/controls";
 import { useEffect, useState } from "react";
 import { VoiceCheck } from "./VoiceCheck";
@@ -16,13 +17,13 @@ import { StabilityPractice } from "./StabilityPractice";
 export function LiveWidgets() {
   return (
     <>
-      <Widget id="tuner" label="Tuner" className="practice-tuner">
+      <Widget id="tuner" label="Tuner" className="practice-tuner" settings={settingIdsIn("Tuner", "Pitch detection")}>
         <Tuner size="large" />
       </Widget>
       <Widget id="chord" label="Live chord">
         <ChordReadout />
       </Widget>
-      <Widget id="pitch-curve" label="Live pitch" className="practice-curve" wide>
+      <Widget id="pitch-curve" label="Live pitch" className="practice-curve" wide settings={settingIdsIn("Pitch detection")}>
         <h2 className="card-title">Live pitch</h2>
         <PitchCurve windowSeconds={8} span={18} height={220} />
         <p className="legend">
