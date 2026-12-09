@@ -265,6 +265,16 @@ within 15¢ and no out-of-tune feedback; an injected −30¢ note reads −30 ±
 out-of-tune region; a generated glide target aligned by grid scores > 99; reports round-trip
 and old reports still load.
 
+**Glide settings and existing scales (decided 2026-12-09).** A generated scale or arpeggio keeps the
+glide it was added with. When the Glide settings differ from it, the reference page says so and
+offers **Update curve** (`PracticeStore.reglideReference`: same notes, grid and timing; the pitch
+curve and `Take.target` follow the new glide; re-imported under the same id, like Move). Chosen
+over picking up the settings automatically when practised because the reference is what every
+attempt is compared with: changing it silently would make the trend compare attempts scored
+against different curves, and re-scoring an old attempt would quietly change its score. Earlier
+attempts keep the scores they were given (as with transposing). Wait mode already draws the
+current settings live.
+
 **Limits (PENDING).** No real-voice validation yet (including the left-out thresholds). The
 left-out check needs a neighbour at a different pitch or a squeezed warp; a left-out repeated note
 can still read as sung.
@@ -482,6 +492,7 @@ Built on one steady-note detector (drift audit step 1; REQUESTS_2026-12-09 #2, #
 | `src/practice/TargetReadout.tsx` | Shared readout: target note, sung note, cents and a hold bar. It is painted each frame through refs. |
 | `src/practice/ScaleWait.tsx` | Scales › Pace: Wait. Sing the scale on the card, with Hear note, Skip note (N) and Close. |
 | `src/practice/StabilityPractice.tsx` | Tuner & range › Steady tab, with Start, Hear target, Skip (N), Stop and the options inline. |
+| `src/session/steadyStats.ts` | Steady on the contour evaluator (D-025, 2026-12-09): each target is a one-note step target. Live: the residual's running mean over `practice.scoring.residualSmoothMs` ("Averaging +6¢": vibrato averages out, drift shows). Per target (held or skipped): the evaluator's median offset and wobble. After Stop: the session's typical offset and wobble. Behind `tuner.steady.showStats`; still no failure, and the hold itself still uses `hold.ts`. |
 
 Settings: `practice.scale.pace` (default Tempo, which is unchanged),
 `practice.scale.wait*`, `tuner.steady.*` and `preview.noteSeconds`. Clarity
@@ -501,7 +512,7 @@ within this session. The forum and issue-tracker skim is PENDING.
 | Wait modes that accept any sound let you skip ahead by humming anything | Piano-app wait-mode reviews | Handled: the exact target (or its pitch class with "any octave") must be held within tolerance | — |
 | Singers land an octave away from the written note | Vocal-trainer complaints | Handled: `practice.scale.waitAnyOctave` | — |
 | The mic picks up a played cue and counts it as the singer | Speaker bleed, a recurring pitch-app problem | Partly handled: the cue can be turned off (`waitPlayNote`, `tuner.steady.playTarget`) | PENDING: ignore frames while a cue plays |
-| Vibrato reads as "not steady" | Vocal-trainer complaints | Handled for normal vibrato: there is no wobble gate and the tolerance is ±25¢. Wide vibrato still drops the hold | PENDING: a median-smoothed hold option |
+| Vibrato reads as "not steady" | Vocal-trainer complaints | Handled for normal vibrato: there is no wobble gate and the tolerance is ±25¢; Steady's numbers average vibrato out and report it as wobble. Wide vibrato still drops the hold | PENDING: a smoothed-residual hold option |
 | Pass/fail on hold drills discourages beginners | Beginner-trainer feedback | Handled: Steady has no failure, and drifting out only restarts the hold | — |
 | Glide shapes between notes | REQUESTS #2 | Handled (2026-12-09): `practice.scale.glide*`; Tempo mode scores against the curve, Wait mode draws it ([contour model](#contour-model-2026-12-09)) | — |
 
