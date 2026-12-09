@@ -5,7 +5,7 @@ product area and then by source file. **The source sections are the place of
 truth**: change an item there (mark it done, reword it, delete it), then refresh
 this index. Each line ends with a [§] link to the section it comes from.
 
-Generated 2026-12-09 from `docs/projects/**` (excluding `archive/`), 368 items,
+Generated 2026-12-09 from `docs/projects/**` (excluding `archive/`), 369 items,
 with text shortened to one line. Some items are verification-only (hardware,
 real voice) rather than missing features. Project status is in the
 [project index](README.md).
@@ -210,8 +210,9 @@ and items listed under `## PENDING` headings.
 
 ### [games/README.md](games/README.md)
 
-- Full sing-through melody matching—such as singing all of Twinkle and receiving per-note matches/misses—fits the Practice Lab's… ([§](games/README.md#games-pitch-glider-pitch-catcher-groove-beat-practice-beat-lab-pulse-gap))
-- The Super Easy/Easy/Medium values are PENDING real-voice tuning; Hard's craft-centre clearance is fixed at ±25¢. ([§](games/README.md#games-pitch-glider-pitch-catcher-groove-beat-practice-beat-lab-pulse-gap))
+- Note defence remains the separate tower-defence-style design from request 13g. ([§](games/README.md#reading-games-13g-implemented-2026-12-09))
+- Full sing-through melody matching—such as singing all of Twinkle and receiving per-note matches/misses—fits the Practice Lab's… ([§](games/README.md#games-pitch-rhythm-and-reading-games))
+- The Super Easy/Easy/Medium values are PENDING real-voice tuning; Hard's craft-centre clearance is fixed at ±25¢. ([§](games/README.md#games-pitch-rhythm-and-reading-games))
 - Octave-specific prompts are PENDING. ([§](games/README.md#difficulty-and-note-colors-implemented-2026-11-17))
 - Adaptive tempo after misses, section looping, and real-voice tuning of the new pacing/rest defaults. ([§](games/README.md#reference-check))
 - Exact prompts, scoring, accessibility, and whether octave matters remain PENDING. ([§](games/README.md#reusable-performance-to-start-pattern-futurepending))
