@@ -20,8 +20,11 @@ import { parseLibraryId } from "../library/catalog";
 import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { Widget } from "../components/ui/Widgets";
-import { settingIdsIn } from "../components/ui/WidgetFrame";
+import { PageMenu, PageSettingsButton, Widget } from "../widgets/WidgetPage";
+import { GLIDE_SETTINGS, WAIT_SETTINGS } from "../widgets/pageWidgets";
+import { usePageShortcuts } from "../lib/pageShortcuts";
+import { isTypingTarget } from "../lib/shortcuts";
+import type { AppSettingId } from "../settings/registry";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { ScaleWait } from "./ScaleWait";
 import { usePractice, usePracticeStore } from "./PracticeContext";
@@ -112,6 +115,18 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   const pace = useAppSetting("practice.scale.pace");
   const glideCurve = useAppSetting("practice.scale.glideCurve");
   const glideLengthMode = useAppSetting("practice.scale.glideLengthMode");
+  // This card's settings popover: the scale's shape, then its glide (only the settings that apply).
+  const glideIds = GLIDE_SETTINGS.filter(
+    (id) =>
+      id === "practice.scale.glideCurve" ||
+      (glideCurve !== "step" &&
+        (id === "practice.scale.glideLengthMode" ||
+          id === "practice.scale.glidePlacement" ||
+          (id === "practice.scale.glideMs" && glideLengthMode === "ms") ||
+          (id === "practice.scale.glideFraction" && glideLengthMode !== "ms") ||
+          (id === "practice.scale.glideRadius" && glideCurve === "radius"))),
+  );
+  const cardSettings: AppSettingId[] = ["practice.scale.direction", "practice.scale.noteBeats", "practice.scale.followRange", ...glideIds];
   const [waiting, setWaiting] = useState(false);
   const fitOctave = (t: number, k: ScaleKind = kind) => {
     const notes = scaleNotes(t, k, 4, "up");
@@ -150,7 +165,8 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   const current = scaleId(tonic, kind);
   const inLibrary = SCALE_ITEMS.some((item) => item.id === current);
   return (
-    <Widget id="scale-exercise" label="Scale exercise" className="pl-scale" settings={settingIdsIn("Practice scales")}>
+    <>
+    <Widget id="scale" className="pl-scale" settings={cardSettings}>
       <div className="pl-head">
         <h2 className="card-title">Scale exercise</h2>
         <span className="spacer" />
@@ -203,16 +219,9 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
         {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
       </p>
       <ToolOptions label="Pace" ids={["practice.scale.pace", pace === "wait" && "practice.scale.waitHoldMs", pace === "wait" && "practice.scale.waitAnyOctave"]} />
-      <ToolOptions
-        label="Glide"
-        ids={[
-          "practice.scale.glideCurve",
-          glideCurve !== "step" && "practice.scale.glideLengthMode",
-          glideCurve !== "step" && (glideLengthMode === "ms" ? "practice.scale.glideMs" : "practice.scale.glideFraction"),
-          glideCurve === "radius" && "practice.scale.glideRadius",
-          glideCurve !== "step" && "practice.scale.glidePlacement",
-        ]}
-      />
+      <p className="hint pl-small">
+        Glide: {glideCurve === "step" ? "none (steps)" : ({ linear: "straight", ease: "smooth", radius: "rounded" } as Record<string, string>)[glideCurve] ?? glideCurve}. Change it, the direction and note length in this card's settings (right-click, or ⋯).
+      </p>
       <div className="pl-row">
         <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
           {playing ? "Stop" : "Play scale"}
@@ -227,8 +236,14 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
           </Button>
         )}
       </div>
-      {pace === "wait" && waiting && <ScaleWait notes={scaleNotes(tonic, kind, octave, direction)} onClose={() => setWaiting(false)} />}
     </Widget>
+    {pace === "wait" && waiting && (
+      <Widget id="wait" settings={[...WAIT_SETTINGS, ...glideIds]}>
+        <h2 className="card-title">Wait mode · {scaleName(tonic, kind)}</h2>
+        <ScaleWait notes={scaleNotes(tonic, kind, octave, direction)} onClose={() => setWaiting(false)} />
+      </Widget>
+    )}
+    </>
   );
 }
 
@@ -254,7 +269,7 @@ function ArpeggioExerciseCard({ onAdded }: { onAdded: (referenceId: string, name
     if (store.getSnapshot().selectedId === reference.id) onAdded(reference.id, reference.name);
   };
   return (
-    <Widget id="arpeggio-exercise" label="Arpeggio exercise" className="pl-scale" settings={settingIdsIn("Practice scales")}>
+    <Widget id="arpeggio" className="pl-scale">
       <div className="pl-head">
         <h2 className="card-title">Arpeggio exercise</h2>
         <span className="spacer" />
@@ -277,12 +292,49 @@ function ArpeggioExerciseCard({ onAdded }: { onAdded: (referenceId: string, name
   );
 }
 
+/** Page keys: Enter sings (Wait) or adds (Tempo) the chosen scale; H hears it. */
+function useScaleKeys() {
+  usePageShortcuts("Scales & arpeggios", [
+    { keys: ["Enter"], label: "Sing (Wait) or add (Tempo) the chosen scale, when no button has focus" },
+    { keys: ["H"], label: "Hear the scale (Play scale / Stop)" },
+  ]);
+  useEffect(() => {
+    const press = (match: (text: string) => boolean) => {
+      const b = [...document.querySelectorAll<HTMLButtonElement>(".pl-scale[data-widget='scale'] button")].find((x) => match(x.textContent?.trim() ?? "") && !x.disabled);
+      b?.click();
+      return !!b;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest(".popover")) return;
+      if (e.key === "Enter" && !t?.closest("button, a, [role=button]")) {
+        if (press((x) => /^(Sing|Add) /.test(x))) e.preventDefault();
+      } else if (e.key.toLowerCase() === "h" && !e.shiftKey) {
+        if (press((x) => x === "Play scale" || x === "Stop")) e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
 export function ScalesPage() {
   const nav = useNavStore();
+  useScaleKeys();
   const onAdded = (referenceId: string, name: string) => nav.push("practice", { id: "sing-reference", title: name, params: { referenceId } });
   return (
     <>
-      <PageHeader eyebrow="Practice" title="Scales & arpeggios" />
+      <PageHeader
+        eyebrow="Practice"
+        title="Scales & arpeggios"
+        trailing={
+          <div className="pl-row">
+            <PageSettingsButton />
+            <PageMenu />
+          </div>
+        }
+      />
       <ScaleExerciseCard onAdded={onAdded} />
       <ArpeggioExerciseCard onAdded={onAdded} />
     </>

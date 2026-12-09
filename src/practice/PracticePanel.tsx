@@ -14,7 +14,6 @@ import { Button, ConfirmButton, Segmented, Stepper } from "../components/ui/cont
 import { noteLabel, pitchClassName } from "../lib/tuner";
 import { InputGate } from "../components/InputGate";
 import { PageHeader, ScoreBadge } from "../components/ui/primitives";
-import { ViewMenu } from "../components/ui/Widgets";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { setText, useFrame } from "../lib/useFrame";
 import { LiveOverlay, ReferenceCurve, ResultRoll } from "./canvas";
@@ -36,8 +35,9 @@ import {
 } from "./text";
 import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, ReferenceSummary, Scores, Take, TakeGrid, Trend } from "./types";
 import { scoreBand } from "../lib/scoreBand";
-import { Widget } from "../components/ui/Widgets";
-import { settingIdsIn } from "../components/ui/WidgetFrame";
+import { PageMenu, PageSettingsButton, Widget } from "../widgets/WidgetPage";
+import { usePageShortcuts } from "../lib/pageShortcuts";
+import { isTypingTarget } from "../lib/shortcuts";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { octavesToFit } from "./voiceRange";
@@ -577,7 +577,7 @@ function ReferenceView() {
         )}
       </Widget>
       {phase === "idle" && (
-        <Widget id="attempt" label="Attempt" settings={settingIdsIn("Practice")}>
+        <Widget id="attempt" label="Attempt">
           <h2 className="card-title">Your turn</h2>
           <CaptureControls mode={effectiveMode} setMode={setMode} bars={bars} setBars={setBars} />
           <ToleranceToggles value={scoring} onChange={(patch) => void store.setScoring(patch)} />
@@ -762,7 +762,7 @@ function ResultView() {
       </Widget>
 
       {rep.contour ? (
-        <Widget id="pitch-curve" label="Pitch curve" wide settings={settingIdsIn("Practice")}>
+        <Widget id="pitch-curve">
           <h2 className="card-title">Pitch curve</h2>
           <ContourDetail result={result} detail={detail} />
           <ul className="pl-limits" aria-label="About these measurements">
@@ -772,7 +772,7 @@ function ResultView() {
           </ul>
         </Widget>
       ) : (
-      <Widget id="note-by-note" label="Note by note" wide settings={settingIdsIn("Practice")}>
+      <Widget id="note-by-note">
         <h2 className="card-title">Note by note</h2>
         <NotationViewPicker />
         {notationView !== "staff" && <ResultRoll report={rep} reference={detail.take} />}
@@ -858,6 +858,25 @@ function useSingNavSync() {
 
 // ---- root --------------------------------------------------------------------------------
 
+/** Sing it back's page key (listed first in the ? sheet and the Esc dashboard): Enter presses the view's main button. */
+function useSingKeys(view: "library" | "reference" | "result") {
+  const action = view === "library" ? "Record reference" : view === "reference" ? "Start attempt" : "Try again";
+  usePageShortcuts("Sing it back", [{ keys: ["Enter"], label: `${action} (when no button has focus)` }]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest("button, a, [role=button], .popover")) return;
+      const button = [...document.querySelectorAll<HTMLButtonElement>(".pl button")].find((b) => b.textContent?.trim() === action && !b.disabled);
+      if (!button) return;
+      e.preventDefault();
+      button.click();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [action]);
+}
+
 export function PracticePanel() {
   useSingNavSync();
   const title = useNavPage("practice").page?.title ?? "Sing it back";
@@ -867,6 +886,7 @@ export function PracticePanel() {
   const unsupported = usePractice((s) => s.unsupported);
   const detail = usePractice((s) => s.detail);
   const message = usePractice((s) => (s.status?.phase === "idle" ? s.status.message : null));
+  useSingKeys(view === "result" ? "result" : view === "reference" ? "reference" : "library");
   if (unsupported)
     return (
       <section className="card">
@@ -876,7 +896,16 @@ export function PracticePanel() {
     );
   return (
     <div className="pl">
-      <PageHeader eyebrow="Practice" title={title} trailing={<ViewMenu />} />
+      <PageHeader
+        eyebrow="Practice"
+        title={title}
+        trailing={
+          <div className="pl-row">
+            <PageSettingsButton />
+            <PageMenu />
+          </div>
+        }
+      />
       <InputGate needs={{ mic: true }} purpose={view === "library" ? "record a reference" : "sing it back"} action={view === "library" ? "Record reference" : view === "result" ? "Try again" : "Start attempt"} />
       <TakeBanner reference={detail} />
       <DifficultyControl />
