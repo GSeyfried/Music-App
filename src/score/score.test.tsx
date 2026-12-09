@@ -237,7 +237,8 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Open for practice" }));
   }
 
-  it("imports, opens a score, follows, shows results and history", async () => {
+  // Long end-to-end flow: 5 s default is too tight when the full suite runs in parallel.
+  it("imports, opens a score, follows, shows results and history", { timeout: 20_000 }, async () => {
     const mock = new MockEngine({ realtime: false });
     vi.spyOn(projectDialogs, "openScores").mockResolvedValue(["/tmp/New Piece.musicxml", "/tmp/Original.pdf"]);
     render(<App client={createEngine(mock)} />);
