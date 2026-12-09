@@ -29,7 +29,8 @@
     "test:watch": "vitest",
     "pocket:project": "cd apps/pocket-ios && (command -v xcodegen >/dev/null && xcodegen generate || ../../.tools/xcodegen/bin/xcodegen generate)",
     "pocket:engine": "PLATFORM_NAME=iphonesimulator scripts/build-pocket-engine.sh",
-    "docs:links": "node scripts/docs-links.mjs"
+    "docs:links": "node scripts/docs-links.mjs",
+    "codex:agent": "node scripts/codex-agent.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",

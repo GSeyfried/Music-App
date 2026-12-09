@@ -51,6 +51,14 @@ only.
 On the Mac: `npm run engine:test`, `npm run typecheck`, `cargo build -p voiceloop`, `npm run refs:verify`.
 On the Windows PC: only `npm run typecheck` and `npm run refs:verify`.
 After doc edits (any machine): `npm run docs:links` checks every relative link and anchor.
+Drift check after a feature: `npm run graph -- --diff` and `npm run graph:check`.
+
+## Parallel agents
+
+Coordinators may run Codex agents alongside Claude agents:
+`npm run codex:agent -- <name> <prompt-file>` runs Codex on its own worktree and
+branch (`codex/<name>`), with this file's rules, local commits only. Its log and final
+report go to `target/agents/`. Merge it like any feature branch at an integration checkpoint.
 
 ## Workspace boundary
 
