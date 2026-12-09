@@ -267,3 +267,11 @@ handled, PENDING or not applicable.
    note-reading pools PENDING.
 5. Structured Learn sections with multiple original examples per topic.
 6. Native keyboard/MIDI, screen-reader, light/dark and real-audio verification.
+
+## Glossary and lessons (2026-12-08)
+- `src/explain/glossary.ts`: 28 terms (enharmonic, inversion, tonic, key signature …). In any
+  explanation the first mention of each term is a link (`explain.termLinks`): hover = one-line
+  definition, click/Enter = the term's own explanation. `Term` component for use elsewhere.
+- `src/theory/lessons.ts`: one lesson per topic (steps, mnemonic, strips, staff, listen clips).
+  **Lesson** button in the Theory topbar, shortcut `L`.
+- PENDING: progressive hints, lessons per sub-skill ("Drill this"), more terms (cadence, mode names, figured bass).

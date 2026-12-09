@@ -11,6 +11,8 @@ import { useUi } from "../components/UiContext";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { SETTINGS, settingById, type AppSettingId, type SettingDef, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
 import { SettingControl } from "../settings/SettingControl";
+import { useExplain } from "../explain/ExplainContext";
+import { LESSONS } from "./lessons";
 import { TheoryExercise } from "./TheoryExercise";
 import { useOpenedChordSet } from "./useOpenedChordSet";
 import { LEVELS, TOPIC_ANSWERS_ID, applyLevel, currentLevel, useTheoryTopic } from "./useTheoryTopic";
@@ -60,9 +62,11 @@ export function TheoryTrainer() {
   const keySevenths = useAppSetting("practice.theory.chordKeySevenths");
   const ensureInput = useEnsureInput();
   const ui = useUi();
+  const explain = useExplain();
+  const openLesson = () => explain.open(LESSONS[topic], { focus: true });
   const [score, setScore] = useState({ solved: 0, tries: 0, firstTry: 0, questions: 0 });
   const firstAttempt = useRef(true);
-  // Page shortcuts: [ ] switch topic, O toggles Options, Esc closes Options (and doesn't go Back).
+  // Page shortcuts: [ ] switch topic, O toggles Options, L opens the topic lesson, Esc closes Options (and doesn't go Back).
   const pageKeys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   pageKeys.current = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
@@ -80,6 +84,9 @@ export function TheoryTrainer() {
       const nextTopic = TOPICS[(i + (e.key === "]" ? 1 : TOPICS.length - 1)) % TOPICS.length].value;
       if (openedSet.opened) openedSet.close();
       setAppSetting("practice.theory.topic", nextTopic);
+    } else if (e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      openLesson();
     } else if (e.key.toLowerCase() === "o") {
       e.preventDefault();
       setAppSetting("practice.theory.optionsOpen", !optionsOpen);
@@ -115,6 +122,9 @@ export function TheoryTrainer() {
           <strong>{score.firstTry}/{score.questions}</strong>
           <span> first try{score.questions ? ` · ${Math.round((100 * score.firstTry) / score.questions)}%` : ""}</span>
         </div>
+        <Button size="sm" variant="ghost" className="theory-lesson-toggle" title={`${LESSONS[topic].title}: a short lesson with diagrams and sounds (L)`} onPress={openLesson}>
+          Lesson
+        </Button>
         <Button
           size="sm"
           variant={optionsOpen ? "solid" : "ghost"}

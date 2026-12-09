@@ -215,6 +215,7 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.topic": TheoryTopic;
   "practice.theory.layout": TheoryLayout;
   "explain.display": ExplainDisplay;
+  "explain.termLinks": boolean;
   "audio.keepAlive": boolean;
   "library.seedPreinstalled": boolean;
   "practice.scale.melodicDescent": MelodicDescent;
@@ -529,6 +530,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.soundPanel": false,
   "practice.theory.topic": "notes",
   "explain.display": "side",
+  "explain.termLinks": true,
   "audio.keepAlive": true,
   "library.seedPreinstalled": true,
   "practice.scale.melodicDescent": "classical",
@@ -1269,6 +1271,12 @@ export const SETTINGS: SettingDef[] = [
       { value: "side", label: "Side panel" },
       { value: "inline", label: "Inline" },
     ],
+  },
+  {
+    id: "explain.termLinks", source: "app", kind: "bool",
+    label: "Glossary links",
+    description: "Underline music terms in explanations (inversion, enharmonic, tonic …): hover for a definition, click for more.",
+    category: "Practice", tier: "preferences", scope: "app",
   },
   {
     id: "explain.width", source: "app", kind: "number", min: 280, max: 900, step: 20,
