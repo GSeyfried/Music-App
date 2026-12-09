@@ -246,7 +246,7 @@ describe("Theory answering and panels", () => {
     // Panels opens the page dashboard; the prompt panel's box is locked.
     fireEvent.click(within(t).getByRole("button", { name: "Panels" }));
     const dash = screen.getByRole("dialog", { name: "Theory dashboard" });
-    expect((within(dash).getByRole("checkbox", { name: "Show Staff panel" }) as HTMLInputElement).disabled).toBe(true);
+    expect((within(dash).getByRole("checkbox", { name: "Show Staff" }) as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(within(dash).getByRole("checkbox", { name: "Show Name" }));
     expect(panel(t, "Name")).toBeTruthy();
   });

@@ -69,7 +69,7 @@ export function TheoryPanel({ id, label, role, roleText, wide, visible, classNam
     () =>
       register({
         id,
-        label: `${label} panel`,
+        label,
         hasSettings: settingIds.length > 0,
         locked: isPrompt ? PROMPT_LOCK : undefined,
         openSettings: () => ref.current && setSettingsAt({ element: ref.current, placement: "inside-end" }),

@@ -11,6 +11,9 @@ import { PageHeader } from "../components/ui/primitives";
 import { PageMenu, PageSettingsButton, Widget, WidgetsProvider } from "../widgets/WidgetPage";
 import { useAppSetting } from "../settings/appSettings";
 import { useEngineState } from "../engine/EngineContext";
+import { usePageShortcuts } from "../lib/pageShortcuts";
+import { isTypingTarget } from "../lib/shortcuts";
+import { isInPopover } from "../components/ui/Popover";
 import { Segmented } from "../components/ui/controls";
 import { useEffect, useState } from "react";
 import { VoiceCheck } from "./VoiceCheck";
@@ -41,6 +44,7 @@ export function LiveWidgets() {
 }
 
 export type LiveTab = "tuner" | "range" | "steady";
+const TABS: LiveTab[] = ["tuner", "range", "steady"];
 
 /** Practice › Tuner & range: the live tuner/pitch widgets, and the voice-range finder (formerly Voice check) and Steady stability practice. */
 export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
@@ -48,6 +52,17 @@ export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
   useEffect(() => setTab(initial), [initial]);
   const liveWidgets = useAppSetting("nav.practiceLiveWidgets");
   const capturing = useEngineState((s) => s.status.capturing);
+  // Page keys: [ ] switch tab (listed first in the ? sheet and the Esc dashboard).
+  usePageShortcuts("Tuner & range", [{ keys: ["[", "]"], label: "Previous / next view (Tuner, Range, Steady)" }]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== "[" && e.key !== "]") || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || isTypingTarget(e.target) || isInPopover(e.target)) return;
+      e.preventDefault();
+      setTab((t) => TABS[(TABS.indexOf(t) + (e.key === "]" ? 1 : TABS.length - 1)) % TABS.length]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // One layout per tab (src/widgets/pageWidgets.ts: tuner, range, steady).
   return (
     <WidgetsProvider key={tab} page={tab}>
