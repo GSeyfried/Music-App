@@ -1,6 +1,14 @@
 # Looper 01 (Milestone 1A): native multitrack looper engine
 
-**Status:** code complete 2026-11-16. **Nothing has been compiled or run.**
+> **Current status (2026-12-09):** compiled and covered by `npm run engine:test` on
+> the Mac; the looper ships in PLAY. The hardware checklist below is still
+> incomplete. This folder is also the home of the live looper design docs:
+> [LOOP_EDITING.md](LOOP_EDITING.md) and [PER_TRACK_LOOPS.md](PER_TRACK_LOOPS.md).
+> The "Known limitations" list is from 2026-11-16; redo, persistence and loopback
+> calibration have since been built (see [persistence](../persistence/README.md),
+> [hardware-io](../hardware-io/README.md)).
+
+**Status (historical, 2026-11-16):** code complete. **Nothing had been compiled or run.**
 The code was written on the Windows work PC, where native builds are not
 allowed. Only the TypeScript check and Vite build were run.
 
@@ -65,8 +73,8 @@ Record results here:
 
 | Check | Result |
 | --- | --- |
-| `cargo test -p voiceloop-engine` | PENDING |
-| `cargo build -p voiceloop` | PENDING |
+| `cargo test -p voiceloop-engine` | Passes (Mac; see current checks in AGENTS.md) |
+| `cargo build -p voiceloop` | Passes (Mac) |
 | Checklist 1–10 | PENDING |
 
 ## Known limitations

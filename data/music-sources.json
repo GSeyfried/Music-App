@@ -369,6 +369,32 @@
       "favorite": false,
       "userNotes": "",
       "origin": "seed"
+    },
+    {
+      "id": "openscore-lieder",
+      "name": "OpenScore Lieder",
+      "url": "https://github.com/OpenScore/Lieder",
+      "description": "1,462 art songs (voice + piano, lyrics) with ready MusicXML (.mxl). Searchable local index: data/indexes/openscore-lieder.json; fetch on demand with `npm run lieder`.",
+      "genres": [
+        "classical",
+        "art song"
+      ],
+      "formats": [
+        "mxl",
+        "mscx",
+        "mscz"
+      ],
+      "costOrRegistration": "free, no registration",
+      "directDownload": "yes (raw GitHub .mxl per song)",
+      "manualExport": "not needed",
+      "licensingNotes": "CC0-1.0; credit to OpenScore requested, not required.",
+      "trustNotes": "Verified 2026-12-08: index built from upstream metadata; a fetched score imported with no warnings.",
+      "automatedAcquisitionApproved": false,
+      "lastReviewed": "2026-12-08",
+      "verified": true,
+      "favorite": false,
+      "userNotes": "",
+      "origin": "seed"
     }
   ]
 }

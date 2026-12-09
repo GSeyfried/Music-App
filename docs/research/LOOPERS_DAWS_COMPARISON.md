@@ -24,7 +24,10 @@ stream layers to disk) · length limits (PENDING arena sizing, bounce) · confus
 Mark Back) · complexity (PENDING onboarding) · pedal semantics (PENDING hardware profiles) · start/stop
 timing (handled; PENDING count-out, retrospective) · lock-in (handled: offline + exports).
 
-## Feature ideas (priority)
+## Feature ideas (priority) — backlog
+
+**Status: backlog, not scheduled (user, 2026-12-08: "cool, keep them in our docs, not needed right now").**
+
 1. Footswitch/MIDI mapping with a single-switch profile (tap/double/hold).
 2. Retrospective capture (preallocated ring; "keep last cycle/N bars").
 3. Key-aware pitch correction + harmonizer per track (our key detection is an advantage).

@@ -1,5 +1,10 @@
 # Frontend & UX (Phase 1: make the engine reachable)
 
+> **Mostly historical (2026-12-09):** rounds 1–3 below record how the first UI was
+> built. Still current here: [INTERACTION_DESIGN.md](INTERACTION_DESIGN.md), the
+> state model and design tokens. Current page structure lives in
+> [navigation](../navigation/README.md); per-page work lives in each feature project.
+
 Owner: frontend agent. Scope: `src/`, `index.html`, `vite.config.ts`,
 `vitest.config.ts`, `tsconfig.json`, frontend dependencies in `package.json`.
 
@@ -11,7 +16,7 @@ gestures, and rebindable cross-platform controls are in
 ## What was built
 
 - **Contract sync.** The UI now speaks the full engine contract in
-  `docs/projects/backend-dsp/INTERFACE.md`: analysis events (`pitch`, `note`,
+  `docs/projects/archive/backend-dsp/INTERFACE.md`: analysis events (`pitch`, `note`,
   `onset`), `set_analysis_config`, `EngineStatus.analysis`, the
   `analysisUnavailable` warning, looper `setSolo` / `redo` / `restart`,
   `TrackSnapshot.solo` / `redoLayers`, `LooperState.inputCushionFrames`, and

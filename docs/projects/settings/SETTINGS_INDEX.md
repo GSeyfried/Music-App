@@ -378,7 +378,7 @@ tuning; only the first few are likely user-facing.
 | `view.loopRingBins` | Layer ring resolution | Number of equal loop slices in each compact per-layer peak summary. Fixed as part of the engine/frontend wire contract. | 128 | app | Track card ring | exists |
 | `view.loopRingTicks` | Beat and bar ticks | Show beat and bar marks around the loop circle. | on | app | Track card ring | exists |
 | `view.playheadEmphasis` | Playhead highlight | Brighten and enlarge the part of the loop being played. | on | app | Track card ring | exists |
-| `view.timingReadout` | Timing readout | After each take, show how far your hits landed from the beat. | on | app | Track card | proposed |
+| `view.timingReadout` | Timing readout | After each take, show how far your hits landed from the beat. | on | app | Track card | exists |
 | `notation.gridSubdivision` | Notation grid | How finely sung timing is rounded for the staff: steps per beat. 4 rounds to sixteenth notes in 4/4; 2 to eighths (cleaner but less exact). | 4 | app | Staff view | exists |
 | `notation.meter` | Time signature | Time signature for the staff. Automatic uses the take's beat grid when it has one; otherwise it guesses 4/4, 3/4 or 6/8 from where the long notes fall. | Automatic | app | Staff view | exists |
 | `notation.keySignature` | Key signature | Key signature for the staff. Automatic estimates the key from the notes and spells sharps or flats to match. | Automatic | app | Staff view | exists |
@@ -397,7 +397,6 @@ tuning; only the first few are likely user-facing.
 | `looper.maxLoopSeconds` | Longest loop | The longest loop you can record. Longer loops use more memory per layer. | 30 s | app | (none) | exists (not in UI) |
 | `looper.memoryLimitBytes` | Memory guard | Refuses layer settings that would reserve more than this. | 512 MB | app | Start-audio error | exists (not in UI) |
 | `view.loopRingFloorDb` | Layer ring floor | Quietest level drawn on the layer rings; louder parts reach further out. | −48 dBFS | app | Track card layer rings | exists (constant `LAYER_RING_FLOOR_DB`, not in UI) |
-| `view.livePitchPanel` | Live pitch panel | Show the tuner and pitch curve beside the tracks in Studio. Pitch analysis only runs while something needs it (this panel, Practice Lab, or pitch-reactive colors). | off | app | Studio "Live pitch" toggle; tuner, pitch curve | exists |
 | `widgets.hidden` | Hidden widgets | Widgets you have hidden (right-click › Hide widget, or the View menu). Show them again from View › Show all. | none | app | Practice dashboard widgets; View menu | exists |
 | `practice.scale.instrument` | Scale sound | The instrument used when you play a scale or reference to hear it. More instruments are coming. | Piano | app | Scale card "Play"; reference "Play" | exists |
 | `audio.previewVolume` | Preview volume | Volume of scales and references played to hear them (not recorded into loops). | 0.5 | app | Scale/reference playback | exists |
@@ -552,6 +551,7 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.layout` | Theory panel layout | The one saved layout: panel order, hidden panels, full-width panels. Edited by dragging ⠿, the panel right-click menu, and the Panels menu (Reset layout). Damaged values are repaired on load. | Staff, Name, Piano, Sound; Piano full width | app | Theory panels | internal |
 | `practice.theory.solveWhen` | Answer in | Any one answer panel solves the question (others then reveal), or every answer panel must be right. | Any panel | app | Theory exercise | exists |
 | `practice.theory.letterShortcuts` | Letter shortcuts | H/Space hear, S skip, W why, [ ] topic, O options in Theory. | on | app | Theory exercise | exists |
+| `practice.theory.showAnswerName` | Name the answer by Next | Shows the solved/revealed chord, scale, interval or note name beside Next. | on | app | Theory exercise Next row | exists |
 | `practice.theory.panelDoubleClick` | Double-click a panel | Opens that panel's settings, or toggles half/full width. | Panel settings | app | Theory panels | exists |
 | `practice.theory.keyboard.labels` | Key names | Names on the Theory keyboard keys: off, C only, white keys, all. | Off | app | Theory › Piano panel | exists |
 | `practice.theory.keyboard.size` | Keyboard size | Small / medium / large keyboard height. | Medium | app | Theory › Piano panel | exists |

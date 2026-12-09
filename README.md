@@ -12,7 +12,7 @@ The longer product direction adds Composition, Live Performance, Music Library,
 and an offline-first iPhone/iPad experience called VoiceLoop Pocket. These are
 directional workspaces, not claims of current implementation. See
 [the roadmap](docs/ROADMAP.md) and
-[product direction](docs/projects/workstation-buildout/PRODUCT_DIRECTION.md).
+[product direction](docs/projects/archive/workstation-buildout/PRODUCT_DIRECTION.md).
 
 Rust audio engine (CPAL) · Tauri 2 desktop shell · React + TypeScript UI. Offline; no server.
 
@@ -88,8 +88,9 @@ Monitoring (playing input through the speakers) is off.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Decisions](docs/DECISIONS.md), including Rust/Tauri vs JUCE/Tracktion
 - [Roadmap](docs/ROADMAP.md)
-- [Current end-to-end integration audit](docs/projects/workstation-buildout/UNWIRED_FEATURES.md)
-- [Expanded product direction](docs/projects/workstation-buildout/PRODUCT_DIRECTION.md)
+- [Projects by product area, with status](docs/projects/README.md) and [open PENDING items](docs/projects/PENDING.md)
+- [End-to-end integration audit, 2026-11-19 (archived)](docs/projects/archive/workstation-buildout/UNWIRED_FEATURES.md)
+- [Product direction, 2026-11-19 (archived)](docs/projects/archive/workstation-buildout/PRODUCT_DIRECTION.md)
 - [Track system, tool modes, templates, and presets](docs/projects/track-system/README.md)
 - [Sound library, sampler, and instrument articulation](docs/projects/sound-library/README.md)
 - [VoiceLoop Pocket focused mobile products](docs/projects/ios/PRODUCT_APPS.md)

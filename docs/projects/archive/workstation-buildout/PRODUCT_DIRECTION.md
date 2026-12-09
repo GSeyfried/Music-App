@@ -1,5 +1,11 @@
 # Product direction
 
+> **Archived (2026-12-09):** the November 2026 direction. Its track, sound and
+> navigation ideas continue in [track-system](../../track-system/README.md),
+> [sound-library](../../sound-library/README.md),
+> [navigation](../../navigation/README.md) and [produce](../../produce/README.md);
+> current status is in the [project index](../../README.md).
+
 Last updated: 2026-11-19
 
 This document records product direction discussed during the November 2026 native-app review. It is a handoff for future agents as well as a guide for upcoming workstation work. Items marked `PENDING` still need a design or technical decision.
@@ -13,7 +19,7 @@ This document records product direction discussed during the November 2026 nativ
 ## Tracks and layers
 
 The next track architecture is specified in
-[track-system](../track-system/README.md). Its central decision is that a track
+[track-system](../../track-system/README.md). Its central decision is that a track
 is a stable mixer/editing container, while source, interpretation, recording
 behavior, instrument and effects are composable parts. Friendly Add Track
 templates configure those parts without creating a permanent special-case
@@ -89,7 +95,7 @@ The desired direction includes advanced track detail tools such as:
 Realtime filter chains, presets, per-layer scope, freeze, noise reduction and
 PRODUCE integration are implemented. Harmonization, synthesis, pitch
 correction, stereo processing, automation and hardware listening validation
-remain product goals. See [effects](../effects/README.md).
+remain product goals. See [effects](../../effects/README.md).
 
 ## Tool modes and presets
 
@@ -102,7 +108,7 @@ erase settings that become hidden.
 Keep these concepts distinct: mode (workflow/control surface), track template
 (creation recipe), preset (editable value bundle), profile (learned/calibrated
 data), and mapping (input bindings). Full behavior and precedence are in
-[track-system](../track-system/README.md).
+[track-system](../../track-system/README.md).
 
 ## Input, transport, and playback lifecycle
 
@@ -118,7 +124,7 @@ Pausing transport should not return the user to the initial **Start Input** scre
 
 ## Interaction model
 
-Detailed interaction direction is maintained in [../frontend/INTERACTION_DESIGN.md](../frontend/INTERACTION_DESIGN.md). Key requirements from the review are:
+Detailed interaction direction is maintained in [../frontend/INTERACTION_DESIGN.md](../../frontend/INTERACTION_DESIGN.md). Key requirements from the review are:
 
 - right-click quick actions plus access to detailed modal or inspector views;
 - double-click access to element details;
@@ -137,4 +143,4 @@ experiences: Voice Song Builder (Voice Melody and Voice Percussion), Singing
 Practice, Rhythm Practice and Note Recognition. Melody and recognition screens
 share a one-octave digital piano with octave down/up. Touch and the built-in
 microphone are baseline inputs; H4n connectors and a physical MIDI keyboard are
-optional later. See [the Pocket product definition](../ios/PRODUCT_APPS.md).
+optional later. See [the Pocket product definition](../../ios/PRODUCT_APPS.md).

@@ -303,6 +303,10 @@ wrong. Trends are claimed only when the engine says `improving` or
 
 ### Theory trainer (2026-12-07)
 
+> Superseded: the Theory page is now owned by [music-theory](../music-theory/README.md)
+> (four topics, panels, explanations; `src/theory/`). This section records the
+> first version.
+
 Assess now has a third activity alongside Melody practice and Sheet music. It
 uses the existing VexFlow notation, piano geometry, MIDI event stream, sampled
 preview piano, and `practice/scales.ts` mirror of the Rust theory library.
@@ -423,9 +427,12 @@ UI PENDING:
 - Real-voice evaluation set (recorded takes with annotated errors) to replace the
   synthetic-only validation.
 
-### Round 3 (assigned, not started — paused at the token limit)
+### Round 3 (assigned 2026-11-17)
 
-Nothing below has any code yet. The tree is unchanged from commit 7692a50.
+Update 2026-12-09: partly superseded. Hearing a reference on the preview
+instrument (`PracticePanel.tsx`) and generated scales/arpeggios (Scales page,
+`src/practice/arpeggio.ts`, `scales.ts`) are built. The realtime guide-tone
+synth, play-along and the Practice latency-override control are still not built.
 
 - Guide playback, so the user can hear the reference before an attempt:
   - (a) A realtime-safe guide-tone synth in `practice/` (preallocated sine or

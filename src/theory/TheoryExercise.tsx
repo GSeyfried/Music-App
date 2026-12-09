@@ -87,6 +87,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const preview = usePreviewToggle();
   const explainPanel = useExplain();
   const explainDisplay = useAppSetting("explain.display");
+  const showName = useAppSetting("practice.theory.showAnswerName");
 
   // Hidden panels are not answers; the prompt panel always shows.
   const answers = answerSurfaces.filter((s) => s !== prompt && (s !== "sound" || soundOn) && !layout.hidden.includes(s));
@@ -353,6 +354,17 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     const onControl = !!t && (t.tagName === "BUTTON" || t.getAttribute("role") === "button" || t.getAttribute("role") === "radio");
     // Let a focused control handle its own Enter/Space.
     if ((event.key === "Enter" || event.key === " ") && onControl && !done) return;
+    // Shift+E: the explanation. Once answered (or tried) it opens the full explanation;
+    // before that it opens "Explain this", which offers to show the answer, so it never spoils.
+    if (event.shiftKey && (event.key === "E" || event.key === "e")) {
+      event.preventDefault();
+      if (q && (done || tried) && explainDisplay === "side") explainPanel.open(buildDoc(adapter.explain(q), null, `${qKey}:learn`), { focus: true });
+      else {
+        setLearnOpen((open) => !open);
+        root.current?.querySelector<HTMLElement>(".theory-learn")?.scrollIntoView?.({ block: "nearest" });
+      }
+      return;
+    }
     const letters = getAppSetting("practice.theory.letterShortcuts");
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (letters && (key === "h" || (key === " " && !onControl))) {
@@ -585,8 +597,9 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
           <Button key="skip" variant="ghost" title="Skip this question (S)" onPress={next}>Skip</Button>
         )}
         {!done && <Button key="show" variant="ghost" title="Reveal the answer (counts as a try)" onPress={giveUp}>Show answer</Button>}
+        {done && showName && <span className="theory-solved-name" role="status" data-shown={giveUpState && !solved ? "revealed" : "solved"}>{adapter.title(q)}</span>}
         {solved && afterSolve?.(q)}
-        <span className="hint theory-shortcuts" title="1–9 choose · Enter next or check · H or Space hear · S skip · W why · Backspace clear keys · [ ] topic · O options">Keys: 1–9 · Enter · H · S · W · [ ]</span>
+        <span className="hint theory-shortcuts" title="1–9 choose · Enter next or check · H or Space hear · S skip · W why · Shift+E explain · Backspace clear keys · [ ] topic · O options · ? all shortcuts">Keys: 1–9 · Enter · H · S · W · ⇧E · ?</span>
       </div>
 
       <details className="theory-learn" open={learnOpen} onToggle={(e) => setLearnOpen((e.currentTarget as HTMLDetailsElement).open)}>

@@ -9,7 +9,7 @@ Lead: orchestrating session. Rules for agents: `AGENT_RULES.md`.
 
 - [Product direction](PRODUCT_DIRECTION.md) records the review conversation: tracks versus layers, a 10+ track goal, nondestructive editing, advanced audio-tool goals, and the separation of microphone capture from transport/playback.
 - [Unwired feature inventory](UNWIRED_FEATURES.md) separates existing backend capabilities from partial foundations and future-only product ideas.
-- Detailed right-click, modal/inspector, navigation, hover-help, gesture, hotkey, and platform interaction direction lives in [../frontend/INTERACTION_DESIGN.md](../frontend/INTERACTION_DESIGN.md).
+- Detailed right-click, modal/inspector, navigation, hover-help, gesture, hotkey, and platform interaction direction lives in [../frontend/INTERACTION_DESIGN.md](../../frontend/INTERACTION_DESIGN.md).
 
 ### Documentation and roadmap reconciliation
 

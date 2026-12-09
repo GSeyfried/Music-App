@@ -1,6 +1,9 @@
 # Music acquisition (Milestone A)
 
-Status: **planned, not built** (docs and seed data only). Written 2026-12-03 against the score-library
+Status (2026-12-09): **mostly planned.** Built: `npm run lieder`
+(`scripts/openscore-lieder.mjs`), a searchable OpenScore Lieder index with
+on-demand `.mxl` fetch ([FREE_SOURCES.md](FREE_SOURCES.md)). Not built: the
+`music` CLI, acquisition queue and app page below. Originally: docs and seed data only. Written 2026-12-03 against the score-library
 work (merged into `main` 2026-12-05). Related: [lead-sheets](../lead-sheets/README.md),
 `docs/projects/score-library/` (the library this feeds), seed data `data/music-sources.json`.
 

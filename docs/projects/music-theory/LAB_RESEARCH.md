@@ -60,7 +60,7 @@ Sources: see the agent report summary in the session; key links — musictheory.
 teoria.com/en/help, github.com/ShacharHarshuv/open-ear/issues, apps.apple.com listings for Functional Ear Trainer,
 Complete Ear Trainer, Perfect Ear, EarMaster 7.
 
-## Game pitches (original designs)
+## Game pitches (original designs) — backlog, not scheduled
 1. **Harmony Stack** — sing a chord one tone at a time into the looper; graded per tone (cents)
    and by live chord recognition of the stacked loop. Triads → 7ths → inversions → ii–V–I voice leading.
 2. **Resolve** — a progression stops on a tension chord; sing the resolution note before the timer.

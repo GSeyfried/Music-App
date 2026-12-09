@@ -20,7 +20,10 @@ streaks, sightreadingfactory.com/focus/autoAssessment, pianomarvel.com/feature/s
 11. Freezes during play — handled by realtime rules.
 12. Exercises outside the singer's range — handled in Glider; PENDING for Scales.
 
-## Feature ideas (priority)
+## Feature ideas (priority) — backlog
+
+**Status: backlog, not scheduled (user, 2026-12-08: "cool, keep them in our docs, not needed right now").**
+
 1. Mic-check wizard (Tuner & range). 2. Loop + auto-tempo ramp (Sheet music, Sing it back).
 3. Note-level colour verdicts on the staff. 4. Grading focus modes (rhythm-only / pitch-only / both).
 5. Range-aware warm-up routines (Scales & arpeggios). 6. Practice session builder + journal.

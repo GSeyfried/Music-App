@@ -21,11 +21,13 @@
     "refs:fetch": "node scripts/reference-packages.mjs fetch",
     "refs:lock": "node scripts/reference-packages.mjs lock",
     "refs:verify": "node scripts/reference-packages.mjs verify",
+    "lieder": "node scripts/openscore-lieder.mjs",
     "refs:status": "node scripts/reference-packages.mjs status",
     "test": "vitest run",
     "test:watch": "vitest",
     "pocket:project": "cd apps/pocket-ios && (command -v xcodegen >/dev/null && xcodegen generate || ../../.tools/xcodegen/bin/xcodegen generate)",
-    "pocket:engine": "PLATFORM_NAME=iphonesimulator scripts/build-pocket-engine.sh"
+    "pocket:engine": "PLATFORM_NAME=iphonesimulator scripts/build-pocket-engine.sh",
+    "docs:links": "node scripts/docs-links.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",

@@ -59,8 +59,11 @@ verification, **M** manual/hardware verification still required.
 | iOS/iPadOS application | P portability research | P compile-level engine | — on device | P responsive/touch foundation | — | Blocked on Xcode/device proof |
 | Hands-free mobile commands | — | — | — | — | — | Exploratory |
 
-Detailed evidence and integration gaps are maintained in
-[the workstation integration audit](projects/workstation-buildout/UNWIRED_FEATURES.md).
+Detailed evidence and integration gaps as of 2026-11-19 are in
+[the archived workstation integration audit](projects/archive/workstation-buildout/UNWIRED_FEATURES.md).
+This table predates later work (PRODUCE UI, Games, score library, Theory,
+navigation); per-project status is current in
+[projects/README.md](projects/README.md).
 
 ## Architecture and product requirements
 
@@ -86,7 +89,7 @@ Detailed evidence and integration gaps are maintained in
 - Expose clear track/take states, including muted or armed states. Future track
   growth must preserve the existing track/layer distinction and nondestructive
   history described in
-  [PRODUCT_DIRECTION.md](projects/workstation-buildout/PRODUCT_DIRECTION.md).
+  [PRODUCT_DIRECTION.md](projects/archive/workstation-buildout/PRODUCT_DIRECTION.md).
 
 ### Pitch and Practice Lab
 
@@ -259,7 +262,7 @@ slices. Reuse the implemented effects and PRODUCE arrangement foundations.
 Target UI: GarageBand-style lanes, where each track and layer is its own item
 you can move, trim, stretch and warp directly. Lanes replace the interim
 per-layer nudge buttons. See
-[PRODUCT_DIRECTION.md](projects/workstation-buildout/PRODUCT_DIRECTION.md#track-and-layer-lanes-user-direction-2026-11-18).
+[PRODUCT_DIRECTION.md](projects/archive/workstation-buildout/PRODUCT_DIRECTION.md#track-and-layer-lanes-user-direction-2026-11-18).
 
 ### 5. Prove VoiceLoop Pocket offline on a physical device
 

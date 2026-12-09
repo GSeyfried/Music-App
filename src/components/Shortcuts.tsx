@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useEngineActions, useEngineStore } from "../engine/EngineContext";
 import { mainAction, pauseCommand, playStopCommand, trackControls } from "../lib/looperControls";
 import { SHORTCUTS, isTypingTarget, resolveShortcut, type ShortcutDef } from "../lib/shortcuts";
+import { usePageShortcutGroups } from "../lib/pageShortcuts";
 import { PRODUCE_SHORTCUTS } from "../produce/shortcuts";
 import { useNavStore } from "../nav/NavContext";
 import type { NavStore } from "../nav/navStore";
@@ -155,12 +156,26 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
 
 export function ShortcutSheet() {
   const { overlay, setOverlay } = useUi();
+  const pageGroups = usePageShortcutGroups();
   const groups = SHORTCUTS.reduce<Record<string, ShortcutDef[]>>((acc, s) => {
     (acc[s.group] ??= []).push(s);
     return acc;
   }, {});
   return (
     <Sheet title="Keyboard shortcuts" open={overlay === "help"} onClose={() => setOverlay(null)} side="center">
+      {pageGroups.map((g) => (
+        <section key={`page:${g.title}`} className="sheet-section" data-page-shortcuts>
+          <h3>{g.title} (this page)</h3>
+          <ul className="shortcut-list">
+            {g.list.map((s) => (
+              <li key={s.label}>
+                <span>{s.label}</span>
+                <Kbd keys={s.keys} announce />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {Object.entries(groups).map(([group, list]) => (
         <section key={group} className="sheet-section">
           <h3>{group}</h3>

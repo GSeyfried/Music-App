@@ -1,7 +1,10 @@
 # Polyphonic analysis: chords, multiple notes, instrument separation
 
-Status: **chord recognition core built (2026-11-17) in `voiceloop-analysis`;
-not wired to the engine or UI.** Instrument separation not started.
+Status (2026-12-09): **chord recognition built and wired live** (engine
+`analysis.chords.*` stream → `ChordReadout` in PLAY's live-pitch panel and
+Practice › Tuner & pitch; also used by score following for microphone chords).
+Offline chord timelines, real-recording tuning and instrument separation are not
+started. Several PENDING questions below were answered by that wiring.
 
 ## Today
 
@@ -113,10 +116,10 @@ Essentia is AGPL: it may be used as a reference only, never as code
 
 ## PENDING
 
-- Real-time (live chord display) or after recording (on takes and loop layers)?
+- Answered by the live wiring (2026-12-09 check): live display is built, in both
+  PLAY and Practice, with block/hop/event rate under `analysis.chords.*`.
+  Still open: chord timelines after recording (on takes and loop layers).
 - Target sources first: guitar, piano, or voice-plus-instrument?
-- Where results appear: Studio, Practice, or both?
-- Engine wiring: block size, hop, and event rate (suggestion above).
 - ~~Should `analysis.chord.tuningA4Hz` follow `tuner.referenceA4` automatically?~~ Resolved 2026-12-09: it follows the single `tuning.referenceA4` setting (settings README, "Settings consolidation").
 - Evaluate on real recordings and tune `minConfidence` / `harmonicWeight`.
 - More chord shapes (6, 9, add9, power chords) would need additions to
