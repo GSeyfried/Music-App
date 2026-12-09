@@ -827,3 +827,96 @@ impl MusicLibrary {
         self.save(&work)
     }
 }
+
+// ---- Bundled scores ---------------------------------------------------------------------
+
+/// The preinstalled score catalog (`music/preinstalled/catalog.json`, bundled as
+/// `resources/scores/catalog.json`). Only the fields the library needs.
+#[derive(Debug, Deserialize)]
+struct SeedCatalog {
+    #[serde(default)]
+    entries: Vec<SeedEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SeedEntry {
+    id: String,
+    title: Option<String>,
+    composer: Option<String>,
+    #[serde(default)]
+    genres: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    file: String,
+    rights: Option<String>,
+}
+
+/// Which catalog entries were already added (`seeded.json` in the library root), so a
+/// bundled score the user deleted is not added again.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct SeedMarker {
+    #[serde(default)]
+    seeded: Vec<String>,
+}
+
+/// Result of [`MusicLibrary::seed_from_catalog`].
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeedReport {
+    /// Titles added this time.
+    pub added: Vec<String>,
+    /// Entries already added before (or deleted by the user since).
+    pub already: usize,
+    /// `(catalog id, reason)` for entries that could not be added; retried next time.
+    pub failed: Vec<(String, String)>,
+}
+
+impl MusicLibrary {
+    /// Add the bundled scores to the library, once each: the user sees them in the Library
+    /// without importing anything. Entries are tagged `preinstalled` plus their catalog tags
+    /// and genres; the rights note goes into the work's notes. Idempotent.
+    pub fn seed_from_catalog(&self, catalog_path: &Path) -> Result<SeedReport, LibraryError> {
+        let mut report = SeedReport::default();
+        if !catalog_path.is_file() {
+            return Ok(report);
+        }
+        let catalog: SeedCatalog = read_json(catalog_path)?;
+        let base = catalog_path.parent().unwrap_or_else(|| Path::new("."));
+        let marker_path = self.root.join("seeded.json");
+        let mut marker: SeedMarker = if marker_path.is_file() { read_json(&marker_path).unwrap_or_default() } else { SeedMarker::default() };
+        for entry in &catalog.entries {
+            if marker.seeded.iter().any(|id| id == &entry.id) {
+                report.already += 1;
+                continue;
+            }
+            let file = base.join(&entry.file);
+            let imported = self.import_path(&file);
+            let Some(summary) = imported.work.filter(|_| imported.status != ImportStatus::Failed) else {
+                report.failed.push((entry.id.clone(), imported.error.unwrap_or_else(|| "not imported".into())));
+                continue;
+            };
+            let mut tags: Vec<String> = summary.tags.clone();
+            for t in std::iter::once("preinstalled".to_string()).chain(entry.tags.iter().cloned()).chain(entry.genres.iter().map(|g| g.to_lowercase())) {
+                if !tags.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                    tags.push(t);
+                }
+            }
+            let patch = WorkPatch {
+                title: entry.title.clone().filter(|t| !t.trim().is_empty()),
+                composer: if summary.composer.is_none() { entry.composer.clone() } else { None },
+                arranger: None,
+                tags: Some(tags),
+                notes: entry.rights.as_ref().map(|r| format!("Bundled with VoiceLoop. Rights: {r}")),
+                practice: None,
+            };
+            let _ = self.update(&summary.id, patch);
+            report.added.push(entry.title.clone().unwrap_or(summary.title));
+            marker.seeded.push(entry.id.clone());
+        }
+        if !report.added.is_empty() {
+            write_json(&marker_path, &marker)?;
+        }
+        Ok(report)
+    }
+}

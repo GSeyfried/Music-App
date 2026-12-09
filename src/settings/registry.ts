@@ -216,6 +216,7 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.layout": TheoryLayout;
   "explain.display": ExplainDisplay;
   "audio.keepAlive": boolean;
+  "library.seedPreinstalled": boolean;
   "practice.scale.melodicDescent": MelodicDescent;
   "explain.width": number;
   "explain.mode": ExplainModeSetting;
@@ -529,6 +530,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.topic": "notes",
   "explain.display": "side",
   "audio.keepAlive": true,
+  "library.seedPreinstalled": true,
   "practice.scale.melodicDescent": "classical",
   "explain.width": 400,
   "explain.mode": "all",
@@ -1245,6 +1247,12 @@ export const SETTINGS: SettingDef[] = [
       { value: "classical", label: "Classical (natural minor)" },
       { value: "jazz", label: "Jazz (same both ways)" },
     ],
+  },
+  {
+    id: "library.seedPreinstalled", source: "app", kind: "bool",
+    label: "Show bundled scores",
+    description: "Put the sheet music that ships with VoiceLoop straight into your Library (no import). Each piece is added once; delete one and it stays deleted.",
+    category: "Library", tier: "advanced", scope: "app",
   },
   {
     id: "audio.keepAlive", source: "app", kind: "bool",

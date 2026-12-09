@@ -257,6 +257,8 @@ export class MockScore {
           .sort((a, b) => b.modifiedMs - a.modifiedMs)
           .map(summaryOf);
       }
+      case "library_seed_preinstalled":
+        return { added: [], already: 0, failed: [] };
       case "library_get":
         return clone(this.entry(args.workId).work);
       case "library_import":

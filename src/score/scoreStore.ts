@@ -163,6 +163,11 @@ export class ScoreStore {
   async connect(): Promise<() => void> {
     const unsubscribe = await this.client.subscribe((e) => this.applyEvent(e));
     if (this.client.kind !== "unavailable") {
+      // Bundled scores appear in the Library without an import step (library.seedPreinstalled).
+      if (getAppSetting("library.seedPreinstalled")) {
+        const seeded = await this.client.call("library_seed_preinstalled", {}).catch(() => undefined);
+        if (seeded?.failed.length) console.warn("Some bundled scores could not be added", seeded.failed);
+      }
       await this.refresh();
       const status = await this.client.call("score_status").catch(() => undefined);
       if (status) this.set({ status });

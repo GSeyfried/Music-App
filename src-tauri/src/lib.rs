@@ -504,6 +504,15 @@ fn library_list(library: State<'_, Library>, query: Option<String>) -> Result<Ve
     with_library(&library, |l| l.list(query.as_deref()))
 }
 
+/// Add the bundled (preinstalled) scores to the library once each, so they show up
+/// without an import step. Cheap after the first run (a marker file lists what's done).
+#[tauri::command]
+async fn library_seed_preinstalled(app: tauri::AppHandle, library: State<'_, Library>) -> Result<voiceloop_engine::voiceloop_score::SeedReport, EngineError> {
+    let Ok(dir) = app.path().resource_dir() else { return Ok(Default::default()) };
+    let catalog = dir.join("resources").join("scores").join("catalog.json");
+    with_library(&library, |l| l.seed_from_catalog(&catalog))
+}
+
 #[tauri::command]
 fn library_get(library: State<'_, Library>, work_id: String) -> Result<Work, EngineError> {
     with_library(&library, |l| l.get(&work_id))
@@ -735,6 +744,7 @@ pub fn run() {
             set_noise_config,
             noise_layers,
             library_list,
+            library_seed_preinstalled,
             library_get,
             library_import,
             library_add_asset,
