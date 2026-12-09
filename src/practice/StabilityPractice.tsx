@@ -6,6 +6,7 @@
 // feedback (live average, per-note offset and wobble) is the shared contour
 // evaluator (session/steadyStats.ts, D-025), behind tuner.steady.showStats.
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { Widget } from "../widgets/WidgetPage";
@@ -16,7 +17,6 @@ import { setText, useFrame } from "../lib/useFrame";
 import { formatCents, noteLabel } from "../lib/tuner";
 import { DEFAULT_EVAL_PARAMS } from "../session/contour";
 import { SteadyRecorder, type SteadyNoteStat, type SteadySummary } from "../session/steadyStats";
-import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { getAppSetting, resolveAppSetting, useAppSetting } from "../settings/appSettings";
 import { skipSteady, startSteady, stepSteady, type SteadyConfig, type SteadyState } from "../session/steady";
@@ -116,7 +116,7 @@ export function StabilityPractice() {
   usePageShortcuts("Steady", [{ keys: [SKIP_KEY.toUpperCase()], label: "Skip to a new target" }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (pageKeyBlocked(e, { repeat: true })) return;
       if (e.key.toLowerCase() === SKIP_KEY) skipRef.current();
     };
     window.addEventListener("keydown", onKey);

@@ -4,6 +4,7 @@
 // visible touch control (docs/projects/ios/TOUCH_UI.md); Stop acts on press.
 // Record and Start attempt start input themselves (useEnsureVoiceInput).
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { takeToStaff } from "../notation/fromTake";
 import { Staff } from "../notation/Staff";
@@ -37,7 +38,6 @@ import type { AttemptRecord, AttemptSummary, CaptureOptions, ReferenceDetail, Re
 import { scoreBand } from "../lib/scoreBand";
 import { PageMenu, PageSettingsButton, Widget } from "../widgets/WidgetPage";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { isTypingTarget } from "../lib/shortcuts";
 import type { GlideShape } from "../models/domain";
 import { scaleGlideFromSettings } from "./contourScoring";
 import { isGeneratedReference, sameGlide, takeGlide } from "./scales";
@@ -911,7 +911,7 @@ function useSingKeys(view: "library" | "reference" | "result") {
   usePageShortcuts("Sing it back", [{ keys: ["Enter"], label: `${action} (when no button has focus)` }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.key !== "Enter" || pageKeyBlocked(e, { repeat: true })) return;
       const t = e.target instanceof Element ? e.target : null;
       if (t?.closest("button, a, [role=button], .popover")) return;
       const button = [...document.querySelectorAll<HTMLButtonElement>(".pl button")].find((b) => b.textContent?.trim() === action && !b.disabled);

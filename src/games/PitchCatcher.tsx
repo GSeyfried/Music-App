@@ -1,3 +1,4 @@
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { playPreview, stopPreview } from "../audio/instruments";
 import { Button } from "../components/ui/controls";
@@ -75,7 +76,7 @@ export function PitchCatcher() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!question || picked !== null) return;
+      if (!question || picked !== null || pageKeyBlocked(event, { repeat: true, handled: false })) return;
       const index = Number(event.key) - 1;
       if (index >= 0 && index < question.choices.length) choose(question.choices[index]);
       if (event.key.toLowerCase() === "r") hear();

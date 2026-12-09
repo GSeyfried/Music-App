@@ -5,10 +5,10 @@
 // component feeds it pitch each animation frame and draws on a canvas using
 // the app's theme tokens.
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEngineClient, useLive } from "../engine/EngineContext";
 import { Button, Stepper } from "../components/ui/controls";
-import { isInPopover } from "../components/ui/Popover";
 import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useUi } from "../components/UiContext";
@@ -19,7 +19,6 @@ import { drawPitchLanes } from "../instruments-ui/pitchLanes";
 import { getAppSetting, resolveAppSetting, setAppSetting, setAppSettings, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
-import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { recordBestScore, useBestScore } from "../lib/useBestScore";
 import { SCORE_KEYS } from "../lib/scoreKeys";
@@ -175,8 +174,7 @@ export function PitchGlider() {
   useEffect(() => {
     if (overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.code === "Space" || e.key === " ") || e.shiftKey) return;
-      if (isTypingTarget(e.target) || isInPopover(e.target)) return;
+      if (!(e.code === "Space" || e.key === " ") || pageKeyBlocked(e, { shift: false })) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) void toggleRef.current();

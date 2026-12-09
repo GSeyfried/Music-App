@@ -2,6 +2,7 @@
 // from the microphone, and external MIDI drum notes, all reduced to (lane, time) hits.
 // On-screen pads stay in each game's UI (they need usePress on their own buttons).
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef } from "react";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
@@ -41,7 +42,7 @@ export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, a
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (pageKeyBlocked(event, { repeat: true, handled: false })) return;
       if (getAppSetting("groove.inputMode") !== "keyboard" || !listeningRef.current()) return;
       const lane = drumLaneForKey(event.key, getAppSetting("groove.keyboardMap"));
       if (lane) hitRef.current(lane, performance.now());

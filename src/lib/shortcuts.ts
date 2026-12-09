@@ -1,6 +1,8 @@
 // Keyboard shortcuts for live use. The table drives both the key handler and
 // the on-screen shortcut sheet, so they cannot drift apart.
 
+import { isInPopover, openPopoverCount } from "../components/ui/Popover";
+
 export type ShortcutId =
   | "playStop"
   | "restart"
@@ -86,6 +88,34 @@ export function resolveShortcut(e: KeyLike): ResolvedShortcut | null {
     default:
       return null;
   }
+}
+
+export interface PageKeyGuardOptions {
+  /** Also ignore auto-repeated keydowns (default false). */
+  repeat?: boolean;
+  /** Let Shift pass (default true; Shift is part of many keys). Set false to ignore Shift+key too. */
+  shift?: boolean;
+  /**
+   * Ignore keys another handler already cancelled (default true). Theory's
+   * answer keys set this false: the looper's track keys (1–9) cancel them first.
+   */
+  handled?: boolean;
+}
+
+/**
+ * The one guard for page key handlers (Theory, games, practice pages): true
+ * when the key belongs to someone else, so the page must ignore it — the
+ * event was already handled (defaultPrevented), ⌘/Ctrl/Alt is held, focus is
+ * in a field, the key comes from inside a popover, or any popover is open
+ * (an open popover owns the keyboard). Use it instead of re-listing the
+ * checks in each handler.
+ */
+export function pageKeyBlocked(e: KeyboardEvent | { key: string; target: EventTarget | null; defaultPrevented: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey?: boolean; repeat?: boolean }, options: PageKeyGuardOptions = {}): boolean {
+  if ((options.handled !== false && e.defaultPrevented) || e.metaKey || e.ctrlKey || e.altKey) return true;
+  if (options.repeat && e.repeat) return true;
+  if (options.shift === false && e.shiftKey) return true;
+  if (isTypingTarget(e.target)) return true;
+  return isInPopover(e.target) || openPopoverCount() > 0;
 }
 
 /** Typing into a field must never trigger a shortcut. */

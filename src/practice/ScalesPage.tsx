@@ -2,6 +2,7 @@
 // and add it to your references to sing back. Nav params: { scaleId? }, a
 // library scale id "scale:<tonic>:<scaleKind>" (src/library/scales.ts).
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { renderChord } from "../library/chords";
 import { pitchNameId, scaleTonicName } from "../music/spelling";
 import { CURRICULUM_QUALITIES } from "../theory/chordCurriculum";
@@ -23,7 +24,6 @@ import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting } from "
 import { PageMenu, PageSettingsButton, Widget } from "../widgets/WidgetPage";
 import { GLIDE_SETTINGS, WAIT_SETTINGS } from "../widgets/pageWidgets";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { isTypingTarget } from "../lib/shortcuts";
 import type { AppSettingId } from "../settings/registry";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { ScaleWait } from "./ScaleWait";
@@ -305,7 +305,7 @@ function useScaleKeys() {
       return !!b;
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (pageKeyBlocked(e, { repeat: true })) return;
       const t = e.target instanceof Element ? e.target : null;
       if (t?.closest(".popover")) return;
       if (e.key === "Enter" && !t?.closest("button, a, [role=button]")) {

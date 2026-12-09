@@ -3,6 +3,7 @@
 // and score share one header row, and every option lives in a drawer that collapses to a
 // one-line summary once chosen.
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef, useState } from "react";
 import { Button, Segmented } from "../components/ui/controls";
 import { Field, Select } from "../components/ui/primitives";
@@ -13,7 +14,6 @@ import { SETTINGS, type AppSettingId, type TheoryChordSource, type TheoryClef, t
 import { SettingRow } from "../components/ui/ToolOptions";
 import { useExplain } from "../explain/ExplainContext";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { isInPopover } from "../components/ui/Popover";
 import { WidgetsProvider } from "../widgets/WidgetPage";
 import { LESSONS } from "./lessons";
 import { TheoryExercise } from "./TheoryExercise";
@@ -79,9 +79,7 @@ function TheoryTrainerBody() {
   // Page shortcuts: [ ] switch topic, O toggles Options, L opens the topic lesson, Esc closes Options (and doesn't go Back).
   const pageKeys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   pageKeys.current = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || isInPopover(e.target)) return;
-    const t = e.target instanceof HTMLElement ? e.target : null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (pageKeyBlocked(e)) return;
     if (e.key === "Escape" && optionsOpen) {
       e.preventDefault();
       setAppSetting("practice.theory.optionsOpen", false);

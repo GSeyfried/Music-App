@@ -3,13 +3,13 @@
 // Drawing lives in instruments-ui (FallingNotes, keyboard geometry, held
 // MIDI); the rules for hotkeys are pure in hotkeys.ts.
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../components/ui/controls";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { FallingNotes, type FallingNote } from "../instruments-ui/FallingNotes";
 import { isNoteStart, useMidiEvents } from "../instruments-ui/heldNotes";
 import { keyName } from "../instruments-ui/keyboardGeometry";
-import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { setAppSetting, useAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
@@ -194,7 +194,7 @@ export function usePlayAlongHotkeys(
   useEffect(() => {
     if (!keysOn) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
+      if (pageKeyBlocked(e)) return;
       const action = actionForKey(e);
       if (!action) return;
       e.preventDefault();

@@ -3,6 +3,7 @@
 // Practice pages (PracticeLab.tsx). Each tab (Tuner, Range, Steady) is its
 // own page layout with its own dashboard (src/widgets/pageWidgets.ts).
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { InputGate } from "../components/InputGate";
 import { ChordReadout } from "../components/ChordReadout";
 import { PitchCurve } from "../components/PitchCurve";
@@ -12,8 +13,6 @@ import { PageMenu, PageSettingsButton, Widget, WidgetsProvider } from "../widget
 import { useAppSetting } from "../settings/appSettings";
 import { useEngineState } from "../engine/EngineContext";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { isTypingTarget } from "../lib/shortcuts";
-import { isInPopover } from "../components/ui/Popover";
 import { Segmented } from "../components/ui/controls";
 import { useEffect, useState } from "react";
 import { VoiceCheck } from "./VoiceCheck";
@@ -56,7 +55,7 @@ export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
   usePageShortcuts("Tuner & range", [{ keys: ["[", "]"], label: "Previous / next view (Tuner, Range, Steady)" }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== "[" && e.key !== "]") || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || isTypingTarget(e.target) || isInPopover(e.target)) return;
+      if ((e.key !== "[" && e.key !== "]") || pageKeyBlocked(e)) return;
       e.preventDefault();
       setTab((t) => TABS[(TABS.indexOf(t) + (e.key === "]" ? 1 : TABS.length - 1)) % TABS.length]);
     };

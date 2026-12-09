@@ -1,8 +1,7 @@
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef } from "react";
 import { isNoteStart, useMidiEvents, usePlayedNotes } from "../instruments-ui/heldNotes";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { isTypingTarget } from "../lib/shortcuts";
-import { isInPopover, openPopoverCount } from "../components/ui/Popover";
 import type { ReadingInputMode } from "../settings/registry";
 import { getAppSetting } from "../settings/appSettings";
 import type { ReadingAnswer } from "./readingLogic";
@@ -34,8 +33,7 @@ export function useReadingInput(mode: ReadingInputMode, enabled: boolean, onAnsw
     if (!enabled || mode !== "letters") return;
     const onKey = (event: KeyboardEvent) => {
       // Page keys yield to open popovers (settings, menus) like Theory and the Glider do.
-      if (isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      if (isInPopover(event.target) || openPopoverCount() > 0) return;
+      if (pageKeyBlocked(event)) return;
       const letter = event.key.toUpperCase();
       if (LETTERS.includes(letter as (typeof LETTERS)[number])) callback.current({ kind: "letter", letter });
     };

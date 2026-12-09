@@ -4,6 +4,7 @@
 // Mistakes never end a question: each gets short feedback plus an explanation, and the
 // learner keeps going. Layout heights are reserved so a new question does not move the page.
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playPreview } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
@@ -349,9 +350,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const firstChoicePanel = (layout.order.find((x) => (x === "name" || x === "staff") && answers.includes(x) && !results[x as Surface]?.correct) ?? null) as "name" | "staff" | null;
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => undefined);
   shortcuts.current = (event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    if (pageKeyBlocked(event, { repeat: true, handled: false })) return;
     const t = event.target instanceof HTMLElement ? event.target : null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     // Shortcuts pause while a panel's settings or a menu is open.
     if (t?.closest("[role='dialog'], [role='menu']")) return;
     const onControl = !!t && (t.tagName === "BUTTON" || t.getAttribute("role") === "button" || t.getAttribute("role") === "radio");

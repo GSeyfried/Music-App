@@ -10,7 +10,7 @@ import { ringProgress } from "./loopProgress";
 import { mainAction, pauseCommand, playStopCommand, trackControls, transportControls } from "./looperControls";
 import { routeForMode, routeLabel, routeUses } from "./routing";
 import { addTrackState, trackActions } from "./trackActions";
-import { isTypingTarget, resolveShortcut, SHORTCUTS } from "./shortcuts";
+import { isTypingTarget, pageKeyBlocked, resolveShortcut, SHORTCUTS } from "./shortcuts";
 import { centsToAngle, formatCents, noteLabel, stabilityLabel, tunerDisplay } from "./tuner";
 
 const pitched = (cents: number, clarity = 0.95): PitchFrame => ({
@@ -290,6 +290,23 @@ describe("shortcuts", () => {
     expect(isTypingTarget(range)).toBe(false);
     expect(isTypingTarget(document.createElement("button"))).toBe(false);
     expect(isTypingTarget(document.createElement("select"))).toBe(true);
+  });
+
+  it("pageKeyBlocked: one guard for page keys (handled, modifiers, typing, popovers, repeat, Shift)", () => {
+    const body = document.body;
+    const key = (over: Partial<Parameters<typeof pageKeyBlocked>[0]> = {}) => ({ key: "a", target: body, defaultPrevented: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
+    expect(pageKeyBlocked(key())).toBe(false);
+    for (const over of [{ defaultPrevented: true }, { metaKey: true }, { ctrlKey: true }, { altKey: true }]) expect(pageKeyBlocked(key(over))).toBe(true);
+    expect(pageKeyBlocked(key({ target: document.createElement("input") }))).toBe(true);
+    const pop = document.createElement("div");
+    pop.className = "popover";
+    const inside = document.createElement("button");
+    pop.append(inside);
+    expect(pageKeyBlocked(key({ target: inside }))).toBe(true);
+    expect(pageKeyBlocked(key({ repeat: true }))).toBe(false);
+    expect(pageKeyBlocked(key({ repeat: true }), { repeat: true })).toBe(true);
+    expect(pageKeyBlocked(key({ shiftKey: true }))).toBe(false);
+    expect(pageKeyBlocked(key({ shiftKey: true }), { shift: false })).toBe(true);
   });
 });
 

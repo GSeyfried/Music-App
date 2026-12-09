@@ -3,13 +3,13 @@
 // Pacing is session/waitRun.ts over the shared steady-note detector. Tempo
 // mode (add to references, sing in Sing it back) is unchanged.
 
+import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { useLive } from "../engine/EngineContext";
 import { playPreview, stopPreview } from "../audio/instruments";
 import { noteLabel } from "../lib/tuner";
 import { useFrame } from "../lib/useFrame";
-import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { getAppSetting, resolveAppSetting, useAppSetting } from "../settings/appSettings";
 import { scaleGlideFromSettings } from "./contourScoring";
@@ -83,7 +83,7 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
   usePageShortcuts("Scales", [{ keys: [SKIP_KEY.toUpperCase()], label: "Wait mode: skip to the next note" }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (pageKeyBlocked(e, { repeat: true })) return;
       if (e.key.toLowerCase() === SKIP_KEY) skipRef.current();
     };
     window.addEventListener("keydown", onKey);
