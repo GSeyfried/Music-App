@@ -21,6 +21,8 @@ import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
+import { ToolOptions } from "../components/ui/ToolOptions";
+import { ScaleWait } from "./ScaleWait";
 import { usePractice, usePracticeStore } from "./PracticeContext";
 import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference, tonicAndOctave } from "./scales";
 import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
@@ -106,6 +108,8 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   const rangeLow = useAppSetting("voice.rangeLowMidi");
   const rangeHigh = useAppSetting("voice.rangeHighMidi");
   const followRange = useAppSetting("practice.scale.followRange");
+  const pace = useAppSetting("practice.scale.pace");
+  const [waiting, setWaiting] = useState(false);
   const fitOctave = (t: number, k: ScaleKind = kind) => {
     const notes = scaleNotes(t, k, 4, "up");
     setAppSetting("practice.scale.octave", octaveForRange(t, Math.max(...notes) - Math.min(...notes), rangeLow, rangeHigh));
@@ -195,14 +199,22 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
         {count} notes from {noteLabel(scaleNotes(tonic, kind, octave, "up")[0])}, {direction === "up" ? "up" : "up and down"},{" "}
         {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
       </p>
+      <ToolOptions label="Pace" ids={["practice.scale.pace", pace === "wait" && "practice.scale.waitHoldMs", pace === "wait" && "practice.scale.waitAnyOctave"]} />
       <div className="pl-row">
         <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
           {playing ? "Stop" : "Play scale"}
         </Button>
-        <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={() => void add()}>
-          Add {scaleName(tonic, kind)}
-        </Button>
+        {pace === "wait" ? (
+          <Button variant="solid" icon="mic" disabled={waiting} onPress={() => setWaiting(true)}>
+            Sing {scaleName(tonic, kind)}
+          </Button>
+        ) : (
+          <Button variant="solid" icon="plus" disabled={busy || phase !== "idle"} onPress={() => void add()}>
+            Add {scaleName(tonic, kind)}
+          </Button>
+        )}
       </div>
+      {pace === "wait" && waiting && <ScaleWait notes={scaleNotes(tonic, kind, octave, direction)} onClose={() => setWaiting(false)} />}
     </Widget>
   );
 }

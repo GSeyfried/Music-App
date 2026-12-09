@@ -11,6 +11,7 @@ import { ViewMenu, Widget } from "../components/ui/Widgets";
 import { Segmented } from "../components/ui/controls";
 import { useEffect, useState } from "react";
 import { VoiceCheck } from "./VoiceCheck";
+import { StabilityPractice } from "./StabilityPractice";
 
 export function LiveWidgets() {
   return (
@@ -36,9 +37,9 @@ export function LiveWidgets() {
   );
 }
 
-export type LiveTab = "tuner" | "range";
+export type LiveTab = "tuner" | "range" | "steady";
 
-/** Practice › Tuner & range: the live tuner/pitch widgets, and the voice-range finder (formerly Voice check). */
+/** Practice › Tuner & range: the live tuner/pitch widgets, and the voice-range finder (formerly Voice check) and Steady stability practice. */
 export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
   const [tab, setTab] = useState<LiveTab>(initial);
   useEffect(() => setTab(initial), [initial]);
@@ -49,7 +50,7 @@ export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
         title="Tuner & range"
         trailing={
           <div className="pl-row">
-            <Segmented<LiveTab> label="View" value={tab} options={[{ value: "tuner", label: "Tuner" }, { value: "range", label: "Range" }]} onChange={setTab} />
+            <Segmented<LiveTab> label="View" value={tab} options={[{ value: "tuner", label: "Tuner" }, { value: "range", label: "Range" }, { value: "steady", label: "Steady" }]} onChange={setTab} />
             {tab === "tuner" && <ViewMenu />}
           </div>
         }
@@ -59,8 +60,13 @@ export function LivePage({ tab: initial = "tuner" }: { tab?: LiveTab }) {
           <InputGate needs={{ mic: true }} purpose="see your pitch" />
           <LiveWidgets />
         </>
-      ) : (
+      ) : tab === "range" ? (
         <VoiceCheck />
+      ) : (
+        <>
+          <InputGate needs={{ mic: true }} purpose="practise holding a steady note" action="Start" />
+          <StabilityPractice />
+        </>
       )}
     </>
   );
