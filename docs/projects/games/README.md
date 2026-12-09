@@ -1,8 +1,8 @@
-# Games (Pitch Glider, Pitch Catcher, GROOVE Beat Practice, Beat Lab, Pulse Gap)
+# Games (Pitch, rhythm, and reading games)
 
 Navigation (2026-12-07): the Games tab opens on a hub grouped by skill
-(Pitch: Pitch Glider · Ear: Pitch Catcher · Rhythm: GROOVE Beat Practice/Echo,
-Beat Lab, Pulse Gap, and Rhythm Assessment). Range Finder
+(Pitch: Pitch Glider · Ear: Pitch Catcher · Read: Rapid Fire and Wave · Rhythm:
+GROOVE Beat Practice/Echo, Beat Lab, Pulse Gap, and Rhythm Assessment). Range Finder
 moved to Practice › Voice check (`src/practice/VoiceCheck.tsx`). Glider courses
 come from the shared Library catalog (`src/library/`). See
 [navigation](../navigation/README.md).
@@ -20,6 +20,49 @@ and correct pitch colors, and can add a choice after three correct catches.
 The colored note picker controls which pitch classes can appear. Octave mode
 either keeps every choice in one octave for that round or allows different
 octaves across the saved voice range.
+
+## Reading games (13g, implemented 2026-12-09)
+
+Rapid Fire shows one note on the shared VexFlow stave. Wait mode ends after a
+configurable number of notes and ranks accuracy before average response time;
+Hardcore starts with the configured answer window, ramps toward a minimum, and
+ends when its 0–3 lives are spent. Wave keeps several notes moving right to
+left on one clef, always grades the leftmost note, replenishes the line, and
+uses the same speed-ramp and lives rules. A wrong answer or timeout briefly
+reveals the written answer.
+
+Both games accept A–G keys and on-screen letter buttons, MIDI note-on events,
+or the microphone's nearest clear pitch. MIDI and microphone answers can match
+by pitch class or exact octave. They share `notation/stave.ts`,
+`instruments-ui/heldNotes.ts`, `components/ui/ToolOptions.tsx`,
+`lib/pageShortcuts.ts`, and `lib/useBestScore.ts`; only summaries and existing
+engine events cross the frontend boundary. Play along links back to Rapid Fire
+beside its view switcher.
+
+PENDING: Note defence remains the separate tower-defence-style design from the
+request. Alto/tenor clefs, key signatures, progressive curricula, and
+transposing-instrument display are also future extensions rather than hidden
+behaviour in these two games.
+
+## Reading games reference check (2026-12-09)
+
+Compared with: [musictheory.net / Tenuto](https://www.musictheory.net/exercises)
+(commercial/free web exercises),
+[Complete Music Reading Trainer](https://completemusicreadingtrainer.com/)
+(commercial), and
+[StaffWars](https://apps.apple.com/us/app/staffwars/id810405576) (commercial).
+
+| Gap or known problem | Source | Us | Action |
+| --- | --- | --- | --- |
+| Learners need control over clef, written range, accidentals, and whether octave counts. | Tenuto exercise customizer and FAQ | Handled with registry-backed clef/range/accidental/exact-octave controls. | — |
+| Fast drills need keys and real-instrument input, not pointer-only answers. | Tenuto A–G shortcuts; Complete Music Reading Trainer's button, virtual-keyboard, MIDI, and microphone inputs | Handled with A–G, touch buttons, shared MIDI events, and optional microphone pitch. | Native MIDI/microphone verification PENDING. |
+| Moving-note games need an adjustable ramp and readable beginner range. | StaffWars range progression and speed/difficulty updates | Handled with start/minimum/ramp settings, Wait mode, range limits, and 0–3 lives. | Real-player speed tuning PENDING. |
+| Acoustic detection can mishear pitches or mishandle repeated notes; octave/transposing-instrument expectations vary. | StaffWars Live update history and store feedback across reading trainers | Partly handled: microphone is opt-in, stale pitch is rejected, MIDI is available, and exact-octave matching is a setting. | Confidence UI, transposing instruments, and hardware validation PENDING. |
+| Broad mixed-clef curricula and key-signature drills help progression beyond isolated notes. | Complete Music Reading Trainer and StaffWars feature sets | Missing by design in this slice. | PENDING: curricula, key signatures, and additional clefs. |
+
+Deliberately different: Wait scores accuracy before speed so a beginner is not
+rewarded for guessing quickly; Wave uses the same legible shared notation and
+answer model instead of a themed projectile interface.
 
 Status: Games tab built (merged 1d34530). Pitch Glider and the Range Finder
 were tested with the simulated engine only; the user is now playing them on

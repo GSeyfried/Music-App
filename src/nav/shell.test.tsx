@@ -41,6 +41,11 @@ describe("page needs", () => {
     setAppSetting("groove.inputMode", "microphone");
     expect(pageNeeds("games", "groove").mic).toBe(true);
     expect(pageNeeds("games", "catcher").mic).toBe(false);
+    expect(pageNeeds("games", "rapid")).toMatchObject({ mic: false, analysis: false });
+    setAppSetting("reading.inputMode", "midi");
+    expect(pageNeeds("games", "rapid")).toMatchObject({ mic: false, analysis: true });
+    setAppSetting("reading.inputMode", "microphone");
+    expect(pageNeeds("games", "wave")).toMatchObject({ mic: true, analysis: true });
     expect(pageNeeds("library", null).mic).toBe(false);
     expect(pageNeeds("produce", null).liveKeys).toBe("app");
     expect(pageNeeds("practice", "nope").stopStudio).toBe(true); // unknown → hub entry

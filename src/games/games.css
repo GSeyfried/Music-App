@@ -34,6 +34,77 @@
   margin-top: var(--s-4);
 }
 
+/* ---- Reading games ------------------------------------------------------- */
+
+.reading-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  align-items: stretch;
+}
+
+.reading-ready {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--s-4);
+  text-align: center;
+}
+
+.reading-staff {
+  position: relative;
+  margin: 0;
+  min-height: 172px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.reading-staff > div { min-height: 170px; }
+
+.reading-miss-line {
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: 82px;
+  width: 2px;
+  background: var(--danger);
+  opacity: 0.7;
+}
+
+.reading-feedback {
+  min-height: 28px;
+  color: var(--text-dim);
+  text-align: center;
+  font-weight: 700;
+}
+
+.reading-letter-buttons {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  gap: var(--s-2);
+}
+
+.reading-letter-buttons button {
+  min-height: var(--hit);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+.reading-letter-buttons button:not(:disabled):active { background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); }
+.reading-letter-buttons button:disabled { opacity: 0.45; }
+
+@media (max-width: 560px) {
+  .reading-letter-buttons { grid-template-columns: repeat(4, 1fr); }
+}
+
 /* ---- Pitch Catcher -------------------------------------------------------- */
 
 .pitch-catcher-ready,
