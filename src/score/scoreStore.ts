@@ -371,6 +371,12 @@ export class ScoreStore {
     await this.attempt(() => this.client.call("score_reposition", { measure }));
   }
 
+  /** Arm/cancel one-note capture while learning a Play along MIDI control key. */
+  async captureNextMidi(enabled: boolean): Promise<boolean> {
+    if (!this.snapshot.status?.active) return true;
+    return (await this.attempt(() => this.client.call("score_capture_next_midi", { enabled }))) !== undefined;
+  }
+
   async setRange(range: MeasureRange | null): Promise<void> {
     this.set({ range, result: null });
     await this.loadExpected();

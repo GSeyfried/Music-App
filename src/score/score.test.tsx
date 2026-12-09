@@ -175,6 +175,8 @@ describe("score store with the simulated engine", () => {
     expect(store.getSnapshot().range).toEqual({ first: 1, last: 2 });
     expect(store.getSnapshot().expected?.every((e) => e.measure >= 1 && e.measure <= 2)).toBe(true);
     await store.start("midi");
+    expect(await store.captureNextMidi(true)).toBe(true);
+    expect(start.mock.calls.some((c) => c[0] === "score_capture_next_midi" && (c[1] as { enabled: boolean }).enabled)).toBe(true);
     const call = start.mock.calls.find((c) => c[0] === "score_start")!;
     const spec = (call[1] as { spec: { range: number[]; follow: { loopEnabled: boolean } } }).spec;
     expect(spec.range).toEqual([1, 2]);

@@ -630,6 +630,12 @@ fn score_reposition(engine: State<'_, Engine>, measure: Option<u32>, event: Opti
     score_status_of(engine.score_request(request)?)
 }
 
+/// Arm or cancel one-note MIDI capture for Play along control-key learning.
+#[tauri::command]
+fn score_capture_next_midi(engine: State<'_, Engine>, enabled: bool) -> Result<ScoreStatus, EngineError> {
+    score_status_of(engine.score_request(ScoreRequest::CaptureNextMidi(enabled))?)
+}
+
 #[tauri::command]
 fn score_status(engine: State<'_, Engine>) -> Result<ScoreStatus, EngineError> {
     score_status_of(engine.score_request(ScoreRequest::Status)?)
@@ -759,6 +765,7 @@ pub fn run() {
             score_stop,
             score_cancel,
             score_reposition,
+            score_capture_next_midi,
             score_status
         ])
         .build(tauri::generate_context!())
