@@ -58,6 +58,36 @@
   font-size: var(--fs-sm);
 }
 
+.library-highlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+
+.library-highlight h3,
+.library-highlight p {
+  margin: 0;
+}
+
+.library-highlight-kicker {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.library-highlight-actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
 .library-items {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));

@@ -14,6 +14,13 @@ Status: **Built and merged to local `main` 2026-12-07** (447 automated tests,
   Library".
 - Library tab: search, Recent, Sheet music / Songs / Scales / Your references,
   item pages with "Use it in…".
+- Library rhythm pages play/stop the shared Beat Lab drum sounds at the entry
+  tempo (or `library.rhythmPreviewBpm`) for `library.rhythmPreviewBars`; one-bar
+  patterns default to two passes and authored two-bar patterns play once.
+- A featured card appears above Library search with Open and the item's existing
+  Practice action. `library.highlight` chooses deterministic per-local-day
+  (default), per app launch, or off; the picker balances content kinds and skips
+  the five most recent ids when that kind has alternatives.
 - Page needs table (`src/nav/pages.ts`) drives mic and analysis. No page is gated
   on input: Record/Start/Follow start input (`input.autoStartOnAction`).
 - Cohesion: undefined CSS vars defined + `lint:css-vars` in `typecheck`;
@@ -36,6 +43,23 @@ Status: **Built and merged to local `main` 2026-12-07** (447 automated tests,
 - Remaining raw `<select>`s outside Practice/Games (Project, Input controls,
   Transport, Noise, Effects, Produce toolbar).
 - Esc-back is off in Produce (no pages there).
+- Rhythm previews do not yet highlight the current notation step. Add that only
+  through a shared playback-cursor clock; do not introduce another page timer.
+
+## Reference check (2026-12-09, Library previews and featured item)
+
+Compared with: MuseScore Studio (open source, behaviour and handbook) and Spotify
+daylist (commercial, product documentation and community reports).
+
+| Gap or known problem | Source | Us | Action |
+| --- | --- | --- | --- |
+| Users expect notation playback to have an immediate play/stop control, loop length and a visible position | [MuseScore playback controls](https://handbook.musescore.org/sound-and-playback) | Play/stop, authored tempo, configurable bar target and shared drum sounds are handled. A cursor would require another clock today. | Cursor PENDING as noted above |
+| Recommendations that refresh unexpectedly feel unstable | [Spotify community report](https://community.spotify.com/forum/en/discussion/6333613/daylist-change-times-are-no-longer-accurate) | Per-day mode is seeded from the local date and changes at local midnight; per-launch and off are explicit alternatives. | Handled by pure seeded-picker tests and settings |
+| Discovery surfaces become repetitive | Spotify daylist/product behaviour; recurring recommendation feedback | The chosen content kind is balanced before selecting an entry, and up to five recent ids are avoided when possible. | Handled; timestamped recency is unnecessary for this first pass |
+
+Deliberately different: the featured card recommends one item instead of an
+auto-refreshing playlist because the Library's job is to start a focused practice
+activity, not continuous listening.
 
 ## Problem
 

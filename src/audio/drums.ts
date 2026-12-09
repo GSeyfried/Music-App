@@ -187,17 +187,19 @@ export function playDrumHit(lane: DrumLane): void {
 }
 
 /** Preview a complete generated phrase without entering a scored round. */
-export function playBeatPattern(pattern: RhythmPattern, bpm: number): { stop(): void } {
+export function playBeatPattern(pattern: RhythmPattern, bpm: number): { stop(): void; seconds: number } | null {
   const ac = audio();
-  if (!ac) return { stop() {} };
+  if (!ac) return null;
   active?.stop();
   const master = ac.createGain();
   master.gain.value = getAppSetting("audio.previewVolume") * 0.8;
   master.connect(ac.destination);
   const start = ac.currentTime + 0.06;
   const beatSeconds = 60 / bpm;
+  const seconds = pattern.beats * beatSeconds;
   const oscillators = pattern.hits.flatMap((event) => hit(ac, master, event.lane, start + event.beat * beatSeconds, event.accent));
   const handle = {
+    seconds,
     stop() {
       const stopAt = ac.currentTime;
       master.gain.cancelScheduledValues(stopAt);

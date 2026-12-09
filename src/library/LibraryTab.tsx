@@ -10,6 +10,7 @@
 import { toPitch } from "../music/spelling";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
+import { playBeatPattern } from "../audio/drums";
 import type { PreviewNote } from "../audio/instruments";
 import { Button } from "../components/ui/controls";
 import { DigitalKeyboard, keyStatesFrom } from "../instruments-ui/DigitalKeyboard";
@@ -22,7 +23,7 @@ import { PracticeProvider, usePractice } from "../practice/PracticeContext";
 import { ImportHelp, SheetMusicList, useImportScores, workKindLabels } from "../score/LibraryPanel";
 import { ScoreProvider, useScore, useScoreStore } from "../score/ScoreContext";
 import type { ScoreStore } from "../score/scoreStore";
-import { setAppSetting } from "../settings/appSettings";
+import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { APP_DEFAULTS } from "../settings/registry";
 import { TheoryStaff } from "../theory/TheoryStaff";
 import { BeatNotation } from "../games/BeatNotation";
@@ -32,6 +33,8 @@ import { courseNotesFromTake, filterLibrary, findLibraryItem, REFERENCE_DEFAULT_
 import { CHORD_ROOTS, renderChord, type ChordRoot } from "./chords";
 import { pushRecent, recentItems, useRecent } from "./recent";
 import type { CourseNote, LibraryItem, LibraryUse } from "./types";
+import { rhythmPlaybackPlan } from "./rhythmTiming";
+import { highlightPracticeUse, localDateKey, pickLibraryHighlight } from "./highlight";
 import "../score/score.css";
 import "../score/library.css";
 import "./library.css";
@@ -58,6 +61,8 @@ const USE_VERB: Record<LibraryUse, string> = {
 };
 
 const ITEM_PAGE = (item: LibraryItem) => ({ id: "item", title: item.title, params: { itemId: item.id } });
+/** One seed for this renderer process, so tab remounts do not change per-launch mode. */
+const LIBRARY_LAUNCH_SEED = `${Date.now()}:${Math.random()}`;
 
 export function LibraryTab() {
   const { page } = useNavPage("library");
@@ -89,6 +94,8 @@ function LibraryHome() {
   const browseFor = useLibraryBrowseFor();
   const all = useCatalog();
   const recentIds = useRecent();
+  const highlightMode = useAppSetting("library.highlight");
+  const [dayKey, setDayKey] = useState(() => localDateKey(new Date()));
   const { pick, importing } = useImportScores();
   const [chordRoot, setChordRoot] = useState<ChordRoot>("C");
   // Works are already searched by the engine (title, composer, tag, part); the rest here.
@@ -110,6 +117,17 @@ function LibraryHome() {
     if (item) open(item);
   };
   const nothing = !!query && songs.length + scales.length + chords.length + rhythms.length + references.length === 0 && (!showSheet || all.every((i) => i.kind !== "work"));
+  const highlightSeed = highlightMode === "perDay" ? dayKey : LIBRARY_LAUNCH_SEED;
+  const highlighted = highlightMode === "off" ? null : pickLibraryHighlight(all, highlightSeed, recentIds);
+  const highlightedUse = highlighted ? highlightPracticeUse(highlighted) : null;
+
+  useEffect(() => {
+    if (highlightMode !== "perDay") return;
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = window.setTimeout(() => setDayKey(localDateKey(new Date())), next.getTime() - now.getTime() + 50);
+    return () => window.clearTimeout(timer);
+  }, [dayKey, highlightMode]);
 
   return (
     <div className="library-home">
@@ -133,6 +151,19 @@ function LibraryHome() {
             Show everything
           </Button>
         </div>
+      )}
+      {!query && !browseFor && highlighted && (
+        <section className="library-highlight" aria-label="Featured Library item">
+          <div>
+            <span className="library-highlight-kicker">Featured {highlightMode === "perDay" ? "today" : "this launch"}</span>
+            <h3>{highlighted.title}</h3>
+            <p>{itemMeta(highlighted) || highlighted.group}</p>
+          </div>
+          <div className="library-highlight-actions">
+            <Button variant="outline" onPress={() => open(highlighted)}>Open</Button>
+            {highlightedUse && <Button onPress={() => openItemIn(nav, scoreStore, highlighted, highlightedUse)}>Practice</Button>}
+          </div>
+        </section>
       )}
       <div className="score-library-tools">
         <input
@@ -340,9 +371,12 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
   const chord = item?.source.type === "chord" ? renderChord(item.source) : null;
   const rhythm = item?.source.type === "rhythm" ? beatTypeById(item.source.beatId) : null;
   const bpm = item?.bpm ?? REFERENCE_DEFAULT_BPM;
+  const rhythmFallbackBpm = useAppSetting("library.rhythmPreviewBpm");
+  const rhythmBars = useAppSetting("library.rhythmPreviewBars");
+  const rhythmPlan = rhythm ? rhythmPlaybackPlan(rhythm, item?.bpm, rhythmFallbackBpm, rhythmBars) : null;
   const preview = usePreviewToggle(() => chord
     ? chord.midis.map((midi) => ({ midi, start: 0, duration: APP_DEFAULTS["library.chordPreviewSeconds"] }))
-    : notes ? previewNotes(notes, bpm) : []);
+    : notes ? previewNotes(notes, bpm) : [], undefined, rhythmPlan ? () => playBeatPattern(rhythmPlan.pattern, rhythmPlan.bpm) : undefined);
   const { stop } = preview;
   const openedId = item?.id;
   useEffect(() => {
@@ -387,7 +421,7 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
         eyebrow={`Library · ${item.kind === "melody" ? "Song" : item.kind === "scale" ? "Scale" : item.kind === "chord" ? "Chord" : item.kind === "rhythm" ? "Rhythm" : item.kind === "reference" ? "Your reference" : "Sheet music"}`}
         title={item.title}
         trailing={
-          (chord || (notes && notes.length > 0)) ? (
+          (chord || rhythm || (notes && notes.length > 0)) ? (
             <Button variant="outline" icon={preview.playing ? "stop" : "play"} onPress={() => preview.toggle()}>
               {preview.playing ? "Stop" : "Hear it"}
             </Button>
@@ -407,7 +441,7 @@ function LibraryItemPage({ itemId }: { itemId: string }) {
           />
         </div>
       )}
-      {rhythm && <BeatNotation pattern={attemptPattern(rhythm, 1)} bpm={item.bpm ?? rhythm.bpm} meter={rhythm.meter} stepsPerBeat={rhythm.stepsPerBeat} label={`${rhythm.name} percussion score`} />}
+      {rhythm && <BeatNotation pattern={attemptPattern(rhythm, 1)} bpm={rhythmPlan?.bpm ?? rhythm.bpm} meter={rhythm.meter} stepsPerBeat={rhythm.stepsPerBeat} label={`${rhythm.name} percussion score`} />}
       {details.length > 0 && (
         <dl className="library-details">
           {details.map(([k, v]) => (

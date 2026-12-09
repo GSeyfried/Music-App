@@ -86,6 +86,7 @@ export type GroovePracticeTiming = "pulse" | "ownTempo";
 export type GrooveKeyboardMap = "homeRow" | "leftHand" | "numberRow";
 export type PocketSubdivision = "1/4" | "1/8" | "1/8T" | "1/16";
 export type PitchCatcherOctaves = "single" | "range";
+export type LibraryHighlight = "perLaunch" | "perDay" | "off";
 // PRODUCE (docs/projects/produce/README.md)
 export type ProduceSnap = "off" | "bar" | "beat" | "1/8" | "1/16";
 export type ProduceRegionColorMode = "lane" | "source" | "neutral";
@@ -253,6 +254,10 @@ export interface AppSettings extends EffectParamSettings {
   /** Root register and gate used by generated chord previews and diagrams. */
   "library.chordRootOctave": number;
   "library.chordPreviewSeconds": number;
+  /** Shared fallback tempo and target length for Library rhythm previews. */
+  "library.rhythmPreviewBpm": number;
+  "library.rhythmPreviewBars": number;
+  "library.highlight": LibraryHighlight;
   /** Staff used when a theory exercise can choose its clef. */
   "practice.theory.clef": TheoryClef;
   /** Inclusive MIDI bounds for generated note-reading questions. */
@@ -676,6 +681,9 @@ export const APP_DEFAULTS: AppSettings = {
   "library.recentCap": 20,
   "library.chordRootOctave": 4,
   "library.chordPreviewSeconds": 1.2,
+  "library.rhythmPreviewBpm": 90,
+  "library.rhythmPreviewBars": 2,
+  "library.highlight": "perDay",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
   "practice.theory.rangeHighMidi": 77,
@@ -1498,6 +1506,29 @@ export const SETTINGS: SettingDef[] = [
     label: "Show bundled scores",
     description: "Put the sheet music that ships with VoiceLoop straight into your Library (no import). Each piece is added once; delete one and it stays deleted.",
     category: "Library", tier: "advanced", scope: "app",
+  },
+  {
+    id: "library.rhythmPreviewBpm", source: "app", kind: "number", min: 40, max: 240, step: 1,
+    label: "Beat preview tempo",
+    description: "Tempo used when a Library rhythm has no tempo of its own.",
+    category: "Library", tier: "preferences", scope: "app",
+  },
+  {
+    id: "library.rhythmPreviewBars", source: "app", kind: "number", min: 1, max: 8, step: 1,
+    label: "Beat preview bars",
+    description: "How many bars a Library beat preview aims to play. Longer written patterns still play once through.",
+    category: "Library", tier: "preferences", scope: "app",
+  },
+  {
+    id: "library.highlight", source: "app", kind: "choice",
+    label: "Featured Library item",
+    description: "Choose a new featured item each launch, keep one deterministic item for the local day, or hide the feature.",
+    category: "Library", tier: "preferences", scope: "app",
+    options: [
+      { value: "perDay", label: "Per day" },
+      { value: "perLaunch", label: "Per launch" },
+      { value: "off", label: "Off" },
+    ],
   },
   {
     id: "audio.keepAlive", source: "app", kind: "bool",

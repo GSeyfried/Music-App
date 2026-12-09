@@ -11,6 +11,7 @@ import { scaleReference } from "../practice/scales";
 import { scoreStoreFor } from "../score/ScoreContext";
 import { getAppSetting, resetAppSettings } from "../settings/appSettings";
 import { setLibraryBrowseFor } from "./browse";
+import { setAppSetting } from "../settings/appSettings";
 
 function renderLibrary(seed?: (mock: MockEngine) => void) {
   const mock = new MockEngine({ realtime: false });
@@ -40,6 +41,22 @@ describe("Library tab", () => {
     expect(screen.getByRole("region", { name: "Your references" }).textContent).toMatch(/Record a reference/);
     expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
     expect(screen.queryByRole("button", { name: /← Library/ })).toBeNull();
+    const featured = screen.getByRole("region", { name: "Featured Library item" });
+    expect(within(featured).getByRole("button", { name: "Open" })).toBeTruthy();
+    expect(within(featured).getByRole("button", { name: "Practice" })).toBeTruthy();
+  });
+
+  it("can turn the featured item off", () => {
+    setAppSetting("library.highlight", "off");
+    renderLibrary();
+    expect(screen.queryByRole("region", { name: "Featured Library item" })).toBeNull();
+  });
+
+  it("opens a rhythm with the shared notation and Hear it toggle", () => {
+    renderLibrary();
+    fireEvent.click(screen.getByRole("button", { name: "Open Steady quarters" }));
+    expect(screen.getByRole("img", { name: /Steady quarters percussion score/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hear it" })).toBeTruthy();
   });
 
   it("renders one chord reference as sound, correctly-spelled staff and piano", () => {
