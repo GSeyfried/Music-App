@@ -17,10 +17,11 @@ import { useScore, useScoreStore } from "./ScoreContext";
 import { useNavStore } from "../nav/NavContext";
 import { ScoreView } from "./ScoreView";
 import { PianoKeyboard } from "./PianoKeyboard";
-import { FallingOptions, FallingView, HotkeyOptions, useHotkeyNotes, useLearn, usePlayAlongHotkeys } from "./PlayAlong";
+import { FallingView, HotkeyOptions, useHotkeyNotes, useLearn, usePlayAlongHotkeys } from "./PlayAlong";
 import { loopDone, stepLoopMark, type HotkeyAction, type LoopMark } from "./hotkeys";
 import { resolveRange } from "../instruments-ui/keyboardGeometry";
-import { ToolOptions } from "../components/ui/ToolOptions";
+import { PageMenu, PageSettingsButton, Widget } from "../widgets/WidgetPage";
+import { FALLING_SETTINGS, SCORE_KEYBOARD_SETTINGS, SHEET_VIEW_SETTINGS } from "../widgets/pageWidgets";
 import {
   chordLabel,
   duration,
@@ -126,7 +127,7 @@ function Results({ record }: { record: SessionRecord }) {
   const ev = record.evaluation;
   const weak = weakestMeasures(ev.measures);
   return (
-    <section className="score-card score-results" aria-label="Session results">
+    <div className="score-results">
       <div className="score-row">
         <h3 className="card-title">
           Results · {duration(record.durationS)}
@@ -184,8 +185,16 @@ function Results({ record }: { record: SessionRecord }) {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
+}
+
+/** The music widget's settings follow its view (sheet, piano, falling notes). */
+function stageSettings(view: string, zoomMode: string): AppSettingId[] {
+  if (view === "falling") return [...FALLING_SETTINGS, "score.keyboardLabels", "score.keyboardNoteColors"];
+  const keyboard = SCORE_KEYBOARD_SETTINGS.filter((id) => view === "score" || id !== "score.keyboardCollapsed");
+  if (view === "piano") return keyboard;
+  return [...SHEET_VIEW_SETTINGS.filter((id) => id !== "score.zoomFitMax" || zoomMode === "fit"), ...keyboard];
 }
 
 function History() {
@@ -195,7 +204,7 @@ function History() {
   const open = useScore((s) => s.result?.id ?? null);
   if (history.length === 0) return null;
   return (
-    <details className="score-card score-history">
+    <details className="score-history">
       <summary>Practice history ({history.length})</summary>
       <ul className="score-list" aria-label="Practice history">
         {history.map((h) => (
@@ -359,6 +368,7 @@ export function ScorePractice() {
   }, [following, range, loopSelection, passesCompleted, loopRepeats, store]);
 
   const nav = useNavStore();
+  const history = useScore((s) => s.history);
   if (!work) return null;
   const playing = playbackIndex !== null;
   return (
@@ -372,14 +382,18 @@ export function ScorePractice() {
           </>
         }
         trailing={
-          <Button size="sm" variant="outline" disabled={following} onPress={() => nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "song", workId: work.id } }])}>
-            Practise its chords
-          </Button>
+          <div className="pl-row">
+            <Button size="sm" variant="outline" disabled={following} onPress={() => nav.navigate("practice", [{ id: "theory", title: "Theory", params: { chords: "song", workId: work.id } }])}>
+              Practise its chords
+            </Button>
+            <PageSettingsButton extra={<HotkeyOptions notes={hotkeyNotes} learning={learning} onLearn={setLearning} />} />
+            <PageMenu />
+          </div>
         }
       />
       <InputGate needs={{ mic: listen === "microphone", midiOk: true }} purpose="follow your singing or playing" action="Start" />
 
-      <div className="score-toolbar" role="toolbar" aria-label="Play along practice">
+      <Widget id="music" variant="bar" className="score-toolbar">
         <Segmented
           label="View"
           help={settingHelp("score.displayMode")}
@@ -433,6 +447,8 @@ export function ScorePractice() {
             Melody only
           </label>
         )}
+      </Widget>
+      <Widget id="follow" variant="bar" className="score-toolbar">
         <Segmented
           label="Mode"
           help={settingHelp("score.mode")}
@@ -484,6 +500,13 @@ export function ScorePractice() {
             </Button>
           </>
         )}
+        {hotkeyHint && (
+          <p className="hint score-hotkey-hint" role="status">
+            {hotkeyHint}
+          </p>
+        )}
+      </Widget>
+      <Widget id="playback" variant="bar" className="score-toolbar">
         <Stepper
           label="Tempo"
           help={settingHelp("score.tempoPercent")}
@@ -519,9 +542,9 @@ export function ScorePractice() {
             Listen
           </Button>
         )}
-      </div>
+      </Widget>
 
-      <div className="score-row score-selection">
+      <Widget id="selection" variant="bar" className="score-row score-selection">
         {range ? (
           <>
             <span>
@@ -543,20 +566,9 @@ export function ScorePractice() {
         {listen === "midi" && !midiOpen && !following && <span className="inline-warning">No MIDI keyboard is open. Open one in Settings › MIDI.</span>}
         {otherSession && <span className="inline-warning">Another piece is being followed. Stop it first.</span>}
         {listen === "microphone" && <span className="hint">Headphones keep playback and the click out of the microphone.</span>}
-      </div>
+      </Widget>
 
-      {hotkeyHint && (
-        <p className="hint score-hotkey-hint" role="status">
-          {hotkeyHint}
-        </p>
-      )}
-      <details className="score-card score-playalong-options">
-        <summary>Play along options{displayMode === "falling" ? ": falling notes, control keys" : displayMode === "score" ? ": sheet size, control keys" : ": control keys"}</summary>
-        {displayMode === "falling" && <FallingOptions />}
-        {displayMode === "score" && <ToolOptions label="Sheet options" ids={["score.zoomMode", "score.zoom", zoomMode === "fit" && "score.zoomFitMax"]} />}
-        <HotkeyOptions notes={hotkeyNotes} learning={learning} onLearn={setLearning} />
-      </details>
-
+      <Widget id="stage" label={displayMode === "falling" ? "Falling notes" : displayMode === "piano" ? "Piano" : "Sheet"} settings={stageSettings(displayMode, zoomMode)}>
       <FeedbackLine />
 
       {score && (
@@ -650,9 +662,18 @@ export function ScorePractice() {
           </ul>
         </details>
       )}
+      </Widget>
 
-      {result && !following && <Results record={result} />}
-      <History />
+      {result && !following && (
+        <Widget id="results" label="Session results">
+          <Results record={result} />
+        </Widget>
+      )}
+      {history.length > 0 && (
+        <Widget id="history">
+          <History />
+        </Widget>
+      )}
     </div>
   );
 }

@@ -142,6 +142,19 @@ export function PageDashboard({ anchor, onClose }: { anchor: PopoverAnchor; onCl
             ) : (
               <PageSettingsPopoverLink />
             )}
+            {!open && typeof document !== "undefined" && document.querySelector(".page-options-extra button") && (
+              <Button
+                size="sm"
+                variant="outline"
+                icon="settings"
+                onPress={() => {
+                  onClose();
+                  requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".page-options-extra button")?.click());
+                }}
+              >
+                More in Options…
+              </Button>
+            )}
           </section>
         )}
 

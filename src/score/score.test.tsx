@@ -349,10 +349,12 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
     expect(await screen.findByRole("img", { name: /^Falling notes/ })).toBeTruthy();
     expect(screen.queryByRole("figure", { name: "Sheet music: Test Melody" })).toBeNull();
     expect(screen.getByRole("img", { name: /^Press C4/ })).toBeTruthy();
-    // Control keys: automatic notes below the song, listed with their computer keys.
+    // Control keys (page Options): automatic notes below the song, listed with their computer keys.
+    fireEvent.click(screen.getByRole("button", { name: "Options" }));
     const keys = screen.getByRole("list", { name: "Control keys" });
     expect(within(keys).getByText(/Back one measure/)).toBeTruthy();
     expect(within(keys).getAllByText(/\(auto\)/).length).toBe(4);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     // L marks a loop start, L again sets the loop.
     fireEvent.keyDown(window, { key: "l" });
     expect(await screen.findByText(/Loop from m\. 1/)).toBeTruthy();
