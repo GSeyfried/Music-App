@@ -20,6 +20,7 @@ import { PianoKeyboard } from "./PianoKeyboard";
 import { FallingOptions, FallingView, HotkeyOptions, useHotkeyNotes, useLearn, usePlayAlongHotkeys } from "./PlayAlong";
 import { loopDone, stepLoopMark, type HotkeyAction, type LoopMark } from "./hotkeys";
 import { resolveRange } from "../instruments-ui/keyboardGeometry";
+import { ToolOptions } from "../components/ui/ToolOptions";
 import {
   chordLabel,
   duration,
@@ -237,6 +238,8 @@ export function ScorePractice() {
   const loopSelection = useAppSetting("score.loopSelection");
   const colors = useAppSetting("score.showFeedbackColors");
   const zoom = useAppSetting("score.zoom");
+  const zoomMode = useAppSetting("score.zoomMode");
+  const zoomFitMax = useAppSetting("score.zoomFitMax");
   const showLyrics = useAppSetting("score.showLyrics");
   const showDynamics = useAppSetting("score.showDynamics");
   const measureNumbers = useAppSetting("score.measureNumbers");
@@ -540,8 +543,9 @@ export function ScorePractice() {
         </p>
       )}
       <details className="score-card score-playalong-options">
-        <summary>Play along options{displayMode === "falling" ? ": falling notes, control keys" : ": control keys"}</summary>
+        <summary>Play along options{displayMode === "falling" ? ": falling notes, control keys" : displayMode === "score" ? ": sheet size, control keys" : ": control keys"}</summary>
         {displayMode === "falling" && <FallingOptions />}
+        {displayMode === "score" && <ToolOptions label="Sheet options" ids={["score.zoomMode", "score.zoom", zoomMode === "fit" && "score.zoomFitMax"]} />}
         <HotkeyOptions notes={hotkeyNotes} learning={learning} onLearn={setLearning} />
       </details>
 
@@ -611,6 +615,7 @@ export function ScorePractice() {
                 selection={range}
                 onMeasureClick={(m, extend) => void store.clickMeasure(m, extend)}
                 zoom={zoom}
+                fitMax={zoomMode === "fit" ? zoomFitMax : null}
                 showLyrics={showLyrics}
                 showDynamics={showDynamics}
                 measureNumbers={measureNumbers}

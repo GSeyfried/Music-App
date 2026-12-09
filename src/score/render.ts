@@ -38,10 +38,33 @@ export interface RenderResult {
   measures: Map<number, Box & { system: number }>;
   /** Measures that could not be drawn. */
   warnings: number;
+  /** The scale used (differs from RenderOptions.scale when fitting to content). */
+  scale: number;
+}
+
+/** Below this share of the base size a long piece is not shrunk onto one line. */
+const FIT_MIN_SHARE = 0.8;
+
+/**
+ * Scale for "fit to content": a piece whose natural width (unscaled px) fits
+ * the line at `base` grows to fill it, up to `max`; one up to 25 % too wide
+ * shrinks to one line; anything longer keeps `base`.
+ */
+export function fitScale(natural: number, pxWidth: number, base: number, max: number): number {
+  const fill = pxWidth / Math.max(1, natural);
+  if (fill >= base) return Math.max(base, Math.min(fill, max));
+  if (fill >= base * FIT_MIN_SHARE) return fill;
+  return base;
 }
 
 export interface RenderOptions {
   scale: number;
+  /**
+   * Zoom to content (REQUESTS #13): when set, a piece that fits on one line
+   * is scaled to fill the width, up to this many times normal size; one
+   * slightly too long for a line shrinks a little to fit. `scale` is the base.
+   */
+  fitMax?: number;
   measureNumbers: "system" | "every" | "off";
   ink: string;
   lineInk: string;
@@ -190,12 +213,10 @@ function buildMeasure(vf: VF, m: PlannedMeasure, ink: string, lineInk: string): 
 export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: RenderOptions): RenderResult {
   const { Formatter, Curve, StaveHairpin } = vf;
   el.innerHTML = "";
-  const { scale, ink, lineInk } = opts;
+  const { ink, lineInk } = opts;
   const pxWidth = Math.max(280, el.clientWidth || 640);
-  const W = pxWidth / scale;
   const nStaves = plan.staves;
   const left = MARGIN_X + (nStaves > 1 ? BRACE_ROOM : 0);
-  const avail = W - left - MARGIN_X;
   const result: RenderResult = {
     width: pxWidth,
     height: 0,
@@ -204,6 +225,7 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
     eventPos: new Map(),
     measures: new Map(),
     warnings: 0,
+    scale: opts.scale,
   };
 
   // 1. Build every measure once to measure it.
@@ -228,6 +250,12 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
   };
   const head0 = headerWidth(first, true);
   const headN = headerWidth(first, false);
+  // Natural one-line width (unscaled): margins, header, every measure and its padding.
+  const natural = left + MARGIN_X + head0 + sizes.reduce((a, b) => a + b, 0) + 8 * sizes.length;
+  const scale = opts.fitMax ? fitScale(natural, pxWidth, opts.scale, opts.fitMax) : opts.scale;
+  result.scale = scale;
+  const W = pxWidth / scale;
+  const avail = W - left - MARGIN_X;
   const lines = breakLines(sizes, avail, (firstLine) => (firstLine ? head0 : headN), plan.measures.map((m) => m.info.newSystem), false);
   const numbers = measureNumberLabels(
     plan.measures.map((m) => m.info),
