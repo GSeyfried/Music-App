@@ -54,6 +54,10 @@ describe("grading", () => {
     expect(g.advice).toMatch(/No hits were heard/);
   });
 
+  it("grades without letters when no thresholds are given (Pulse Gap uses score bands)", () => {
+    expect(gradeBeat(attemptPattern(beatTypeById("pulse"), 4), [], 80, 140, false, 0, null).letter).toBe("");
+  });
+
   it("extra hits in the rests are called out", () => {
     const pattern = attemptPattern(beatTypeById("rests"), 1);
     const played = [...perfect("rests", 1, 84), { atMs: (2 * 60_000) / 84, lane: "kick" as const }].sort((a, b) => a.atMs - b.atMs);

@@ -17,6 +17,8 @@ import { fitCanvas, setText, useFrame } from "../lib/useFrame";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { isTypingTarget } from "../lib/shortcuts";
+import { usePageShortcuts } from "../lib/pageShortcuts";
 import { recordBestScore, useBestScore } from "../lib/useBestScore";
 import { SCORE_KEYS } from "../lib/scoreKeys";
 import { NOTE_NAMES, noteColor } from "../settings/noteColors";
@@ -156,6 +158,7 @@ export function PitchGlider() {
   const toggleRef = useRef(press);
   toggleRef.current = press;
 
+  usePageShortcuts("Pitch Glider", [{ keys: ["Space"], label: "Start, pause or resume the glider" }]);
   // Space starts/pauses the game here instead of the looper's play/stop. The
   // capture-phase listener on window runs before the global shortcut handler.
   const overlayOpen = ui.overlay !== null || ui.menu !== null;
@@ -163,8 +166,7 @@ export function PitchGlider() {
     if (overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.code === "Space" || e.key === " ") || e.shiftKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (isTypingTarget(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) void toggleRef.current();

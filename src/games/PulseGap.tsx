@@ -16,13 +16,8 @@ import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { RhythmPattern } from "./grooveLogic";
 import { useBeatRound } from "./useBeatRound";
 
-
-const thresholds = () => ({
-  a: getAppSetting("groove.beatLab.gradeA"),
-  b: getAppSetting("groove.beatLab.gradeB"),
-  c: getAppSetting("groove.beatLab.gradeC"),
-  d: getAppSetting("groove.beatLab.gradeD"),
-});
+// Pulse Gap is graded on the shared score bands (scores.band*, lib/scoreBand.ts), not Beat
+// Lab's letter thresholds, so changing Beat Lab grades never changes Pulse Gap.
 
 
 export function PulseGap() {
@@ -47,7 +42,7 @@ export function PulseGap() {
       getAppSetting("groove.timingToleranceMs"),
       false,
       getAppSetting("groove.latencyOffsetMs"),
-      thresholds(),
+      null,
     );
     const newBest = grade.score.score > 0 && recordBestScore(SCORE_KEYS.pulseGap, grade.score.score);
     setResult({ grade, pattern: target, newBest });
