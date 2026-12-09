@@ -1,19 +1,17 @@
 // Piano keyboard under the score: where to press now (accent, with a dot),
 // what comes next (faint), the notes being played back, and what the player
 // actually plays (held MIDI keys, or the microphone's nearest note) marked
-// right or wrong. Geometry is in keyboard.ts; the keys are drawn by the shared
-// components/DigitalKeyboard (display-only, so one role="img" named with what
-// to press). This wrapper owns sizing, follow-scroll and live input.
+// right or wrong. Geometry is in instruments-ui/keyboardGeometry.ts; the keys
+// are drawn by the shared instruments-ui/DigitalKeyboard (display-only, so one role="img" named with what
+// to press). This wrapper owns sizing and follow-scroll; live input comes from
+// instruments-ui/heldNotes.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DigitalKeyboard, type DigitalKeyState } from "../components/DigitalKeyboard";
-import { useLive } from "../engine/EngineContext";
-import { useFrame } from "../lib/useFrame";
-import { applyMidi, followWindow, keyName, keyStates, pressLabel, resolveRange, type KeyboardSetting, type KeyState } from "./keyboard";
+import { DigitalKeyboard, type DigitalKeyState } from "../instruments-ui/DigitalKeyboard";
+import { usePlayedNotes } from "../instruments-ui/heldNotes";
+import { followWindow, keyName, keyStates, pressLabel, resolveRange, type KeyboardSetting, type KeyState } from "../instruments-ui/keyboardGeometry";
 import "./pianoKeyboard.css";
 
-/** The microphone's note counts as "played" only this long after the last pitch frame. */
-const MIC_FRESH_MS = 150;
 /** Below this container width, "follow" scrolling shows a two-octave window. */
 const FOLLOW_BELOW_PX = 640;
 
@@ -34,45 +32,6 @@ export interface PianoKeyboardProps {
   /** App note-color map used only for keys the player is actively pressing. */
   pressedNoteColors?: string[] | null;
   octaveTolerant?: boolean;
-}
-
-function samePitches(a: number[], b: number[]) {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-/** Keys the player is pressing or singing right now, updated per animation frame. */
-function usePlayed(input: "midi" | "microphone" | null): number[] {
-  const live = useLive();
-  const [played, setPlayed] = useState<number[]>([]);
-  const held = useRef(new Set<number>());
-  const seen = useRef(live.midiTotal);
-  useEffect(() => {
-    held.current = new Set();
-    seen.current = live.midiTotal;
-  }, [input, live]);
-  useFrame(() => {
-    let now: number[] = [];
-    if (input === "midi") {
-      const fresh = live.midiTotal - seen.current;
-      if (fresh > 0) {
-        const n = Math.min(fresh, live.midi.length);
-        const batch = [];
-        for (let i = live.midi.length - n; i < live.midi.length; i++) {
-          const e = live.midi.at(i);
-          if (e) batch.push(e as { kind: string; note?: number; velocity?: number });
-        }
-        held.current = applyMidi(held.current, batch);
-        seen.current = live.midiTotal;
-      }
-      now = [...held.current].sort((a, b) => a - b);
-    } else if (input === "microphone") {
-      const f = live.lastPitch;
-      const fresh = f && performance.now() - live.pitchAt < MIC_FRESH_MS;
-      if (fresh && f.midi !== null && f.midi !== undefined) now = [Math.round(f.midi)];
-    }
-    setPlayed((prev) => (samePitches(prev, now) ? prev : now));
-  });
-  return played;
 }
 
 function useWidth(el: React.RefObject<HTMLElement | null>) {
@@ -98,7 +57,7 @@ export function PianoKeyboard(props: PianoKeyboardProps) {
   const { setting, partRange, targets, next, playback, input, labels, scroll, pressedNoteColors, octaveTolerant } = props;
   const wrap = useRef<HTMLDivElement>(null);
   const width = useWidth(wrap);
-  const played = usePlayed(input);
+  const played = usePlayedNotes(input);
   const full = resolveRange(setting, partRange?.[0] ?? null, partRange?.[1] ?? null);
   const range = useMemo(() => {
     if (!full) return null;

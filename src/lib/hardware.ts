@@ -161,30 +161,6 @@ export function describeCalibration(o: CalibrationOutcome): CalibrationText {
 
 // ---- MIDI ---------------------------------------------------------------------------------
 
-export interface HeldNote {
-  portId: string;
-  channel: number;
-  note: number;
-  velocity: number;
-}
-
-const heldKey = (portId: string, channel: number, note: number) => `${portId}:${channel}:${note}`;
-
-/** Track held notes; returns true if the set changed. Note-on with velocity 0 is a note-off. */
-export function applyMidi(held: Map<string, HeldNote>, ev: MidiEvent): boolean {
-  if (ev.kind === "noteOn" && ev.velocity > 0) {
-    held.set(heldKey(ev.portId, ev.channel, ev.note), {
-      portId: ev.portId,
-      channel: ev.channel,
-      note: ev.note,
-      velocity: ev.velocity,
-    });
-    return true;
-  }
-  if (ev.kind === "noteOff" || ev.kind === "noteOn") return held.delete(heldKey(ev.portId, ev.channel, ev.note));
-  return false;
-}
-
 /** One-line description, channels shown 1-based as musicians count them. */
 export function midiLabel(ev: MidiEvent): string {
   const ch = `ch ${ev.channel + 1}`;

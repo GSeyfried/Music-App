@@ -16,7 +16,7 @@ values and profiles hold learned/calibrated data.
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `score.displayMode` | View | Score shows notation with a frozen piano guide while the score scrolls. Piano hides notation and uses the full area for the keyboard. | Score | app | Sheet music toolbar and practice view | exists |
+| `score.displayMode` | View | Sheet shows notation with a frozen piano guide while the score scrolls. Piano hides notation and uses the full area for the keyboard. Falling notes drops bars (length = duration) onto the keyboard. | Sheet | app | Play along toolbar and practice view | exists |
 | `tools.defaultMode` | Default tool mode | Mode first selected for a tool that supports it. Each tool remembers its own project mode; this preference does not switch the entire app at once. | Supportive | app | Preferences › Tools; new tool/workspace setup | proposed |
 | `looper.experienceMode` | Looper mode | Supportive recommends reversible setup/cleanup, Hardware follows a controller-style state machine, and Advanced exposes the complete track configuration. Changing mode does not erase hidden values. | Supportive | project | PLAY header; Add Track; Track Details | proposed |
 | `looper.supportivePreset` | Supportive setup | Starting behavior for a new Audio Looper, such as Vocal Loop, Beatbox, Acoustic Instrument, Ambient Texture, or Free Idea. The chosen preset copies inspectable values into the track. | Vocal Loop | track | Add Track template; compact track preset chip; Details › Overview | proposed |
@@ -218,7 +218,7 @@ engine default (Same as song), the UI sends `setTrackLoop` right after adding th
 | `session.hold.holdMs` | Steady note hold | How long (ms) to hold a note before it is captured. Scales start note follows it; Range Finder overrides at 800 ms, the games' hands-free start at 250 ms. | 600 ms | app | Settings › Tuner › Pitch detection | exists |
 | `keyboard.keyLabels` | Key names | Note names on on-screen keyboards: C keys (with octave), white keys, all keys, or off. Sheet music follows it; Theory overrides at Off. | C keys | app | Settings › General › Keyboard and staff | exists |
 | `keyboard.noteColors` | Note colors on keys | Color pressed, target and played keys with the C–B note colors; off uses green/red and the accent color. Sheet music follows it; Theory overrides at On. | off | app | Settings › General › Keyboard and staff | exists |
-| `pitch.staleMs` | Pitch freshness | A pitch reading older than this (ms) counts as no reading: the tuner shows Listening…, the glider sinks, the Range Finder stops counting. Default from `STALE_MS` in `src/lib/tuner.ts`. Not yet used by Sheet music's keyboard (`MIC_FRESH_MS` 150 in `score/PianoKeyboard.tsx`, PENDING: decide whether it should follow). | 250 ms | app | Tuner; Pitch Glider; Range Finder | exists (internal) |
+| `pitch.staleMs` | Pitch freshness | A pitch reading older than this (ms) counts as no reading: the tuner shows Listening…, the glider sinks, the Range Finder stops counting. Default from `STALE_MS` in `src/lib/tuner.ts`. Also the Sheet music keyboard (was 150 ms) and Theory microphone answers (was 180 ms), via `instruments-ui/heldNotes.ts` `pitchFreshMs()`; no stated reason for separate values. | 250 ms | app | Tuner; Pitch Glider; Range Finder; Sheet music keyboard; Theory mic answers | exists (internal) |
 | `tuner.inTuneCents` | Tuner in tune within | The tuner and live pitch colours (`pitchStatus`) call a note in tune within this many cents. Stricter than Practice's `practice.notePitchThresholdCents` (25¢) on purpose: a tuner is for tuning, Practice for singing a line. | 5 ¢ | app | Tuner needle band and colour; live pitch status | exists (internal) |
 | `tuner.closeCents` | Tuner close within | Beyond in tune but within this many cents shows Close; further is Off. | 15 ¢ | app | Tuner colour; live pitch status | exists (internal) |
 | `tuner.minClarity` | Tuner confident clarity | Below this clarity the tuner marks its reading "probably" and dims it. Per-tool override of `pitch.minClarity`, set stricter at 0.9. | 0.9 | app | Tuner "probably" label | exists (internal) |
@@ -681,7 +681,7 @@ Frontend settings (registry `score.*`):
 | `score.keyboardScroll` | Keyboard on small screens | Fit the whole keyboard, or below 640 px show two octaves (from a C) around the keys to press. | Whole keyboard | app | Sheet music keyboard | exists |
 | `score.keyboardNoteColors` | Note colors on pressed keys | Use the global C–B note colors on keys the player presses or sings; off keeps right/wrong green/red fills. Per-tool override of `keyboard.noteColors` (stored null = follow it). | follows (off) | app | Sheet music keyboard | exists |
 | `score.keyboardCollapsed` | Start with piano collapsed | In Score view, replace the frozen keyboard with a small vertical Piano pill until opened. | off | app | Sheet music score/piano stage | exists |
-| — | Keyboard constants | White key height 4.6 × width; black keys 0.6 wide, 0.62 high; microphone note shown for 150 ms after the last pitch frame; follow window below 640 px. Module constants in `src/score/keyboard.ts` / `PianoKeyboard.tsx`. | — | app | — (internal) | exists |
+| — | Keyboard constants | White key height 4.6 × width; black keys 0.6 wide, 0.62 high; follow window below 640 px (the microphone freshness is now `pitch.staleMs`). Module constants in `src/instruments-ui/keyboardGeometry.ts` / `score/PianoKeyboard.tsx`. | — | app | — (internal) | exists |
 
 Engine-owned (`FollowConfig` in `voiceloop-score/src/follow.rs`, `MicTrackerConfig` in `perf.rs`; sent per session in `SessionSpec.follow` / `score_start.mic`, defaults in Rust):
 
@@ -782,3 +782,24 @@ Internal constants (not user settings):
 | `explainers.hits.jitterMs` | Demo hit spread | Spread of the synthetic drum hits around the beat (± ms). | 25 ms | app | Explainer E5 | exists (internal) |
 | `explainers.hits.biasMs` | Demo hit lean | Average early (−) / late (+) lean of the synthetic hits. | 0 ms | app | Explainer E5 | exists (internal) |
 | `explainers.hits.latencyMs` | Demo input delay | Delay added to every synthetic hit in the latency picture. | 45 ms | app | Explainer E5 (latency) | exists (internal) |
+
+## Instruments UI and Play along (drift consolidation)
+
+Shared keyboard, pitch-input and Play along settings (see [score-library](../score-library/README.md) and [DRIFT_AUDIT.md](../quality/DRIFT_AUDIT.md)).
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `hardware.midiMonitorKeys` | MIDI monitor keyboard | Key range of the held-note keyboard under the MIDI inputs. Was hard-coded C2–C7. | 61 keys | app | Settings drawer › MIDI (`components/HardwarePanels.tsx` `MidiActivity`) | exists |
+| `score.falling.lookaheadSeconds` | Falling notes: seconds shown | Seconds of music above the keyboard in the Falling notes view. | 4 | app | Play along › Falling notes (`instruments-ui/FallingNotes.tsx`) | exists |
+| `score.falling.noteColors` | Falling notes: note colours | Colour each bar with its C–B note colour; off uses the accent colour. Per-tool override of `keyboard.noteColors` (null follows it). | Follow keyboard | app | Play along › Falling notes | exists |
+| `score.falling.noteNames` | Falling notes: note names | Note name at the foot of each bar, spelled in the piece's key. | On | app | Play along › Falling notes | exists |
+| `score.falling.height` | Falling notes: height | Height (px) of the falling-notes area. | 280 | app | Play along › Falling notes | exists |
+| `score.hotkeys.midi` | Control keys on the MIDI keyboard | Notes the song does not use act as Back / Forward / Start-stop / Loop; the follower ignores them (`FollowConfig.controlNotes`). | On | app | Play along (`score/hotkeys.ts`) | exists |
+| `score.hotkeys.keys` | Control keys on the computer keyboard | `[` / `]` back and forward one measure, K start/stop, L loop start/end/clear. Listed in the shortcut sheet while the page is open. | On | app | Play along (`usePageShortcuts`) | exists |
+| `score.hotkeys.backNote` | Back key | MIDI note for Back; 0 = automatic (lowest unused white key). Learn sets it by pressing. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.hotkeys.forwardNote` | Forward key | MIDI note for Forward; 0 = automatic. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.hotkeys.pauseNote` | Start/stop key | MIDI note for Start/stop; 0 = automatic. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.hotkeys.loopNote` | Loop key | MIDI note for Loop (A, then B, then clear); 0 = automatic. | 0 (auto) | app | Play along › Control keys | exists |
+| `score.loopRepeats` | Loop repeats | Passes of a looped selection before following stops; 0 = until stopped. | 0 | app | Play along toolbar (selection row) | exists |
+| `score.zoomMode` | Score size | Fit scales the sheet so a short piece or selection fills the width (REQUESTS #13); Fixed uses `score.zoom`. | Fit | app | Play along › Sheet (`score/render.ts` `fitScale`) | exists |
+| `score.zoomFitMax` | Largest fit size | Upper bound for Fit, as a multiple of normal size. | 1.6 | app | Play along › Sheet | exists |

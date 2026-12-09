@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { breakLines } from "../notation/stave";
+import { fitScale } from "./render";
 import { createElement } from "react";
 import { render } from "@testing-library/react";
 import {
   accidentalsFor,
-  breakLines,
   clefSpec,
   durationFromQuarters,
   durationSpec,
+  endBarFor,
   gapCodes,
   keyAlters,
   keySpec,
@@ -120,6 +122,26 @@ describe("planning the fixtures", () => {
     expect(plan.measures[1].staves[0].voices[0].events[3].kind).toBe("rest");
     expect(plan.measures[4].endBar).toBe("end");
     expect(plan.ties).toEqual([{ fromNote: "P1-m2-e2-n0", toNote: "P1-m3-e0-n0" }]);
+  });
+  it("zooms to content: short pieces fill the width, slightly long ones shrink, long ones keep the size", () => {
+    expect(fitScale(400, 800, 1, 1.6)).toBe(1.6);
+    expect(fitScale(600, 800, 1, 1.6)).toBeCloseTo(800 / 600);
+    expect(fitScale(900, 800, 1, 1.6)).toBeCloseTo(800 / 900);
+    expect(fitScale(3000, 800, 1, 1.6)).toBe(1);
+    expect(fitScale(400, 800, 1.2, 1)).toBe(1.2);
+  });
+  it("draws double bars before key/time changes and the file's own bar styles", () => {
+    const base = melody.measures[0];
+    const ms = [
+      { ...base, index: 0 },
+      { ...base, index: 1, endBar: "double" as const },
+      { ...base, index: 2 },
+      { ...base, index: 3, key: { ...base.key, fifths: 2 } },
+      { ...base, index: 4, key: { ...base.key, fifths: 2 }, endBar: "final" as const },
+      { ...base, index: 5, key: { ...base.key, fifths: 2 }, repeatEnd: 2 },
+      { ...base, index: 6, key: { ...base.key, fifths: 2 } },
+    ];
+    expect(ms.map((_, i) => endBarFor(ms, i))).toEqual(["single", "double", "double", "single", "end", "repeatEnd", "end"]);
   });
   it("repeats: key of D, written pitch, repeat barlines and voltas", () => {
     const plan = planPart(repeats, "CL")!;

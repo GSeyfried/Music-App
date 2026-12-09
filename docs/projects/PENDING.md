@@ -158,6 +158,7 @@ and items listed under `## PENDING` headings.
 
 - Future milestones — See PENDING. ([§](score-library/README.md#status))
 - A depth/element-count cap in `xml.rs`, and a cap on archive entry counts. ([§](score-library/README.md#library-libraryrs))
+- Play along — slow-down per loop repeat; Back/Forward while not following; hand colours and a scrolling falling view for narrow windows ([§](score-library/README.md#play-along-was-sheet-music-requests-5))
 - Tempo-locked — PENDING: `follow` + the looper transport as the clock; evaluate onsets against `ExpectedEvent.tick` at the set tempo… ([§](score-library/README.md#practice-modes-as-configurations))
 - Sight-reading — PENDING: `follow` with no live marks shown; evaluation only ([§](score-library/README.md#practice-modes-as-configurations))
 - Intonation — PENDING: `follow`, `octaveTolerant` optional; per-note cents from `NoteOff` (already measured); a long-note emphasis view ([§](score-library/README.md#practice-modes-as-configurations))

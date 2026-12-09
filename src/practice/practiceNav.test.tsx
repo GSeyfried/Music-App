@@ -31,7 +31,7 @@ describe("Practice hub", () => {
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(await screen.findByText("Real music and skills, scored, with history.")).toBeTruthy();
-    const titles = ["Sing it back", "Scales & arpeggios", "Sheet music", "Theory", "Tuner & range"];
+    const titles = ["Sing it back", "Scales & arpeggios", "Play along", "Theory", "Tuner & range"];
     for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}`) })).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Practice" })).toBeNull(); // no activity switch
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull(); // nothing opened yet

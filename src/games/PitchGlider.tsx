@@ -14,7 +14,8 @@ import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { useUi } from "../components/UiContext";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
 import { noteLabel } from "../lib/tuner";
-import { fitCanvas, setText, useFrame } from "../lib/useFrame";
+import { fitCanvas, paintBackground, setText, useFrame } from "../lib/useFrame";
+import { drawPitchLanes } from "../instruments-ui/pitchLanes";
 import { getAppSetting, resolveAppSetting, setAppSetting, setAppSettings, useAppSetting } from "../settings/appSettings";
 import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
@@ -458,28 +459,20 @@ function draw(
   const viewportTop = pitchToHeight(viewport.high, range);
   const viewportSpan = Math.max(0.0001, viewportTop - viewportBottom);
   const Y = (y: number) => H - ((y - viewportBottom) / viewportSpan) * H;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = c.bg;
-  ctx.fillRect(0, 0, width, height);
+  paintBackground(ctx, { width, height, dpr }, c.bg);
 
-  // Semitone lines across the range; C lines stronger and labelled.
+  // Semitone lines across the range; C lines stronger and labelled (shared pitchLanes).
+  drawPitchLanes(ctx, {
+    lo: viewport.low,
+    hi: viewport.high,
+    left: 0,
+    width,
+    y: (m) => Y(pitchToHeight(m, range)),
+    theme: c,
+    style: "lines",
+    font: "11px system-ui, sans-serif",
+  });
   ctx.font = "11px system-ui, sans-serif";
-  ctx.textBaseline = "middle";
-  for (let m = Math.ceil(viewport.low); m <= viewport.high; m++) {
-    const y = Y(pitchToHeight(m, range));
-    const isC = m % 12 === 0;
-    ctx.strokeStyle = isC ? c.gridStrong : c.grid;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, Math.round(y) + 0.5);
-    ctx.lineTo(width, Math.round(y) + 0.5);
-    ctx.stroke();
-    if (isC) {
-      ctx.fillStyle = c.textDim;
-      ctx.fillText(noteLabel(m), 6, y < 16 ? y + 9 : y - 8);
-    }
-  }
 
   // Drifting star dots give a sense of motion (parallax at half speed).
   ctx.fillStyle = c.gridStrong;

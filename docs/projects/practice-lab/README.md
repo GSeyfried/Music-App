@@ -340,7 +340,7 @@ staff. Direct staff dragging is deferred because doing it accessibly with
 ledger-line hit testing and accidental editing would roughly triple this slice;
 the keyboard construction surface is complete and keyboard accessible.
 
-The piano surface is now the reusable `components/DigitalKeyboard`: explicit
+The piano surface is now the reusable `instruments-ui/DigitalKeyboard`: explicit
 high-contrast white/black key and label defaults stay legible in dark mode.
 Unpressed white/black, pressed, target, correct, wrong, outline, and both label
 colors are individually saved registry settings (`keyboard.colors.*`). The

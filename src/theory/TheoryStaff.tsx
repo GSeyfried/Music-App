@@ -3,6 +3,7 @@ import type { TheoryClef, TheoryContrast, TheoryPanelSize } from "../settings/re
 import { getAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { connectStaves, drawStave, readInk, svgContext } from "../notation/stave";
 import { formatName, formatPitch, midiOf, spellMidi, vexKeyOf, type SpelledPitch } from "../music/spelling";
 
 const SCALE: Record<TheoryPanelSize, number> = { small: 0.8, medium: 1, large: 1.3 };
@@ -59,36 +60,27 @@ export function TheoryStaff({
     loadVexFlow()
       .then((vf) => {
         if (cancelled || !host.current) return;
-        const { Renderer, Stave, StaveConnector, StaveNote, Voice, Formatter, Accidental, Annotation } = vf;
+        const { Stave, StaveNote, Voice, Formatter, Accidental, Annotation } = vf;
         const scale = SCALE[size] ?? 1;
         const room = (host.current.clientWidth || (compact ? 200 : 720)) / scale;
         const width = compact ? Math.max(150, Math.min(260, room)) : Math.max(420, Math.min(820, room));
         // Compact staffs (answer choices) show one clef picked by register.
         const grand = clef === "grand" && !compact;
         const height = (grand ? 250 : 150) + (names ? 24 : 0);
-        const renderer = new Renderer(host.current, Renderer.Backends.SVG);
-        renderer.resize(width * scale, height * scale);
+        const { ink, lines } = readInk(host.current, contrast);
+        const context = svgContext(vf, host.current, { width: width * scale, height: height * scale, scale, ink });
         host.current.style.minHeight = `${height * scale + 2}px`;
-        const context = renderer.getContext();
-        context.scale(scale, scale);
-        const styles = getComputedStyle(host.current);
-        const ink = styles.getPropertyValue("--text").trim() || styles.color || "#000";
-        const lines = contrast === "high" ? ink : styles.getPropertyValue("--text-dim").trim() || ink;
         const colors = noteColors ? getAppSetting("notes.colorMap") : null;
-        context.setFillStyle(ink);
-        context.setStrokeStyle(ink);
-        const treble = new Stave(18, 18, width - 36);
-        const bass = new Stave(18, grand ? 126 : 18, width - 36);
-        treble.setStyle({ fillStyle: ink, strokeStyle: lines });
-        bass.setStyle({ fillStyle: ink, strokeStyle: lines });
         const compactClef = compact && written.length ? (clef === "bass" || (clef !== "treble" && written.map(midiOf).reduce((a, b) => a + b, 0) / written.length < 60) ? "bass" : "treble") : null;
-        if (compactClef ? compactClef === "treble" : clef !== "bass") treble.addClef("treble").setContext(context).draw();
-        if (compactClef ? compactClef === "bass" : clef !== "treble") bass.addClef("bass").setContext(context).draw();
-        if (grand) {
-          new StaveConnector(treble, bass).setType("brace").setContext(context).draw();
-          new StaveConnector(treble, bass).setType("singleLeft").setContext(context).draw();
-          new StaveConnector(treble, bass).setType("singleRight").setContext(context).draw();
-        }
+        const showTreble = compactClef ? compactClef === "treble" : clef !== "bass";
+        const showBass = compactClef ? compactClef === "bass" : clef !== "treble";
+        // A diagram of one idea ends with a final barline (REQUESTS #17); answer choices stay open.
+        const endBar = compact ? undefined : ("end" as const);
+        const staveAt = (y: number, name: "treble" | "bass", shown: boolean) =>
+          shown ? drawStave(vf, context, { x: 18, y, width: width - 36 }, { clef: name, endBar }, { ink, lines }) : new Stave(18, y, width - 36);
+        const treble = staveAt(18, "treble", showTreble);
+        const bass = staveAt(grand ? 126 : 18, "bass", showBass);
+        if (grand) connectStaves(vf, context, treble, bass, { systemStart: true });
         if (!written.length) return;
         const sounding = written.map(midiOf);
         const chosenClef = clef === "bass" || ((clef === "grand" || compact) && clef !== "treble" && sounding.reduce((a, b) => a + b, 0) / sounding.length < 60) ? "bass" : "treble";

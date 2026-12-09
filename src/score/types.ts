@@ -55,6 +55,8 @@ export interface MeasureInfo {
   repeatEnd: number | null;
   ending: number[] | null;
   newSystem: boolean;
+  /** Right barline the file asks for (MusicXML bar-style); absent = normal. */
+  endBar?: "double" | "final";
 }
 
 export interface TempoMark {
@@ -269,6 +271,8 @@ export interface FollowConfig {
   jumpStreak: number;
   chordWindowMs: number;
   loopEnabled: boolean;
+  /** Play along control keys (hotkeys), ignored when played on a keyboard; −1 = unused. */
+  controlNotes: [number, number, number, number];
 }
 
 export interface PerformedNote {

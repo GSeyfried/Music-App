@@ -274,20 +274,45 @@ reposition and cancel.
 Not covered: Tauri commands at runtime, the React UI, real voices or
 instruments, MIDI hardware, scores from the wild.
 
+## Play along (was "Sheet music", REQUESTS #5)
+
+The Practice page is titled **Play along** (nav id `sheet` unchanged; the
+library section of scores is still "Sheet music"). It has three views
+(`score.displayMode`): **Sheet** (notation with the frozen piano guide),
+**Piano** and **Falling notes**.
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Falling notes | `src/instruments-ui/FallingNotes.tsx`, wired in `src/score/PlayAlong.tsx` | Bars fall to the keyboard and reach it when the note starts; length = duration (the written length, not playback's shortened one). Keys placed with `keyboardGeometry.keyRect` and aligned by measuring the `DigitalKeyboard` SVG below. Clock: playback time while Listen plays (`playbackClock` in the store), the follower's cursor while following (smoothed), the selection start otherwise; Wait mode therefore waits with the next bar on the keys. Settings `score.falling.*` (seconds shown, note colours following `keyboard.noteColors`, key-aware note names, height). The keyboard below always fits its range (no follow-scroll) so bars and keys line up. |
+| Control keys | `src/score/hotkeys.ts` (pure, tested), `usePlayAlongHotkeys` in `PlayAlong.tsx` | MIDI notes the song does not use, by default the lowest white keys of the keyboard range below the song (`score.hotkeys.*Note`, 0 = automatic, Learn = press a key). Computer keys `[` `]` K L (no modifiers; chosen to avoid the app-wide Space/P/R/T/M/S/Z/D). Actions: Back / Forward one measure (while following), Start-stop (also stops Listen), Loop (mark A, mark B, clear). The follower ignores control notes from a keyboard (`FollowConfig.controlNotes`, Rust test `control_notes_are_never_scored`). The page's keys appear first in the shortcut sheet (`usePageShortcuts`). |
+| A–B loop and repeats | `stepLoopMark`, `score.loopRepeats` | Loop selects A–B and turns `score.loopSelection` on; while following it restarts the session on the new range. After `score.loopRepeats` passes (0 = endless) following stops and shows results. |
+| Zoom to content (#13) | `render.ts` `fitScale`, `score.zoomMode` / `score.zoomFitMax` | Fit grows a piece that fits on one line to fill the width (up to the max), shrinks one up to 25 % too long onto one line, and keeps `score.zoom` for longer pieces. |
+| Notation (#17) | `src/notation/stave.ts` | Beams by beat group in every staff view (3/8 and 2/8 beam the whole bar; odd x/8 meters 2+…+3), double bar before key/time changes and where MusicXML says `light-light`, final bar at the end or where it says `light-heavy` (`MeasureInfo.endBar`). |
+
+Note names on this page use `music/spelling` (`score/text.ts` `pitchLabel`):
+the sounding key at the player's measure (part transposition applied), else
+the common spelling the tuner uses (B♭, not A♯).
+
+PENDING for Play along: slow-down per loop repeat (the follower follows the
+player's tempo, so this applies to Listen and the click only; needs a tempo
+change mid-session); Back/Forward while not following (playback cannot start
+mid-piece yet); hand split colours in falling notes; a horizontal-scrolling
+falling view for narrow windows (the keyboard currently fits the whole range).
+
 ## Piano keyboard (where to press)
 
-`src/score/PianoKeyboard.tsx` (geometry in `keyboard.ts`, tests in `keyboard.test.tsx`) draws a piano under the score, collapsible, hidden with `score.keyboard` = Off.
+`src/score/PianoKeyboard.tsx` (geometry in `src/instruments-ui/keyboardGeometry.ts`, live input in `instruments-ui/heldNotes.ts`, tests in `instruments-ui/keyboard.test.tsx`) draws a piano under the score, collapsible, hidden with `score.keyboard` = Off.
 
 | Shown | Source |
 | --- | --- |
 | Keys to press now (accent + dot) | While following: the follower's next expected event; otherwise the first event of the selection. Sounding pitch + `score.transpose`. |
 | Next keys (faint) | The event after it (`score.keyboardShowNext`). |
 | Playback | The event being played back by Listen. |
-| What you play: right (green) / wrong (red, brief flash) | MIDI: keys held, from the engine's `midi` events. Microphone: the nearest note of the live pitch (fresh within 150 ms). Octave tolerance counts octave-off keys as right. |
+| What you play: right (green) / wrong (red, brief flash) | MIDI: keys held, from the engine's `midi` events. Microphone: the nearest note of the live pitch (fresh within `pitch.staleMs`, 250 ms, the same as the tuner). Octave tolerance counts octave-off keys as right. |
 
 Sizes: Automatic (smallest standard keyboard that covers the part), 25/37/49/61/76/88 keys. Narrow windows can show a two-octave window around the target (`score.keyboardScroll`). Accessible as an image labelled "Press E4 and G4".
 
-The practice view has two display modes. **Score** keeps the piano guide frozen
+The practice view's **Sheet** mode keeps the piano guide frozen
 while notation scrolls and can collapse it to a small vertical pill. **Piano**
 hides notation and gives the keyboard the view. Neutral keys use a darker base
 for lower glare; `score.keyboardNoteColors` optionally uses the global C–B
@@ -332,6 +357,20 @@ Recurring problems checked for:
   of the attack ratio remains PENDING.
 - **Grace notes counted as errors:** handled (not required).
 - **D.C./D.S. ignored without saying so:** listed as unsupported.
+
+### Reference check: Play along (2026-12-09)
+
+From general knowledge, not hands-on testing or forum reading in this session
+(no web access used); uncertain points are marked "(unverified)".
+
+| Gap or known problem | Source | Us | Action |
+| --- | --- | --- | --- |
+| Falling bars drift from the keys after a resize or on unusual keyboard sizes | Synthesia / Piano-roll players (behaviour) | Handled: bars are placed from the shared geometry and re-aligned to the drawn keyboard every frame | — |
+| Repeated notes merge into one long bar | Falling-notes players in general (unverified) | Handled: bars are inset 1 px at each end | — |
+| Hands-free control: pause/rewind without leaving the piano | Synthesia lets keys on the instrument act as controls (unverified); flowkey/Simply Piano rely on on-screen buttons | Handled: control keys on the MIDI keyboard, learnable, ignored by scoring | — |
+| Control keys scored as wrong notes | Any app that adds MIDI controls on note keys | Handled: `FollowConfig.controlNotes` | — |
+| Looping a hard passage with a repeat count and slow-down | flowkey loop + slow mode; Piano Marvel practice loops (unverified) | Loop A–B and repeat count handled; slow-down per repeat PENDING | PENDING |
+| Note names on bars misspelled (A♯ in F major) | Common complaint about generic piano-roll apps (unverified) | Handled: key-aware spelling | — |
 
 ## PENDING
 

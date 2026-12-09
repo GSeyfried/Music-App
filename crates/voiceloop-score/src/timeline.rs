@@ -303,6 +303,7 @@ mod tests {
             repeat_end: None,
             ending: None,
             new_system: false,
+            end_bar: None,
         }
     }
 

@@ -6,6 +6,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { readInk } from "../notation/stave";
 import { planPart } from "./layout";
 import { renderPlan, type RenderResult } from "./render";
 import type { Score } from "./types";
@@ -24,6 +25,8 @@ export interface ScoreViewProps {
   selection: { first: number; last: number } | null;
   onMeasureClick?: (measure: number, extend: boolean) => void;
   zoom?: number;
+  /** Zoom to content: fit a short piece to the width, up to this size (null/undefined = fixed zoom). */
+  fitMax?: number | null;
   showLyrics?: boolean;
   showDynamics?: boolean;
   measureNumbers?: "system" | "every" | "off";
@@ -43,6 +46,7 @@ export function ScoreView({
   selection,
   onMeasureClick,
   zoom = 1,
+  fitMax = null,
   showLyrics = true,
   showDynamics = true,
   measureNumbers = "system",
@@ -67,11 +71,9 @@ export function ScoreView({
     loadVexFlow()
       .then((vf) => {
         if (cancelled || !canvas.current) return;
-        const cs = getComputedStyle(canvas.current);
-        const ink = cs.getPropertyValue("--text").trim() || cs.color || "#000";
-        const lineInk = cs.getPropertyValue("--text-dim").trim() || ink;
+        const { ink, lines: lineInk } = readInk(canvas.current);
         try {
-          setDrawn(renderPlan(vf, canvas.current, plan, { scale: zoom, measureNumbers, ink, lineInk }));
+          setDrawn(renderPlan(vf, canvas.current, plan, { scale: zoom, fitMax: fitMax ?? undefined, measureNumbers, ink, lineInk }));
           setError(null);
         } catch (e) {
           setDrawn(null);
@@ -82,7 +84,7 @@ export function ScoreView({
     return () => {
       cancelled = true;
     };
-  }, [plan, zoom, measureNumbers, redraw]);
+  }, [plan, zoom, fitMax, measureNumbers, redraw]);
 
   // Marks and cursor: restyle existing SVG.
   useLayoutEffect(() => {

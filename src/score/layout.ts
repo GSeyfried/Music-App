@@ -288,6 +288,22 @@ function clefAt(part: Part, measure: number, staff: number, tick: number): ClefC
 
 const fmtTime = (m: MeasureInfo) => `${m.time.beats}/${m.time.beatType}`;
 
+/**
+ * Right barline of measure `mi`: a repeat sign wins, then the file's own
+ * bar-style (double / final), then a final bar on the last measure and a
+ * double bar before a key or time change (REQUESTS #17).
+ */
+export function endBarFor(measures: MeasureInfo[], mi: number): BarType {
+  const m = measures[mi];
+  const next = measures[mi + 1];
+  if (m.repeatEnd) return "repeatEnd";
+  if (m.endBar === "final") return "end";
+  if (m.endBar === "double") return "double";
+  if (!next) return "end";
+  if (next.key.fifths !== m.key.fifths || fmtTime(next) !== fmtTime(m)) return "double";
+  return "single";
+}
+
 /** Volta brackets from runs of measures with the same ending numbers. */
 export function voltas(measures: MeasureInfo[]): (PlannedMeasure["volta"])[] {
   const out: PlannedMeasure["volta"][] = measures.map(() => null);
@@ -406,7 +422,6 @@ export function planPart(score: Score, partId: string, opts: PlanOptions = { sho
         : [];
       plannedStaves.push({ staff: s, clef, clefChanged, voices, texts, wedges });
     }
-    const last = mi === score.measures.length - 1;
     return {
       index: mi,
       info,
@@ -416,7 +431,7 @@ export function planPart(score: Score, partId: string, opts: PlanOptions = { sho
       timeSpec: fmtTime(info),
       timeChanged: !!prev && fmtTime(prev) !== fmtTime(info),
       begBar: info.repeatStart ? "repeatBegin" : "single",
-      endBar: info.repeatEnd ? "repeatEnd" : last ? "end" : "single",
+      endBar: endBarFor(score.measures, mi),
       volta: vol[mi],
       eventCount: pm.events.filter((e) => !e.grace).length,
     };
@@ -517,40 +532,7 @@ export function planHairpins(part: Part, staves: number): PlannedHairpin[] {
   return out;
 }
 
-// ---- line breaking -----------------------------------------------------------------
-
-/**
- * Greedy line breaking. `widths[i]` is the natural content width of measure i;
- * `header(first)` the clef/key(/time) width at a system start. A measure with
- * `newSystem` starts a line when the line already has content. Every line has at
- * least one measure (a measure wider than the line gets a line of its own).
- */
-export function breakLines(
-  widths: number[],
-  avail: number,
-  header: (firstLine: boolean) => number,
-  newSystem: boolean[] = [],
-  honorHints = false,
-): number[][] {
-  const lines: number[][] = [];
-  let cur: number[] = [];
-  let used = 0;
-  widths.forEach((w, i) => {
-    const head = cur.length === 0 ? header(lines.length === 0) : 0;
-    const forced = honorHints && newSystem[i] && cur.length > 0;
-    if (cur.length > 0 && (forced || used + w > avail)) {
-      lines.push(cur);
-      cur = [];
-      used = header(false);
-    } else {
-      used += head;
-    }
-    cur.push(i);
-    used += w;
-  });
-  if (cur.length) lines.push(cur);
-  return lines;
-}
+// ---- line labels (breakLines itself is shared: notation/stave.ts) -----------------
 
 /** Which measure numbers to print. */
 export function measureNumberLabels(

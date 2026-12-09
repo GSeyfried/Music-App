@@ -2,7 +2,7 @@
 // range marked, its ends named, and (where it helps) the saved voice range
 // and the Glider's zoomed viewport for comparison. Static: no clock.
 
-import { DigitalKeyboard, keyStatesFrom } from "../../components/DigitalKeyboard";
+import { DigitalKeyboard, keyStatesFrom } from "../../instruments-ui/DigitalKeyboard";
 import { noteLabel } from "../../lib/tuner";
 import { keyboardWindow, span } from "./explainerLogic";
 import type { ExplainerProps } from "./shell";

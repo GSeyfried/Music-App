@@ -99,6 +99,16 @@ export function spellMidi(midi: number, opts: { prefer?: SpellingPreference; key
   return withOctave(table[pc], midi);
 }
 
+/**
+ * A key signature moved by `semitones` (transposition), as fifths in −6…+6
+ * (an F♯/G♭ result keeps the side the original key was on).
+ */
+export function transposeFifths(fifths: number, semitones: number): number {
+  let f = (((fifths + 7 * semitones) % 12) + 12) % 12; // 0..11
+  if (f > 6 || (f === 6 && fifths < 0)) f -= 12;
+  return f;
+}
+
 /** Attach the octave that makes `name` sound as `midi` (B♯ → previous octave number). */
 export function withOctave(name: PitchName, midi: number): SpelledPitch {
   const octave = Math.round((midi - LETTER_PC[name.letter] - name.alter) / 12) - 1;

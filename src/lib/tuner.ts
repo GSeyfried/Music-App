@@ -54,13 +54,13 @@ export const DEFAULT_TUNER_THRESHOLDS: TunerThresholds = {
   closeCents: CLOSE_CENTS,
 };
 
-export function noteName(midi: number): { name: string; octave: number } {
+export function noteParts(midi: number): { name: string; octave: number } {
   const n = Math.round(midi);
   return { name: NAMES[((n % 12) + 12) % 12], octave: Math.floor(n / 12) - 1 };
 }
 
 export function noteLabel(midi: number): string {
-  const { name, octave } = noteName(midi);
+  const { name, octave } = noteParts(midi);
   return `${name}${octave}`;
 }
 
@@ -129,7 +129,7 @@ export function tunerDisplay({ analysis, frame, ageMs, thresholds: t = DEFAULT_T
   if (frame.hz === null || frame.note === null) {
     return { kind: "unpitched", reason: frame.unpitched, label: describeUnpitched(frame.unpitched), clarity: frame.clarity };
   }
-  const { name, octave } = noteName(frame.note.note);
+  const { name, octave } = noteParts(frame.note.note);
   const cents = Math.max(-50, Math.min(49, Math.round(frame.note.cents)));
   return {
     kind: "pitched",

@@ -2,10 +2,9 @@
 // returns handles (note heads by ScoreNote id, event positions, measure boxes)
 // so cursor, marks and selection can be restyled without redrawing.
 
+import { beamByBeat, breakLines, connectStaves, drawStave, drawTie, headerWidth as staveHeaderWidth, lineSpan, STAFF_SPACE, svgContext } from "../notation/stave";
 import {
-  breakLines,
   measureNumberLabels,
-  type BarType,
   type PartPlan,
   type PlannedEvent,
   type PlannedMeasure,
@@ -39,10 +38,33 @@ export interface RenderResult {
   measures: Map<number, Box & { system: number }>;
   /** Measures that could not be drawn. */
   warnings: number;
+  /** The scale used (differs from RenderOptions.scale when fitting to content). */
+  scale: number;
+}
+
+/** Below this share of the base size a long piece is not shrunk onto one line. */
+const FIT_MIN_SHARE = 0.8;
+
+/**
+ * Scale for "fit to content": a piece whose natural width (unscaled px) fits
+ * the line at `base` grows to fill it, up to `max`; one up to 25 % too wide
+ * shrinks to one line; anything longer keeps `base`.
+ */
+export function fitScale(natural: number, pxWidth: number, base: number, max: number): number {
+  const fill = pxWidth / Math.max(1, natural);
+  if (fill >= base) return Math.max(base, Math.min(fill, max));
+  if (fill >= base * FIT_MIN_SHARE) return fill;
+  return base;
 }
 
 export interface RenderOptions {
   scale: number;
+  /**
+   * Zoom to content (REQUESTS #13): when set, a piece that fits on one line
+   * is scaled to fill the width, up to this many times normal size; one
+   * slightly too long for a line shrinks a little to fit. `scale` is the base.
+   */
+  fitMax?: number;
   measureNumbers: "system" | "every" | "off";
   ink: string;
   lineInk: string;
@@ -53,7 +75,6 @@ const MARGIN_X = 8;
 const BRACE_ROOM = 16;
 /** A piece that fits on one line may stretch this much beyond its natural width. */
 const SINGLE_LINE_MAX_STRETCH = 2.2;
-const STAFF_SPACE = 10;
 const MIN_MEASURE = 60;
 const PER_NOTE_PAD = 10;
 const LAST_LINE_MAX_STRETCH = 1.3;
@@ -69,11 +90,6 @@ const ARTICULATION: Record<string, string> = {
   "strong-accent": "a^",
   fermata: "a@a",
 };
-
-function barType(vf: VF, t: BarType): number {
-  const B = vf.Barline.type;
-  return { single: B.SINGLE, double: B.DOUBLE, end: B.END, repeatBegin: B.REPEAT_BEGIN, repeatEnd: B.REPEAT_END, none: B.NONE }[t];
-}
 
 interface BuiltStaff {
   staff: PlannedStaff;
@@ -93,10 +109,8 @@ interface Built {
 }
 
 function buildMeasure(vf: VF, m: PlannedMeasure, ink: string, lineInk: string): Built {
-  const { StaveNote, GhostNote, GraceNote, GraceNoteGroup, Voice, Formatter, Accidental, Dot, Beam, Tuplet, Fraction, Annotation, Articulation } = vf;
+  const { StaveNote, GhostNote, GraceNote, GraceNoteGroup, Voice, Formatter, Accidental, Dot, Tuplet, Annotation, Articulation } = vf;
   const [beats, beatType] = m.timeSpec.split("/").map(Number);
-  const compound = beatType >= 8 && beats % 3 === 0 && beats > 3;
-  const groups = [compound ? new Fraction(3, beatType) : new Fraction(1, beatType)];
   const staves: BuiltStaff[] = m.staves.map((st) => {
     const notes = new Map<string, NoteT>();
     const beams: InstanceType<VF["Beam"]>[] = [];
@@ -161,22 +175,14 @@ function buildMeasure(vf: VF, m: PlannedMeasure, ink: string, lineInk: string): 
             tupletRun = [];
           }
         }
-        if (e.kind === "note") {
-          for (const p of n.getKeyProps()) {
-            minLine = Math.min(minLine, p.line);
-            maxLine = Math.max(maxLine, p.line);
-          }
-        }
+        if (e.kind === "note") ({ min: minLine, max: maxLine } = lineSpan([n], { min: minLine, max: maxLine }));
       }
       if (tupletRun.length > 1) {
         const t = pv.events.find((e) => e.tuplet)?.tuplet;
         tuplets.push(new Tuplet(tupletRun, { numNotes: t?.actual ?? 3, notesOccupied: t?.normal ?? 2, bracketed: true }));
       }
-      const beamable = tickables.filter((t): t is NoteT => t instanceof StaveNote && !(t as NoteT).isRest());
       const stemSet = pv.events.some((e) => e.stem !== 0);
-      const vb = Beam.generateBeams(beamable, { groups, beamRests: false, maintainStemDirections: stemSet });
-      vb.forEach((b) => b.setStyle({ fillStyle: ink, strokeStyle: ink }));
-      beams.push(...vb);
+      beams.push(...beamByBeat(vf, tickables, { beats, beatType, ink, maintainStemDirections: stemSet }));
       const voice = new Voice({ numBeats: beats, beatValue: beatType }).setStrict(false);
       voice.addTickables(tickables);
       return voice;
@@ -205,14 +211,12 @@ function buildMeasure(vf: VF, m: PlannedMeasure, ink: string, lineInk: string): 
 
 /** Draw `plan` into `el` (replacing its contents). Never throws for a bad measure. */
 export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: RenderOptions): RenderResult {
-  const { Renderer, Stave, StaveConnector, StaveTie, Formatter, Curve, StaveHairpin } = vf;
+  const { Formatter, Curve, StaveHairpin } = vf;
   el.innerHTML = "";
-  const { scale, ink, lineInk } = opts;
+  const { ink, lineInk } = opts;
   const pxWidth = Math.max(280, el.clientWidth || 640);
-  const W = pxWidth / scale;
   const nStaves = plan.staves;
   const left = MARGIN_X + (nStaves > 1 ? BRACE_ROOM : 0);
-  const avail = W - left - MARGIN_X;
   const result: RenderResult = {
     width: pxWidth,
     height: 0,
@@ -221,6 +225,7 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
     eventPos: new Map(),
     measures: new Map(),
     warnings: 0,
+    scale: opts.scale,
   };
 
   // 1. Build every measure once to measure it.
@@ -239,15 +244,18 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
     if (!m) return 0;
     let w = 0;
     for (const st of m.staves) {
-      const s = new Stave(0, 0, 400).addClef(st.clef.name, "default", st.clef.annotation);
-      if (m.keySpec !== "C") s.addKeySignature(m.keySpec);
-      if (withTime) s.addTimeSignature(m.timeSpec);
-      w = Math.max(w, s.getNoteStartX());
+      w = Math.max(w, staveHeaderWidth(vf, { clef: st.clef.name, clefAnnotation: st.clef.annotation, keySpec: m.keySpec, timeSpec: withTime ? m.timeSpec : undefined }));
     }
     return w + 6;
   };
   const head0 = headerWidth(first, true);
   const headN = headerWidth(first, false);
+  // Natural one-line width (unscaled): margins, header, every measure and its padding.
+  const natural = left + MARGIN_X + head0 + sizes.reduce((a, b) => a + b, 0) + 8 * sizes.length;
+  const scale = opts.fitMax ? fitScale(natural, pxWidth, opts.scale, opts.fitMax) : opts.scale;
+  result.scale = scale;
+  const W = pxWidth / scale;
+  const avail = W - left - MARGIN_X;
   const lines = breakLines(sizes, avail, (firstLine) => (firstLine ? head0 : headN), plan.measures.map((m) => m.info.newSystem), false);
   const numbers = measureNumberLabels(
     plan.measures.map((m) => m.info),
@@ -287,12 +295,7 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
   });
   const H = y;
 
-  const renderer = new Renderer(el, Renderer.Backends.SVG);
-  renderer.resize(pxWidth, Math.ceil(H * scale));
-  const ctx = renderer.getContext();
-  ctx.scale(scale, scale);
-  ctx.setFillStyle(ink);
-  ctx.setStrokeStyle(ink);
+  const ctx = svgContext(vf, el, { width: pxWidth, height: Math.ceil(H * scale), scale, ink });
   result.height = Math.ceil(H * scale);
 
   const drawnNotes = new Map<string, { note: NoteT; noteIds: string[] }>();
@@ -325,32 +328,21 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
       const width = heads[k] + 8 + sizes[mi] * stretch;
       const staves: StaveT[] = [];
       m.staves.forEach((st, s) => {
-        const stave = new Stave(x, tops[s] - 4 * STAFF_SPACE, width);
         const systemStart = k === 0;
-        if (systemStart) {
-          stave.addClef(st.clef.name, "default", st.clef.annotation);
-          if (m.keySpec !== "C") stave.addKeySignature(m.keySpec);
-          if (li === 0) stave.addTimeSignature(m.timeSpec);
-        } else {
-          if (st.clefChanged) stave.addClef(st.clef.name, "small", st.clef.annotation);
-          if (m.keyChanged) stave.addKeySignature(m.keySpec);
-          if (m.timeChanged) stave.addTimeSignature(m.timeSpec);
-        }
-        if (systemStart && li > 0 && m.timeChanged) stave.addTimeSignature(m.timeSpec);
-        stave.setBegBarType(barType(vf, m.begBar === "repeatBegin" ? "repeatBegin" : systemStart ? "single" : "none"));
-        stave.setEndBarType(barType(vf, m.endBar));
-        stave.setStyle({ strokeStyle: lineInk, fillStyle: ink });
-        stave.setContext(ctx).draw();
-        staves.push(stave);
+        const decoration = systemStart
+          ? { clef: st.clef.name, clefAnnotation: st.clef.annotation, keySpec: m.keySpec, timeSpec: li === 0 || m.timeChanged ? m.timeSpec : undefined }
+          : {
+              clef: st.clefChanged ? st.clef.name : undefined,
+              clefSize: "small" as const,
+              clefAnnotation: st.clef.annotation,
+              keySpec: m.keyChanged ? m.keySpec : undefined,
+              timeSpec: m.timeChanged ? m.timeSpec : undefined,
+            };
+        const begBar = m.begBar === "repeatBegin" ? "repeatBegin" : systemStart ? "single" : "none";
+        staves.push(drawStave(vf, ctx, { x, y: tops[s] - 4 * STAFF_SPACE, width }, { ...decoration, begBar, endBar: m.endBar }, { ink, lines: lineInk }));
       });
       if (m.volta) voltaBoxes.push({ x, w: width, y: tops[0] - sys.staffRoom[0].above + 6, kind: m.volta.kind, label: m.volta.label });
-      if (staves.length > 1) {
-        new StaveConnector(staves[0], staves[staves.length - 1]).setType("singleRight").setContext(ctx).draw();
-        if (k === 0) {
-          new StaveConnector(staves[0], staves[staves.length - 1]).setType("singleLeft").setContext(ctx).draw();
-          new StaveConnector(staves[0], staves[staves.length - 1]).setType("brace").setContext(ctx).draw();
-        }
-      }
+      if (staves.length > 1) connectStaves(vf, ctx, staves[0], staves[staves.length - 1], { systemStart: k === 0 });
       const label = numbers.get(mi);
       if (label) {
         ctx.save();
@@ -431,16 +423,7 @@ export function renderPlan(vf: VF, el: HTMLDivElement, plan: PartPlan, opts: Ren
   for (const t of plan.ties) {
     const a = findNote(drawnNotes, t.fromNote);
     const b = findNote(drawnNotes, t.toNote);
-    try {
-      if (a && b && a.measureLine === b.measureLine) {
-        new StaveTie({ firstNote: a.note, lastNote: b.note, firstIndexes: [a.index], lastIndexes: [b.index] }).setContext(ctx).draw();
-      } else {
-        if (a) new StaveTie({ firstNote: a.note, lastNote: null, firstIndexes: [a.index], lastIndexes: [a.index] }).setContext(ctx).draw();
-        if (b) new StaveTie({ firstNote: null, lastNote: b.note, firstIndexes: [b.index], lastIndexes: [b.index] }).setContext(ctx).draw();
-      }
-    } catch {
-      // A tie between notes VexFlow could not place: skip it.
-    }
+    drawTie(vf, ctx, a && { note: a.note, index: a.index, line: a.measureLine }, b && { note: b.note, index: b.index, line: b.measureLine });
   }
 
   // 6. Volta brackets above the top staff (drawn here: VexFlow's Volta measures

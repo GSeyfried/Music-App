@@ -54,6 +54,16 @@ fn results(f: &mut ScoreFollower, s: &ExpectedSequence) -> crate::evaluate::Eval
 // ---------------------------------------------------------------- import
 
 #[test]
+fn imports_final_barline_style() {
+    let s = melody();
+    assert_eq!(s.measures.last().unwrap().end_bar, Some(BarStyle::Final));
+    assert_eq!(s.measures[0].end_bar, None);
+    let r = import_str(REPEATS).unwrap().score;
+    // A backward repeat keeps its light-heavy style; the repeat sign wins when drawn.
+    assert_eq!(r.measures[2].end_bar, Some(BarStyle::Final));
+}
+
+#[test]
 fn melody_imports_with_metadata_ties_and_tempo() {
     let out = import_str(MELODY).unwrap();
     let s = &out.score;
@@ -418,6 +428,18 @@ fn transpose_setting_shifts_expectations() {
     let (mut f, e) = follower(&s, FollowConfig { transpose: 2, ..Default::default() });
     play(&mut f, &up, 0.0, 0.6, 1);
     assert_eq!(results(&mut f, &e).summary.correct, 14);
+}
+
+#[test]
+fn control_notes_are_never_scored() {
+    let s = melody();
+    let (mut f, e) = follower(&s, FollowConfig { control_notes: [21, 22, -1, -1], ..Default::default() });
+    let mut notes: Vec<i32> = vec![21, 22];
+    notes.extend_from_slice(&MELODY_PITCHES);
+    play(&mut f, &notes, 0.0, 0.6, 1);
+    let r = results(&mut f, &e);
+    assert_eq!(r.summary.correct, 14);
+    assert_eq!(r.summary.extra, 0);
 }
 
 #[test]

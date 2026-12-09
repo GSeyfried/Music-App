@@ -1,18 +1,31 @@
 // Pure phrasing and mapping for sheet music practice (unit-tested).
 
-import { pitchClassName } from "../lib/tuner";
+import { formatName, formatPitch, spellMidi, transposeFifths } from "../music/spelling";
 import type { NoteMark } from "./ScoreView";
 import type { EventOutcome, ExpectedEvent, LiveMark, MeasureInfo, MeasureResult, PerformedNote, Score } from "./types";
 
-
-/** "F♯4" style name of a MIDI note. */
-export function noteName(midi: number, octave = true): string {
-  const m = Math.round(midi);
-  const name = pitchClassName(m, "sharp");
-  return octave ? `${name}${Math.floor(m / 12) - 1}` : name;
+/**
+ * Name of a sounding MIDI note, spelled like the rest of the app
+ * (music/spelling): in a key, the key's spelling (B♭ in F, A♯ in B); without
+ * one, the common spelling the tuner uses (C♯, E♭, F♯, A♭, B♭).
+ */
+export function pitchLabel(midi: number, opts: { keyFifths?: number; octave?: boolean } = {}): string {
+  const p = spellMidi(Math.round(midi), { keyFifths: opts.keyFifths });
+  return opts.octave === false ? formatName(p) : formatPitch(p);
 }
 
-export const chordName = (pitches: number[]): string => pitches.map((p) => noteName(p)).join("–") || "—";
+export const chordLabel = (pitches: number[], keyFifths?: number): string => pitches.map((p) => pitchLabel(p, { keyFifths })).join("–") || "—";
+
+/**
+ * Key signature (fifths) of the *sounding* pitches at a measure: the written
+ * key moved by the part's transposition (a B♭ clarinet in D sounds in C).
+ */
+export function soundingKeyFifths(score: Score | null, measure: number, partId?: string): number | undefined {
+  const info = score?.measures[measure] ?? score?.measures[0];
+  if (!info) return undefined;
+  const part = score?.parts.find((p) => p.id === partId) ?? score?.parts[0];
+  return transposeFifths(info.key.fifths, part?.transpose.chromatic ?? 0);
+}
 
 /** Note heads to color from live marks. The cursor's notes are "current". */
 export function liveNoteMarks(expected: ExpectedEvent[] | null, marks: LiveMark[], cursor: number | null, colors: boolean): Record<string, NoteMark> {
@@ -45,9 +58,10 @@ export function resultNoteMarks(expected: ExpectedEvent[] | null, outcomes: Even
 }
 
 /** One-line verdict for the note just played. */
-export function verdictText(played: PerformedNote | null, expected: ExpectedEvent[] | null): string | null {
+export function verdictText(played: PerformedNote | null, expected: ExpectedEvent[] | null, keyFifths?: number): string | null {
   if (!played) return null;
   const exp = played.expected !== null && expected ? expected[played.expected] : null;
+  const chordName = (pitches: number[]) => chordLabel(pitches, keyFifths);
   switch (played.live) {
     case "correct":
       return `On track: ${chordName(played.pitches)}`;

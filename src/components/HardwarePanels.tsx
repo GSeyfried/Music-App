@@ -10,7 +10,6 @@ import { formatGain } from "../lib/format";
 import { readToken, themeVersion } from "../lib/theme";
 import { Field, Select } from "./ui/primitives";
 import {
-  applyMidi,
   bufferSizeOptions,
   calibrationReadiness,
   describeCalibration,
@@ -20,8 +19,11 @@ import {
   missingSavedDevice,
   monitorNeedsConfirm,
   sampleRateOptions,
-  type HeldNote,
 } from "../lib/hardware";
+import { applyMidi, useMidiEvents, type HeldNote } from "../instruments-ui/heldNotes";
+import { drawCanvasKeyboard } from "../instruments-ui/canvasKeyboard";
+import { KEYBOARD_RANGES, keyName } from "../instruments-ui/keyboardGeometry";
+import { useAppSetting } from "../settings/appSettings";
 import { fitCanvas, setAttr, setText, useFrame } from "../lib/useFrame";
 import { Button, Segmented, Stepper } from "./ui/controls";
 
@@ -334,9 +336,6 @@ export function LatencySection() {
 // ---- MIDI ------------------------------------------------------------------------------------
 
 const ACTIVE_MS = 160;
-const KEY_LO = 36; // C2
-const KEY_HI = 96; // C7
-const BLACK = new Set([1, 3, 6, 8, 10]);
 
 /** Held-note keyboard and last-event line, fed from live MIDI history per animation frame. */
 export function MidiActivity() {
@@ -345,19 +344,21 @@ export function MidiActivity() {
   const last = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
   const held = useRef(new Map<string, HeldNote>());
-  const seen = useRef(live.midiTotal);
   const dirty = useRef(true);
   const palette = useRef<{ version: number; midi: string; white: string; black: string } | null>(null);
+  const [lo, hi] = KEYBOARD_RANGES[useAppSetting("hardware.midiMonitorKeys")];
+  const range = useRef([lo, hi]);
+  if (range.current[0] !== lo || range.current[1] !== hi) {
+    range.current = [lo, hi];
+    dirty.current = true;
+  }
+
+  useMidiEvents((ev) => {
+    if (applyMidi(held.current, ev)) dirty.current = true;
+    setText(last.current, midiLabel(ev));
+  });
 
   useFrame(() => {
-    const fresh = Math.min(live.midiTotal - seen.current, live.midi.length);
-    for (let i = live.midi.length - fresh; i < live.midi.length; i++) {
-      const ev = live.midi.at(i);
-      if (!ev) continue;
-      if (applyMidi(held.current, ev)) dirty.current = true;
-      setText(last.current, midiLabel(ev));
-    }
-    seen.current = live.midiTotal;
     setText(count.current, `${live.midiTotal} events${live.midiDropped ? ` · ${live.midiDropped} dropped` : ""}`);
     const c = canvas.current;
     if (palette.current && palette.current.version !== themeVersion()) dirty.current = true;
@@ -377,30 +378,29 @@ export function MidiActivity() {
     const { width, height, dpr } = fitCanvas(c);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const whites: number[] = [];
-    for (let n = KEY_LO; n <= KEY_HI; n++) if (!BLACK.has(n % 12)) whites.push(n);
-    const w = width / whites.length;
     const notes = new Map<number, number>();
     for (const h of held.current.values()) notes.set(h.note, Math.max(notes.get(h.note) ?? 0, h.velocity));
-    whites.forEach((n, i) => {
-      const v = notes.get(n);
-      ctx.fillStyle = v ? keyColors.midi : keyColors.white;
-      ctx.globalAlpha = v ? 0.45 + (v / 127) * 0.55 : 1;
-      ctx.fillRect(i * w + 0.5, 0, w - 1, height);
-    });
-    ctx.globalAlpha = 1;
-    whites.forEach((n, i) => {
-      const b = n + 1;
-      if (b > KEY_HI || !BLACK.has(b % 12)) return;
-      const v = notes.get(b);
-      ctx.fillStyle = v ? keyColors.midi : keyColors.black;
-      ctx.fillRect(i * w + w * 0.65, 0, w * 0.7, height * 0.6);
+    drawCanvasKeyboard(ctx, {
+      low: range.current[0],
+      high: range.current[1],
+      x: 0,
+      y: 0,
+      width,
+      height,
+      white: keyColors.white,
+      black: keyColors.black,
+      blackHeight: 0.6,
+      paint: (midi, black) => {
+        const v = notes.get(midi);
+        if (!v) return null;
+        return { color: keyColors.midi, alpha: black ? 1 : 0.45 + (v / 127) * 0.55 };
+      },
     });
   });
 
   return (
     <div className="midi-activity">
-      <canvas ref={canvas} className="midi-keys" role="img" aria-label="Held MIDI notes, C2 to C7" />
+      <canvas ref={canvas} className="midi-keys" role="img" aria-label={`Held MIDI notes, ${keyName(lo)} to ${keyName(hi)}`} />
       <div className="midi-last">
         <span className="midi-tag">MIDI</span>
         <span className="num" ref={last} aria-live="off">

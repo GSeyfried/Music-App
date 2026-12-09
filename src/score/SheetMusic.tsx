@@ -1,4 +1,4 @@
-// Practice › Sheet music: follow the open piece. Browsing and importing live
+// Practice › Play along (nav id "sheet"; was "Sheet music"): follow the open piece. Browsing and importing live
 // in the Library tab, which opens a work in the shared score store and links
 // here with params { workId }. A Continue card or saved page that names a
 // work opens it again; with no work open, an empty state points to Library.
@@ -25,7 +25,7 @@ function NoWork() {
     .slice(0, QUICK_WORKS);
   return (
     <>
-      <PageHeader eyebrow="Practice" title="Sheet music" />
+      <PageHeader eyebrow="Practice" title="Play along" />
       <EmptyState
         icon="keyboard"
         title="No music open"

@@ -95,6 +95,16 @@ pub struct FollowConfig {
     pub chord_window_ms: f32,
     /// Loop practice: after the last event, start again from the first.
     pub loop_enabled: bool,
+    /// Keys the player uses as Play along controls (back, forward, pause,
+    /// loop; REQUESTS #5). Notes on these keys from a keyboard (not the
+    /// microphone) are ignored: never extra, never wrong. −1 = unused.
+    pub control_notes: [i32; 4],
+}
+
+impl FollowConfig {
+    fn is_control(&self, note: i32, source: InputSource) -> bool {
+        source != InputSource::Microphone && self.control_notes.contains(&note)
+    }
 }
 
 impl Default for FollowConfig {
@@ -121,6 +131,7 @@ impl Default for FollowConfig {
             backward_margin_factor: 2.5,
             chord_window_ms: 90.0,
             loop_enabled: false,
+            control_notes: [-1; 4],
         }
     }
 }
@@ -430,6 +441,11 @@ impl ScoreFollower {
 
     /// Feed one performance event. Updates are collected for [`Self::drain_updates`].
     pub fn push(&mut self, event: &PerformanceEvent) {
+        if let PerfKind::NoteOn { note, .. } | PerfKind::NoteOff { note, .. } = &event.kind {
+            if self.config.is_control(*note, event.source) {
+                return;
+            }
+        }
         // A chord being gathered closes when a later note falls outside its window.
         if let Some(g) = &self.gather {
             if event.time - g.start > self.config.chord_window_ms as f64 / 1000.0 {

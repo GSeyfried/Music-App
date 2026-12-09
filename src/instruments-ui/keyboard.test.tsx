@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import {
-  applyMidi,
   autoSize,
   followWindow,
   isBlack,
@@ -14,9 +13,10 @@ import {
   resolveRange,
   whiteCount,
   whiteIndex,
-} from "./keyboard";
-import { PianoKeyboard } from "./PianoKeyboard";
-import { DigitalKeyboard, type DigitalKeyState } from "../components/DigitalKeyboard";
+} from "./keyboardGeometry";
+import { applyMidi, heldPitches, type HeldNote } from "./heldNotes";
+import { PianoKeyboard } from "../score/PianoKeyboard";
+import { DigitalKeyboard, type DigitalKeyState } from "./DigitalKeyboard";
 import { resetAppSettings, setAppSetting } from "../settings/appSettings";
 import { EngineProvider } from "../engine/EngineContext";
 import { createEngine } from "../engine/client";
@@ -102,16 +102,19 @@ describe("keyboard geometry", () => {
   });
 
   it("tracks held MIDI keys (velocity-0 note-on releases)", () => {
-    let held = applyMidi(new Set(), [
+    const held = new Map<string, HeldNote>();
+    for (const ev of [
       { kind: "noteOn", note: 60, velocity: 90 },
       { kind: "noteOn", note: 64, velocity: 90 },
       { kind: "sustain" },
-    ]);
-    expect([...held].sort()).toEqual([60, 64]);
-    held = applyMidi(held, [
+    ])
+      applyMidi(held, ev);
+    expect(heldPitches(held)).toEqual([60, 64]);
+    for (const ev of [
       { kind: "noteOn", note: 60, velocity: 0 },
       { kind: "noteOff", note: 64, velocity: 0 },
-    ]);
+    ])
+      applyMidi(held, ev);
     expect(held.size).toBe(0);
   });
 });

@@ -129,6 +129,19 @@ pub struct MeasureInfo {
     pub ending: Option<Vec<u8>>,
     /// The engraver asked for a new system here.
     pub new_system: bool,
+    /// Right barline style the file asks for (MusicXML `bar-style`
+    /// light-light / light-heavy). Repeat barlines are `repeat_end`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_bar: Option<BarStyle>,
+}
+
+/// A barline the engraver chose (REQUESTS #17): a double bar between
+/// sections, a final bar at the end of a piece or movement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BarStyle {
+    Double,
+    Final,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

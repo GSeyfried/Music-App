@@ -250,6 +250,30 @@ Run `npm run graph -- --diff` before and after.
   `pitch.staleMs` with their own hold times. `practice.scale.waitToleranceCents` and
   `tuner.steady.toleranceCents` could join the shared pitch-matching tolerance table (PENDING). Scales Wait mode
   (`session/waitRun.ts`) and Steady (`session/steady.ts`) are built on the detector.
+- **2 done** (instruments-ui track). `src/instruments-ui/` holds `keyboardGeometry.ts` (was
+  `score/keyboard.ts`), `DigitalKeyboard.tsx` + `digitalKeyboard.css` (were in `components/`, so
+  the shared keyboard no longer imports a feature folder), `heldNotes.ts` (`applyMidi`,
+  `useMidiEvents`, `usePlayedNotes`, `freshPitch`; replaces the held-MIDI loops in
+  `PianoKeyboard`, `theoryInput`, `HardwarePanels` + `lib/hardware`, and `games/useDrumInput`),
+  `canvasKeyboard.ts` (the MIDI monitor now draws with the shared geometry; its range is
+  `hardware.midiMonitorKeys`), `pitchLanes.ts` (lanes for `PitchCurve`, `practice/canvas` and
+  the Glider's semitone lines; a recorder test checks the lanes match the old drawing) and
+  `FallingNotes.tsx` (#5). `lib/useFrame.ts` gained `beginCanvas` / `paintBackground`. Pitch
+  freshness is one value, `pitch.staleMs`: the Sheet music keyboard (150 ms) and Theory
+  microphone answers (180 ms) now use it (spotted item 7). `PianoKeyboard` stays in `score/`
+  as the score's wrapper. Not done: the monitor still draws on a canvas, not `DigitalKeyboard`
+  (it redraws per frame with velocity shading; it shares the geometry instead).
+- **8 done.** `src/notation/stave.ts` builds ink, the SVG context, clef/key/time, barlines,
+  beat-group beams, grand-staff connectors, line breaking (`breakLines` moved from
+  `score/layout.ts`) and ties for `Staff`, `score/render`, `TheoryStaff` and `BeatNotation`;
+  their copies are deleted. Spotted item 1 resolved: `BeatNotation` beamed with one-eighth
+  groups, which left every eighth and sixteenth unbeamed, and 3/8 and 2/8 had the same gap in
+  `Staff` and `render`. Barlines: double before key/time changes and where MusicXML says
+  `light-light`, final at the end or `light-heavy` (`MeasureInfo.endBar`, imported in Rust).
+- **Note names (spotted item 8) done.** `score/text.ts` `pitchLabel`/`chordLabel` use
+  `music/spelling` (key-aware at the player's measure, else the tuner's common spelling, so
+  B♭ not A♯). `lib/tuner.ts` `noteName` is now `noteParts`; the local in
+  `theory/topics/intervals.ts` is `spelledLabel`.
 - **4 partly.** `games/useBeatRound.ts` is the shared ready → (demo) → count-in → play → result
   shell for Beat Lab and Pulse Gap: phase, schedule, timers, hit recording, drum input and pads.
   GROOVE Echo keeps its own call-and-response scheduler. The hook lives in `games/` rather than
@@ -292,15 +316,16 @@ removed.
 
 ## Spotted while auditing
 
-1. **REQUESTS #13b looks stale**: `score/render.ts:177` already beams by beat
+1. **Resolved (stave track):** the unbeamed notes were BeatNotation's one-eighth beam groups
+   (and 3/8 / 2/8 in the other views); see step 8 progress. Original note: **REQUESTS #13b looks stale**: `score/render.ts:177` already beams by beat
    group, `:340-341` draws begin/end barline types and `:428-442` draws ties,
    including across line breaks. Verify in the app which view the user saw
    (`notation/Staff.tsx` also beams, at :98) before scheduling work.
 2. **Layering inversions**:
    - `practice/VoiceCheck.tsx:18,25` imports `games/logic.ts` and
      `games/games.css`.
-   - `components/DigitalKeyboard.tsx:11` (shared) imports `score/keyboard.ts`
-     (feature).
+   - ~~`components/DigitalKeyboard.tsx:11` (shared) imports `score/keyboard.ts`
+     (feature).~~ Fixed: both live in `instruments-ui/`.
    - `practice/ScalesPage.tsx:7` imports `theory/chordCurriculum.ts`.
    - `explain/ExplainPanel.tsx:60,65` reads `practice.theory.clef` /
      `practice.theory.melodicStepMs`.
@@ -317,10 +342,10 @@ removed.
 6. **Inconsistent "in tune"**: 5 cents (tuner, `lib/tuner.ts:33`), 25
    (practice scoring) and 25–100 (Glider). The same label covers three
    thresholds.
-7. **Inconsistent freshness**: `MIC_FRESH_MS = 150`
+7. **Fixed:** one `pitch.staleMs` (instruments-ui `pitchFreshMs`). Was: **Inconsistent freshness**: `MIC_FRESH_MS = 150`
    (`score/PianoKeyboard.tsx:16`) vs `STALE_MS = 250` (`lib/tuner.ts`) for
    the same question ("is this pitch frame current?").
-8. **Name shadowing**: `noteName` returns `{name, octave}` in
+8. **Fixed** (see progress): Sheet music now spells like the tuner, key-aware. Was: **Name shadowing**: `noteName` returns `{name, octave}` in
    `lib/tuner.ts:36`, a string with sharps in `score/text.ts:9`, and is a
    local in `theory/topics/intervals.ts:93`. The tuner spells B♭ while Sheet
    music note names spell A♯. Decide whether sharps in Sheet music are

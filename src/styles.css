@@ -46,7 +46,7 @@
   --track-7: #b5e853;
   --track-8: #ffa24c;
 
-  /* Piano keys (components/DigitalKeyboard). Used while the keyboard.colors.*
+  /* Piano keys (instruments-ui/DigitalKeyboard). Used while the keyboard.colors.*
      settings are at their defaults; a customised setting overrides its token. */
   --kb-white: #f4f1e8;
   --kb-black: #151820;
