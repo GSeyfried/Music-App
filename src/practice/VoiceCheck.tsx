@@ -3,8 +3,9 @@
 // clearly and steadily for `voice.rangeFinder.holdMs`. The result is saved as
 // voice.rangeLowMidi / voice.rangeHighMidi (practice/voiceRange.ts) for other
 // features (Pitch Glider "My range", Scales "Fit my range"). The page always
-// shows; "Find my range" starts input itself. Capture rules are pure
-// functions in games/logic.ts. Later home of voice-progress (profiles, history).
+// shows; "Find my range" starts input itself. Capture uses the shared
+// steady-note detector (session/hold.ts); range helpers are ./voiceRange.ts.
+// Styles live in practice.css. Later home of voice-progress (profiles, history).
 
 import { useRef, useState } from "react";
 import { useLive } from "../engine/EngineContext";
@@ -13,16 +14,9 @@ import { InputGate } from "../components/InputGate";
 import { noteLabel, STALE_MS } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { getAppSetting } from "../settings/appSettings";
-import { normalizeRange, nudgeRange, saveVoiceRange, useVoiceRange, type MidiRange } from "./voiceRange";
+import { normalizeRange, nudgeRange, saveVoiceRange, updateExtreme, useVoiceRange, type MidiRange, type RangePhase } from "./voiceRange";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
-import {
-  holdProgress,
-  stepHold,
-  updateExtreme,
-  type Hold,
-  type RangePhase,
-} from "../games/logic";
-import "../games/games.css";
+import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
 
 type Step = "idle" | RangePhase | "review";
 
@@ -53,7 +47,7 @@ export function RangeFinder() {
   const [step, setStep] = useState<Step>("idle");
   const [low, setLow] = useState<number | null>(null);
   const [high, setHigh] = useState<number | null>(null);
-  const hold = useRef<Hold | null>(null);
+  const hold = useRef<HoldState>(HOLD_IDLE);
   const captured = useRef<number | null>(null);
   const noteEl = useRef<HTMLSpanElement>(null);
   const hintEl = useRef<HTMLSpanElement>(null);
@@ -67,9 +61,11 @@ export function RangeFinder() {
 
   useFrame((now) => {
     const frame = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    // Any semitone counts (no centring tolerance); the tracker's wobble must be small.
     const cfg = {
       minClarity: getAppSetting("voice.rangeFinder.minClarity"),
-      maxStabilityCents: getAppSetting("voice.rangeFinder.maxStabilityCents"),
+      maxDriftCents: getAppSetting("voice.rangeFinder.maxStabilityCents"),
+      toleranceCents: Infinity,
       holdMs: getAppSetting("voice.rangeFinder.holdMs"),
     };
     const pitched = frame && frame.midi !== null ? frame.midi : null;
@@ -82,21 +78,20 @@ export function RangeFinder() {
       }
     }
     if (step !== "low" && step !== "high") {
-      hold.current = null;
+      hold.current = HOLD_IDLE;
       if (barEl.current) barEl.current.style.transform = "scaleX(0)";
       setText(hintEl.current, pitched !== null ? "" : "Sing to see your pitch");
       return;
     }
-    hold.current = stepHold(hold.current, frame, now, cfg);
-    const progress = holdProgress(hold.current, now, cfg.holdMs);
-    if (barEl.current) barEl.current.style.transform = `scaleX(${progress.toFixed(3)})`;
+    const h = (hold.current = stepHold(hold.current, frame, now, cfg));
+    if (barEl.current) barEl.current.style.transform = `scaleX(${h.progress.toFixed(3)})`;
     setText(
       hintEl.current,
-      hold.current ? (progress >= 1 ? `Got ${noteLabel(hold.current.note)}` : `Hold ${noteLabel(hold.current.note)}…`) : "Waiting for a clear, steady note",
+      h.note !== null ? (h.status === "held" ? `Got ${noteLabel(h.note)}` : `Hold ${noteLabel(h.note)}…`) : "Waiting for a clear, steady note",
     );
-    if (hold.current && progress >= 1 && captured.current !== hold.current.note) {
-      captured.current = hold.current.note;
-      const note = hold.current.note;
+    if (h.status === "held" && h.note !== null && captured.current !== h.note) {
+      captured.current = h.note;
+      const note = h.note;
       if (step === "low") setLow((cur) => updateExtreme("low", cur, note));
       else setHigh((cur) => updateExtreme("high", cur, note));
     }
@@ -107,12 +102,12 @@ export function RangeFinder() {
     setLow(null);
     setHigh(null);
     captured.current = null;
-    hold.current = null;
+    hold.current = HOLD_IDLE;
     setStep("low");
   };
   const toHigh = () => {
     captured.current = null;
-    hold.current = null;
+    hold.current = HOLD_IDLE;
     setStep("high");
   };
   const save = () => {
@@ -136,7 +131,7 @@ export function RangeFinder() {
 
   return (
     <section className="card range-finder" aria-label="Range Finder">
-      <div className="games-head">
+      <div className="rf-head">
         <h2 className="card-title">Range Finder</h2>
         {step !== "idle" && (
           <ol className="rf-steps" aria-label="Steps">
@@ -200,7 +195,7 @@ export function RangeFinder() {
         </div>
       )}
 
-      <div className="games-actions">
+      <div className="rf-actions">
         {step === "idle" && (
           <Button variant="solid" icon="mic" onPress={() => void begin()}>
             Find my range

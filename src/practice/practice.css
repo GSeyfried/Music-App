@@ -519,3 +519,177 @@
   align-items: center;
   gap: var(--s-1);
 }
+
+/* ---- Range Finder (Tuner \& range › Range; moved from games.css) ---------- */
+
+.rf-head {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.rf-head .card-title {
+  margin: 0;
+  margin-right: auto;
+}
+
+.rf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+.range-finder .hint {
+  margin-bottom: var(--s-4);
+}
+
+.rf-steps {
+  display: flex;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+
+.rf-steps li {
+  padding: 2px var(--s-2);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+}
+
+.rf-steps li.is-on {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.rf-steps li.is-done {
+  color: var(--text-dim);
+  border-color: var(--border-strong);
+}
+
+.rf-live {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+}
+
+.rf-live-note {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 3ch;
+  color: var(--text);
+}
+
+.rf-hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  flex: 1;
+  min-width: 200px;
+}
+
+.rf-hold-text {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  min-height: 1.3em;
+}
+
+.rf-hold-bar {
+  height: 8px;
+}
+
+.rf-ladder {
+  position: relative;
+  height: 40px;
+  margin: var(--s-5) 0 var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+}
+
+.rf-ladder-span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-sm);
+  background: var(--viz-note);
+  border: 1px solid var(--accent);
+}
+
+.rf-ladder-c {
+  position: absolute;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.rf-ladder-c::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  height: 40px;
+  border-left: 1px dashed var(--border-strong);
+}
+
+.rf-ladder-marker {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.rf-ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+}
+
+.rf-end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.rf-end-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.rf-end-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.rf-end-note {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  min-width: 3.2ch;
+  text-align: center;
+}
+
+.rf-end.is-empty .rf-end-note {
+  color: var(--text-faint);
+  text-align: left;
+}
+

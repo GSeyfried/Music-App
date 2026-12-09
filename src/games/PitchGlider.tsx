@@ -38,15 +38,13 @@ import {
   randomStartPitchClass,
   smoothToward,
   stepGame,
-  stepVoiceStart,
   steeringPitch,
   targetCueFor,
   togglePlay,
   type GamePhase,
   type GameState,
-  type VoiceStartState,
-  VOICE_START_IDLE,
 } from "./logic";
+import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
 
 /** Trail samples kept behind the glider (one per frame). */
 const TRAIL = 90;
@@ -94,7 +92,7 @@ export function PitchGlider() {
   const lastNow = useRef<number | null>(null);
   const theme = useRef<{ version: number; colors: CanvasTheme } | null>(null);
   const startPitchClassRef = useRef(startPitchClass);
-  const voiceStart = useRef<VoiceStartState>(VOICE_START_IDLE);
+  const voiceStart = useRef<HoldState>(HOLD_IDLE);
 
   useEffect(() => {
     let active = true;
@@ -148,7 +146,7 @@ export function PitchGlider() {
     const wasOver = game.current.phase === "over" || game.current.phase === "won";
     game.current = togglePlay(game.current);
     if (wasOver) trail.current = [];
-    voiceStart.current = VOICE_START_IDLE;
+    voiceStart.current = HOLD_IDLE;
     lastNow.current = null;
     setPhase(game.current.phase);
   };
@@ -218,21 +216,26 @@ export function PitchGlider() {
     const target = midi === null ? null : pitchToHeight(midi, r);
     const before = game.current;
     if (before.phase === "ready" || before.phase === "over" || before.phase === "won") {
-      voiceStart.current = stepVoiceStart(
+      // `midi` is already clarity-gated and fresh (steeringPitch); any octave of the prompt counts.
+      voiceStart.current = stepHold(
         voiceStart.current,
-        midi,
-        startPitchClassRef.current,
+        midi === null ? null : { midi, clarity: 1 },
         now,
-        getAppSetting("games.voiceStartHoldMs"),
-        getAppSetting("games.voiceStartToleranceCents"),
+        {
+          minClarity: 0,
+          maxDriftCents: null,
+          toleranceCents: getAppSetting("games.voiceStartToleranceCents"),
+          holdMs: getAppSetting("games.voiceStartHoldMs"),
+        },
+        { pitchClass: startPitchClassRef.current },
       );
     } else {
-      voiceStart.current = VOICE_START_IDLE;
+      voiceStart.current = HOLD_IDLE;
     }
-    if ((before.phase === "ready" || before.phase === "over" || before.phase === "won") && voiceStart.current.ready) {
+    if ((before.phase === "ready" || before.phase === "over" || before.phase === "won") && voiceStart.current.status === "held") {
       game.current = togglePlay(before);
       if (before.phase === "over" || before.phase === "won") trail.current = [];
-      voiceStart.current = VOICE_START_IDLE;
+      voiceStart.current = HOLD_IDLE;
       lastNow.current = null;
     } else if (before.phase === "ready" && target !== null) {
       // Before starting, the glider already follows your voice so you can find your footing.
@@ -260,7 +263,7 @@ export function PitchGlider() {
         const nextStart = randomStartPitchClass(Math.random());
         startPitchClassRef.current = nextStart;
         setStartPitchClass(nextStart);
-        voiceStart.current = VOICE_START_IDLE;
+        voiceStart.current = HOLD_IDLE;
       }
     }
     setText(scoreEl.current, String(g.score));

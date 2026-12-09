@@ -14,7 +14,7 @@ import { InputStrip } from "../components/InputGate";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { evenNotes } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
-import { noteLabel } from "../lib/tuner";
+import { noteLabel, STALE_MS } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { parseLibraryId } from "../library/catalog";
 import { SCALE_ITEMS, scaleId } from "../library/scales";
@@ -22,8 +22,8 @@ import { useNavPage, useNavStore } from "../nav/NavContext";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
 import { usePractice, usePracticeStore } from "./PracticeContext";
-import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference } from "./scales";
-import { START_NOTE_IDLE, stepStartNote, tonicAndOctave, type StartNoteState } from "./startNote";
+import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference, tonicAndOctave } from "./scales";
+import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
 import type { ScaleKind } from "./types";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 import { octaveForRange } from "./voiceRange";
@@ -46,26 +46,27 @@ function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
   const ensureInput = useEnsureVoiceInput();
   const [listening, setListening] = useState(false);
   const [needsInput, setNeedsInput] = useState(false);
-  const state = useRef<StartNoteState>(START_NOTE_IDLE);
+  const state = useRef<HoldState>(HOLD_IDLE);
   const status = useRef<HTMLSpanElement>(null);
   useFrame((now) => {
     if (!listening) return;
-    const p = live.lastPitch;
-    state.current = stepStartNote(state.current, p ? { midi: p.midi, clarity: p.clarity } : null, now, {
+    const p = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    state.current = stepHold(state.current, p, now, {
       minClarity: getAppSetting("practice.startNote.minClarity"),
-      maxDriftCents: getAppSetting("practice.startNote.maxDriftCents"),
+      maxDriftCents: null,
+      toleranceCents: getAppSetting("practice.startNote.maxDriftCents"),
       holdMs: getAppSetting("practice.startNote.holdMs"),
     });
     const s = state.current;
-    if (s.found !== null) {
+    if (s.status === "held" && s.note !== null) {
       setListening(false);
-      onFound(s.found);
+      onFound(s.note);
       return;
     }
-    setText(status.current, s.midi === null ? "Sing and hold any comfortable note…" : `${noteLabel(s.midi)} · hold it (${Math.round(s.progress * 100)}%)`);
+    setText(status.current, s.note === null ? "Sing and hold any comfortable note…" : `${noteLabel(s.note)} · hold it (${Math.round(s.progress * 100)}%)`);
   });
   const toggle = async () => {
-    state.current = START_NOTE_IDLE;
+    state.current = HOLD_IDLE;
     if (listening) {
       setListening(false);
       return;
