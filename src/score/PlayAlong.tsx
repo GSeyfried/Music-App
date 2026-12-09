@@ -16,6 +16,7 @@ import { noteColor } from "../settings/noteColors";
 import type { AppSettingId } from "../settings/registry";
 import { useScoreStore } from "./ScoreContext";
 import { playbackNotes } from "./scoreStore";
+import { eventStaves } from "./playAlongTransport";
 import { pitchLabel } from "./text";
 import type { ExpectedEvent, Score } from "./types";
 import {
@@ -47,6 +48,7 @@ export function FallingView({
   transpose,
   range,
   keyFifths,
+  partId = "",
   children,
 }: {
   expected: ExpectedEvent[];
@@ -54,6 +56,8 @@ export function FallingView({
   transpose: number;
   range: [number, number];
   keyFifths?: number;
+  /** The part being practised (for hand colours on two-staff parts). */
+  partId?: string;
   children: ReactNode;
 }) {
   const store = useScoreStore();
@@ -63,17 +67,24 @@ export function FallingView({
   const names = useAppSetting("score.falling.noteNames");
   const colored = useResolvedSetting("score.falling.noteColors");
   const colorMap = useAppSetting("notes.colorMap");
-  const notes = useMemo<FallingNote[]>(
-    () =>
-      playbackNotes(expected, score, 100, transpose).map((n) => ({
+  const byHand = useAppSetting("score.falling.handColors");
+  const rightHand = useAppSetting("score.falling.rightHandColor");
+  const leftHand = useAppSetting("score.falling.leftHandColor");
+  const notes = useMemo<FallingNote[]>(() => {
+    // Hand colours (two-staff parts): staff 1 = right hand, staff 2+ = left; playbackNotes keeps pitches order.
+    const staves = byHand ? eventStaves(expected, score, partId).flat() : [];
+    const hands = staves.some((st) => st !== null);
+    return playbackNotes(expected, score, 100, transpose).map((n, i) => {
+      const staff = hands ? staves[i] : null;
+      return {
         midi: n.midi,
         start: n.start,
         duration: n.duration / 0.95, // playback shortens notes for articulation; bars show the written length
         label: names ? pitchLabel(n.midi, { keyFifths, octave: false }) : undefined,
-        color: colored ? noteColor(colorMap, n.midi) : undefined,
-      })),
-    [expected, score, transpose, names, colored, colorMap, keyFifths],
-  );
+        color: staff !== null && staff !== undefined ? (staff <= 1 ? rightHand : leftHand) : colored ? noteColor(colorMap, n.midi) : undefined,
+      };
+    });
+  }, [expected, score, transpose, names, colored, colorMap, keyFifths, byHand, rightHand, leftHand, partId]);
   const t0 = expected[0]?.time ?? 0;
   const pos = useRef(0);
   const last = useRef<number | null>(null);
@@ -83,10 +94,11 @@ export function FallingView({
     last.current = t;
     const s = store.getSnapshot();
     if (s.playbackClock) {
-      pos.current = (t - s.playbackClock.startedMs) / 1000 / s.playbackClock.scale;
+      pos.current = (s.playbackClock.offsetSec ?? 0) + (t - s.playbackClock.startedMs) / 1000 / s.playbackClock.scale;
       return pos.current;
     }
-    const index = s.status?.active && s.cursor !== null ? Math.min(s.cursor, expected.length - 1) : 0;
+    // Not following: rest at Listen's start (Back / Forward move it).
+    const index = s.status?.active && s.cursor !== null ? Math.min(s.cursor, expected.length - 1) : Math.min(s.playStart, expected.length - 1);
     const target = (expected[index]?.time ?? t0) - t0;
     pos.current += (target - pos.current) * Math.min(1, dt / FOLLOW_SMOOTH_MS);
     return pos.current;
@@ -109,7 +121,21 @@ export function FallingView({
 }
 
 export function FallingOptions() {
-  return <ToolOptions label="Falling notes options" ids={["score.falling.lookaheadSeconds", "score.falling.noteNames", "score.falling.noteColors", "score.falling.height"]} />;
+  const byHand = useAppSetting("score.falling.handColors");
+  return (
+    <ToolOptions
+      label="Falling notes options"
+      ids={[
+        "score.falling.lookaheadSeconds",
+        "score.falling.noteNames",
+        "score.falling.noteColors",
+        "score.falling.handColors",
+        byHand && "score.falling.rightHandColor",
+        byHand && "score.falling.leftHandColor",
+        "score.falling.height",
+      ]}
+    />
+  );
 }
 
 // ---- Control keys ----------------------------------------------------------------------
@@ -200,7 +226,7 @@ export function HotkeyOptions({
     loop: useAppSetting("score.hotkeys.loopNote"),
   };
   return (
-    <ToolOptions label="Control keys" ids={["score.hotkeys.midi", "score.hotkeys.keys", "score.loopRepeats"]}>
+    <ToolOptions label="Control keys" ids={["score.hotkeys.midi", "score.hotkeys.keys", "score.loopRepeats", "score.loopSlowdownPercent", "score.loopSlowdownFloorPercent"]}>
       <ul className="hotkey-list" aria-label="Control keys">
         {HOTKEY_ACTIONS.map((a) => (
           <li key={a} className="hotkey-row">

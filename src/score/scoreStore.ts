@@ -30,6 +30,8 @@ import type {
   WorkSummary,
 } from "./types";
 import { DEFAULT_QPM, TICKS_PER_QUARTER } from "./types";
+import { loopDone } from "./hotkeys";
+import { loopPassPercent, stepMeasure } from "./playAlongTransport";
 
 export type ScoreViewName = "library" | "practice";
 
@@ -76,9 +78,15 @@ export interface ScoreSnapshot {
   /**
    * Playback clock while the score plays: score seconds from the first
    * expected event = (now − startedMs) / 1000 / scale. Falling notes read it
-   * per frame; null when not playing.
+   * per frame; null when not playing. `offsetSec` is where this pass started
+   * (score seconds from the first expected event), for playback from mid-piece.
    */
-  playbackClock: { startedMs: number; scale: number } | null;
+  playbackClock: { startedMs: number; scale: number; offsetSec?: number } | null;
+  /** Expected index Listen starts from when not following (Back / Forward move it). */
+  playStart: number;
+  /** Listen's loop pass (0 = first) and its tempo percent while it plays. */
+  listenPass: number;
+  listenPercent: number | null;
 }
 
 const DEFAULT_SELECTION: PartSelection = { partId: "", staff: null, voice: null, topLineOnly: false };
@@ -142,6 +150,9 @@ export class ScoreStore {
     history: [],
     playbackIndex: null,
     playbackClock: null,
+    playStart: 0,
+    listenPass: 0,
+    listenPercent: null,
   };
   private listeners = new Set<() => void>();
   /** Bumps on every scoreSession event (orders start/stop replies against events). */
@@ -149,6 +160,8 @@ export class ScoreStore {
   /** Bumps on every open/selection change (drops stale expected/work replies). */
   private loadSeq = 0;
   private playbackStop: (() => void) | null = null;
+  /** The audio starter Listen was started with (reused for later loop passes and Back/Forward). */
+  private playAudio: ((notes: ReturnType<typeof playbackNotes>) => (() => void) | null) | null = null;
 
   constructor(
     private client: EngineClient,
@@ -231,6 +244,10 @@ export class ScoreStore {
           pass: u.pass,
           passesCompleted: s.passesCompleted + (u.passComplete ? 1 : 0),
         });
+        // Slow-down per loop pass: the follower follows the player, so only the click changes.
+        if (u.passComplete && getAppSetting("score.metronome") && getAppSetting("score.loopSlowdownPercent") > 0 && s.range && getAppSetting("score.loopSelection")) {
+          void this.metronome(true, this.snapshot.passesCompleted);
+        }
         return;
       }
       default:
@@ -336,7 +353,7 @@ export class ScoreStore {
       this.client.call("score_expected", { workId: s.work!.id, arrangementId: s.arrangementId!, selection: s.selection, range }),
     );
     if (!seqResult || seq !== this.loadSeq) return;
-    this.set({ expected: seqResult.events, marks: seqResult.events.map(() => "pending" as LiveMark), cursor: null });
+    this.set({ expected: seqResult.events, marks: seqResult.events.map(() => "pending" as LiveMark), cursor: null, playStart: 0 });
   }
 
   async setSelection(patch: Partial<PartSelection>): Promise<void> {
@@ -446,8 +463,8 @@ export class ScoreStore {
     if (status) this.set({ status, cursor: null });
   }
 
-  /** Start or stop the looper's click at the score's tempo × the Tempo setting. */
-  private async metronome(on: boolean): Promise<void> {
+  /** Start or stop the looper's click at the score's tempo × the Tempo setting (slowed for loop pass `pass`). */
+  private async metronome(on: boolean, pass = 0): Promise<void> {
     const score = this.snapshot.score;
     const sendLooper = (command: LooperCommand) => this.client.looper(command).catch((e) => this.engineStore.pushError(toEngineError(e)));
     if (!on) {
@@ -455,7 +472,8 @@ export class ScoreStore {
       return;
     }
     const time = score?.measures[0]?.time ?? { beats: 4, beatType: 4 };
-    const bpm = scoreQpm(score) * (getAppSetting("score.tempoPercent") / 100) * (time.beatType / 4);
+    const percent = loopPassPercent(getAppSetting("score.tempoPercent"), pass, getAppSetting("score.loopSlowdownPercent"), getAppSetting("score.loopSlowdownFloorPercent"));
+    const bpm = scoreQpm(score) * (percent / 100) * (time.beatType / 4);
     await sendLooper({
       type: "setTransport",
       transport: {
@@ -465,7 +483,7 @@ export class ScoreStore {
         metronome: { ...(this.engineStore.getSnapshot().looper?.transport.metronome ?? defaultTransport.metronome), enabled: true },
       },
     });
-    await sendLooper({ type: "play" });
+    if (pass === 0) await sendLooper({ type: "play" });
   }
 
   // ---- history -----------------------------------------------------------------------
@@ -502,42 +520,79 @@ export class ScoreStore {
 
   // ---- playback ----------------------------------------------------------------------
 
+  /** Listen loops when a selection is set to loop (same rule as following). */
+  private listenLoops(): boolean {
+    return !!this.snapshot.range && getAppSetting("score.loopSelection");
+  }
+
   /**
-   * Play the selected part. `play` starts the audio (the preview piano) and returns
-   * its stop function; the playback cursor follows the clock.
+   * Play the selected part from `playStart` (Back / Forward move it). `play`
+   * starts the audio (the preview piano) and returns its stop function; the
+   * playback cursor follows the clock. With a looping selection, Listen
+   * repeats it (`score.loopRepeats` passes, 0 = endless), each pass slower by
+   * `score.loopSlowdownPercent` down to `score.loopSlowdownFloorPercent`.
    */
   startPlayback(play: (notes: ReturnType<typeof playbackNotes>) => (() => void) | null, now: () => number = () => performance.now()): void {
+    this.playAudio = play;
+    this.runPass(this.snapshot.playStart, 0, now);
+  }
+
+  private runPass(from: number, pass: number, now: () => number): void {
     const { expected, score } = this.snapshot;
-    if (!expected || expected.length === 0) return;
-    this.stopPlayback();
-    const percent = getAppSetting("score.tempoPercent");
-    const notes = playbackNotes(expected, score, percent, getAppSetting("score.transpose"));
+    const play = this.playAudio;
+    if (!expected || expected.length === 0 || !play) return;
+    this.stopAudioOnly();
+    const start = Math.max(0, Math.min(from, expected.length - 1));
+    const slice = expected.slice(start);
+    const percent = loopPassPercent(getAppSetting("score.tempoPercent"), pass, getAppSetting("score.loopSlowdownPercent"), getAppSetting("score.loopSlowdownFloorPercent"));
+    const notes = playbackNotes(slice, score, percent, getAppSetting("score.transpose"));
     const stopAudio = play(notes);
     const scale = 100 / percent;
-    const t0 = expected[0].time;
+    const t0 = slice[0].time;
+    const offsetSec = t0 - expected[0].time;
     const started = now();
     const end = Math.max(...notes.map((n) => n.start + n.duration));
     const timer = setInterval(() => {
       const elapsed = (now() - started) / 1000;
       if (elapsed > end) {
-        this.stopPlayback();
+        if (this.listenLoops() && !loopDone(pass + 1, getAppSetting("score.loopRepeats"))) this.runPass(0, pass + 1, now);
+        else this.stopPlayback();
         return;
       }
       let i = 0;
-      while (i + 1 < expected.length && (expected[i + 1].time - t0) * scale <= elapsed) i++;
-      if (i !== this.snapshot.playbackIndex) this.set({ playbackIndex: i });
+      while (i + 1 < slice.length && (slice[i + 1].time - t0) * scale <= elapsed) i++;
+      if (start + i !== this.snapshot.playbackIndex) this.set({ playbackIndex: start + i });
     }, 40);
-    this.set({ playbackIndex: 0, playbackClock: { startedMs: started, scale } });
+    this.set({ playbackIndex: start, playbackClock: { startedMs: started, scale, offsetSec }, listenPass: pass, listenPercent: percent });
     this.playbackStop = () => {
       clearInterval(timer);
       stopAudio?.();
     };
   }
 
+  private stopAudioOnly(): void {
+    const stop = this.playbackStop;
+    this.playbackStop = null;
+    stop?.();
+  }
+
+  /**
+   * Back (-1) / Forward (+1) one measure while not following: moves where
+   * Listen starts and, while it plays, restarts it from there.
+   */
+  movePlayStart(dir: -1 | 1, now: () => number = () => performance.now()): number {
+    const { expected, playbackIndex } = this.snapshot;
+    if (!expected?.length) return 0;
+    const next = stepMeasure(expected, playbackIndex ?? this.snapshot.playStart, dir);
+    this.set({ playStart: next });
+    if (playbackIndex !== null) this.runPass(next, this.snapshot.listenPass, now);
+    return next;
+  }
+
   stopPlayback(): void {
     const stop = this.playbackStop;
     this.playbackStop = null;
     stop?.();
-    if (this.snapshot.playbackIndex !== null || this.snapshot.playbackClock !== null) this.set({ playbackIndex: null, playbackClock: null });
+    if (this.snapshot.playbackIndex !== null || this.snapshot.playbackClock !== null) this.set({ playbackIndex: null, playbackClock: null, listenPercent: null });
   }
 }

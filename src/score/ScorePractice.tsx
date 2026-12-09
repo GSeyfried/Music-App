@@ -227,6 +227,9 @@ export function ScorePractice() {
   const result = useScore((s) => s.result);
   const resultExpected = useScore((s) => s.resultExpected);
   const playbackIndex = useScore((s) => s.playbackIndex);
+  const playStart = useScore((s) => s.playStart);
+  const listenPass = useScore((s) => s.listenPass);
+  const listenPercent = useScore((s) => s.listenPercent);
   const busy = useScore((s) => s.busy);
   const midiPorts = useEngineState((s) => s.midiPorts);
   const ensureInput = useEnsureInput();
@@ -275,7 +278,7 @@ export function ScorePractice() {
     return all.length ? [Math.min(...all) + transpose, Math.max(...all) + transpose] : null;
   }, [partSummary, expected, transpose]);
   // Where to press: the follower's next event while following; otherwise the start of the selection.
-  const guideIndex = following ? cursor : playbackIndex === null && expected?.length ? 0 : null;
+  const guideIndex = following ? cursor : playbackIndex === null && expected?.length ? Math.min(playStart, expected.length - 1) : null;
   const shift = (e: { pitches: number[] } | undefined) => (e ? e.pitches.map((p) => p + transpose) : []);
   const keyTargets = guideIndex !== null ? shift(expected?.[guideIndex]) : [];
   const keyNext = keyboardShowNext && guideIndex !== null ? shift(expected?.[guideIndex + 1]) : [];
@@ -319,13 +322,18 @@ export function ScorePractice() {
   const onHotkey = (action: HotkeyAction) => {
     switch (action) {
       case "back":
-        if (following && previousMeasure !== null) void store.reposition(previousMeasure);
-        else if (!following) setHotkeyHint("Back and Forward move the follower: start first.");
+      case "forward": {
+        const target = action === "back" ? previousMeasure : nextMeasure;
+        if (following) {
+          if (target !== null) void store.reposition(target);
+          return;
+        }
+        // Not following: move where Listen starts (and restart it there while it plays).
+        const at = store.movePlayStart(action === "back" ? -1 : 1);
+        const m = expected?.[at]?.measure;
+        if (m !== undefined) setHotkeyHint(`Listen starts at m. ${measureLabel(score, m)}.`);
         return;
-      case "forward":
-        if (following && nextMeasure !== null) void store.reposition(nextMeasure);
-        else if (!following) setHotkeyHint("Back and Forward move the follower: start first.");
-        return;
+      }
       case "pause":
         if (playbackIndex !== null) store.stopPlayback();
         else if (following) void store.stop();
@@ -502,7 +510,7 @@ export function ScorePractice() {
         </span>
         {playing ? (
           <Button size="sm" icon="stop" onPress={() => store.stopPlayback()}>
-            Stop playback
+            {listenPass > 0 && listenPercent !== null ? `Stop playback (pass ${listenPass + 1}, ${listenPercent}%)` : "Stop playback"}
           </Button>
         ) : (
           <Button
@@ -562,7 +570,7 @@ export function ScorePractice() {
       {score && (
         <div className="score-reading-stage" data-view={displayMode}>
           {displayMode === "falling" && expected && keyRange && (
-            <FallingView expected={expected} score={score} transpose={transpose} range={keyRange} keyFifths={soundingKeyFifths(score, currentMeasure ?? 0, selection.partId)}>
+            <FallingView expected={expected} score={score} transpose={transpose} range={keyRange} partId={selection.partId} keyFifths={soundingKeyFifths(score, currentMeasure ?? 0, selection.partId)}>
               <PianoKeyboard
                 setting={keyboard === "off" ? "auto" : keyboard}
                 partRange={partRange}

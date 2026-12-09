@@ -409,6 +409,11 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `tuner.steady.maxLeapSemitones` | Steady: largest jump | Largest step between targets; targets stay inside the saved voice range. | 7 | app | Tuner & range › Steady | exists (advanced) |
 | `tuner.steady.playTarget` | Steady: play each target | Play each new target note. | On | app | Tuner & range › Steady | exists (advanced) |
 | `tuner.steady.showStats` | Steady: show steadiness numbers | Live pitch averaged over `practice.scoring.residualSmoothMs`, and per note its median offset and wobble from the contour evaluator (`session/steadyStats.ts`); a session line after Stop. No failure either way. | On | app | Tuner & range › Steady | exists (advanced) |
+| `score.loopSlowdownPercent` | Slow down each loop by | Each repeat of a looped selection plays Listen and the click this many percent of the score's tempo slower (the follower follows the player). 0 = off. | 0 | app | Play along › Play along options; Listen; the click while following | exists (advanced) |
+| `score.loopSlowdownFloorPercent` | Slow down no further than | The slowest tempo (percent of the score's) slowing down per loop reaches. | 50 | app | Play along › Play along options | exists (advanced) |
+| `score.falling.handColors` | Falling notes: colour by hand | Two-staff parts: upper-staff bars take the right-hand colour, lower-staff bars the left-hand colour (instead of note colours). | On | app | Play along › Falling notes | exists (advanced) |
+| `score.falling.rightHandColor` | Right hand (upper staff) | Bar colour for the upper staff when colouring by hand. | #4f9cf9 | app | Play along › Falling notes | exists (preferences) |
+| `score.falling.leftHandColor` | Left hand (lower staff) | Bar colour for the lower staff when colouring by hand. | #f2994a | app | Play along › Falling notes | exists (preferences) |
 | `preview.noteSeconds` | Note preview length | Length of a single played note (was Pitch Catcher's hard-coded 0.9 s). | 0.9 s | app | Pitch Catcher, Scales Wait, Steady | exists (advanced) |
 
 ## Navigation, layout density and score bands (see [navigation](../navigation/README.md), [COHESION.md](../navigation/COHESION.md))
