@@ -3,7 +3,7 @@
 // Pacing is session/waitRun.ts over the shared steady-note detector. Tempo
 // mode (add to references, sing in Sing it back) is unchanged.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { useLive } from "../engine/EngineContext";
 import { playPreview, stopPreview } from "../audio/instruments";
@@ -11,7 +11,9 @@ import { noteLabel } from "../lib/tuner";
 import { useFrame } from "../lib/useFrame";
 import { isTypingTarget } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, useAppSetting } from "../settings/appSettings";
+import { scaleGlideFromSettings } from "./contourScoring";
+import { ScaleCurve } from "./ScaleCurve";
 import { skipWaitNote, startWaitRun, stepWaitRun, waitRunDone, type WaitRun } from "../session/waitRun";
 import { TargetReadout, useTargetReadout } from "./TargetReadout";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
@@ -32,6 +34,19 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
   const run = useRef<WaitRun | null>(null);
   const [index, setIndex] = useState<number | null>(null);
   const [result, setResult] = useState<{ seconds: number; skipped: number } | null>(null);
+  // The glide curve is drawn only; holding each note in tune still moves on (session/hold.ts).
+  const glideKey = [
+    useAppSetting("practice.scale.glideCurve"),
+    useAppSetting("practice.scale.glideLengthMode"),
+    useAppSetting("practice.scale.glideMs"),
+    useAppSetting("practice.scale.glideFraction"),
+    useAppSetting("practice.scale.glideRadius"),
+    useAppSetting("practice.scale.glidePlacement"),
+  ].join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const glide = useMemo(() => scaleGlideFromSettings(), [glideKey]);
+  const slotMs = (60_000 / useAppSetting("practice.scale.defaultBpm")) * useAppSetting("practice.scale.noteBeats");
+  const gate = useAppSetting("practice.scale.noteGate");
 
   const sync = (r: WaitRun) => {
     setIndex(r.index);
@@ -100,6 +115,7 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
   const current = index ?? 0;
   return (
     <div className="scale-wait" aria-label="Scale, wait mode">
+      <ScaleCurve notes={notes} glide={glide} slotMs={slotMs} gate={gate} current={result ? null : current} />
       <ol className="scale-wait-notes" aria-label="Notes">
         {notes.map((m, i) => (
           <li key={i} className={i < current ? "is-done" : i === current && !result ? "is-on" : ""}>

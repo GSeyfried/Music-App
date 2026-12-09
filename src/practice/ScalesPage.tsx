@@ -110,6 +110,8 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
   const rangeHigh = useAppSetting("voice.rangeHighMidi");
   const followRange = useAppSetting("practice.scale.followRange");
   const pace = useAppSetting("practice.scale.pace");
+  const glideCurve = useAppSetting("practice.scale.glideCurve");
+  const glideLengthMode = useAppSetting("practice.scale.glideLengthMode");
   const [waiting, setWaiting] = useState(false);
   const fitOctave = (t: number, k: ScaleKind = kind) => {
     const notes = scaleNotes(t, k, 4, "up");
@@ -201,6 +203,16 @@ function ScaleExerciseCard({ onAdded }: { onAdded: (referenceId: string, name: s
         {noteBeats === 1 ? "one beat" : `${noteBeats} beats`} each at {bpm} BPM.
       </p>
       <ToolOptions label="Pace" ids={["practice.scale.pace", pace === "wait" && "practice.scale.waitHoldMs", pace === "wait" && "practice.scale.waitAnyOctave"]} />
+      <ToolOptions
+        label="Glide"
+        ids={[
+          "practice.scale.glideCurve",
+          glideCurve !== "step" && "practice.scale.glideLengthMode",
+          glideCurve !== "step" && (glideLengthMode === "ms" ? "practice.scale.glideMs" : "practice.scale.glideFraction"),
+          glideCurve === "radius" && "practice.scale.glideRadius",
+          glideCurve !== "step" && "practice.scale.glidePlacement",
+        ]}
+      />
       <div className="pl-row">
         <Button variant="outline" icon={playing ? "stop" : "play"} onPress={() => play()}>
           {playing ? "Stop" : "Play scale"}
