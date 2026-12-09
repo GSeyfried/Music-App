@@ -52,7 +52,13 @@ export function NavBar({ tab, hubLabel = NAV_TAB_LABELS[tab] }: { tab: NavTab; h
       </nav>
       {options && (
         <div className="nav-options">
-          <AdvancedOptions categories={options.categories} tab={options.tab} label={`${page?.title ?? ""} options`} />
+          <AdvancedOptions
+            categories={options.categories}
+            inputs={options.inputs}
+            tuner={options.tuner}
+            tab={options.tab}
+            label={`${page?.title ?? ""} options`}
+          />
         </div>
       )}
     </div>

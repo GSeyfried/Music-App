@@ -30,6 +30,7 @@ import { BUNDLED_COURSES, fitCourseToRange, rangeForCourse } from "./courses";
 import {
   CRAFT_RADIUS,
   CRAFT_X,
+  courseSpeedFactorFor,
   gameConfig,
   newGame,
   pitchToHeight,
@@ -75,6 +76,7 @@ export function PitchGlider() {
   const viewportSemitones = useAppSetting("games.viewportSemitones");
   const courseId = useAppSetting("games.courseId");
   const courseSpeedFactor = useAppSetting("games.courseSpeedFactor");
+  const coursePacing = useAppSetting("games.coursePacing");
   const noteColors = useAppSetting("notes.colorMap");
   const best = useAppSetting("games.bestScores");
   const [references, setReferences] = useState<ReferenceSummary[]>([]);
@@ -201,7 +203,15 @@ export function PitchGlider() {
       getAppSetting("games.pipeDistanceSemitones"),
       selectedCourse?.notes,
       selectedCourse?.bpm,
-      getAppSetting("games.courseSpeedFactor"),
+      courseSpeedFactorFor(
+        getAppSetting("games.difficulty"),
+        getAppSetting("games.coursePacing"),
+        getAppSetting("games.courseSpeedFactor"),
+      ),
+      getAppSetting("games.freeTargetMode"),
+      getAppSetting("games.freeNotePitchClasses"),
+      getAppSetting("games.restEveryNotes"),
+      getAppSetting("games.restBeats"),
     );
     const midi = steeringPitch(live.lastPitch, now - live.pitchAt, getAppSetting("games.minClarity"), STALE_MS);
     const stabilityCents = midi === null ? null : live.lastPitch?.stabilityCents ?? null;
@@ -231,7 +241,7 @@ export function PitchGlider() {
       game.current = stepGame(before, cfg, dt, midi, stabilityCents, Math.random);
     }
     const g = game.current;
-    const nextTarget = g.gates.find((gate) => !gate.passed)?.targetMidi ?? midi ?? cameraMidi.current;
+    const nextTarget = g.gates.find((gate) => !gate.passed && !gate.rest)?.targetMidi ?? midi ?? cameraMidi.current;
     cameraMidi.current = smoothToward(cameraMidi.current, nextTarget, dt, GAME_VIEWPORT_PAN_SMOOTHING_MS);
     const viewport = pitchViewport(r, cameraMidi.current, viewportSemitones);
     if (g.phase === "playing" || g.phase === "ready") {
@@ -279,7 +289,8 @@ export function PitchGlider() {
 
   const coursePreview = usePreviewToggle(() => {
     if (!selectedCourse) return [];
-    const secondsPerBeat = 60 / selectedCourse.bpm / courseSpeedFactor;
+    const effectiveFactor = courseSpeedFactorFor(difficulty, coursePacing, courseSpeedFactor);
+    const secondsPerBeat = 60 / selectedCourse.bpm / effectiveFactor;
     let beat = 0;
     const notes: PreviewNote[] = selectedCourse.notes.map((note) => {
       const preview = { midi: note.midi, start: beat * secondsPerBeat, duration: Math.max(0.02, note.beats * secondsPerBeat * 0.86) };
@@ -391,10 +402,15 @@ export function PitchGlider() {
           Browse library…
         </Button>
         {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
+        {selectedCourse && <Setting id="games.coursePacing" />}
         {selectedCourse && <Setting id="games.courseSpeedFactor" />}
         <Setting id="games.difficulty" />
         <Setting id="games.speed" />
-        <Setting id="games.pipeDistanceSemitones" />
+        {!selectedCourse && <Setting id="games.freeTargetMode" />}
+        {!selectedCourse && <Setting id="games.pipeDistanceSemitones" />}
+        {!selectedCourse && <Setting id="games.freeNotePitchClasses" />}
+        <Setting id="games.restEveryNotes" />
+        <Setting id="games.restBeats" />
         <Setting id="games.viewportSemitones" />
         <Setting id="games.range" />
         {rangeSource === "custom" && (
@@ -481,12 +497,44 @@ function draw(
   for (const gate of g.gates) {
     const x = X(gate.x);
     const w = X(gate.width);
+    if (gate.rest) {
+      const restY = Y((viewportBottom + viewportTop) / 2);
+      ctx.save();
+      ctx.fillStyle = c.text;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `700 ${Math.max(34, Math.min(64, H * 0.11))}px "Bravura", "Noto Music", serif`;
+      ctx.fillText("𝄽", x + w / 2, restY);
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillStyle = c.textDim;
+      ctx.fillText("BREATHE", x + w / 2, restY + 42);
+      ctx.restore();
+      continue;
+    }
     const top = Y(gate.gapTop);
     const bottom = Y(gate.gapBottom);
     const targetColor = noteColor(noteColors, gate.targetMidi);
     ctx.fillStyle = targetColor;
     roundRect(ctx, x, -8, w, top + 8, 6);
     roundRect(ctx, x, bottom, w, H - bottom + 8, 6);
+    // Oval heads at the opening edges turn the paired walls into musical-note
+    // silhouettes while preserving the exact collision geometry.
+    const headRx = Math.max(8, Math.min(18, w * 0.35));
+    const headRy = Math.max(5, Math.min(11, w * 0.2));
+    ctx.save();
+    ctx.translate(x + w / 2, top - headRy);
+    ctx.rotate(-0.28);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x + w / 2, bottom + headRy);
+    ctx.rotate(-0.28);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     // Hatching on the walls
     ctx.save();
     ctx.beginPath();

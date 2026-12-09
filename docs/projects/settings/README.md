@@ -51,12 +51,15 @@ page. Mapping in `src/settings/settingsTabs.ts`:
 | --- | --- | --- |
 | **Settings sheet** (top-bar gear, `D`, menu bar) | Input and output device, Start/Stop input, monitoring, and a short General list | Registry entries with `basic: true` (today `audio.micMode`, `input.autoStartOnAction`, `theme.mode`, `nav.tabOpensTo`) |
 | **Advanced settings** (button at the bottom of the sheet; `?panel=advanced`) | Tabs: Audio & MIDI (full hardware panels), Tuner, Play & Produce, Practice, Games, General, Diagnostics | Every non-`internal` entry, by `category` → tab (`SETTINGS_TABS`). Unmapped categories land in General |
-| **Page Options** (right of the Back bar; the transport bar on Play) | The page's `advanced`-tier settings, plus "All {tab} settings…" | `PAGE_OPTIONS[tab][pageId]` → categories and tab |
+| **Page Options** (right of the Back bar; the transport bar on Play) | Every non-internal setting applicable to that page, relevant microphone/MIDI setup, plus "All {tab} settings…" | `PAGE_OPTIONS[tab][pageId]` → categories, inputs and tab |
 
-Tier meaning: `daily` = controls drawn on the page itself; `advanced` = page
-Options; `preferences` = Advanced settings only; `internal` = never shown. A
-new setting needs a tier and a category that maps to a tab. Mark it `basic` only
-if most people change it.
+Tier meaning: `daily` = controls that may also be drawn directly in the main
+activity flow; `advanced` = less common controls; `preferences` = defaults and
+long-lived choices; `internal` = never shown. Page Options intentionally
+combines the first three tiers for the categories that apply to that page, so a
+performer does not have to hunt through the global window. A new setting needs
+a tier and a category that maps to a tab. Mark it `basic` only if most people
+change it.
 
 ## Proposed structure
 

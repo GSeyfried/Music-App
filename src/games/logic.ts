@@ -11,13 +11,19 @@ import {
   GAME_DIFFICULTY_STABILITY_CENTS,
   GAME_CRAFT_RADIUS,
   GAME_FIRST_GATE_DELAY,
+  GAME_FREE_INTERVAL_PATTERNS,
   GAME_GATE_EDGE_MARGIN,
   GAME_GATE_WIDTHS,
   GAME_GATE_SPACING,
   GAME_PITCH_WARP_EXPONENT,
   GAME_PIPE_DISTANCE_SEMITONES,
+  GAME_DIFFICULTY_COURSE_FACTORS,
+  GAME_REST_BEATS,
+  GAME_REST_EVERY_NOTES,
   GAME_SPEEDS,
+  type GameCoursePacing,
   type GameDifficulty,
+  type GameFreeTargetMode,
   type GameSpeed,
 } from "../settings/registry";
 
@@ -181,6 +187,8 @@ export interface Gate {
   beats?: number;
   /** Zero-based course position, absent in free flight. */
   courseIndex?: number;
+  /** A visible, non-scoring breath window rather than a collision gate. */
+  rest?: true;
 }
 
 export type GamePhase = "ready" | "playing" | "paused" | "over" | "won";
@@ -200,6 +208,11 @@ export interface GameState {
   distance: number;
   /** Next deterministic course note to spawn. */
   nextCourseIndex: number;
+  /** Sung targets spawned since the most recent breath rest. */
+  notesSinceRest: number;
+  /** Current queued interval phrase and next step for Varied free flight. */
+  freePatternIndex: number;
+  freePatternStep: number;
 }
 
 export interface GameConfig {
@@ -217,6 +230,10 @@ export interface GameConfig {
   spacing: number;
   /** Requested melodic interval between consecutive pipe targets. */
   pipeDistanceSemitones: number;
+  freeTargetMode: GameFreeTargetMode;
+  freeNotePitchClasses: readonly number[];
+  restEveryNotes: number;
+  restBeats: number;
   /** Omitted for endless, procedurally generated free flight. */
   courseNotes?: readonly CourseNote[];
   /** Written tempo of the selected course. */
@@ -236,6 +253,9 @@ export function newGame(): GameState {
     score: 0,
     distance: 0,
     nextCourseIndex: 0,
+    notesSinceRest: 0,
+    freePatternIndex: -1,
+    freePatternStep: 0,
   };
 }
 
@@ -251,6 +271,10 @@ export function gameConfig(
   courseNotes?: readonly CourseNote[],
   courseBpm = 80,
   courseSpeedFactor = 1,
+  freeTargetMode: GameFreeTargetMode = "varied",
+  freeNotePitchClasses: readonly number[] = Array.from({ length: 12 }, (_, index) => index),
+  restEveryNotes = GAME_REST_EVERY_NOTES,
+  restBeats = GAME_REST_BEATS,
 ): GameConfig {
   return {
     width,
@@ -266,10 +290,23 @@ export function gameConfig(
     smoothingMs,
     spacing: GAME_GATE_SPACING,
     pipeDistanceSemitones,
+    freeTargetMode,
+    freeNotePitchClasses,
+    restEveryNotes,
+    restBeats,
     courseNotes,
     courseBpm,
     courseSpeedFactor,
   };
+}
+
+/** Effective course speed after the optional beginner-friendly difficulty slowdown. */
+export function courseSpeedFactorFor(
+  difficulty: GameDifficulty,
+  pacing: GameCoursePacing,
+  userFactor: number,
+): number {
+  return clamp(userFactor * (pacing === "difficulty" ? GAME_DIFFICULTY_COURSE_FACTORS[difficulty] : 1), 0.01, 12);
 }
 
 /**
@@ -336,16 +373,31 @@ export function makeGate(
   previousTarget?: number,
   courseNote?: CourseNote,
   courseIndex?: number,
+  queuedInterval?: number,
 ): Gate {
-  const candidates = Array.from({ length: cfg.range.high - cfg.range.low + 1 }, (_, i) => cfg.range.low + i).filter((m) => {
+  const allCandidates = Array.from({ length: cfg.range.high - cfg.range.low + 1 }, (_, i) => cfg.range.low + i).filter((m) => {
     const geometry = gateGeometry(m, cfg.toleranceCents, cfg.range, craftRadiusFor(m, cfg));
     return geometry.gapBottom >= GAME_GATE_EDGE_MARGIN && geometry.gapTop <= 1 - GAME_GATE_EDGE_MARGIN;
   });
-  let notes = candidates.length > 0 ? candidates : [Math.round((cfg.range.low + cfg.range.high) / 2)];
+  const included = new Set(cfg.freeNotePitchClasses.map((pitchClass) => ((pitchClass % 12) + 12) % 12));
+  const filteredCandidates = courseNote ? allCandidates : allCandidates.filter((m) => included.has(((m % 12) + 12) % 12));
+  let notes = filteredCandidates.length > 0 ? filteredCandidates : allCandidates.length > 0 ? allCandidates : [Math.round((cfg.range.low + cfg.range.high) / 2)];
   if (previousTarget !== undefined && notes.length > 1) {
+    const withoutRepeat = notes.filter((note) => note !== previousTarget);
+    if (withoutRepeat.length > 0) notes = withoutRepeat;
     const requested = Math.max(1, Math.round(cfg.pipeDistanceSemitones));
-    const closestDistance = Math.min(...notes.map((note) => Math.abs(Math.abs(note - previousTarget) - requested)));
-    notes = notes.filter((note) => Math.abs(Math.abs(note - previousTarget) - requested) === closestDistance);
+    if (cfg.freeTargetMode === "fixed") {
+      const closestDistance = Math.min(...notes.map((note) => Math.abs(Math.abs(note - previousTarget) - requested)));
+      notes = notes.filter((note) => Math.abs(Math.abs(note - previousTarget) - requested) === closestDistance);
+    } else {
+      const withinJump = notes.filter((note) => Math.abs(note - previousTarget) <= requested);
+      if (withinJump.length > 0) notes = withinJump;
+      if (queuedInterval !== undefined) {
+        const desired = previousTarget + Math.sign(queuedInterval) * Math.min(Math.abs(queuedInterval), requested);
+        const closest = Math.min(...notes.map((note) => Math.abs(note - desired)));
+        notes = notes.filter((note) => Math.abs(note - desired) === closest);
+      }
+    }
   }
   const targetMidi = courseNote?.midi ?? notes[Math.min(notes.length - 1, Math.floor(clamp(rand01, 0, 0.999999) * notes.length))];
   const craftRadius = craftRadiusFor(targetMidi, cfg);
@@ -365,8 +417,27 @@ export function makeGate(
   };
 }
 
+/** A score-style rest marks silence and never collides with the glider. */
+export function makeRest(x: number, cfg: GameConfig, previousTarget?: number): Gate {
+  const targetMidi = previousTarget ?? Math.round((cfg.range.low + cfg.range.high) / 2);
+  return {
+    x,
+    targetMidi,
+    width: Math.min(cfg.pipeWidth, 0.14),
+    craftRadius: 0,
+    gapBottom: 0,
+    gapTop: 1,
+    gapY: 0.5,
+    gapSize: 1,
+    passed: false,
+    beats: cfg.restBeats,
+    rest: true,
+  };
+}
+
 /** True if the drawn craft circle visibly touches a solid part of the drawn pipe. */
 export function hitsGate(craftY: number, gate: Gate, verticalRadius = gate.craftRadius, horizontalRadius = CRAFT_RADIUS): boolean {
+  if (gate.rest) return false;
   const overlapsX = CRAFT_X + horizontalRadius > gate.x && CRAFT_X - horizontalRadius < gate.x + gate.width;
   return overlapsX && (craftY - verticalRadius < gate.gapBottom || craftY + verticalRadius > gate.gapTop);
 }
@@ -402,13 +473,16 @@ export function stepGame(
   const envelopeRadius = envelopeRadiusFor(stabilityCents, cfg, activeTarget);
   let score = state.score;
   let nextCourseIndex = state.nextCourseIndex;
+  let notesSinceRest = state.notesSinceRest;
+  let freePatternIndex = state.freePatternIndex;
+  let freePatternStep = state.freePatternStep;
   const gates: Gate[] = [];
   for (const g of state.gates) {
     const moved = { ...g, x: g.x - dx };
     if (moved.x + moved.width < -0.1) continue;
     if (!moved.passed && hasPassed(moved)) {
       moved.passed = true;
-      score++;
+      if (!moved.rest) score++;
     }
     gates.push(moved);
   }
@@ -419,8 +493,34 @@ export function stepGame(
   if (nextX < cfg.width + cfg.spacing) {
     const courseNote = cfg.courseNotes?.[nextCourseIndex];
     if (!cfg.courseNotes || courseNote) {
-      gates.push(makeGate(Math.max(nextX, cfg.width), cfg, rand(), last?.targetMidi, courseNote, cfg.courseNotes ? nextCourseIndex : undefined));
-      if (courseNote) nextCourseIndex += 1;
+      const insertRest = cfg.restEveryNotes > 0 && notesSinceRest >= Math.round(cfg.restEveryNotes);
+      if (insertRest) {
+        gates.push(makeRest(Math.max(nextX, cfg.width), cfg, [...gates].reverse().find((gate) => !gate.rest)?.targetMidi));
+        notesSinceRest = 0;
+      } else {
+        const previousTarget = [...gates].reverse().find((gate) => !gate.rest)?.targetMidi;
+        let queuedInterval: number | undefined;
+        if (!cfg.courseNotes && cfg.freeTargetMode === "varied" && previousTarget !== undefined) {
+          const currentPattern = GAME_FREE_INTERVAL_PATTERNS[freePatternIndex];
+          if (!currentPattern || freePatternStep >= currentPattern.length) {
+            freePatternIndex = Math.min(GAME_FREE_INTERVAL_PATTERNS.length - 1, Math.floor(clamp(rand(), 0, 0.999999) * GAME_FREE_INTERVAL_PATTERNS.length));
+            freePatternStep = 0;
+          }
+          queuedInterval = GAME_FREE_INTERVAL_PATTERNS[freePatternIndex][freePatternStep];
+          freePatternStep += 1;
+        }
+        gates.push(makeGate(
+          Math.max(nextX, cfg.width),
+          cfg,
+          rand(),
+          previousTarget,
+          courseNote,
+          cfg.courseNotes ? nextCourseIndex : undefined,
+          queuedInterval,
+        ));
+        notesSinceRest += 1;
+        if (courseNote) nextCourseIndex += 1;
+      }
     }
   }
   const crashed = gates.some((gate) => hitsGate(craftY, gate, envelopeRadius));
@@ -435,6 +535,9 @@ export function stepGame(
     score,
     distance: state.distance + dx,
     nextCourseIndex,
+    notesSinceRest,
+    freePatternIndex,
+    freePatternStep,
   };
 }
 

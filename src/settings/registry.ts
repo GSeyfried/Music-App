@@ -73,6 +73,8 @@ export type TheoryChordSetOrder = "inOrder" | "shuffle";
 export type GameDifficulty = "superEasy" | "easy" | "medium" | "hard";
 export type GameRangeSource = "myRange" | "custom";
 export type GameSpeed = "slow" | "normal" | "fast";
+export type GameFreeTargetMode = "varied" | "fixed";
+export type GameCoursePacing = "difficulty" | "written";
 export type GrooveDifficulty = "easy" | "medium" | "hard";
 export type GrooveInputMode = "pads" | "keyboard" | "microphone" | "midi";
 export type GrooveMode = "practice" | "echo" | "freePlay";
@@ -132,6 +134,25 @@ export const GAME_SPEEDS: Record<GameSpeed, number> = { slow: 0.22, normal: 0.32
 export const GAME_GATE_SPACING = 0.9;
 /** Default melodic interval between consecutive Pitch Glider pipes. */
 export const GAME_PIPE_DISTANCE_SEMITONES = 5;
+/** Short interval phrases queued by Varied free flight; values are signed semitones. */
+export const GAME_FREE_INTERVAL_PATTERNS: readonly (readonly number[])[] = [
+  [2, 2, -1, 4],
+  [5, -2, -2, 3],
+  [-3, 2, -5, 4],
+  [1, 3, -2, 5],
+  [-5, 2, 1, -3],
+];
+/** Course tempo multiplier when difficulty pacing is enabled. */
+export const GAME_DIFFICULTY_COURSE_FACTORS: Record<GameDifficulty, number> = {
+  superEasy: 1 / 16,
+  easy: 1 / 8,
+  medium: 1 / 2,
+  hard: 1,
+};
+/** Insert one visible breath after this many sung targets (0 disables rests). */
+export const GAME_REST_EVERY_NOTES = 4;
+/** Length of an inserted breath, in beats. */
+export const GAME_REST_BEATS = 1;
 /** Hands-free game start requires this long on the prompted pitch class. */
 export const GAME_VOICE_START_HOLD_MS = 250;
 /** Maximum distance from the prompted semitone during a hands-free start. */
@@ -388,6 +409,16 @@ export interface AppSettings extends EffectParamSettings {
   "games.courseSpeedFactor": number;
   /** Requested interval between consecutive pipe targets, in semitones. */
   "games.pipeDistanceSemitones": number;
+  /** Varied free flight uses any jump up to the distance; fixed preserves exact jumps. */
+  "games.freeTargetMode": GameFreeTargetMode;
+  /** Allowed pitch classes for generated free-flight targets, C = 0. */
+  "games.freeNotePitchClasses": number[];
+  /** Whether selected difficulty slows authored courses or follows their written tempo. */
+  "games.coursePacing": GameCoursePacing;
+  /** Number of sung targets between visible breath rests; 0 disables rests. */
+  "games.restEveryNotes": number;
+  /** Duration of each breath rest, in beats. */
+  "games.restBeats": number;
   "games.voiceStartHoldMs": number;
   "games.voiceStartToleranceCents": number;
   "games.viewportSemitones": number;
@@ -676,6 +707,11 @@ export const APP_DEFAULTS: AppSettings = {
   "games.courseId": "free",
   "games.courseSpeedFactor": 1,
   "games.pipeDistanceSemitones": GAME_PIPE_DISTANCE_SEMITONES,
+  "games.freeTargetMode": "varied",
+  "games.freeNotePitchClasses": Array.from({ length: 12 }, (_, index) => index),
+  "games.coursePacing": "difficulty",
+  "games.restEveryNotes": GAME_REST_EVERY_NOTES,
+  "games.restBeats": GAME_REST_BEATS,
   "games.voiceStartHoldMs": GAME_VOICE_START_HOLD_MS,
   "games.voiceStartToleranceCents": GAME_VOICE_START_TOLERANCE_CENTS,
   "games.viewportSemitones": 12,
@@ -2042,10 +2078,75 @@ export const SETTINGS: SettingDef[] = [
     min: 1,
     max: 24,
     step: 1,
-    label: "Pipe pitch distance",
-    description: "Target interval between consecutive pipes, in semitones. Larger values require a bigger pitch change in the same travel time.",
+    label: "Maximum pitch jump",
+    description: "In Varied free flight, targets can jump by any interval up to this many semitones. Fixed jumps use the nearest exact interval.",
     category: "Games",
     tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "games.freeTargetMode",
+    source: "app",
+    kind: "choice",
+    label: "Free-flight pattern",
+    description: "Varied mixes small and large jumps without repeating one back-and-forth interval. Fixed keeps the old exact-jump pattern.",
+    category: "Games",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "varied", label: "Varied" },
+      { value: "fixed", label: "Fixed jumps" },
+    ],
+  },
+  {
+    id: "games.freeNotePitchClasses",
+    source: "app",
+    kind: "pitchClasses",
+    minSelected: 2,
+    label: "Free-flight notes",
+    description: "Choose which note names may appear in generated free flight. Authored scales and songs keep their written notes.",
+    category: "Games",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "games.coursePacing",
+    source: "app",
+    kind: "choice",
+    label: "Song pacing",
+    description: "Difficulty pacing spaces song notes out: Super Easy is 16× slower, Easy 8×, Medium 2×, and Hard follows written tempo. Written tempo ignores difficulty.",
+    category: "Games",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "difficulty", label: "By difficulty" },
+      { value: "written", label: "Written tempo" },
+    ],
+  },
+  {
+    id: "games.restEveryNotes",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 12,
+    step: 1,
+    label: "Breath every notes",
+    description: "Insert a visible, non-scoring rest after this many sung notes. Set to 0 for no automatic breath rests.",
+    category: "Games",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "games.restBeats",
+    source: "app",
+    kind: "number",
+    min: 0.5,
+    max: 4,
+    step: 0.5,
+    label: "Breath length",
+    description: "Length of each automatic breath rest in beats.",
+    category: "Games",
+    tier: "advanced",
     scope: "app",
   },
   {
