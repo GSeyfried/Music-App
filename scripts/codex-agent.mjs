@@ -53,7 +53,7 @@ for (const dir of ["node_modules", "dist"]) {
 const preamble = `You are a coding agent on the Music App repo, working in a dedicated git worktree (${wt}) on branch ${branch}.
 Read AGENTS.md first and follow it exactly (code boundaries, settings principle with SETTINGS_INDEX.md rows, checks).
 Commit locally on this branch in small logical commits; end each message with "Co-Authored-By: Codex <noreply@openai.com>". Never push, never touch other branches.
-Before each commit run: npm run typecheck && npx vitest run (full suite must pass), npm run graph:check, npm run docs:links; on Rust changes also npm run engine:test and cargo build -p voiceloop.
+Before each commit run: npm run typecheck && npx vitest run --configLoader runner (full suite must pass; the runner loader avoids writing through the node_modules symlink), npm run graph:check, npm run docs:links; on Rust changes also npm run engine:test and cargo build -p voiceloop.
 Reuse shared modules (see docs/projects/quality/DRIFT_AUDIT.md and graph-allowlist.json); do not add another keyboard, staff, meter, options panel, popover or session loop.
 Finish with a short report: commits (hash + one line), what changed, anything left PENDING, anything you spotted.
 
@@ -79,9 +79,17 @@ const child = spawn("codex", cmd, {
 child.stdin.end(preamble + task);
 child.on("exit", (code) => {
   let commits = "?";
+  let dirty = "?";
   try {
     commits = git("rev-list", "--count", `${base}..${branch}`);
+    // The Codex sandbox can commit through plumbing without refreshing the worktree's
+    // index; resync it (files are untouched) so status shows only real leftovers.
+    execFileSync("git", ["reset", "-q", "--mixed", "HEAD"], { cwd: wt });
+    const status = execFileSync("git", ["status", "--porcelain"], { cwd: wt, encoding: "utf8" })
+      .split("\n")
+      .filter((l) => l && !/^\?\? (node_modules|dist)$/.test(l));
+    dirty = String(status.length);
   } catch {}
-  console.log(`codex ${name}: exit=${code} commits=${commits} report=${path.relative(root, last)} log=${path.relative(root, log)}`);
+  console.log(`codex ${name}: exit=${code} commits=${commits} uncommitted=${dirty} report=${path.relative(root, last)} log=${path.relative(root, log)}`);
   process.exit(code ?? 1);
 });
