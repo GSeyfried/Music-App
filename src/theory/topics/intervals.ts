@@ -90,7 +90,7 @@ function qualityLadder(answer: string, chosen: string): ExplainBlock | null {
 }
 
 const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
-const noteName = (midi: number) => formatPitch(spellMidi(midi));
+const spelledLabel = (midi: number) => formatPitch(spellMidi(midi));
 
 export function intervalsAdapter(c: IntervalsConfig, random = Math.random): TopicAdapter<IntervalQ> {
   const maxAlter = c.doubleAccidentals ? 2 : 1;
@@ -207,7 +207,7 @@ export function intervalsAdapter(c: IntervalsConfig, random = Math.random): Topi
         const wentUp = played[1] > played[0];
         const wantUp = want[1] > want[0];
         if (q.direction !== "together" && span === Math.abs(want[1] - want[0]) && wentUp !== wantUp)
-          lines.unshift(`Right size, wrong direction: you went ${wentUp ? "up" : "down"} from ${noteName(played[0])}; this interval goes ${wantUp ? "up" : "down"} from ${formatPitch(ordered(q)[0])} to ${formatPitch(ordered(q)[1])}.`);
+          lines.unshift(`Right size, wrong direction: you went ${wentUp ? "up" : "down"} from ${spelledLabel(played[0])}; this interval goes ${wantUp ? "up" : "down"} from ${formatPitch(ordered(q)[0])} to ${formatPitch(ordered(q)[1])}.`);
         else lines.unshift(`You played ${span} half step${span === 1 ? "" : "s"}; ${withArticle(label(q).toLowerCase())} is ${intervalSemitones(q.short)}.`);
       }
       return { correct: false, text: startOk ? "Right first note — check the second." : "Start on the written first note.", explain: intervalRich({ title: `Playing ${withArticle(label(q).toLowerCase())}`, lines }, q) };

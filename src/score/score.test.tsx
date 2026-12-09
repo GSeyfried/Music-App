@@ -11,7 +11,7 @@ import { EngineStore } from "../engine/store";
 import { projectDialogs } from "../engine/bridge";
 import { resetAppSettings, setAppSetting } from "../settings/appSettings";
 import { ScoreStore, playbackNotes } from "./scoreStore";
-import { liveNoteMarks, noteName, resultNoteMarks, verdictText, weakestMeasures } from "./text";
+import { liveNoteMarks, pitchLabel, resultNoteMarks, soundingKeyFifths, verdictText, weakestMeasures } from "./text";
 import type { ScoreViewProps } from "./ScoreView";
 import type { ExpectedEvent, MeasureResult, PerformedNote, Score } from "./types";
 import melodyExpected from "./fixtures/melody.expected.json";
@@ -46,7 +46,12 @@ afterEach(() => resetAppSettings());
 
 describe("sheet music text", () => {
   it("names notes and phrases verdicts", () => {
-    expect(noteName(61)).toBe("C♯4");
+    expect(pitchLabel(61)).toBe("C♯4");
+    // One spelling with the tuner: B♭ without a key, A♯ only where the key says so.
+    expect(pitchLabel(70)).toBe("B♭4");
+    expect(pitchLabel(70, { keyFifths: 5 })).toBe("A♯4");
+    expect(pitchLabel(70, { keyFifths: -1, octave: false })).toBe("B♭");
+    expect(soundingKeyFifths(null, 0)).toBeUndefined();
     const played = (live: PerformedNote["live"], pitches: number[], exp: number | null): PerformedNote => ({
       index: 0,
       ids: [1],

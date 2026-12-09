@@ -18,16 +18,17 @@ import { useNavStore } from "../nav/NavContext";
 import { ScoreView } from "./ScoreView";
 import { PianoKeyboard } from "./PianoKeyboard";
 import {
-  chordName,
+  chordLabel,
   duration,
   limitationText,
   liveNoteMarks,
   measureLabel,
-  noteName,
   pct,
+  pitchLabel,
   rangeLabel,
   resultNoteMarks,
   signed,
+  soundingKeyFifths,
   verdictText,
   weakestMeasures,
 } from "./text";
@@ -36,12 +37,12 @@ import type { SessionRecord, Summary } from "./types";
 const settingHelp = (id: AppSettingId) => settingById(id)?.description;
 
 /** Detected pitch, written straight to the DOM every frame (no React renders). */
-function PitchReadout() {
+function PitchReadout({ keyFifths }: { keyFifths?: number }) {
   const live = useLive();
   const el = useRef<HTMLSpanElement>(null);
   useFrame(() => {
     const f = live.lastPitch;
-    const text = f && f.midi !== null && f.midi !== undefined ? `${noteName(f.midi)} ${signed(((f.midi - Math.round(f.midi)) * 100), "¢")}` : "—";
+    const text = f && f.midi !== null && f.midi !== undefined ? `${pitchLabel(f.midi, { keyFifths })} ${signed(((f.midi - Math.round(f.midi)) * 100), "¢")}` : "—";
     if (el.current && el.current.textContent !== text) el.current.textContent = text;
   });
   return (
@@ -61,19 +62,22 @@ function FeedbackLine() {
   const pass = useScore((s) => s.pass);
   const passes = useScore((s) => s.passesCompleted);
   const score = useScore((s) => s.score);
+  const partId = useScore((s) => s.selection.partId);
   if (!status?.active) return null;
-  const verdict = verdictText(lastPlayed, expected);
   const next = cursor !== null && expected ? expected[cursor] : null;
+  // Spell in the key where the player is (sounding key: transposition applied).
+  const keyFifths = soundingKeyFifths(score, next?.measure ?? 0, partId);
+  const verdict = verdictText(lastPlayed, expected, keyFifths);
   const wait = status.mode === "wait";
   return (
     <div className="score-feedback" role="status" aria-live="polite">
-      {status.listen === "microphone" && <PitchReadout />}
+      {status.listen === "microphone" && <PitchReadout keyFifths={keyFifths} />}
       <span className="score-verdict" data-live={lastPlayed?.live ?? "none"}>
         {verdict ?? (status.hearing ? "Listening… start playing." : "Waiting for the microphone…")}
       </span>
       {wait && next && (
         <span className="hint">
-          Play {chordName(next.pitches)} (m. {measureLabel(score, next.measure)}){wrongTries > 0 ? ` · ${wrongTries} wrong ${wrongTries === 1 ? "try" : "tries"}` : ""}
+          Play {chordLabel(next.pitches, keyFifths)} (m. {measureLabel(score, next.measure)}){wrongTries > 0 ? ` · ${wrongTries} wrong ${wrongTries === 1 ? "try" : "tries"}` : ""}
         </span>
       )}
       {!wait && confidence < 0.4 && <span className="hint">Not sure where you are — keep playing.</span>}
