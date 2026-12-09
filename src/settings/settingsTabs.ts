@@ -8,7 +8,7 @@
 //      setting that applies to that activity, plus its relevant input setup.
 //      The link to the full area tab remains for cross-activity settings.
 
-import type { NavTab } from "../nav/navStore";
+import { toNavTab, type LegacyNavTab, type NavTab } from "../nav/navStore";
 import { SETTINGS, type SettingDef } from "./registry";
 
 export type SettingsTabId = "audio" | "tuner" | "make" | "practice" | "games" | "general" | "diagnostics";
@@ -25,7 +25,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { id: "tuner", label: "Tuner", categories: ["Tuner", "Pitch detection"] },
   { id: "make", label: "Play & Produce", categories: ["Looper", "Loop display", "New tracks", "Studio", "Produce", "Effects", "Effect defaults"] },
   { id: "practice", label: "Practice", categories: ["Practice", "Practice scales", "Sheet music", "Theory trainer"] },
-  { id: "games", label: "Games", categories: ["Games", "Groove", "Pitch Catcher"] },
+  { id: "games", label: "Games", categories: ["Games", "Groove", "Pitch Catcher", "Reading games"] },
   { id: "general", label: "General", categories: ["Appearance", "Navigation", "Widgets & details", "Keyboard and staff", "Digital keyboard colors"] },
   { id: "diagnostics", label: "Diagnostics", categories: [] },
 ];
@@ -76,13 +76,16 @@ export const PAGE_OPTIONS: Partial<Record<NavTab, Record<string, PageOptions>>> 
     // Theory has its own topic-aware Options control; it still handles its input gate in-page.
     voice: { categories: [], tab: "practice", inputs: ["microphone"] },
     tuner: { categories: ["Tuner", "Pitch detection"], tab: "tuner", inputs: ["microphone"], tuner: true },
-  },
-  games: {
+    // Games (merged into Practice, REQUESTS #20); their settings stay on the Games settings tab.
     glider: { categories: ["Games"], tab: "games", inputs: ["microphone"] },
     catcher: { categories: ["Pitch Catcher"], tab: "games" },
     groove: { categories: ["Groove"], tab: "games", inputs: ["microphone", "midi"] },
+    beats: { categories: ["Groove"], tab: "games", inputs: ["microphone", "midi"] },
+    pulse: { categories: ["Groove"], tab: "games", inputs: ["microphone", "midi"] },
+    rapid: { categories: ["Reading games"], tab: "games", inputs: ["microphone", "midi"] },
+    wave: { categories: ["Reading games"], tab: "games", inputs: ["microphone", "midi"] },
   },
 };
 
-export const pageOptions = (tab: NavTab, pageId: string | null | undefined): PageOptions | null =>
-  (pageId && PAGE_OPTIONS[tab]?.[pageId]) || null;
+export const pageOptions = (tab: LegacyNavTab, pageId: string | null | undefined): PageOptions | null =>
+  (pageId && PAGE_OPTIONS[toNavTab(tab)]?.[pageId]) || null;

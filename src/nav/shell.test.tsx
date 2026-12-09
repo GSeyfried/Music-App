@@ -36,11 +36,15 @@ describe("page needs", () => {
     expect(pageNeeds("practice", "sheet")).toMatchObject({ mic: false, analysis: false });
   });
 
-  it("GROOVE, Catcher, Library and Produce", () => {
-    expect(pageNeeds("games", "groove").mic).toBe(false);
+  it("GROOVE, Catcher, Library and Produce; games are Practice pages (old \"games\" ids still resolve)", () => {
+    expect(pageNeeds("practice", "groove").mic).toBe(false);
     setAppSetting("groove.inputMode", "microphone");
+    expect(pageNeeds("practice", "groove")).toMatchObject({ mic: true, micReason: "game", stopStudio: false });
+    for (const id of ["beats", "pulse"]) expect(pageNeeds("practice", id).mic).toBe(true);
     expect(pageNeeds("games", "groove").mic).toBe(true);
-    expect(pageNeeds("games", "catcher").mic).toBe(false);
+    expect(pageNeeds("practice", "catcher").mic).toBe(false);
+    expect(pageNeeds("practice", "glider")).toMatchObject({ mic: true, micReason: "game" });
+    expect(pageNeeds("practice", "widget")).toMatchObject({ mic: true, micReason: "practice" });
     expect(pageNeeds("games", "rapid")).toMatchObject({ mic: false, analysis: false });
     setAppSetting("reading.inputMode", "midi");
     expect(pageNeeds("games", "rapid")).toMatchObject({ mic: false, analysis: true });
@@ -53,7 +57,7 @@ describe("page needs", () => {
 });
 
 describe("last activity", () => {
-  it("saves the top Practice/Games page, not hubs or other tabs", () => {
+  it("saves the top Practice page (games included), not hubs or other tabs", () => {
     const store = new NavStore();
     const off = persistLastActivity(store);
     store.push("library", { id: "item", title: "Ode" });
@@ -68,7 +72,7 @@ describe("last activity", () => {
 describe("shell", () => {
   it("groups the tabs with decorative separators and marks the group and density", () => {
     const { container } = render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Play", "Produce", "Practice", "Games", "Library"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Play", "Produce", "Practice", "Library"]);
     expect(container.querySelectorAll(".tab-sep[aria-hidden='true']")).toHaveLength(2);
     const main = container.querySelector("main")!;
     expect(main.dataset.group).toBe("make");
@@ -98,7 +102,7 @@ describe("shell", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
     const store = practiceStoreFor(client);
     expect(store).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Library" }));
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
     expect(practiceStoreFor(client)).toBe(store);
@@ -182,17 +186,17 @@ describe("Back keys", () => {
   it("re-tapping the active tab returns to its hub only when the setting is on; the sub-bar shows below a hub", () => {
     const nav = new NavStore({ tabOpensTo: () => getAppSetting("nav.tabOpensTo") });
     render(<App client={createEngine(new MockEngine({ realtime: false }))} nav={nav} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull(); // hidden at the hub
-    act(() => nav.push("games", { id: "glider", title: "Pitch Glider" }));
+    act(() => nav.push("practice", { id: "glider", title: "Pitch Glider" }));
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Pitch Glider")).toBeTruthy();
-    expect(getAppSetting("nav.lastActivity").games?.id).toBe("glider");
+    expect(getAppSetting("nav.lastActivity").practice?.id).toBe("glider");
     setAppSetting("nav.retapTabGoesToHub", false);
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
-    expect(nav.current("games")?.id).toBe("glider");
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    expect(nav.current("practice")?.id).toBe("glider");
     setAppSetting("nav.retapTabGoesToHub", true);
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
-    expect(nav.current("games")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    expect(nav.current("practice")).toBeNull();
   });
 
   it("Produce links to Play through the nav store", () => {

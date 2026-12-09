@@ -1,12 +1,13 @@
-// The last page opened in Practice and Games (`nav.lastActivity`), for the
-// hubs' Continue cards. App.tsx calls persistLastActivity once; pages and hubs
-// read it with useLastActivity(tab).
+// The last page opened in Practice (`nav.lastActivity`), for the hub's
+// Continue card. App.tsx calls persistLastActivity once; the hub reads it with
+// useLastActivity(tab). Games merged into Practice (REQUESTS #20); a saved
+// "games" entry is folded in on load (./navMigration.ts).
 
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import type { NavPage, NavStore, NavTab } from "./navStore";
+import { toNavTab, type LegacyNavTab, type NavPage, type NavStore, type NavTab } from "./navStore";
 
 /** Tabs whose top page is remembered. */
-export const LAST_ACTIVITY_TABS: readonly NavTab[] = ["practice", "games"];
+export const LAST_ACTIVITY_TABS: readonly NavTab[] = ["practice"];
 
 const same = (a: NavPage | undefined, b: NavPage) =>
   !!a && a.id === b.id && a.title === b.title && JSON.stringify(a.params ?? null) === JSON.stringify(b.params ?? null);
@@ -29,6 +30,6 @@ export function persistLastActivity(store: NavStore): () => void {
 }
 
 /** The last non-hub page opened in `tab`, or null. Open it with store.navigate(tab, [page]). */
-export function useLastActivity(tab: NavTab): NavPage | null {
-  return useAppSetting("nav.lastActivity")[tab] ?? null;
+export function useLastActivity(tab: LegacyNavTab): NavPage | null {
+  return useAppSetting("nav.lastActivity")[toNavTab(tab)] ?? null;
 }

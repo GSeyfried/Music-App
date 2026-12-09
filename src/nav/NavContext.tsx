@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
-import { NavStore, type NavPage, type NavSnapshot, type NavStoreOptions, type NavTab } from "./navStore";
+import { NavStore, toNavTab, type LegacyNavTab, type NavPage, type NavSnapshot, type NavStoreOptions } from "./navStore";
 
 const NavCtx = createContext<NavStore | null>(null);
 
@@ -37,8 +37,9 @@ export function useNav(): { store: NavStore; snapshot: NavSnapshot } {
 }
 
 /** One tab's stack and its top page (null at the hub). */
-export function useNavPage(tab: NavTab): { stack: readonly NavPage[]; page: NavPage | null; atHub: boolean } {
+export function useNavPage(legacy: LegacyNavTab): { stack: readonly NavPage[]; page: NavPage | null; atHub: boolean } {
   const store = useNavStore();
+  const tab = toNavTab(legacy);
   const get = () => store.getSnapshot().stacks[tab];
   const stack = useSyncExternalStore(store.subscribe, get, get);
   return { stack, page: stack.length ? stack[stack.length - 1] : null, atHub: stack.length === 0 };

@@ -20,12 +20,11 @@ import { studioStopOnEnter } from "./practice/studioHandoff";
 import { getAppSetting } from "./settings/appSettings";
 import type { EngineClient } from "./engine/client";
 import { shortcutKeys } from "./lib/shortcuts";
-import { GamesWorkspace } from "./games/GamesWorkspace";
 import { PracticeLab } from "./workspaces/PracticeLab";
 import { Studio } from "./workspaces/Studio";
 import { Produce } from "./produce/Produce";
 import { LibraryTab } from "./library/LibraryTab";
-import { NavBar } from "./nav/NavBar";
+import { NAV_TAB_LABELS, NavBar } from "./nav/NavBar";
 import { NavProvider, useNav } from "./nav/NavContext";
 import type { NavStore, NavTab } from "./nav/navStore";
 import { persistLastActivity } from "./nav/lastActivity";
@@ -42,12 +41,12 @@ import { ProjectPanel } from "./project/ProjectPanel";
 // Pocket is its own iOS app (src/PocketApp.tsx), not a desktop workspace.
 type TabGroup = "make" | "train" | "shared";
 
+// Practice and Games are one tab since REQUESTS #20 (Sing / Play / Read views on its hub).
 const TABS: { id: NavTab; label: string; group: TabGroup }[] = [
-  { id: "studio", label: "Play", group: "make" },
-  { id: "produce", label: "Produce", group: "make" },
-  { id: "practice", label: "Practice", group: "train" },
-  { id: "games", label: "Games", group: "train" },
-  { id: "library", label: "Library", group: "shared" },
+  { id: "studio", label: NAV_TAB_LABELS.studio, group: "make" },
+  { id: "produce", label: NAV_TAB_LABELS.produce, group: "make" },
+  { id: "practice", label: NAV_TAB_LABELS.practice, group: "train" },
+  { id: "library", label: NAV_TAB_LABELS.library, group: "shared" },
 ];
 
 /** Tabs that are one tool with no pages (never show the sub-bar). */
@@ -97,7 +96,7 @@ function Shell() {
   useLiveShortcuts(active.needs.liveKeys);
   useThemeEffects();
   useAnalysisWhenNeeded(active.needs.analysis);
-  useMicWhenNeeded(workspace, active.needs.mic);
+  useMicWhenNeeded(workspace, active.needs.mic, active.needs.micReason);
   useNoiseConfigSync();
   useReferenceA4Sync();
   const { setOverlay } = ui;
@@ -167,8 +166,6 @@ function Shell() {
           <Produce onOpenPlay={() => nav.selectTab("studio")} />
         ) : workspace === "practice" ? (
           <PracticeLab />
-        ) : workspace === "games" ? (
-          <GamesWorkspace />
         ) : (
           <LibraryTab />
         )}

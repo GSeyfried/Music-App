@@ -413,7 +413,7 @@ export function ScorePractice() {
           ]}
           onChange={(v) => setAppSetting("score.displayMode", v)}
         />
-        <Button size="sm" variant="ghost" onPress={() => { nav.push("games", { id: "rapid", title: "Rapid Fire" }); nav.selectTab("games"); }}>Reading games</Button>
+        <Button size="sm" variant="ghost" onPress={() => { nav.push("practice", { id: "rapid", title: "Rapid Fire" }); }}>Reading games</Button>
         {work.arrangements.length > 1 && (
           <Field label="Arrangement" className="score-field">
             <Select

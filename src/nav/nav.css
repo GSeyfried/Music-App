@@ -195,3 +195,19 @@
   margin-left: auto;
   position: relative;
 }
+
+/* Practice home (REQUESTS #20): view switch, kind filters and search on one row. */
+.practice-hub-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+}
+.practice-hub-kinds {
+  display: flex;
+  gap: var(--s-1);
+}
+.practice-hub-search {
+  flex: 1 1 200px;
+  min-width: 0;
+}

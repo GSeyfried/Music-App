@@ -27,10 +27,10 @@ function renderApp() {
 const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("Practice hub", () => {
-  it("shows the rule line and five activity cards that push their pages", async () => {
+  it("shows the rule line and the tool cards that push their pages", async () => {
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    expect(await screen.findByText("Real music and skills, scored, with history.")).toBeTruthy();
+    expect(await screen.findByText("Sing it, play it, read it: tools, games and live widgets.")).toBeTruthy();
     const titles = ["Sing it back", "Scales & arpeggios", "Play along", "Theory", "Tuner & range"];
     for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}`) })).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Practice" })).toBeNull(); // no activity switch

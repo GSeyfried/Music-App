@@ -39,7 +39,7 @@ describe("settings in three places", () => {
 
   it("a page's Options link opens Advanced settings at that page's tab", async () => {
     render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     const gliderCards = await screen.findAllByRole("button", { name: /Pitch Glider/ });
     fireEvent.click(gliderCards[gliderCards.length - 1]);
     fireEvent.click(await screen.findByRole("button", { name: "Pitch Glider options" }));
@@ -50,7 +50,7 @@ describe("settings in three places", () => {
 
   it("keeps a game's difficulty and input setup in that game's Options", async () => {
     render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     const gliderCards = await screen.findAllByRole("button", { name: /Pitch Glider/ });
     fireEvent.click(gliderCards[gliderCards.length - 1]);
     fireEvent.click(await screen.findByRole("button", { name: "Pitch Glider options" }));

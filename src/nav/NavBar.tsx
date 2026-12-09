@@ -1,21 +1,22 @@
 // Sub-bar under the top tabs: Back + breadcrumb for one tab's page stack.
 import { Button } from "../components/ui/controls";
 import { useNavPage, useNavStore } from "./NavContext";
-import type { NavTab } from "./navStore";
+import { toNavTab, type LegacyNavTab, type NavTab } from "./navStore";
+import { PRACTICE_TAB_LABEL } from "./catalog";
 import { AdvancedOptions } from "../settings/AdvancedOptions";
 import { pageOptions } from "../settings/settingsTabs";
 import "./nav.css";
 
-/** Default hub labels; match the top-tab labels in App.tsx. */
+/** Top-tab and hub labels (App.tsx reads these too). Practice's is PRACTICE_TAB_LABEL (src/nav/catalog.ts). */
 export const NAV_TAB_LABELS: Record<NavTab, string> = {
   studio: "Play",
   produce: "Produce",
-  practice: "Practice",
-  games: "Games",
+  practice: PRACTICE_TAB_LABEL,
   library: "Library",
 };
 
-export function NavBar({ tab, hubLabel = NAV_TAB_LABELS[tab] }: { tab: NavTab; hubLabel?: string }) {
+export function NavBar({ tab: legacy, hubLabel = NAV_TAB_LABELS[toNavTab(legacy)] }: { tab: LegacyNavTab; hubLabel?: string }) {
+  const tab = toNavTab(legacy);
   const store = useNavStore();
   const { stack, atHub, page } = useNavPage(tab);
   const options = pageOptions(tab, page?.id);

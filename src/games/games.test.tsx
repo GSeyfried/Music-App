@@ -15,7 +15,7 @@ function renderApp() {
 }
 
 function openGame(name: RegExp) {
-  fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -25,29 +25,29 @@ describe("Games hub", () => {
     setLibraryBrowseFor(null);
   });
 
-  it("groups the games by skill with best scores, and links Range Finder to Practice", () => {
+  it("lists the games with best scores in the Practice Games section; Voice check is a Sing tool", () => {
     setAppSetting("scores.best", { "glider:medium": 7 });
     const { nav } = renderApp();
-    fireEvent.click(screen.getByRole("tab", { name: "Games" }));
-    expect(screen.getByRole("heading", { name: "Games" })).toBeTruthy();
-    expect(screen.getByText("Short, replayable challenges grouped by skill.")).toBeTruthy();
-    for (const skill of ["Pitch", "Ear", "Read", "Rhythm"]) expect(screen.getByRole("heading", { name: skill })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Pitch Glider.*Best 7 on medium/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Pitch Catcher.*No best score yet/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Rapid Fire.*No best score yet/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Wave.*No best score yet/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    const games = screen.getByRole("region", { name: "Games" });
+    expect(within(games).getByRole("button", { name: /Pitch Glider.*Best 7 on medium/ })).toBeTruthy();
+    expect(within(games).getByRole("button", { name: /Pitch Catcher.*No best score yet/ })).toBeTruthy();
+    expect(within(games).getByRole("button", { name: /Rapid Fire.*No best score yet/ })).toBeTruthy();
+    expect(within(games).getByRole("button", { name: /Wave.*No best score yet/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Range Finder/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Find your range in Practice › Voice check" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Voice check/ }));
     expect(nav.getSnapshot().active).toBe("practice");
     expect(nav.current("practice")?.id).toBe("voice");
   });
 
   it("offers Continue to the last game", () => {
     const { nav } = renderApp();
+    // Old "games" deep links land in Practice; Continue (Practice's last page) reopens the game.
     act(() => nav.navigate("games", [{ id: "catcher", title: "Pitch Catcher" }]));
+    expect(nav.getSnapshot().active).toBe("practice");
     act(() => nav.reset("games"));
     fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
-    expect(nav.current("games")?.id).toBe("catcher");
+    expect(nav.current("practice")?.id).toBe("catcher");
     expect(screen.getByRole("heading", { name: "Pitch Catcher" })).toBeTruthy();
   });
 

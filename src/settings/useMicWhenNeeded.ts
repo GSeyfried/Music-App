@@ -7,8 +7,8 @@ import { useEngineClient, useEngineStore } from "../engine/EngineContext";
 import { createMicNeedsSync, holdMsFromSeconds, micReasons } from "../engine/micNeeds";
 import { useAppSetting } from "./appSettings";
 
-/** `tab`: the active tab; `pageNeedsMic`: the active page's `mic` need. */
-export function useMicWhenNeeded(tab: string, pageNeedsMic: boolean) {
+/** `tab`: the active tab; `pageNeedsMic`: the active page's `mic` need; `pageReason`: its `micReason`. */
+export function useMicWhenNeeded(tab: string, pageNeedsMic: boolean, pageReason?: "practice" | "game") {
   const micMode = useAppSetting("audio.micMode");
   const holdSeconds = useAppSetting("audio.micIdleCloseSeconds");
   const livePitchPanel = useAppSetting("view.livePitchPanel");
@@ -24,7 +24,7 @@ export function useMicWhenNeeded(tab: string, pageNeedsMic: boolean) {
       ),
     [client, store],
   );
-  const reasons = micReasons({ micMode, tab, pageNeedsMic, livePitchPanel, pitchReactive }).join(",");
+  const reasons = micReasons({ micMode, tab, pageNeedsMic, pageReason, livePitchPanel, pitchReactive }).join(",");
   const holdMs = holdMsFromSeconds(holdSeconds);
   useEffect(() => {
     if (client.kind === "unavailable") return;

@@ -300,7 +300,7 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
       return;
     case "glider":
       setAppSetting("games.courseId", item.id);
-      nav.navigate("games", [{ id: "glider", title: "Pitch Glider" }]);
+      nav.navigate("practice", [{ id: "glider", title: "Pitch Glider" }]);
       return;
     case "theory":
       // A chord opens in every inversion; a song opens its chord progression.
@@ -313,7 +313,7 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
         const beat = beatTypeById(item.source.beatId);
         setAppSetting("groove.beatLab.beatId", beat.id);
         setAppSetting("groove.beatLab.bpm", beat.bpm);
-        nav.navigate("games", [{ id: "beats", title: "Beat Lab" }]);
+        nav.navigate("practice", [{ id: "beats", title: "Beat Lab" }]);
       }
       return;
     case "play":

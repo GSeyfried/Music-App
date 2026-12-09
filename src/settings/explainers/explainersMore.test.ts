@@ -85,7 +85,7 @@ describe("where used links", () => {
   it("names the page an index entry points at, and leaves engine fields as text", () => {
     expect(whereUsedTarget("Tuner & range › Steady")?.pages[0].id).toBe("tuner");
     expect(whereUsedTarget("Generated scale target")?.pages[0].id).toBe("scales");
-    expect(whereUsedTarget("Beat Lab metronome")).toEqual({ tab: "games", pages: [{ id: "beats", title: "GROOVE · Beat Lab" }] });
+    expect(whereUsedTarget("Beat Lab metronome")).toEqual({ tab: "practice", pages: [{ id: "beats", title: "GROOVE · Beat Lab" }] });
     expect(whereUsedTarget("engine `contour.skipShare`")).toBeNull();
     expect(whereUsedTarget("Track card")).toBeNull();
   });

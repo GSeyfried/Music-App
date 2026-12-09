@@ -18,26 +18,44 @@ import { useEffect, useState } from "react";
 import { VoiceCheck } from "./VoiceCheck";
 import { StabilityPractice } from "./StabilityPractice";
 
+/** One live widget (also opened alone from the Practice widget gallery, src/widgets/WidgetGalleryPage.tsx). */
+export function LiveWidget({ id }: { id: "tuner" | "chord" | "pitch" }) {
+  switch (id) {
+    case "tuner":
+      return (
+        <Widget id="tuner" className="practice-tuner">
+          <Tuner size="large" />
+        </Widget>
+      );
+    case "chord":
+      return (
+        <Widget id="chord">
+          <ChordReadout />
+        </Widget>
+      );
+    case "pitch":
+      return (
+        <Widget id="pitch" className="practice-curve">
+          <h2 className="card-title">Live pitch</h2>
+          <PitchCurve windowSeconds={8} span={18} height={220} />
+          <p className="legend">
+            <span className="lg lg-line">Pitch</span>
+            <span className="lg lg-good">Note in tune (±5¢)</span>
+            <span className="lg lg-close">Within ±15¢</span>
+            <span className="lg lg-off">Further off</span>
+            <span className="lg lg-onset">Attack</span>
+          </p>
+        </Widget>
+      );
+  }
+}
+
 export function LiveWidgets() {
   return (
     <>
-      <Widget id="tuner" className="practice-tuner">
-        <Tuner size="large" />
-      </Widget>
-      <Widget id="chord">
-        <ChordReadout />
-      </Widget>
-      <Widget id="pitch" className="practice-curve">
-        <h2 className="card-title">Live pitch</h2>
-        <PitchCurve windowSeconds={8} span={18} height={220} />
-        <p className="legend">
-          <span className="lg lg-line">Pitch</span>
-          <span className="lg lg-good">Note in tune (±5¢)</span>
-          <span className="lg lg-close">Within ±15¢</span>
-          <span className="lg lg-off">Further off</span>
-          <span className="lg lg-onset">Attack</span>
-        </p>
-      </Widget>
+      <LiveWidget id="tuner" />
+      <LiveWidget id="chord" />
+      <LiveWidget id="pitch" />
     </>
   );
 }

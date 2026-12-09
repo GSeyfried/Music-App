@@ -15,7 +15,7 @@ export function RhythmAssessmentPage() {
   const practise = () => {
     setAppSetting("groove.beatLab.beatId", assessment.recommended.id);
     setAppSetting("groove.beatLab.bpm", assessment.recommended.bpm);
-    nav.navigate("games", [{ id: "beats", title: "GROOVE · Beat Lab" }]);
+    nav.push("practice", { id: "beats", title: "GROOVE · Beat Lab" });
   };
   return (
     <section className="card rhythm-assessment" aria-label="Rhythm assessment">

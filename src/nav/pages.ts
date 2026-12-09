@@ -5,6 +5,7 @@
 //   liveKeys  "live": the looper keys work here; "app": only Esc, ?, D, ⌘[
 //   stopStudio  entering this page (from one without it) stops Studio
 //               playback when practice.stopStudioOnEnter is on
+//   micReason   "game" for game pages (the mic indicator says "game")
 //
 // A need is a boolean or a predicate. Predicates read settings with
 // getAppSetting; every setting a predicate reads must be listed in
@@ -15,7 +16,7 @@
 
 import { getAppSetting } from "../settings/appSettings";
 import type { AppSettingId } from "../settings/registry";
-import type { NavTab } from "./navStore";
+import { toNavTab, type LegacyNavTab, type NavTab } from "./navStore";
 
 export interface PageNeedsContext {
   /** Params of the top page (undefined at the hub). */
@@ -29,6 +30,8 @@ export interface PageNeeds {
   analysis: Need;
   liveKeys?: "live" | "app";
   stopStudio?: boolean;
+  /** Why the engine holds the mic for this page (the mic indicator's words). Default "practice". */
+  micReason?: "practice" | "game";
 }
 
 export interface ResolvedPageNeeds {
@@ -36,6 +39,7 @@ export interface ResolvedPageNeeds {
   analysis: boolean;
   liveKeys: "live" | "app";
   stopStudio: boolean;
+  micReason: "practice" | "game";
 }
 
 /** Settings read by the predicates below (App subscribes to these). */
@@ -61,14 +65,19 @@ const readingUsesMic = () => getAppSetting("reading.inputMode") === "microphone"
 const NONE: PageNeeds = { mic: false, analysis: false };
 const VOICE: PageNeeds = { mic: true, analysis: true };
 const PRACTICE = (needs: PageNeeds): PageNeeds => ({ ...needs, stopStudio: true });
+/** A game page: the engine shows its mic reason as "game"; it does not stop Studio (as before the merge). */
+const GAME = (needs: PageNeeds): PageNeeds => ({ ...needs, micReason: "game" });
+const GROOVE = GAME({ mic: grooveHears, analysis: grooveHears });
 
 export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
   studio: { hub: NONE },
   produce: { hub: { ...NONE, liveKeys: "app" } },
+  // Practice holds the tools and, since REQUESTS #20, the games (page ids unchanged).
   practice: {
-    // The hub and Theory (unless it listens through the mic) need nothing.
-    // Scales previews need nothing; "Start from my note" starts input itself
-    // (useEnsureInput), so the page only keeps analysis ready for it.
+    // The hub (the Sing / Play / Read gallery) and Theory (unless it listens
+    // through the mic) need nothing. Scales previews need nothing; "Start
+    // from my note" starts input itself (useEnsureInput), so the page only
+    // keeps analysis ready for it.
     hub: PRACTICE(NONE),
     sing: PRACTICE(VOICE),
     "sing-reference": PRACTICE(VOICE),
@@ -78,15 +87,17 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     theory: PRACTICE({ mic: theoryListens, analysis: () => theoryListens() || liveWidgets() }),
     voice: PRACTICE(VOICE),
     tuner: PRACTICE(VOICE),
-  },
-  games: {
-    // The hub is cards only; each game page says what it needs.
-    hub: NONE,
-    glider: VOICE,
-    catcher: NONE,
-    rapid: { mic: readingUsesMic, analysis: readingHears },
-    wave: { mic: readingUsesMic, analysis: readingHears },
-    groove: { mic: grooveHears, analysis: grooveHears },
+    // A standalone live widget (tuner, chord, pitch) from the widget gallery.
+    widget: PRACTICE(VOICE),
+    // Games (were the Games tab).
+    glider: GAME(VOICE),
+    catcher: GAME(NONE),
+    rapid: GAME({ mic: readingUsesMic, analysis: readingHears }),
+    wave: GAME({ mic: readingUsesMic, analysis: readingHears }),
+    groove: GROOVE,
+    beats: GROOVE,
+    pulse: GROOVE,
+    "rhythm-assessment": GAME(NONE),
   },
   library: {
     // Browser and item pages only preview through the instrument; nothing listens.
@@ -97,14 +108,15 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
 
 const resolve = (need: Need, ctx: PageNeedsContext) => (typeof need === "function" ? need(ctx) : need);
 
-/** The needs of `tab`'s page `pageId` (null or "hub" = the tab's hub). */
-export function pageNeeds(tab: NavTab, pageId: string | null, ctx: PageNeedsContext = {}): ResolvedPageNeeds {
-  const table = PAGE_NEEDS[tab];
+/** The needs of `tab`'s page `pageId` (null or "hub" = the tab's hub). "games" reads Practice. */
+export function pageNeeds(tab: LegacyNavTab, pageId: string | null, ctx: PageNeedsContext = {}): ResolvedPageNeeds {
+  const table = PAGE_NEEDS[toNavTab(tab)];
   const entry = table[pageId ?? "hub"] ?? table.hub;
   return {
     mic: resolve(entry.mic, ctx),
     analysis: resolve(entry.analysis, ctx),
     liveKeys: entry.liveKeys ?? "live",
     stopStudio: entry.stopStudio ?? false,
+    micReason: entry.micReason ?? "practice",
   };
 }

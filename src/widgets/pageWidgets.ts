@@ -65,6 +65,11 @@ export const LIVE_WIDGETS: PageWidgetDecl[] = [
   { id: "chord", label: "Live chord", blurb: "The chord you are playing" },
   { id: "pitch", label: "Live pitch", wide: true, settings: settingIdsIn("Pitch detection"), blurb: "Your pitch over the last seconds" },
 ];
+/** A live widget alone on its page (the widget gallery's pages, layout key "widget-<id>"). */
+const standalone = (id: string): PageDecl => {
+  const w = LIVE_WIDGETS.find((x) => x.id === id)!;
+  return { title: w.label, widgets: [{ ...w, wide: true }], settings: ["tuning.referenceA4", "pitch.minClarity"] };
+};
 const LIVE_UNDER: PageWidgetDecl[] = LIVE_WIDGETS.map((w) => ({ ...w, optional: true }));
 
 export const PAGE_WIDGETS = {
@@ -160,6 +165,10 @@ export const PAGE_WIDGETS = {
     widgets: [{ id: "steady", label: "Steady practice", settings: STEADY_SETTINGS, blurb: "Hold random targets in tune" }, ...LIVE_UNDER],
     settings: ["tuning.referenceA4", "pitch.minClarity", "pitch.matchToleranceCents", "nav.practiceLiveWidgets"],
   },
+  // The widget gallery (REQUESTS #20): one live widget on its own small page.
+  "widget-tuner": standalone("tuner"),
+  "widget-chord": standalone("chord"),
+  "widget-pitch": standalone("pitch"),
 } satisfies Record<string, PageDecl>;
 
 export type PageKey = keyof typeof PAGE_WIDGETS;

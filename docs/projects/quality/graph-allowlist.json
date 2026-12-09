@@ -76,11 +76,13 @@
     "Widget src/practice/LivePage.tsx",
     "Hold src/settings/explainers/HoldRingExplainer.tsx",
     "Hold src/settings/explainers/explainerLogic.ts",
-    "Keyboard src/settings/explainers/KeyboardRangeExplainer.tsx"
+    "Keyboard src/settings/explainers/KeyboardRangeExplainer.tsx",
+    "Widget src/nav/catalog.ts"
   ],
   "knownReasons": {
     "Hold src/settings/explainers/HoldRingExplainer.tsx": "Explainer view; runs the shared session/hold.ts detector, no own hold logic.",
     "Hold src/settings/explainers/explainerLogic.ts": "Configures session/hold.ts per tool for the E3 explainer; no own detector.",
-    "Keyboard src/settings/explainers/KeyboardRangeExplainer.tsx": "Renders the shared instruments-ui DigitalKeyboard for the E8 range explainer."
+    "Keyboard src/settings/explainers/KeyboardRangeExplainer.tsx": "Renders the shared instruments-ui DigitalKeyboard for the E8 range explainer.",
+    "Widget src/nav/catalog.ts": "Practice catalog table (REQUESTS #20): names the widget gallery entries; renders no widget."
   }
 }

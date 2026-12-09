@@ -16,6 +16,7 @@ describe("mic reasons", () => {
     expect(micReasons({ ...base, pitchReactive: true })).toEqual(["pitch"]);
     expect(micReasons({ ...base, tab: "practice", pageNeedsMic: true })).toEqual(["practice"]);
     expect(micReasons({ ...base, tab: "games", pageNeedsMic: true })).toEqual(["game"]);
+    expect(micReasons({ ...base, tab: "practice", pageNeedsMic: true, pageReason: "game" })).toEqual(["game"]);
     expect(micReasons({ ...base, micMode: "alwaysOn", tab: "practice", pageNeedsMic: true, pitchReactive: true })).toEqual([
       "alwaysOn",
       "pitch",

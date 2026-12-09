@@ -622,6 +622,11 @@ export interface AppSettings extends EffectParamSettings {
   // ---- Page layouts and the Esc dashboard (REQUESTS #6, #12) ----
   "widgets.layouts": StoredWidgetLayouts;
   "nav.escAction": EscAction;
+  // ---- Practice hub: Sing / Play / Read gallery (REQUESTS #20; src/nav/catalog.ts) ----
+  "practice.hub.view": "sing" | "play" | "read" | "all";
+  "practice.hub.kinds": string[];
+  "practice.hub.searchAllViews": boolean;
+  "practice.hub.groupByKind": boolean;
   "widgets.dashboard.showShortcuts": boolean;
   "widgets.dashboard.showSettings": boolean;
   "settings.details.openOn": SettingDetailsOpenOn;
@@ -1046,6 +1051,10 @@ export const APP_DEFAULTS: AppSettings = {
   "widgets.resizeStepPx": 24,
   "widgets.layouts": {},
   "nav.escAction": "dashboard",
+  "practice.hub.view": "all",
+  "practice.hub.kinds": ["tool", "game", "widget"],
+  "practice.hub.searchAllViews": true,
+  "practice.hub.groupByKind": true,
   "widgets.dashboard.showShortcuts": true,
   "widgets.dashboard.showSettings": true,
   "settings.details.openOn": "both",
@@ -1426,7 +1435,7 @@ export const SETTINGS: SettingDef[] = [
   {
     id: "nav.showContinueCard", source: "app", kind: "bool",
     label: "Show Continue card",
-    description: "Show a Continue card for your last activity at the top of the Practice and Games home pages.",
+    description: "Show a Continue card for your last activity (a tool or a game) at the top of the Practice home page.",
     category: "Navigation", tier: "preferences", scope: "app",
   },
   {
@@ -4462,6 +4471,42 @@ export const SETTINGS: SettingDef[] = [
     id: "widgets.resizeStepPx", source: "app", kind: "number", min: 4, max: 200, step: 4,
     label: "Resize step", description: "How much the arrow keys change a widget's height when its resize corner has focus, in pixels.",
     category: "Widgets & details", tier: "internal", scope: "app",
+  },
+  // ---- Practice hub: Sing / Play / Read gallery (REQUESTS #20; src/nav/catalog.ts) ----
+  {
+    id: "practice.hub.view", source: "app", kind: "choice",
+    options: [
+      { value: "sing", label: "Sing" },
+      { value: "play", label: "Play" },
+      { value: "read", label: "Read" },
+      { value: "all", label: "All" },
+    ],
+    label: "Practice opens on",
+    description: "Which view the Practice home shows: Sing, Play, Read, or everything. It remembers the last one you picked.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.hub.kinds", source: "app", kind: "multi", minSelected: 0,
+    options: [
+      { value: "tool", label: "Tools" },
+      { value: "game", label: "Games" },
+      { value: "widget", label: "Widgets" },
+    ],
+    label: "Practice shows",
+    description: "Which kinds of cards the Practice home lists: practice tools, games and live widgets. None selected shows all. The filter buttons on the home page change it.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.hub.searchAllViews", source: "app", kind: "bool",
+    label: "Search every view",
+    description: "Searching on the Practice home finds tools in every view (Sing, Play and Read), not only the one shown.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.hub.groupByKind", source: "app", kind: "bool",
+    label: "Group Practice cards by kind",
+    description: "On the Practice home, list Tools, Games and Widgets in their own sections. Off: one grid in table order.",
+    category: "Navigation", tier: "preferences", scope: "app",
   },
   // ---- Page layouts and the Esc dashboard (REQUESTS #6, #12; src/widgets/) ----
   {

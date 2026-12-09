@@ -20,11 +20,13 @@ const PAGES: [RegExp, NavTab, NavPage | null][] = [
   [/Sing it back|Practice Lab|Pitch curve/i, "practice", { id: "sing", title: "Sing it back" }],
   [/Play along|Sheet music|Falling notes/i, "practice", { id: "sheet", title: "Play along" }],
   [/Theory/i, "practice", { id: "theory", title: "Theory" }],
-  [/Pitch Glider|\bGlider\b/i, "games", { id: "glider", title: "Pitch Glider" }],
-  [/Pitch Catcher/i, "games", { id: "catcher", title: "Pitch Catcher" }],
-  [/Beat Lab/i, "games", { id: "beats", title: "GROOVE · Beat Lab" }],
-  [/Pulse Gap/i, "games", { id: "pulse", title: "GROOVE · Pulse Gap" }],
-  [/Beat Practice|\bGroove\b/i, "games", { id: "groove", title: "GROOVE · Beat Practice" }],
+  [/Pitch Glider|\bGlider\b/i, "practice", { id: "glider", title: "Pitch Glider" }],
+  [/Pitch Catcher/i, "practice", { id: "catcher", title: "Pitch Catcher" }],
+  [/Rapid Fire/i, "practice", { id: "rapid", title: "Rapid Fire" }],
+  [/Reading games|\bWave\b/i, "practice", { id: "wave", title: "Wave" }],
+  [/Beat Lab/i, "practice", { id: "beats", title: "GROOVE · Beat Lab" }],
+  [/Pulse Gap/i, "practice", { id: "pulse", title: "GROOVE · Pulse Gap" }],
+  [/Beat Practice|\bGroove\b/i, "practice", { id: "groove", title: "GROOVE · Beat Practice" }],
   [/\bLibrary\b/i, "library", null],
 ];
 

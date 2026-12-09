@@ -12,10 +12,12 @@ export type MicMode = "whenNeeded" | "alwaysOn";
 
 export interface MicNeedInputs {
   micMode: MicMode;
-  /** The active tab ("studio", "produce", "practice", "games", "library"). */
+  /** The active tab ("studio", "produce", "practice", "library"; "games" from before the merge). */
   tab: string;
   /** The active page needs the mic (src/nav/pages.ts). */
   pageNeedsMic: boolean;
+  /** The page's reason (pages.ts `micReason`); without it, the old rule: the Games tab = "game". */
+  pageReason?: "practice" | "game";
   /** Studio's live pitch panel is shown (view.livePitchPanel). */
   livePitchPanel: boolean;
   /** Colors follow the sung pitch (theme.pitchReactive). */
@@ -26,7 +28,7 @@ export interface MicNeedInputs {
 export function micReasons(i: MicNeedInputs): InputReason[] {
   const out = new Set<InputReason>();
   if (i.micMode === "alwaysOn") out.add("alwaysOn");
-  if (i.pageNeedsMic) out.add(i.tab === "games" ? "game" : "practice");
+  if (i.pageNeedsMic) out.add(i.pageReason ?? (i.tab === "games" ? "game" : "practice"));
   if ((i.tab === "studio" && i.livePitchPanel) || i.pitchReactive) out.add("pitch");
   return [...out].sort();
 }

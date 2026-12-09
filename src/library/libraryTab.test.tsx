@@ -97,8 +97,8 @@ describe("Library tab", () => {
     expect((within(use).getByRole("button", { name: "Sing it back" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(use).getByRole("button", { name: "Pitch Glider" }));
     expect(getAppSetting("games.courseId")).toBe("melody:ode");
-    expect(nav.getSnapshot().active).toBe("games");
-    expect(nav.current("games")?.id).toBe("glider");
+    expect(nav.getSnapshot().active).toBe("practice");
+    expect(nav.current("practice")?.id).toBe("glider");
     expect(((await screen.findByRole("combobox", { name: "Course" })) as HTMLSelectElement).value).toBe("melody:ode");
     // Back in the Library hub, Recent lists it.
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
