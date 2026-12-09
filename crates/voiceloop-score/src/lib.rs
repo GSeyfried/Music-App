@@ -43,7 +43,7 @@ pub mod timeline;
 pub mod xml;
 
 pub use follow::{ChordRule, FollowConfig, FollowMode, FollowUpdate, LiveClass, LiveMark, ScoreFollower};
-pub use library::{ImportReport, ImportStatus, MusicLibrary, Work, WorkPatch, WorkSummary};
+pub use library::{ImportReport, ImportStatus, MusicLibrary, SeedReport, Work, WorkPatch, WorkSummary};
 pub use model::{Score, Ticks, TICKS_PER_QUARTER};
 pub use perf::{InputSource, MicNoteTracker, MicTrackerConfig, MidiNoteAdapter, PerfKind, PerformanceEvent};
 pub use session::{PracticeSession, SessionRecord, SessionSpec, SessionSummary};

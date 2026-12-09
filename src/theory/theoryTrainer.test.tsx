@@ -31,7 +31,9 @@ describe("Theory topics", () => {
     fireEvent.click(wrong);
     // The explanation opened automatically in the side panel, with diagrams.
     const why = screen.getByRole("complementary", { name: "Explanation" });
-    expect(within(why).getByText(/2nd line \(treble clef\)/)).toBeTruthy();
+    expect(why.textContent).toMatch(/2nd line \(treble clef\)/);
+    // Music terms in explanations are glossary links.
+    expect(within(why).getAllByRole("button", { name: /glossary/ }).length).toBeGreaterThan(0);
     expect(within(why).getByText("You chose")).toBeTruthy();
     expect(within(why).getByRole("img", { name: /Answer: G4/ })).toBeTruthy();
     // Number keys choose: press the number shown on the right answer.
@@ -184,6 +186,14 @@ describe("Theory answering and panels", () => {
     expect(within(t2).queryByRole("button", { name: /Next/ })).toBeNull();
     fireEvent.click(within(panel(t2, "Piano")).getAllByRole("button", { name: /^G4/ })[0]);
     expect(within(t2).getByRole("button", { name: /Next/ })).toBeTruthy();
+  });
+
+  it("Lesson (and L) opens the topic lesson with glossary links", async () => {
+    const t = await openTheory();
+    fireEvent.click(within(t).getByRole("button", { name: /^Lesson/ }));
+    const panelEl = screen.getByRole("complementary", { name: "Explanation" });
+    expect(panelEl.textContent).toMatch(/Reading notes/);
+    expect(within(panelEl).getAllByRole("button", { name: /glossary/ }).length).toBeGreaterThan(0);
   });
 
   it("keys carry no names unless Key names is on", async () => {

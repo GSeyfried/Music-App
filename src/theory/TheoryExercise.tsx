@@ -81,6 +81,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const nameDetail = useAppSetting("practice.theory.name.detail");
   const solveWhen = useAppSetting("practice.theory.solveWhen");
   const layout = normalizeLayout(useAppSetting("practice.theory.layout"));
+  const keyboardSpanLow = useAppSetting("practice.theory.keyboard.lowMidi");
+  const keyboardSpanHigh = useAppSetting("practice.theory.keyboard.highMidi");
   const ensureInput = useEnsureInput();
   const preview = usePreviewToggle();
   const explainPanel = useExplain();
@@ -302,7 +304,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     if (!graded.correct) setKeys([]);
   };
   const onScreenKey = (midi: number) => {
-    playPreview([{ midi, start: 0, duration: 0.7 }]);
+    playPreview([{ midi, start: 0, duration: getAppSetting("practice.theory.keyPreviewMs") / 1000 }]);
     pressKey(midi, false);
   };
   useMidiAnswer((midi) => pressKey(midi, true));
@@ -339,7 +341,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   };
 
   // ---- Keyboard shortcuts: Enter/N next or check, 1–9 choose ---------------------------
-  const firstChoicePanel: "name" | "staff" | null = answers.includes("name") && !results.name?.correct ? "name" : answers.includes("staff") && !results.staff?.correct ? "staff" : null;
+  // Number keys answer in the first unsolved choice panel, in the order the panels are laid out.
+  const firstChoicePanel = (layout.order.find((x) => (x === "name" || x === "staff") && answers.includes(x) && !results[x]?.correct) ?? null) as "name" | "staff" | null;
   const shortcuts = useRef<(e: KeyboardEvent) => void>(() => undefined);
   shortcuts.current = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
@@ -405,7 +408,8 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
     preview.toggle(() => {
       if (!rendering) return [];
       const gate = getAppSetting("library.chordPreviewSeconds");
-      return rendering.simultaneous ? rendering.midis.map((midi) => ({ midi, start: 0, duration: gate })) : rendering.midis.map((midi, i) => ({ midi, start: i * 0.5, duration: 0.45 }));
+      const step = getAppSetting("practice.theory.melodicStepMs");
+      return rendering.simultaneous ? rendering.midis.map((midi) => ({ midi, start: 0, duration: gate })) : rendering.midis.map((midi, i) => ({ midi, start: (i * step) / 1000, duration: (step * 0.9) / 1000 }));
     });
 
   if (!q || !rendering) {
@@ -447,8 +451,9 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
   const name = adapter.nameDisplay(q);
   const context = adapter.context?.(q) ?? null;
   const progress = adapter.progress?.() ?? null;
-  const keyboardLow = Math.min(41, Math.min(...target) - 2);
-  const keyboardHigh = Math.max(81, Math.max(...target) + 2);
+  // The keyboard always shows at least the configured span, widened to fit the question.
+  const keyboardLow = Math.min(keyboardSpanLow, Math.min(...target) - 2);
+  const keyboardHigh = Math.max(keyboardSpanHigh, Math.max(...target) + 2);
   const promptSound = prompt === "sound";
   const hideForSound = promptSound && !done;
   const staffProps = { clef, size: staffSize, contrast: staffContrast, noteColors: staffColors };

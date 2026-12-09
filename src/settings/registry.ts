@@ -237,7 +237,13 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.topic": TheoryTopic;
   "practice.theory.layout": TheoryLayout;
   "explain.display": ExplainDisplay;
+  "explain.termLinks": boolean;
+  "practice.theory.keyPreviewMs": number;
+  "practice.theory.melodicStepMs": number;
+  "practice.theory.keyboard.lowMidi": number;
+  "practice.theory.keyboard.highMidi": number;
   "audio.keepAlive": boolean;
+  "library.seedPreinstalled": boolean;
   "practice.scale.melodicDescent": MelodicDescent;
   "explain.width": number;
   "explain.mode": ExplainModeSetting;
@@ -564,7 +570,13 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.soundPanel": false,
   "practice.theory.topic": "notes",
   "explain.display": "side",
+  "explain.termLinks": true,
+  "practice.theory.keyPreviewMs": 700,
+  "practice.theory.melodicStepMs": 500,
+  "practice.theory.keyboard.lowMidi": 41,
+  "practice.theory.keyboard.highMidi": 81,
   "audio.keepAlive": true,
+  "library.seedPreinstalled": true,
   "practice.scale.melodicDescent": "classical",
   "explain.width": 400,
   "explain.mode": "all",
@@ -1292,6 +1304,12 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
+    id: "library.seedPreinstalled", source: "app", kind: "bool",
+    label: "Show bundled scores",
+    description: "Put the sheet music that ships with VoiceLoop straight into your Library (no import). Each piece is added once; delete one and it stays deleted.",
+    category: "Library", tier: "advanced", scope: "app",
+  },
+  {
     id: "audio.keepAlive", source: "app", kind: "bool",
     label: "Keep sound awake",
     description: "While the app is open, check every 20 s that the app's own sound (piano previews, drums) hasn't been paused by macOS, and resume it. No sound is played by the check.",
@@ -1306,6 +1324,12 @@ export const SETTINGS: SettingDef[] = [
       { value: "side", label: "Side panel" },
       { value: "inline", label: "Inline" },
     ],
+  },
+  {
+    id: "explain.termLinks", source: "app", kind: "bool",
+    label: "Glossary links",
+    description: "Underline music terms in explanations (inversion, enharmonic, tonic …): hover for a definition, click for more.",
+    category: "Practice", tier: "preferences", scope: "app",
   },
   {
     id: "explain.width", source: "app", kind: "number", min: 280, max: 900, step: 20,
@@ -1453,6 +1477,30 @@ export const SETTINGS: SettingDef[] = [
       { value: "button", label: "Why? button" },
       { value: "off", label: "Off" },
     ],
+  },
+  {
+    id: "practice.theory.keyPreviewMs", source: "app", kind: "number", min: 200, max: 2000, step: 100,
+    label: "Key sound length",
+    description: "How long a key sounds when you press it on the Theory piano (ms).",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.melodicStepMs", source: "app", kind: "number", min: 200, max: 1200, step: 50,
+    label: "Note spacing (one at a time)",
+    description: "Time between notes when an interval, scale or arpeggio plays one note at a time (ms), in the Theory page and its explanations. Slower helps hearing each note.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.keyboard.lowMidi", source: "app", kind: "number", min: 21, max: 60, step: 1,
+    label: "Piano lowest key",
+    description: "Lowest key the Theory piano always shows (MIDI number; 41 = F2). It widens further when a question needs it.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.keyboard.highMidi", source: "app", kind: "number", min: 60, max: 108, step: 1,
+    label: "Piano highest key",
+    description: "Highest key the Theory piano always shows (MIDI number; 81 = A5). It widens further when a question needs it.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
   },
   {
     id: "practice.theory.autoNextMs", source: "app", kind: "number", min: 0, max: 5000, step: 250,

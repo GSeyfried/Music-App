@@ -516,6 +516,13 @@ export interface WorkPatch {
   practice?: unknown;
 }
 
+/** Mirrors voiceloop_score::SeedReport. */
+export interface SeedReport {
+  added: string[];
+  already: number;
+  failed: [string, string][];
+}
+
 export interface ImportReport {
   status: ImportStatus;
   fileName: string;
@@ -548,6 +555,8 @@ export interface ScoreFollowEvent extends FollowUpdate {
 
 export interface ScoreCommands {
   library_list: { args: { query?: string | null }; result: WorkSummary[] };
+  /** Add bundled scores to the library once each (no import step). */
+  library_seed_preinstalled: { args: Record<string, never>; result: SeedReport };
   library_get: { args: { workId: string }; result: Work };
   library_import: { args: { paths: string[] }; result: ImportReport[] };
   library_add_asset: { args: { workId: string; path: string }; result: ImportReport };

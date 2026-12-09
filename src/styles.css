@@ -2775,3 +2775,6 @@ main[data-density="large"] {
 .explain-strip-cell[data-role="correct"] { border-color: var(--good); background: color-mix(in srgb, var(--good) 15%, transparent); }
 .explain-strip-cell[data-role="yours"] { border-color: var(--caution); background: color-mix(in srgb, var(--caution) 15%, transparent); }
 .explain-strip-tag { font-size: 0.7rem; font-weight: 400; color: var(--text-dim); }
+.term-link { all: unset; cursor: help; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; border-radius: 3px; }
+.term-link:hover { color: var(--accent-text, var(--accent)); }
+.term-link:focus-visible { box-shadow: var(--focus); }

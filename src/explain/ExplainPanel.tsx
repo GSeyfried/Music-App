@@ -2,7 +2,7 @@
 // scrolls on its own, resizes by dragging its left edge, expands to full screen, and filters
 // blocks by mode (All / Quick / Step by step / Visual / Compare / Why it works).
 
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import { DigitalKeyboard } from "../components/DigitalKeyboard";
 import type { DigitalKeyState as KeyState } from "../components/DigitalKeyboard";
 import { Button, Segmented } from "../components/ui/controls";
@@ -10,22 +10,26 @@ import { playPreview } from "../audio/instruments";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { TheoryStaff } from "../theory/TheoryStaff";
 import { useExplain } from "./ExplainContext";
+import { Term } from "./Term";
+import { linkTerms } from "./glossary";
 import { MODE_LABEL, type ExplainBlock, type ExplainMode } from "./types";
 
 const KEY_STATE: Record<string, KeyState> = { correct: "target", yours: "wrong", both: "correct", context: "playback" };
 
-function Block({ block }: { block: ExplainBlock }) {
+/** Called during the panel's render (not as a component), so term links are computed in order, once. */
+function renderBlock(block: ExplainBlock, seen: Set<string>, links: boolean) {
+  const linked = (text: string) => (links ? linkTerms(text, seen).map((p, i) => (typeof p === "string" ? p : <Term key={i} id={p.termId}>{p.text}</Term>)) : text);
   switch (block.kind) {
     case "text":
-      return <p className="explain-text">{block.text}</p>;
+      return <p className="explain-text">{linked(block.text)}</p>;
     case "rule":
-      return <p className="explain-rule"><span aria-hidden="true">Rule · </span>{block.text}</p>;
+      return <p className="explain-rule"><span aria-hidden="true">Rule · </span>{linked(block.text)}</p>;
     case "mnemonic":
-      return <p className="explain-mnemonic"><span aria-hidden="true">Remember · </span>{block.text}</p>;
+      return <p className="explain-mnemonic"><span aria-hidden="true">Remember · </span>{linked(block.text)}</p>;
     case "steps":
       return (
         <ol className="explain-steps">
-          {block.steps.map((s, i) => <li key={i}>{s}</li>)}
+          {block.steps.map((s, i) => <li key={i}>{linked(s)}</li>)}
         </ol>
       );
     case "compare":
@@ -58,8 +62,9 @@ function Block({ block }: { block: ExplainBlock }) {
         </figure>
       );
     case "listen": {
+      const step = getAppSetting("practice.theory.melodicStepMs");
       const clipNotes = (clip: { midis: number[]; simultaneous: boolean }, at: number) =>
-        clip.simultaneous ? clip.midis.map((midi) => ({ midi, start: at, duration: 1.2 })) : clip.midis.map((midi, i) => ({ midi, start: at + i * 0.45, duration: 0.42 }));
+        clip.simultaneous ? clip.midis.map((midi) => ({ midi, start: at, duration: 1.2 })) : clip.midis.map((midi, i) => ({ midi, start: at + (i * step) / 1000, duration: (step * 0.9) / 1000 }));
       const length = (clip: { midis: number[]; simultaneous: boolean }) => (clip.simultaneous ? 1.4 : clip.midis.length * 0.45 + 0.3);
       const playAll = () => {
         let at = 0;
@@ -122,6 +127,7 @@ export function ExplainPanel() {
   };
   const width = useAppSetting("explain.width");
   const savedMode = useAppSetting("explain.mode");
+  const termLinks = useAppSetting("explain.termLinks");
   const body = useRef<HTMLDivElement>(null);
   const modes = useMemo(() => (doc ? (Object.keys(MODE_LABEL) as ExplainMode[]).filter((m) => doc.blocks.some((b) => b.mode === m)) : []), [doc]);
   const mode = savedMode !== "all" && modes.includes(savedMode as ExplainMode) ? (savedMode as ExplainMode) : "all";
@@ -195,7 +201,11 @@ export function ExplainPanel() {
         </div>
       )}
       <div className="explain-body" ref={body}>
-        {shown.map((b, i) => <Block key={i} block={b} />)}
+        {(() => {
+          // Each glossary term is linked once per document (not the term this document is about).
+          const seen = new Set<string>(doc.id.startsWith("term:") ? [doc.id.slice(5)] : []);
+          return shown.map((b, i) => <Fragment key={i}>{renderBlock(b, seen, termLinks)}</Fragment>);
+        })()}
       </div>
     </aside>
   );
