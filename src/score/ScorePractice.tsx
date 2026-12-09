@@ -11,7 +11,7 @@ import { useEngineState, useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { playPreview } from "../audio/instruments";
 import { scoreBand } from "../lib/scoreBand";
-import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { setAppSetting, useAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { settingById, type AppSettingId } from "../settings/registry";
 import { useScore, useScoreStore } from "./ScoreContext";
 import { useNavStore } from "../nav/NavContext";
@@ -249,10 +249,10 @@ export function ScorePractice() {
   }, [result, resultExpected, following, expected, marks, cursor, colors]);
 
   const keyboard = useAppSetting("score.keyboard");
-  const keyboardLabels = useAppSetting("score.keyboardLabels");
+  const keyboardLabels = useResolvedSetting("score.keyboardLabels");
   const keyboardShowNext = useAppSetting("score.keyboardShowNext");
   const keyboardScroll = useAppSetting("score.keyboardScroll");
-  const keyboardNoteColors = useAppSetting("score.keyboardNoteColors");
+  const keyboardNoteColors = useResolvedSetting("score.keyboardNoteColors");
   const keyboardCollapsed = useAppSetting("score.keyboardCollapsed");
   const noteColors = useAppSetting("notes.colorMap");
   const transpose = useAppSetting("score.transpose");

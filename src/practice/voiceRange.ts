@@ -6,7 +6,7 @@
 // Finder in Practice › Voice check (practice/VoiceCheck.tsx). Everything except the hook is pure and tested.
 
 import type { CourseNote } from "../library/types";
-import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { setAppSettings, useAppSetting } from "../settings/appSettings";
 
 /** Lowest and highest MIDI notes a range may reach (the 88-key piano). */
 export const MIN_MIDI = 21;
@@ -45,8 +45,7 @@ export function useVoiceRange(): MidiRange {
 
 export function saveVoiceRange(r: MidiRange) {
   const n = normalizeRange(r.low, r.high);
-  setAppSetting("voice.rangeLowMidi", n.low);
-  setAppSetting("voice.rangeHighMidi", n.high);
+  setAppSettings({ "voice.rangeLowMidi": n.low, "voice.rangeHighMidi": n.high });
 }
 
 /**

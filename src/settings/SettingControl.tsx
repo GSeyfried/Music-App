@@ -4,47 +4,89 @@
 import type { CSSProperties } from "react";
 import { useEngineActions, useEngineState } from "../engine/EngineContext";
 import type { TransportState } from "../models/domain";
-import { Segmented, Stepper } from "../components/ui/controls";
-import { setAppSetting, useAppSetting } from "./appSettings";
+import { Button, Segmented, Stepper } from "../components/ui/controls";
+import { setAppSetting, useAppSetting, useResolvedSetting } from "./appSettings";
 import { NOTE_NAMES, noteColor } from "./noteColors";
 import type { AppSettingId, AppSettings, SettingDef } from "./registry";
 
+/** Decimal places a step needs (0.25 → 2, 0.001 → 3, 5 → 0). */
+export function stepDecimals(step: number): number {
+  if (!Number.isFinite(step) || Number.isInteger(step)) return 0;
+  const text = String(step);
+  const exp = /e-(\d+)$/.exec(text);
+  if (exp) return Number(exp[1]);
+  return text.split(".")[1]?.length ?? 0;
+}
+
+/** Shows a number with the precision its step allows, without trailing zeros past it. */
+export function formatStepped(value: number, step: number): string {
+  const d = stepDecimals(step);
+  return d === 0 ? String(Math.round(value)) : value.toFixed(d);
+}
+
+/** Value of the "follow the shared setting" choice in per-tool overrides. */
+const SHARED = "__shared";
+
 function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
   const value = useAppSetting(def.id as AppSettingId) as AppSettings[AppSettingId];
+  // A per-tool override (registry `inherits`) shows its effective value; null follows the shared setting.
+  const effective = useResolvedSetting(def.id as AppSettingId) as AppSettings[AppSettingId];
+  const inherits = def.inherits;
+  const following = Boolean(inherits) && value === null;
   const noteColors = useAppSetting("notes.colorMap");
   const set = (v: unknown) => setAppSetting(def.id, v as never);
   switch (def.kind) {
-    case "bool":
+    case "bool": {
+      const options = [
+        { value: "on", label: "On" },
+        { value: "off", label: "Off" },
+      ];
       return (
         <Segmented<string>
           label={def.label}
           help={def.description}
-          value={value ? "on" : "off"}
-          options={[
-            { value: "on", label: "On" },
-            { value: "off", label: "Off" },
-          ]}
-          onChange={(v) => set(v === "on")}
+          value={following ? SHARED : effective ? "on" : "off"}
+          options={inherits ? [{ value: SHARED, label: `Shared (${effective ? "On" : "Off"})` }, ...options] : options}
+          onChange={(v) => set(v === SHARED ? null : v === "on")}
         />
       );
-    case "choice":
+    }
+    case "choice": {
+      const sharedLabel = def.options.find((o) => o.value === String(effective))?.label ?? String(effective);
       return (
-        <Segmented<string> label={def.label} help={def.description} value={String(value)} options={def.options} onChange={set} />
-      );
-    case "number":
-      return (
-        <Stepper
+        <Segmented<string>
           label={def.label}
           help={def.description}
-          value={value as number}
+          value={following ? SHARED : String(effective)}
+          options={inherits ? [{ value: SHARED, label: `Shared (${sharedLabel})` }, ...def.options] : def.options}
+          onChange={(v) => set(v === SHARED ? null : v)}
+        />
+      );
+    }
+    case "number": {
+      const stepper = (
+        <Stepper
+          label={following ? `${def.label} (shared)` : def.label}
+          help={def.description}
+          value={effective as number}
           min={def.min}
           max={def.max}
           step={def.step}
           editable={def.editable}
-          format={(v) => (def.step < 1 ? v.toFixed(2) : String(v))}
+          format={(v) => formatStepped(v, def.step)}
           onChange={set}
         />
       );
+      if (!inherits || following) return stepper;
+      return (
+        <div className="setting-override">
+          {stepper}
+          <Button variant="ghost" size="sm" onPress={() => set(null)}>
+            Use shared value
+          </Button>
+        </div>
+      );
+    }
     case "pitchClasses": {
       const selected = value as number[];
       return (
@@ -136,13 +178,17 @@ function AppControl({ def }: { def: Extract<SettingDef, { source: "app" }> }) {
 function TransportControl({ def }: { def: Extract<SettingDef, { source: "transport" }> }) {
   const transport = useEngineState((s) => s.looper?.transport);
   const { patchTransport } = useEngineActions();
-  if (!transport) return null;
+  // Without a running looper there is no transport to change: keep the row
+  // visible (disabled, with the reason) instead of hiding it.
+  const reason = "Available while audio is running (start input from the Settings sheet or any Record button).";
   return (
     <Segmented<string>
       label={def.label}
-      help={def.description}
-      value={String(transport[def.key])}
+      help={transport ? def.description : `${def.description} ${reason}`}
+      value={transport ? String(transport[def.key]) : ""}
       options={def.options}
+      disabled={!transport}
+      disabledReason={transport ? undefined : reason}
       onChange={(v) => patchTransport({ [def.key]: v } as Partial<TransportState>)}
     />
   );

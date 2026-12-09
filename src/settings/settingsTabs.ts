@@ -22,19 +22,26 @@ export interface SettingsTab {
 
 export const SETTINGS_TABS: SettingsTab[] = [
   { id: "audio", label: "Audio & MIDI", categories: ["Audio input", "Noise reduction"] },
-  { id: "tuner", label: "Tuner", categories: ["Tuner"] },
-  { id: "make", label: "Play & Produce", categories: ["Looper", "Loop display", "New tracks", "Studio", "Produce", "Effects", "Effect defaults", "Pocket"] },
+  { id: "tuner", label: "Tuner", categories: ["Tuner", "Pitch detection"] },
+  { id: "make", label: "Play & Produce", categories: ["Looper", "Loop display", "New tracks", "Studio", "Produce", "Effects", "Effect defaults"] },
   { id: "practice", label: "Practice", categories: ["Practice", "Practice scales", "Sheet music", "Theory trainer"] },
   { id: "games", label: "Games", categories: ["Games", "Groove", "Pitch Catcher"] },
-  { id: "general", label: "General", categories: ["Appearance", "Navigation", "Digital keyboard colors"] },
+  { id: "general", label: "General", categories: ["Appearance", "Navigation", "Keyboard and staff", "Digital keyboard colors"] },
   { id: "diagnostics", label: "Diagnostics", categories: [] },
 ];
 
-const MAPPED = new Set(SETTINGS_TABS.flatMap((t) => t.categories));
+/**
+ * Categories whose settings only the Pocket iOS app reads (from its own
+ * UserDefaults, apps/pocket-ios PocketSettings.swift). They stay in the
+ * registry and index but are not shown on desktop, where they do nothing.
+ */
+export const DESKTOP_HIDDEN_CATEGORIES: readonly string[] = ["Pocket"];
+
+const MAPPED = new Set([...SETTINGS_TABS.flatMap((t) => t.categories), ...DESKTOP_HIDDEN_CATEGORIES]);
 
 /** Visible (non-internal) registry entries for a tab, grouped by category. Unmapped categories land in General. */
 export function tabSections(tab: SettingsTabId): { category: string; defs: SettingDef[] }[] {
-  const visible = SETTINGS.filter((s) => s.tier !== "internal");
+  const visible = SETTINGS.filter((s) => s.tier !== "internal" && !DESKTOP_HIDDEN_CATEGORIES.includes(s.category));
   const t = SETTINGS_TABS.find((x) => x.id === tab)!;
   const categories = [...t.categories];
   if (tab === "general") {
@@ -46,7 +53,8 @@ export function tabSections(tab: SettingsTabId): { category: string; defs: Setti
 }
 
 /** Registry entries on the basic settings sheet. */
-export const basicSettings = (): SettingDef[] => SETTINGS.filter((s) => s.basic && s.tier !== "internal");
+export const basicSettings = (): SettingDef[] =>
+  SETTINGS.filter((s) => s.basic && s.tier !== "internal" && !DESKTOP_HIDDEN_CATEGORIES.includes(s.category));
 
 /** Page options: the registry categories a page's Options button shows, and the tab its "All settings" link opens. */
 export interface PageOptions {
@@ -67,7 +75,7 @@ export const PAGE_OPTIONS: Partial<Record<NavTab, Record<string, PageOptions>>> 
     sheet: { categories: ["Sheet music"], tab: "practice", inputs: ["microphone", "midi"] },
     // Theory has its own topic-aware Options control; it still handles its input gate in-page.
     voice: { categories: [], tab: "practice", inputs: ["microphone"] },
-    tuner: { categories: ["Tuner"], tab: "tuner", inputs: ["microphone"], tuner: true },
+    tuner: { categories: ["Tuner", "Pitch detection"], tab: "tuner", inputs: ["microphone"], tuner: true },
   },
   games: {
     glider: { categories: ["Games"], tab: "games", inputs: ["microphone"] },

@@ -37,7 +37,6 @@ export type ScoreMeasureNumbers = "system" | "every" | "off";
 export type ScoreCursorStyle = "line" | "highlight" | "both";
 export type ScoreDisplayMode = "score" | "piano";
 export type ScoreKeyboard = "off" | "auto" | "25" | "37" | "49" | "61" | "76" | "88";
-export type ScoreKeyboardLabels = "off" | "c" | "all";
 export type ScoreKeyboardScroll = "fit" | "follow";
 export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
 export type ScaleDirection = "up" | "upDown";
@@ -256,7 +255,8 @@ export interface AppSettings extends EffectParamSettings {
   /** Inclusive MIDI bounds for generated note-reading questions. */
   "practice.theory.rangeLowMidi": number;
   "practice.theory.rangeHighMidi": number;
-  "practice.theory.keyboardNoteColors": boolean;
+  /** null follows keyboard.noteColors. */
+  "practice.theory.keyboardNoteColors": boolean | null;
   "practice.theory.listening": boolean;
   "practice.theory.listenInput": TheoryListenInput;
   /** Chord curriculum pools (docs/projects/music-theory). Set-valued: string ids. */
@@ -285,12 +285,14 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.letterShortcuts": boolean;
   "practice.theory.showAnswerName": boolean;
   "practice.theory.panelDoubleClick": TheoryPanelDoubleClick;
-  "practice.theory.keyboard.labels": TheoryKeyLabels;
+  /** null follows keyboard.keyLabels. */
+  "practice.theory.keyboard.labels": TheoryKeyLabels | null;
   "practice.theory.keyboard.size": TheoryPanelSize;
   "practice.theory.keyboard.contrast": TheoryContrast;
   "practice.theory.staff.size": TheoryPanelSize;
   "practice.theory.staff.contrast": TheoryContrast;
-  "practice.theory.staff.noteColors": boolean;
+  /** null follows notation.colorNotes. */
+  "practice.theory.staff.noteColors": boolean | null;
   "practice.theory.staff.noteNames": boolean;
   "practice.theory.name.size": TheoryPanelSize;
   "practice.theory.name.detail": boolean;
@@ -385,9 +387,18 @@ export interface AppSettings extends EffectParamSettings {
   "looper.trackDefaults.loopFit": LoopFit;
   "practice.scale.instrument": "piano";
   "practice.scale.followRange": boolean;
-  "practice.startNote.minClarity": number;
-  "practice.startNote.maxDriftCents": number;
-  "practice.startNote.holdMs": number;
+  /** Per-tool overrides: null follows pitch.minClarity / session.hold.*. */
+  "practice.startNote.minClarity": number | null;
+  "practice.startNote.maxDriftCents": number | null;
+  "practice.startNote.holdMs": number | null;
+  /** Shared "confident pitch" clarity gate (0–1); tools may override. */
+  "pitch.minClarity": number;
+  /** Shared "hold a steady note" detector: wobble allowed and hold time. */
+  "session.hold.steadyCents": number;
+  "session.hold.holdMs": number;
+  /** Shared key names and note colours for on-screen keyboards; tools may override. */
+  "keyboard.keyLabels": TheoryKeyLabels;
+  "keyboard.noteColors": boolean;
   "audio.previewVolume": number;
   /** Concert pitch (A4, Hz) shared by the tuner, pitch and chord reading, and previews. */
   "tuning.referenceA4": number;
@@ -439,9 +450,9 @@ export interface AppSettings extends EffectParamSettings {
   "voice.rangeLowMidi": number;
   /** Highest comfortable sung note (MIDI), set by the Range Finder. */
   "voice.rangeHighMidi": number;
-  "voice.rangeFinder.minClarity": number;
-  "voice.rangeFinder.maxStabilityCents": number;
-  "voice.rangeFinder.holdMs": number;
+  "voice.rangeFinder.minClarity": number | null;
+  "voice.rangeFinder.maxStabilityCents": number | null;
+  "voice.rangeFinder.holdMs": number | null;
   "games.difficulty": GameDifficulty;
   "games.range": GameRangeSource;
   "games.rangeLowMidi": number;
@@ -463,14 +474,14 @@ export interface AppSettings extends EffectParamSettings {
   "games.restEveryNotes": number;
   /** Duration of each breath rest, in beats. */
   "games.restBeats": number;
-  "games.voiceStartHoldMs": number;
+  "games.voiceStartHoldMs": number | null;
   "games.voiceStartToleranceCents": number;
   "games.viewportSemitones": number;
   /** Pitch smoothing time constant for the craft, ms. */
   "games.pitchSmoothingMs": number;
   /** How fast the craft sinks with no confident pitch, play-field heights per second. */
   "games.gravity": number;
-  "games.minClarity": number;
+  "games.minClarity": number | null;
   /** Best Pitch Glider score per difficulty. */
   "games.bestScores": Record<GameDifficulty, number>;
   "pitchCatcher.choiceCount": number;
@@ -492,8 +503,8 @@ export interface AppSettings extends EffectParamSettings {
   "groove.timingToleranceMs": number;
   "groove.micMinLevelDb": number;
   "groove.micMinRiseDb": number;
-  "groove.midiLowNote": number;
-  "groove.midiHighNote": number;
+  "groove.midiKickNote": number;
+  "groove.midiSnareNote": number;
   "groove.midiHatNote": number;
   "groove.autoAdvance": boolean;
   "groove.continuous": boolean;
@@ -542,10 +553,12 @@ export interface AppSettings extends EffectParamSettings {
   "score.cursorStyle": ScoreCursorStyle;
   "score.displayMode": ScoreDisplayMode;
   "score.keyboard": ScoreKeyboard;
-  "score.keyboardLabels": ScoreKeyboardLabels;
+  /** null follows keyboard.keyLabels. */
+  "score.keyboardLabels": TheoryKeyLabels | null;
   "score.keyboardShowNext": boolean;
   "score.keyboardScroll": ScoreKeyboardScroll;
-  "score.keyboardNoteColors": boolean;
+  /** null follows keyboard.noteColors. */
+  "score.keyboardNoteColors": boolean | null;
   "score.keyboardCollapsed": boolean;
 }
 
@@ -626,7 +639,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.keyboard.contrast": "normal",
   "practice.theory.staff.size": "medium",
   "practice.theory.staff.contrast": "normal",
-  "practice.theory.staff.noteColors": false,
+  "practice.theory.staff.noteColors": null,
   "practice.theory.staff.noteNames": false,
   "practice.theory.name.size": "medium",
   "practice.theory.name.detail": true,
@@ -712,8 +725,13 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.scale.instrument": "piano",
   "practice.scale.followRange": true,
   "practice.startNote.minClarity": 0.85,
-  "practice.startNote.maxDriftCents": 35,
-  "practice.startNote.holdMs": 600,
+  "practice.startNote.maxDriftCents": null,
+  "practice.startNote.holdMs": null,
+  "pitch.minClarity": 0.8,
+  "session.hold.steadyCents": 35,
+  "session.hold.holdMs": 600,
+  "keyboard.keyLabels": "c",
+  "keyboard.noteColors": false,
   "audio.previewVolume": 0.5,
   "tuning.referenceA4": 440,
   "audio.previewThroughEngine": true,
@@ -770,7 +788,7 @@ export const APP_DEFAULTS: AppSettings = {
   "games.viewportSemitones": 12,
   "games.pitchSmoothingMs": 30,
   "games.gravity": 0.25,
-  "games.minClarity": 0.8,
+  "games.minClarity": null,
   "games.bestScores": { superEasy: 0, easy: 0, medium: 0, hard: 0 },
   "pitchCatcher.choiceCount": 2,
   "pitchCatcher.autoAdvance": true,
@@ -789,8 +807,8 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.timingToleranceMs": 140,
   "groove.micMinLevelDb": -24,
   "groove.micMinRiseDb": 18,
-  "groove.midiLowNote": 36,
-  "groove.midiHighNote": 38,
+  "groove.midiKickNote": 36,
+  "groove.midiSnareNote": 38,
   "groove.midiHatNote": 42,
   "groove.autoAdvance": true,
   "groove.continuous": true,
@@ -835,10 +853,10 @@ export const APP_DEFAULTS: AppSettings = {
   "score.cursorStyle": "both",
   "score.displayMode": "score",
   "score.keyboard": "auto",
-  "score.keyboardLabels": "c",
+  "score.keyboardLabels": null,
   "score.keyboardShowNext": true,
   "score.keyboardScroll": "fit",
-  "score.keyboardNoteColors": false,
+  "score.keyboardNoteColors": null,
   "score.keyboardCollapsed": false,
 };
 
@@ -851,6 +869,12 @@ interface Base {
   category: string;
   tier: SettingTier;
   scope: SettingScope;
+  /**
+   * Per-tool override of a shared setting (settings README "Shared settings
+   * with per-tool overrides"): a stored null follows the shared value; any
+   * other value overrides it for this tool only. Read with resolveAppSetting.
+   */
+  inherits?: AppSettingId;
 }
 
 export type Choice = { value: string; label: string };
@@ -1238,8 +1262,9 @@ export const SETTINGS: SettingDef[] = [
     id: "practice.theory.keyboardNoteColors",
     source: "app",
     kind: "bool",
+    inherits: "keyboard.noteColors",
     label: "Color theory piano notes",
-    description: "Use the saved global C–B note colors for selected, target, and played keys. Off uses the neutral accent color.",
+    description: "Use the saved global C–B note colors for selected, target, and played keys. Off uses the neutral accent color. On by default here; Shared follows the app-wide keyboard note colours.",
     category: "Theory trainer",
     tier: "daily",
     scope: "app",
@@ -1422,9 +1447,9 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
-    id: "practice.theory.keyboard.labels", source: "app", kind: "choice",
+    id: "practice.theory.keyboard.labels", source: "app", kind: "choice", inherits: "keyboard.keyLabels",
     label: "Key names",
-    description: "Note names printed on the Theory keyboard's keys. Off keeps the keys blank, so the keyboard does not give answers away.",
+    description: "Note names printed on the Theory keyboard's keys. Off (the default here) keeps the keys blank, so the keyboard does not give answers away. Shared follows the app-wide key names.",
     category: "Theory trainer", tier: "daily", scope: "app",
     options: [
       { value: "off", label: "Off" },
@@ -1476,9 +1501,9 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
-    id: "practice.theory.staff.noteColors", source: "app", kind: "bool",
+    id: "practice.theory.staff.noteColors", source: "app", kind: "bool", inherits: "notation.colorNotes",
     label: "Colour staff notes",
-    description: "Colour each note head with its note colour (the same colours as the keyboard and pitch views).",
+    description: "Colour each note head with its note colour (the same colours as the keyboard and pitch views). Follows Colored staff notes unless set here.",
     category: "Theory trainer", tier: "preferences", scope: "app",
   },
   {
@@ -1961,7 +1986,7 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "bool",
     label: "Colored staff notes",
-    description: "Color notes on the staff with the note colors, shaded by accuracy. Off shows plain black-and-white notation.",
+    description: "Color notes on the staff with the note colors, shaded by accuracy. Off shows plain black-and-white notation. Theory's staff follows it unless set there.",
     category: "Practice",
     tier: "advanced",
     scope: "app",
@@ -2046,8 +2071,9 @@ export const SETTINGS: SettingDef[] = [
     min: 0.5,
     max: 0.99,
     step: 0.01,
+    inherits: "pitch.minClarity",
     label: "Range Finder clarity",
-    description: "How clear (periodic) your voice must be before the Range Finder counts a note.",
+    description: "How clear your voice must be before the Range Finder counts a note (0–1; 1 is a pure tone, breathy or noisy sound scores lower). Set stricter here (0.85; the shared clarity is 0.8) so range extremes are real notes.",
     category: "Voice",
     tier: "internal",
     scope: "app",
@@ -2059,8 +2085,9 @@ export const SETTINGS: SettingDef[] = [
     min: 5,
     max: 80,
     step: 5,
+    inherits: "session.hold.steadyCents",
     label: "Range Finder steadiness",
-    description: "How much your pitch may waver (cents) while the Range Finder counts a held note.",
+    description: "How much your pitch may waver (cents) while the Range Finder counts a held note. Tighter here (30¢; the shared value is 35¢) so a captured extreme is a held note, not a slide.",
     category: "Voice",
     tier: "internal",
     scope: "app",
@@ -2072,8 +2099,9 @@ export const SETTINGS: SettingDef[] = [
     min: 300,
     max: 3000,
     step: 100,
+    inherits: "session.hold.holdMs",
     label: "Range Finder hold time",
-    description: "How long, in ms, you must hold a note for the Range Finder to capture it.",
+    description: "How long, in ms, you must hold a note for the Range Finder to capture it. Longer here (800 ms; the shared hold is 600 ms) for the same reason.",
     category: "Voice",
     tier: "internal",
     scope: "app",
@@ -2278,8 +2306,9 @@ export const SETTINGS: SettingDef[] = [
     min: 100,
     max: 250,
     step: 25,
+    inherits: "session.hold.holdMs",
     label: "Hands-free start hold",
-    description: "How long to sing the randomized start note before a game begins, in ms.",
+    description: "How long to sing the randomized start note before a game begins, in ms. Much shorter here (250 ms; the shared hold is 600 ms) so a game starts quickly.",
     category: "Games",
     tier: "internal",
     scope: "app",
@@ -2330,8 +2359,9 @@ export const SETTINGS: SettingDef[] = [
     min: 0.5,
     max: 0.99,
     step: 0.01,
+    inherits: "pitch.minClarity",
     label: "Glider clarity",
-    description: "How clear your voice must be for the glider to follow it.",
+    description: "How clear your voice must be for the glider to follow it. Follows the shared pitch clarity unless set here.",
     category: "Games",
     tier: "internal",
     scope: "app",
@@ -2645,7 +2675,7 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "groove.midiLowNote",
+    id: "groove.midiKickNote",
     source: "app",
     kind: "number",
     min: 0,
@@ -2658,7 +2688,7 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "groove.midiHighNote",
+    id: "groove.midiSnareNote",
     source: "app",
     kind: "number",
     min: 0,
@@ -2774,6 +2804,77 @@ export const SETTINGS: SettingDef[] = [
     description: "Volume of scales and references played to hear them (not recorded into loops).",
     category: "Practice scales",
     tier: "advanced",
+    scope: "app",
+  },
+  // ---- Shared pitch detection and steady-note settings (tools may override) ----
+  {
+    id: "pitch.minClarity",
+    source: "app",
+    kind: "number",
+    min: 0.5,
+    max: 0.99,
+    step: 0.01,
+    label: "Pitch clarity",
+    description:
+      "How clear a sung or played sound must be (0–1) before the app trusts its pitch. 1 is a pure tone; breathy, noisy or very quiet sound scores lower. Lower accepts more sound but more wrong readings. Glider, Range Finder and the start-note capture follow it unless they set their own.",
+    category: "Pitch detection",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "session.hold.steadyCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 80,
+    step: 5,
+    label: "Steady note wobble",
+    description:
+      "How much the pitch may waver (cents) while a held note is being captured. Used wherever you hold a note to choose it (Scales start note; the Range Finder sets its own).",
+    category: "Pitch detection",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "session.hold.holdMs",
+    source: "app",
+    kind: "number",
+    min: 100,
+    max: 3000,
+    step: 50,
+    label: "Steady note hold",
+    description:
+      "How long (ms) to hold a note before it is captured. Used wherever you hold a note to choose it (Scales start note; the Range Finder and the games' hands-free start set their own).",
+    category: "Pitch detection",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "keyboard.keyLabels",
+    source: "app",
+    kind: "choice",
+    label: "Key names",
+    description:
+      "Note names on on-screen keyboards: C keys only (with octave, such as C4), white keys, every key, or none. Sheet music follows it; Theory sets Off so the keys do not give answers away.",
+    category: "Keyboard and staff",
+    tier: "preferences",
+    scope: "app",
+    options: [
+      { value: "c", label: "C keys" },
+      { value: "white", label: "White keys" },
+      { value: "all", label: "All keys" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "keyboard.noteColors",
+    source: "app",
+    kind: "bool",
+    label: "Note colors on keys",
+    description:
+      "Color pressed, target and played keys with the C–B note colors. Off uses green for right, red for wrong and the accent color. Sheet music follows it; Theory sets On.",
+    category: "Keyboard and staff",
+    tier: "preferences",
     scope: "app",
   },
   {
@@ -3023,8 +3124,9 @@ export const SETTINGS: SettingDef[] = [
     min: 0.5,
     max: 1,
     step: 0.05,
+    inherits: "pitch.minClarity",
     label: "Start note clarity",
-    description: "How clear a sung note must be for \"Start from my note\".",
+    description: "How clear a sung note must be for \"Start from my note\" (0–1). Set stricter here (0.85; the shared clarity is 0.8).",
     category: "Practice scales",
     tier: "internal",
     scope: "app",
@@ -3036,8 +3138,9 @@ export const SETTINGS: SettingDef[] = [
     min: 10,
     max: 50,
     step: 5,
+    inherits: "session.hold.steadyCents",
     label: "Start note steadiness",
-    description: "How far (cents) the sung note may wander while it is being captured.",
+    description: "How far (cents) the sung note may wander while it is being captured. Follows the shared steady-note value unless set here.",
     category: "Practice scales",
     tier: "internal",
     scope: "app",
@@ -3049,8 +3152,9 @@ export const SETTINGS: SettingDef[] = [
     min: 200,
     max: 2000,
     step: 50,
+    inherits: "session.hold.holdMs",
     label: "Start note hold",
-    description: "How long (ms) to hold the note for \"Start from my note\".",
+    description: "How long (ms) to hold the note for \"Start from my note\". Follows the shared hold time unless set here.",
     category: "Practice scales",
     tier: "internal",
     scope: "app",
@@ -3781,14 +3885,16 @@ export const SETTINGS: SettingDef[] = [
     id: "score.keyboardLabels",
     source: "app",
     kind: "choice",
+    inherits: "keyboard.keyLabels",
     label: "Key names",
-    description: "Name the C keys (with their octave, such as C4), every white key, or none.",
+    description: "Name the C keys (with their octave, such as C4), every white key, every key, or none. Follows the app-wide key names unless set here.",
     category: "Sheet music",
     tier: "advanced",
     scope: "app",
     options: [
       { value: "c", label: "C keys" },
-      { value: "all", label: "All white keys" },
+      { value: "white", label: "White keys" },
+      { value: "all", label: "All keys" },
       { value: "off", label: "Off" },
     ],
   },
@@ -3820,8 +3926,9 @@ export const SETTINGS: SettingDef[] = [
     id: "score.keyboardNoteColors",
     source: "app",
     kind: "bool",
+    inherits: "keyboard.noteColors",
     label: "Note colors on pressed keys",
-    description: "Color a key you press or sing with the app's C–B note color. Off uses green for right and red for wrong.",
+    description: "Color a key you press or sing with the app's C–B note color. Off uses green for right and red for wrong. Follows the app-wide keyboard note colours unless set here.",
     category: "Sheet music",
     tier: "advanced",
     scope: "app",
