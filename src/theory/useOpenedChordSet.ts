@@ -7,8 +7,16 @@ import { useEffect, useState } from "react";
 import { useEngineClient } from "../engine/EngineContext";
 import { renderChord } from "../library/chords";
 import { useNavPage, useNavStore } from "../nav/NavContext";
-import type { OpenedChordSet } from "./ChordTranslation";
-import { chordInversionSet, songChords } from "./chordSources";
+import { chordInversionSet, songChords, type SetChord } from "./chordSources";
+
+/** A chord set opened from elsewhere (Library song or chord); overrides the settings source while open. */
+export interface OpenedChordSet {
+  kind: "song" | "library";
+  title: string;
+  chords: SetChord[];
+  /** For a song: whether the chords came from its chord symbols or were read from its notes. */
+  origin?: "symbols" | "notes" | "none";
+}
 
 export type ChordSetParams = { chords: "song"; workId: string } | { chords: "chord"; root: string; definitionId: string };
 

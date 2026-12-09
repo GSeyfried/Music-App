@@ -30,18 +30,16 @@ import { PracticePanel } from "../practice/PracticePanel";
 import { isSingPage } from "../practice/singNav";
 import { ScalesPage } from "../practice/ScalesPage";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { VoiceCheck } from "../practice/VoiceCheck";
 import { useVoiceRange } from "../practice/voiceRange";
 import "../practice/practice.css";
 
 /** The hub cards, in order: page, blurb. */
 export const PRACTICE_PAGES: readonly { page: NavPage; blurb: string }[] = [
   { page: { id: "sing", title: "Sing it back" }, blurb: "Record a phrase, sing it back, see what to work on." },
-  { page: { id: "scales", title: "Scales" }, blurb: "Any key and scale, fitted to your range." },
+  { page: { id: "scales", title: "Scales & arpeggios" }, blurb: "Any scale or chord arpeggio, fitted to your range, ready to sing." },
   { page: { id: "sheet", title: "Sheet music" }, blurb: "Follow a score with your voice or a MIDI keyboard." },
-  { page: { id: "theory", title: "Theory" }, blurb: "Read, name and build notes, intervals, scales and chords." },
-  { page: { id: "voice", title: "Voice check" }, blurb: "Find your lowest and highest comfortable notes." },
-  { page: { id: "tuner", title: "Tuner & pitch" }, blurb: "Tuner, live chord and your pitch over time." },
+  { page: { id: "theory", title: "Theory" }, blurb: "Notes, intervals, scales and chords — read, name, play, with explanations." },
+  { page: { id: "tuner", title: "Tuner & range" }, blurb: "Tuner, live chord, pitch over time — and find your voice range." },
 ];
 
 function SingMeta() {
@@ -116,9 +114,10 @@ function PracticePage({ id }: { id: string }) {
     case "theory":
       return <TheoryTrainer />;
     case "voice":
-      return <VoiceCheck />;
+      // Old Voice check links (Continue cards, Games hub) open the Range tab.
+      return <LivePage tab="range" />;
     case "tuner":
-      return <LivePage />;
+      return <LivePage tab="tuner" />;
     default:
       return null;
   }
@@ -128,7 +127,7 @@ export function PracticeLab() {
   const { page } = useNavPage("practice");
   const capturing = useEngineState((s) => s.status.capturing);
   const liveWidgets = useAppSetting("nav.practiceLiveWidgets");
-  const id = page && (PRACTICE_PAGES.some((p) => p.page.id === page.id) || isSingPage(page)) ? page.id : "hub";
+  const id = page && (PRACTICE_PAGES.some((p) => p.page.id === page.id) || page.id === "voice" || isSingPage(page)) ? page.id : "hub";
   return (
     <PracticeProvider>
       {id === "hub" ? (

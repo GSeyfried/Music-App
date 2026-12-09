@@ -41,13 +41,16 @@ export type ScoreKeyboardLabels = "off" | "c" | "all";
 export type ScoreKeyboardScroll = "fit" | "follow";
 export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
 export type ScaleDirection = "up" | "upDown";
-export type TheoryAnswerMode = "both" | "letters" | "piano";
 export type TheoryClef = "grand" | "treble" | "bass";
 export type TheoryListenInput = "midi" | "microphone";
 export type TheoryEnharmonicAnswers = "contextual" | "strict" | "accept";
 export type TheoryVoicingMatch = "exact" | "inversion";
 export type TheoryChordSurface = "staff" | "name" | "piano" | "sound";
 export type TheoryChordSource = "mix" | "key";
+export type TheoryTopic = "notes" | "intervals" | "scales" | "chords";
+export type TheoryExplainMode = "auto" | "button" | "off";
+export type TheoryOctaveMatch = "exact" | "any";
+export type TheoryScaleDirection = "up" | "down" | "upDown";
 export type BeatLabMetronome = "on" | "countIn" | "off";
 export type BeatLabShowPattern = "always" | "beforeStart" | "never";
 export type BeatLabGradeStyle = "letters" | "bands";
@@ -181,8 +184,6 @@ export interface AppSettings extends EffectParamSettings {
   /** Root register and gate used by generated chord previews and diagrams. */
   "library.chordRootOctave": number;
   "library.chordPreviewSeconds": number;
-  /** Default answer surface for staff-note matching. */
-  "practice.theory.answerMode": TheoryAnswerMode;
   /** Staff used when a theory exercise can choose its clef. */
   "practice.theory.clef": TheoryClef;
   /** Inclusive MIDI bounds for generated note-reading questions. */
@@ -199,7 +200,27 @@ export interface AppSettings extends EffectParamSettings {
   /** Chord translation roles: one prompt panel; enabled answer panels. */
   "practice.theory.chordPromptSurface": TheoryChordSurface;
   "practice.theory.chordAnswerSurfaces": string[];
-  "practice.theory.chordSoundSurface": boolean;
+  "practice.theory.soundPanel": boolean;
+  "practice.theory.topic": TheoryTopic;
+  "practice.theory.explainOnMistake": TheoryExplainMode;
+  "practice.theory.optionsOpen": boolean;
+  "practice.theory.autoNextMs": number;
+  "practice.theory.notes.names": string[];
+  "practice.theory.notes.maxLedger": number;
+  "practice.theory.notes.pianoOctave": TheoryOctaveMatch;
+  "practice.theory.notes.prompt": TheoryChordSurface;
+  "practice.theory.notes.answers": string[];
+  "practice.theory.intervals.set": string[];
+  "practice.theory.intervals.directions": string[];
+  "practice.theory.intervals.roots": string[];
+  "practice.theory.intervals.prompt": TheoryChordSurface;
+  "practice.theory.intervals.answers": string[];
+  "practice.theory.scales.kinds": string[];
+  "practice.theory.scales.tonics": string[];
+  "practice.theory.scales.maxAccidentals": number;
+  "practice.theory.scales.direction": TheoryScaleDirection;
+  "practice.theory.scales.prompt": TheoryChordSurface;
+  "practice.theory.scales.answers": string[];
   "practice.theory.doubleAccidentals": boolean;
   /** Chord practice source when no song or Library chord was opened: settings mix or a key. */
   "practice.theory.chordSource": TheoryChordSource;
@@ -463,7 +484,6 @@ export const APP_DEFAULTS: AppSettings = {
   "library.recentCap": 20,
   "library.chordRootOctave": 4,
   "library.chordPreviewSeconds": 1.2,
-  "practice.theory.answerMode": "both",
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
   "practice.theory.rangeHighMidi": 77,
@@ -476,7 +496,27 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.inversions": ["0", "1", "2"],
   "practice.theory.chordPromptSurface": "staff",
   "practice.theory.chordAnswerSurfaces": ["staff", "name", "piano"],
-  "practice.theory.chordSoundSurface": false,
+  "practice.theory.soundPanel": false,
+  "practice.theory.topic": "notes",
+  "practice.theory.explainOnMistake": "auto",
+  "practice.theory.optionsOpen": false,
+  "practice.theory.autoNextMs": 0,
+  "practice.theory.notes.names": ["C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"],
+  "practice.theory.notes.maxLedger": 2,
+  "practice.theory.notes.pianoOctave": "exact",
+  "practice.theory.notes.prompt": "staff",
+  "practice.theory.notes.answers": ["staff", "name", "piano"],
+  "practice.theory.intervals.set": ["m2", "M2", "m3", "M3", "P4", "A4", "P5", "m6", "M6", "m7", "M7", "P8"],
+  "practice.theory.intervals.directions": ["up"],
+  "practice.theory.intervals.roots": ["C", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"],
+  "practice.theory.intervals.prompt": "staff",
+  "practice.theory.intervals.answers": ["staff", "name", "piano"],
+  "practice.theory.scales.kinds": ["major", "naturalMinor", "harmonicMinor"],
+  "practice.theory.scales.tonics": ["C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"],
+  "practice.theory.scales.maxAccidentals": 4,
+  "practice.theory.scales.direction": "up",
+  "practice.theory.scales.prompt": "staff",
+  "practice.theory.scales.answers": ["staff", "name", "piano"],
   "practice.theory.doubleAccidentals": false,
   "practice.theory.chordSource": "mix",
   "practice.theory.chordKeyTonic": "C",
@@ -1011,21 +1051,7 @@ export const SETTINGS: SettingDef[] = [
     tier: "preferences",
     scope: "app",
   },
-  {
-    id: "practice.theory.answerMode",
-    source: "app",
-    kind: "choice",
-    label: "Theory answer controls",
-    description: "Show note-letter buttons, a piano keyboard, or both in note-matching exercises. Connected MIDI always remains available.",
-    category: "Theory trainer",
-    tier: "daily",
-    scope: "app",
-    options: [
-      { value: "both", label: "Letters and piano" },
-      { value: "letters", label: "Letters" },
-      { value: "piano", label: "Piano" },
-    ],
-  },
+
   {
     id: "practice.theory.clef",
     source: "app",
@@ -1164,6 +1190,184 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
+    id: "practice.theory.soundPanel", source: "app", kind: "bool",
+    label: "Sound panel",
+    description: "Add Sound to every Theory exercise: as the prompt (hear it, then answer) or as an answer (sing or play it to the microphone). Microphone answers check pitch, not spelling.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.explainOnMistake", source: "app", kind: "choice",
+    label: "Explanations",
+    description: "After a wrong answer: open the explanation automatically, offer a “Why?” button, or show only the short feedback. The Learn section under each question is always available.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "auto", label: "Open automatically" },
+      { value: "button", label: "Why? button" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
+    id: "practice.theory.autoNextMs", source: "app", kind: "number", min: 0, max: 5000, step: 250,
+    label: "Auto-advance",
+    description: "Move to the next question this long after solving one (ms). 0 waits for Enter or Next.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.notes.names", source: "app", kind: "multi", minSelected: 1,
+    label: "Notes: note names",
+    description: "Exactly which written note names can appear, including rare spellings like E♯ and C♭.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: ["C", "C#", "Cb", "D", "D#", "Db", "E", "E#", "Eb", "F", "F#", "Fb", "G", "G#", "Gb", "A", "A#", "Ab", "B", "B#", "Bb"].map((n) => ({ value: n, label: n.replace("#", "♯").replace("b", "♭") })),
+  },
+  {
+    id: "practice.theory.notes.maxLedger", source: "app", kind: "number", min: 0, max: 5, step: 1,
+    label: "Notes: ledger lines",
+    description: "Most ledger lines a note may need above or below its staff.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.notes.pianoOctave", source: "app", kind: "choice",
+    label: "Notes: piano octave",
+    description: "Piano answers must be in the written octave, or any octave counts. Sound answers always accept any octave.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "exact", label: "Written octave" },
+      { value: "any", label: "Any octave" },
+    ],
+  },
+  {
+    id: "practice.theory.notes.prompt", source: "app", kind: "choice",
+    label: "Notes: prompt panel",
+    description: "Which panel shows the note — the others are where you answer. The same toggle sits on the exercise.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.notes.answers", source: "app", kind: "multi", minSelected: 1,
+    label: "Notes: answer panels",
+    description: "Panels you answer in (the prompt panel is skipped). A question is solved when every one is right.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.intervals.set", source: "app", kind: "multi", minSelected: 1,
+    label: "Intervals: which intervals",
+    description: "Intervals that can be asked. Augmented and diminished ones teach spelling (A4 vs d5 are the same keys).",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: ["P1", "m2", "M2", "A2", "m3", "M3", "d4", "P4", "A4", "d5", "P5", "A5", "m6", "M6", "d7", "m7", "M7", "P8"].map((v) => ({ value: v, label: v })),
+  },
+  {
+    id: "practice.theory.intervals.directions", source: "app", kind: "multi", minSelected: 1,
+    label: "Intervals: direction",
+    description: "Melodic up, melodic down, or both notes together (harmonic).",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "up", label: "Up" },
+      { value: "down", label: "Down" },
+      { value: "together", label: "Together" },
+    ],
+  },
+  {
+    id: "practice.theory.intervals.roots", source: "app", kind: "multi", minSelected: 1,
+    label: "Intervals: starting notes",
+    description: "Written names the lower note may have.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: ["C", "C#", "Cb", "D", "D#", "Db", "E", "E#", "Eb", "F", "F#", "Fb", "G", "G#", "Gb", "A", "A#", "Ab", "B", "B#", "Bb"].map((n) => ({ value: n, label: n.replace("#", "♯").replace("b", "♭") })),
+  },
+  {
+    id: "practice.theory.intervals.prompt", source: "app", kind: "choice",
+    label: "Intervals: prompt panel",
+    description: "Which panel shows the interval — the others are where you answer. The same toggle sits on the exercise.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.intervals.answers", source: "app", kind: "multi", minSelected: 1,
+    label: "Intervals: answer panels",
+    description: "Panels you answer in (the prompt panel is skipped). A question is solved when every one is right.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.scales.kinds", source: "app", kind: "multi", minSelected: 1,
+    label: "Scales: scale types",
+    description: "Scale types that can be asked.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      ["major", "Major"], ["naturalMinor", "Natural minor"], ["harmonicMinor", "Harmonic minor"], ["melodicMinor", "Melodic minor"],
+      ["dorian", "Dorian"], ["phrygian", "Phrygian"], ["lydian", "Lydian"], ["mixolydian", "Mixolydian"], ["locrian", "Locrian"],
+      ["majorPentatonic", "Major pentatonic"], ["minorPentatonic", "Minor pentatonic"], ["blues", "Blues"], ["chromatic", "Chromatic"],
+    ].map(([value, label]) => ({ value, label })),
+  },
+  {
+    id: "practice.theory.scales.tonics", source: "app", kind: "multi", minSelected: 1,
+    label: "Scales: starting notes",
+    description: "Written names the tonic may have.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: ["C", "C#", "Cb", "D", "D#", "Db", "E", "E#", "Eb", "F", "F#", "Fb", "G", "G#", "Gb", "A", "A#", "Ab", "B", "B#", "Bb"].map((n) => ({ value: n, label: n.replace("#", "♯").replace("b", "♭") })),
+  },
+  {
+    id: "practice.theory.scales.maxAccidentals", source: "app", kind: "number", min: 0, max: 7, step: 1,
+    label: "Scales: most accidentals",
+    description: "Leave out scales that need more sharps or flats than this.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.scales.direction", source: "app", kind: "choice",
+    label: "Scales: direction",
+    description: "Write and play the scale ascending, descending, or up and back down.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "up", label: "Up" },
+      { value: "down", label: "Down" },
+      { value: "upDown", label: "Up and down" },
+    ],
+  },
+  {
+    id: "practice.theory.scales.prompt", source: "app", kind: "choice",
+    label: "Scales: prompt panel",
+    description: "Which panel shows the scale — the others are where you answer. The same toggle sits on the exercise.",
+    category: "Theory trainer", tier: "daily", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
+    id: "practice.theory.scales.answers", source: "app", kind: "multi", minSelected: 1,
+    label: "Scales: answer panels",
+    description: "Panels you answer in (the prompt panel is skipped). A question is solved when every one is right.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+    options: [
+      { value: "staff", label: "Staff" },
+      { value: "name", label: "Name" },
+      { value: "piano", label: "Piano" },
+      { value: "sound", label: "Sound" },
+    ],
+  },
+  {
     id: "practice.theory.doubleAccidentals", source: "app", kind: "bool",
     label: "Double sharps and flats",
     description: "Allow chords whose notes need a double sharp or flat, such as D♯ major (D♯–F𝄪–A♯) or E♭ diminished 7th (E♭–G♭–B𝄫–D𝄫).",
@@ -1222,12 +1426,7 @@ export const SETTINGS: SettingDef[] = [
       { value: "shuffle", label: "Shuffled" },
     ],
   },
-  {
-    id: "practice.theory.chordSoundSurface", source: "app", kind: "bool",
-    label: "Sound in chord exercises",
-    description: "Add Sound as a prompt (hear the chord) or answer (play it to the microphone). Off by default; microphone answers only count for chord types the analyser recognises reliably.",
-    category: "Theory trainer", tier: "preferences", scope: "app",
-  },
+
   {
     id: "practice.theory.rareRoots", source: "app", kind: "bool",
     label: "Unusual chord roots",

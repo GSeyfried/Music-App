@@ -10,7 +10,6 @@ import { useRef, useState } from "react";
 import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
 import { InputGate } from "../components/InputGate";
-import { PageHeader } from "../components/ui/primitives";
 import { noteLabel, STALE_MS } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
 import { getAppSetting } from "../settings/appSettings";
@@ -237,10 +236,10 @@ export function RangeFinder() {
   );
 }
 
+/** The range finder as a tab of Tuner & range (no page header of its own). */
 export function VoiceCheck() {
   return (
     <>
-      <PageHeader eyebrow="Practice" title="Voice check" />
       <InputGate needs={{ mic: true }} purpose="find your range" action="Find my range" />
       <RangeFinder />
     </>

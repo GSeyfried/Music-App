@@ -147,6 +147,32 @@ Before implementation, introduce one shared `SpelledPitch`/`PitchName` domain
 type and spelling service used by Theory, notation, score/lead-sheet display
 and chord labels. Do not add another local note-name table.
 
+## Topics and the shared exercise (built 2026-12-08)
+
+Theory has four topics — **Notes, Intervals, Scales, Chords** — replacing the six old modes
+(Match notes / Construct notes are Notes with a Staff or Name prompt). Each topic is a
+`TopicAdapter` (`src/theory/topics/`) that generates, draws, names, grades and **explains**
+questions; `TheoryExercise.tsx` provides the Staff / Name / Piano / (Sound) panels.
+
+- **Full control per topic** (all in the registry, `practice.theory.<topic>.*`): Notes — each of
+  the 21 spellings on/off, ledger lines, range, piano octave; Intervals — any of 18 intervals,
+  up/down/together, starting notes, double accidentals; Scales — 13 types, starting notes, most
+  accidentals, direction; Chords — roots, accidentals, qualities, inversions, key/song/Library
+  sets. Each topic has its own prompt and answer panels. Beginner / Intermediate / Advanced
+  presets write the pools; any hand edit shows “Custom”.
+- **Explanations**: every wrong answer carries one (how to read the line/space with mnemonics;
+  count letters then half steps; step pattern and the differing degree; chord stacking, the
+  differing note, which tone is in the bass). `explainOnMistake` = open automatically / Why?
+  button / off. A **Learn** section under each question explains the answer — shown only after
+  an attempt or on “Show the answer and explanation”.
+- **Keyboard**: 1–9 pick a choice, Enter (or N) goes to the next question after a solve, Enter
+  checks a full chord on the piano. Optional auto-advance (`autoNextMs`).
+- **Small screens**: one header row (title, topic tabs, score); options in a drawer that
+  collapses to a one-line summary (remembered); panel and staff heights reserved, and the
+  staff holds its height while redrawing, so a new question never moves the page.
+- **Sound panel** (`soundPanel`) for every topic: prompt (hear it, then answer) or answer
+  (sing/play to the mic — pitch class in order; chords by live chord recognition).
+
 ## Relationship to current code
 
 - The former hard-coded `CHORD_INVERSIONS` MIDI arrays now derive from the

@@ -204,3 +204,72 @@ export function spellScaleFromPc(tonicMidi: number, kind: string, semitoneSteps:
   const scale = best!;
   return withOctaveTop ? [...scale, { ...scale[0], octave: scale[0].octave + 1 }] : scale;
 }
+
+// ---- Intervals between written pitches ----------------------------------------------------
+
+/** The 21 single-accidental spellings, in letter order (C, C♯, C♭, D …). */
+export const ALL_PITCH_NAMES: PitchName[] = LETTERS.flatMap((letter) => [0, 1, -1].map((alter) => ({ letter, alter })));
+export const pitchNameId = (p: PitchName) => `${p.letter}${p.alter > 0 ? "#".repeat(p.alter) : "b".repeat(-p.alter)}`;
+export function parsePitchName(id: string): PitchName | null {
+  const p = parsePitch(id, 4);
+  return p ? { letter: p.letter, alter: p.alter } : null;
+}
+
+export type IntervalQuality = "P" | "M" | "m" | "A" | "d" | "AA" | "dd";
+
+export interface SpelledInterval {
+  /** 1 = unison, 2 = second … 8 = octave. */
+  number: number;
+  quality: IntervalQuality;
+  semitones: number;
+  /** "M3", "P5", "A4" … */
+  short: string;
+  /** "Major 3rd", "Perfect 5th", "Augmented 4th" … */
+  name: string;
+}
+
+const PERFECT_NUMBERS = new Set([1, 4, 5, 8]);
+/** Semitones of the perfect/major interval for each simple number. */
+const BASE_SEMITONES: Record<number, number> = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 8: 12 };
+const QUALITY_NAME: Record<IntervalQuality, string> = { P: "Perfect", M: "Major", m: "Minor", A: "Augmented", d: "Diminished", AA: "Doubly augmented", dd: "Doubly diminished" };
+const ORDINAL = ["", "unison", "2nd", "3rd", "4th", "5th", "6th", "7th", "octave"];
+
+/** Interval from `low` up to `high` as written (letters decide the number, semitones the quality). */
+export function spelledInterval(low: SpelledPitch, high: SpelledPitch): SpelledInterval | null {
+  const steps = diatonicIndex(high) - diatonicIndex(low);
+  const semitones = midiOf(high) - midiOf(low);
+  if (steps < 0 || steps > 7) return null;
+  const number = steps + 1;
+  const diff = semitones - BASE_SEMITONES[number];
+  let quality: IntervalQuality | null;
+  if (PERFECT_NUMBERS.has(number)) quality = diff === 0 ? "P" : diff === 1 ? "A" : diff === -1 ? "d" : diff === 2 ? "AA" : diff === -2 ? "dd" : null;
+  else quality = diff === 0 ? "M" : diff === -1 ? "m" : diff === 1 ? "A" : diff === -2 ? "d" : null;
+  if (!quality) return null;
+  return { number, quality, semitones, short: `${quality}${number}`, name: number === 1 && quality === "P" ? "Perfect unison" : `${QUALITY_NAME[quality]} ${ORDINAL[number]}` };
+}
+
+/** Semitones for an interval short name ("M3" → 4, "A4" → 6, "d5" → 6). */
+export function intervalSemitones(short: string): number | null {
+  const m = /^(AA|dd|P|M|m|A|d)(\d)$/.exec(short);
+  if (!m) return null;
+  const q = m[1] as IntervalQuality;
+  const n = Number(m[2]);
+  if (!(n in BASE_SEMITONES)) return null;
+  const perfect = PERFECT_NUMBERS.has(n);
+  if ((perfect && (q === "M" || q === "m")) || (!perfect && q === "P")) return null;
+  const offset = perfect ? ({ P: 0, A: 1, d: -1, AA: 2, dd: -2 } as Record<string, number>)[q] : ({ M: 0, m: -1, A: 1, d: -2, AA: 2, dd: -3 } as Record<string, number>)[q];
+  return BASE_SEMITONES[n] + offset;
+}
+
+/** The written pitch an interval above `low` (letters by number, alteration by semitones). */
+export function intervalAbove(low: SpelledPitch, short: string): SpelledPitch | null {
+  const semis = intervalSemitones(short);
+  if (semis === null) return null;
+  return spellAbove(low, Number(short.replace(/\D/g, "")) - 1, semis);
+}
+
+export function intervalName(short: string): string {
+  const low: SpelledPitch = { letter: "C", alter: 0, octave: 4 };
+  const high = intervalAbove(low, short);
+  return (high && spelledInterval(low, high)?.name) ?? short;
+}

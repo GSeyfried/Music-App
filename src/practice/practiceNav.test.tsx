@@ -27,19 +27,19 @@ function renderApp() {
 const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("Practice hub", () => {
-  it("shows the rule line and six activity cards that push their pages", async () => {
+  it("shows the rule line and five activity cards that push their pages", async () => {
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(await screen.findByText("Real music and skills, scored, with history.")).toBeTruthy();
-    const titles = ["Sing it back", "Scales", "Sheet music", "Theory", "Voice check", "Tuner & pitch"];
+    const titles = ["Sing it back", "Scales & arpeggios", "Sheet music", "Theory", "Tuner & range"];
     for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}`) })).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Practice" })).toBeNull(); // no activity switch
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull(); // nothing opened yet
-    fireEvent.click(screen.getByRole("button", { name: /^Tuner & pitch/ }));
-    expect(nav.current("practice")).toEqual({ id: "tuner", title: "Tuner & pitch" });
+    fireEvent.click(screen.getByRole("button", { name: /^Tuner & range/ }));
+    expect(nav.current("practice")).toEqual({ id: "tuner", title: "Tuner & range" });
     expect(await screen.findByRole("region", { name: "Tuner" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Live pitch" })).toBeTruthy();
-    expect(crumbs()).toEqual(["Practice", "Tuner & pitch"]);
+    expect(crumbs()).toEqual(["Practice", "Tuner & range"]);
   });
 
   it("Continue reopens the last page, and honours nav.showContinueCard", async () => {
@@ -76,12 +76,12 @@ describe("Practice hub", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
     expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
-    expect(screen.getByText("Practice", { selector: ".page-header-eyebrow" })).toBeTruthy();
     expect(screen.queryByText(/Assess · Theory/)).toBeNull();
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
     act(() => mock.tick(0.1));
     expect((await client.status()).capturing).toBe(false);
 
+    fireEvent.click(screen.getByRole("button", { name: /^Options/ }));
     fireEvent.click(screen.getByRole("button", { name: "Listen to me" }));
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Listen with" })).getByRole("radio", { name: "Mic" }));
     expect(getAppSetting("practice.theory.listenInput")).toBe("microphone");

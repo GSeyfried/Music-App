@@ -513,7 +513,6 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `practice.theory.answerMode` | Theory answer controls | Show note-letter buttons, an onscreen piano, or both. Connected MIDI remains available. | Letters and piano | app | Match notes answer surface | exists |
 | `practice.theory.clef` | Theory staff | Default to a grand staff, or focus generated questions on treble or bass. | Grand staff | app | Theory toolbar and notation | exists |
 | `practice.theory.rangeLowMidi` | Theory low note | Inclusive lowest generated note for note reading/construction. | 43 (G2) | app | Question generator | exists |
 | `practice.theory.rangeHighMidi` | Theory high note | Inclusive highest generated note for note reading/construction. | 77 (F5) | app | Question generator | exists |
@@ -528,12 +527,32 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.inversions` | Inversions | Include root position and selected inversion positions. | Root, first and second | app | Theory settings; inversion exercises | exists |
 | `practice.theory.chordPromptSurface` | Chord prompt | Which panel reveals the target chord: staff notes, chord name, piano voicing or optional sound. The other enabled panels accept answers. | Staff notes | app | Theory chord translation role toggle | exists |
 | `practice.theory.chordAnswerSurfaces` | Chord answer panels | Learner-input panels enabled alongside the single prompt; the prompt panel is skipped, so normally the other two visual representations answer. | Staff, Name and Piano | app | Theory chord translation panels | exists |
-| `practice.theory.chordSoundSurface` | Sound in chord translation | Add Sound to the same prompt/input role system. Off keeps Hear→Play out of the default workflow. | off | app | Theory chord translation panels | exists |
 | `practice.theory.choiceCount` | Answer choices | Number of plausible answers shown in multiple-choice theory questions. | 6 | app | Theory settings; chord/scale/interval choices | exists |
 | `practice.theory.enharmonicAnswers` | Enharmonic answers | Contextual requires exact spelling in notation/name drills but accepts sounding pitch for piano/voice; alternatives always require spelling or always accept equivalents. | Contextual | app | Theory scoring and feedback | exists |
 
 | `practice.theory.rareRoots` | Unusual chord roots | Allow E♯, B♯, F♭ and C♭ as chord roots. | off | app | Theory settings; chord generation | exists |
 | `practice.theory.chordVoicingMatch` | Staff chord matching | When Staff is the prompt and Piano an answer: Exact needs the written octaves; Inversion accepts any spacing with the right bass. With a Name, Piano or Sound prompt, any voicing with the right bass is accepted. | Exact keys | app | Theory chord grading | exists |
+| `practice.theory.topic` | Theory topic | Last opened topic: Notes, Intervals, Scales or Chords. Replaces the six exercise modes (Match notes = Notes with Staff prompt; Construct notes = Notes with Name prompt). | Notes | app | Theory topic tabs | internal |
+| `practice.theory.soundPanel` | Sound panel | Sound as a fourth panel in every topic: prompt (hear it) or answer (sing/play to the mic; pitch only, any octave). Replaces `chordSoundSurface`. | off | app | Theory exercise | exists |
+| `practice.theory.explainOnMistake` | Explanations | After a wrong answer: open the explanation automatically, show a Why? button, or off. Learn is always available (shows the answer only after an attempt or on request). | Open automatically | app | Theory exercise | exists |
+| `practice.theory.optionsOpen` | Options drawer open | Whether Theory's options drawer is expanded; collapsed it shows a one-line summary. | closed | app | Theory header | internal |
+| `practice.theory.autoNextMs` | Auto-advance | Move on this long after a solve; 0 waits for Enter/N/Next. | 0 | app | Theory exercise | exists |
+| `practice.theory.notes.names` | Notes: note names | The 21 single-accidental spellings, individually included/excluded. | Naturals + C♯ D♭ D♯ E♭ F♯ G♭ G♯ A♭ A♯ B♭ | app | Notes pool | exists |
+| `practice.theory.notes.maxLedger` | Notes: ledger lines | Most ledger lines above/below the note's staff. | 2 | app | Notes pool | exists |
+| `practice.theory.notes.pianoOctave` | Notes: piano octave | Written octave or any octave for piano answers. | Written octave | app | Notes grading | exists |
+| `practice.theory.notes.prompt` | Notes: prompt panel | Which panel shows the question (role model per topic). | Staff | app | Notes exercise | exists |
+| `practice.theory.notes.answers` | Notes: answer panels | Panels the learner answers in; the prompt panel is skipped. | Staff, Name, Piano | app | Notes exercise | exists |
+| `practice.theory.intervals.set` | Intervals: which intervals | P1 m2 M2 A2 m3 M3 d4 P4 A4 d5 P5 A5 m6 M6 d7 m7 M7 P8. | m2–P8 incl. A4 | app | Intervals pool | exists |
+| `practice.theory.intervals.directions` | Intervals: direction | Up, down, together (harmonic). | Up | app | Intervals pool | exists |
+| `practice.theory.intervals.roots` | Intervals: starting notes | Allowed spellings of the lower note. | Naturals + E♭ F♯ A♭ B♭ | app | Intervals pool | exists |
+| `practice.theory.intervals.prompt` | Intervals: prompt panel | Which panel shows the question (role model per topic). | Staff | app | Intervals exercise | exists |
+| `practice.theory.intervals.answers` | Intervals: answer panels | Panels the learner answers in; the prompt panel is skipped. | Staff, Name, Piano | app | Intervals exercise | exists |
+| `practice.theory.scales.kinds` | Scales: scale types | Any of the 13 scale kinds. | Major, natural minor, harmonic minor | app | Scales pool | exists |
+| `practice.theory.scales.tonics` | Scales: starting notes | Allowed tonic spellings. | 17 common spellings | app | Scales pool | exists |
+| `practice.theory.scales.maxAccidentals` | Scales: most accidentals | Leaves out scales needing more sharps/flats. | 4 | app | Scales pool | exists |
+| `practice.theory.scales.direction` | Scales: direction | Up, down, up and down. | Up | app | Scales exercise | exists |
+| `practice.theory.scales.prompt` | Scales: prompt panel | Which panel shows the question (role model per topic). | Staff | app | Scales exercise | exists |
+| `practice.theory.scales.answers` | Scales: answer panels | Panels the learner answers in; the prompt panel is skipped. | Staff, Name, Piano | app | Scales exercise | exists |
 | `practice.theory.doubleAccidentals` | Double sharps and flats | Allow chords whose tones need 𝄪/𝄫 (D♯ major, E♭dim7). Roots stay single-accidental; distractors are never more altered than the answer. | off | app | Theory chord pool | exists |
 | `practice.theory.chordSource` | Chords from | Settings mix (random from the pools) or a key's diatonic chords. A song or Library chord opened from the Library overrides this while open. | Settings mix | app | Chord exercise source bar | exists |
 | `practice.theory.chordKeyTonic` | Key | Tonic for key-based chord practice (18 spellings, C♭ to C♯ plus G♯/D♯/A♯ for minor keys). | C | app | Chord exercise source bar | exists |
