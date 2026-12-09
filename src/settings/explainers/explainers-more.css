@@ -1,0 +1,156 @@
+/* Explainers E4, E9, E10, E11 (SETTING_EXPLAINERS.md). Imported by those components. */
+
+/* ---- E4 metronome ---- */
+.explainer-metro-svg {
+  width: 100%;
+  height: auto;
+}
+.explainer-metro-bar {
+  fill: transparent;
+  stroke: var(--viz-grid-strong);
+}
+.explainer-metro-bar[data-section="countIn"] {
+  fill: var(--viz-note);
+}
+.explainer-metro-bar[data-section="silent"] {
+  stroke-dasharray: 3 3;
+}
+.explainer-metro-tick {
+  stroke: var(--text-dim);
+  stroke-width: 1.5;
+}
+.explainer-metro-tick[data-kind="accent"] {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.explainer-metro-tick[data-audible="false"] {
+  stroke: var(--text-faint);
+  stroke-dasharray: 2 2;
+  stroke-width: 1;
+}
+.explainer-metro-row:not([data-current]) .explainer-metro-label {
+  fill: var(--text-faint);
+}
+.explainer-metro-row[data-current] .explainer-metro-bar {
+  stroke: var(--accent);
+}
+.explainer-metro-label {
+  fill: var(--text);
+  font-size: 9px;
+}
+.explainer-metro-note {
+  fill: var(--accent);
+  opacity: 0.7;
+}
+.explainer-metro-head {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.explainer-metro-pulse {
+  fill: var(--text-dim);
+}
+.explainer-metro-pulse[data-accent="true"] {
+  fill: var(--accent);
+}
+.explainer-metro-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+
+/* ---- E9 note colours ---- */
+.explainer-colors {
+  display: grid;
+  gap: var(--s-2);
+}
+.explainer-swatches {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+}
+.explainer-swatch {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  font-size: 8px;
+  display: grid;
+  place-items: end center;
+  color: #000;
+}
+.explainer-swatch[data-current] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.explainer-quality {
+  display: grid;
+  grid-template-columns: auto repeat(6, 1fr);
+  gap: 2px;
+  align-items: center;
+  font-size: var(--fs-xs);
+}
+.explainer-quality-cell {
+  height: 16px;
+  border-radius: 3px;
+}
+.explainer-quality-bg {
+  padding: 3px;
+  border-radius: var(--r-sm);
+}
+.explainer-quality-bg[data-bg="light"] {
+  background: #f6f7fb;
+  color: #222;
+}
+.explainer-quality-bg[data-bg="dark"] {
+  background: #14161d;
+  color: #ddd;
+}
+.explainer-tint {
+  height: 22px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+}
+.explainer-colors .digital-keyboard svg {
+  max-height: 80px;
+}
+
+/* ---- E10 staff preview ---- */
+.explainer-staff .staff-canvas {
+  min-height: 60px;
+}
+.explainer-staff-trace {
+  width: 100%;
+  height: auto;
+}
+.explainer-staff-trace-line {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 1.5;
+}
+.explainer-staff-trace-note {
+  fill: var(--viz-note);
+  stroke: var(--accent);
+  stroke-width: 0.5;
+}
+
+/* ---- E11 pace strip ---- */
+.explainer-pace-svg {
+  width: 100%;
+  height: auto;
+}
+.explainer-pace-target {
+  fill: var(--accent);
+}
+.explainer-pace-rest {
+  fill: var(--text-faint);
+}
+.explainer-pace-line {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.explainer-pace-axis {
+  stroke: var(--viz-grid-strong);
+}
+.explainer-pace-axis-label {
+  fill: var(--text-faint);
+  font-size: 8px;
+}

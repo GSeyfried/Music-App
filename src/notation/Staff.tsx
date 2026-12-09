@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
-import { planNotation, type NotationPlan } from "./engrave";
+import { planNotation, type NotationPlan, type NotationSettings } from "./engrave";
 import { MAJOR_BY_FIFTHS } from "./key";
 import { loadVexFlow, useRedrawTriggers, type VF } from "./vexflow";
 import { beamByBeat, breakLines, drawStave, drawTie, headerWidth as staveHeaderWidth, lineSpan, readInk, STAFF_SPACE, svgContext } from "./stave";
@@ -168,29 +168,53 @@ function render(vf: VF, el: HTMLDivElement, plan: NotationPlan, scale: number, c
   });
 }
 
+/** Notation settings a caller can pin instead of reading them (the setting-details staff preview, E10). */
+export interface StaffOverrides {
+  scale?: number;
+  colorNotes?: boolean;
+  meter?: NotationSettings["meter"];
+  keySignature?: string;
+  clef?: NotationSettings["clef"];
+  minNote?: string;
+  minRest?: string;
+}
+
 export function Staff({
   notes,
   options,
   label = "Notation",
   highlight = null,
+  overrides,
 }: {
   notes: TimedNote[];
   options: QuantizeOptions;
   label?: string;
   /** `TimedNote.source` to draw in the accent colour (e.g. the note to sing now). */
   highlight?: number | null;
+  overrides?: StaffOverrides;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const colors = useAppSetting("notes.colorMap");
   const encoding = useAppSetting("notes.accuracyEncoding");
-  const colorNotes = useAppSetting("notation.colorNotes");
-  const scale = useAppSetting("notation.scale");
-  const meter = useAppSetting("notation.meter");
-  const keySignature = useAppSetting("notation.keySignature");
-  const clef = useAppSetting("notation.clef");
-  const minNote = useAppSetting("notation.minNote");
-  const minRest = useAppSetting("notation.minRest");
+  const o = overrides ?? {};
+  // Hooks always run; an override wins over the stored value.
+  const stored = {
+    colorNotes: useAppSetting("notation.colorNotes"),
+    scale: useAppSetting("notation.scale"),
+    meter: useAppSetting("notation.meter"),
+    keySignature: useAppSetting("notation.keySignature"),
+    clef: useAppSetting("notation.clef"),
+    minNote: useAppSetting("notation.minNote"),
+    minRest: useAppSetting("notation.minRest"),
+  };
+  const colorNotes = o.colorNotes ?? stored.colorNotes;
+  const scale = o.scale ?? stored.scale;
+  const meter = o.meter ?? stored.meter;
+  const keySignature = o.keySignature ?? stored.keySignature;
+  const clef = o.clef ?? stored.clef;
+  const minNote = o.minNote ?? stored.minNote;
+  const minRest = o.minRest ?? stored.minRest;
   const redraw = useRedrawTriggers(el);
   const plan = useMemo(
     () => planNotation(notes, options, { meter, keySignature, clef, minNote, minRest }),

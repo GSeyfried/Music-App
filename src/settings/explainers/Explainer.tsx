@@ -6,6 +6,10 @@ import { settingById, type SettingDef } from "../registry";
 import { SettingControl } from "../SettingControl";
 import type { ExplainerId } from "../details/detailsMeta";
 import BeatGridExplainer from "./BeatGridExplainer";
+import ColorPreviewExplainer from "./ColorPreviewExplainer";
+import MetronomeExplainer from "./MetronomeExplainer";
+import PaceStripExplainer from "./PaceStripExplainer";
+import StaffPreviewExplainer from "./StaffPreviewExplainer";
 import CentsMeterExplainer from "./CentsMeterExplainer";
 import GlideContourExplainer from "./GlideContourExplainer";
 import HoldRingExplainer from "./HoldRingExplainer";
@@ -22,6 +26,10 @@ const VISUALS: Record<ExplainerId, { title: string; pitch: boolean; Component: (
   keyboardRange: { title: "Range on the keyboard", pitch: false, Component: KeyboardRangeExplainer },
   beatGrid: { title: "Timing window", pitch: false, Component: BeatGridExplainer },
   glideContour: { title: "Glide curve and residual", pitch: true, Component: GlideContourExplainer },
+  metronome: { title: "Pulse and click", pitch: false, Component: MetronomeExplainer },
+  colorPreview: { title: "Note colours", pitch: false, Component: ColorPreviewExplainer },
+  staffPreview: { title: "On the staff", pitch: false, Component: StaffPreviewExplainer },
+  paceStrip: { title: "Tempo and spacing", pitch: false, Component: PaceStripExplainer },
 };
 
 const DEMO_VOICE_IDS = ["explainers.voice.vibratoCents", "explainers.voice.vibratoHz", "explainers.voice.driftCents", "explainers.voice.jitterCents", "explainers.voice.settleMs"] as const;

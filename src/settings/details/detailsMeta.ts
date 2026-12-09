@@ -6,7 +6,18 @@
 
 import type { AppSettingId } from "../registry";
 
-export type ExplainerId = "centsMeter" | "pitchTrace" | "holdRing" | "levelGate" | "keyboardRange" | "beatGrid" | "glideContour";
+export type ExplainerId =
+  | "centsMeter"
+  | "pitchTrace"
+  | "holdRing"
+  | "levelGate"
+  | "keyboardRange"
+  | "beatGrid"
+  | "glideContour"
+  | "metronome"
+  | "colorPreview"
+  | "staffPreview"
+  | "paceStrip";
 
 export interface DetailsMeta {
   explainer?: ExplainerId;
@@ -68,6 +79,55 @@ export const DETAILS_META: Partial<Record<AppSettingId, DetailsMeta>> = {
   "explainers.hits.jitterMs": { explainer: "beatGrid", variant: "tolerance", unit: "ms" },
   "explainers.hits.biasMs": { explainer: "beatGrid", variant: "tolerance", unit: "ms" },
   "explainers.hits.latencyMs": { explainer: "beatGrid", variant: "latency", unit: "ms" },
+  // E4 metronome: pulse + click, count-in, silent bars, note length and spacing.
+  "groove.beatLab.metronome": { explainer: "metronome", variant: "beatLab" },
+  "groove.beatLab.bars": { explainer: "metronome", variant: "beatLab" },
+  "groove.beatLab.bpm": { explainer: "metronome", variant: "beatLab", unit: "BPM" },
+  "groove.bpm": { explainer: "metronome", unit: "BPM" },
+  "groove.pulse.bpm": { explainer: "metronome", variant: "pulse", unit: "BPM" },
+  "groove.pulse.silentBars": { explainer: "metronome", variant: "pulse" },
+  "looper.trackDefaults.countInBars": { explainer: "metronome", variant: "countIn" },
+  "score.metronome": { explainer: "metronome", variant: "score" },
+  "score.tempoPercent": { explainer: "metronome", variant: "score", unit: "%" },
+  "practice.scale.noteBeats": { explainer: "metronome", variant: "scale" },
+  "practice.scale.defaultBpm": { explainer: "metronome", variant: "scale", unit: "BPM" },
+  "practice.scale.noteGate": { explainer: "metronome", variant: "scale" },
+  "practice.theory.melodicStepMs": { explainer: "metronome", variant: "theory", unit: "ms" },
+  "practice.theory.keyPreviewMs": { explainer: "metronome", variant: "theory", unit: "ms" },
+  // E9 note colours and accuracy.
+  "notes.accuracyEncoding": { explainer: "colorPreview", variant: "encoding" },
+  "notes.colorMap": { explainer: "colorPreview", variant: "palette" },
+  "theme.pitchReactive": { explainer: "colorPreview", variant: "reactive" },
+  "theme.pitchReactiveStrength": { explainer: "colorPreview", variant: "reactive" },
+  "keyboard.colors.whiteKey": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.blackKey": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.pressed": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.target": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.correct": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.wrong": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.border": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.whiteLabel": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.blackLabel": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.activeLabel": { explainer: "colorPreview", variant: "keys" },
+  "keyboard.colors.background": { explainer: "colorPreview", variant: "keys" },
+  "practice.theory.keyboardNoteColors": { explainer: "colorPreview", variant: "keyNoteColors" },
+  "score.keyboardNoteColors": { explainer: "colorPreview", variant: "keyNoteColors" },
+  // E10 staff preview (the shared Staff over notation/stave.ts).
+  "notation.minNote": { explainer: "staffPreview" },
+  "notation.minRest": { explainer: "staffPreview" },
+  "notation.gridSubdivision": { explainer: "staffPreview" },
+  "notation.clef": { explainer: "staffPreview" },
+  "notation.keySignature": { explainer: "staffPreview" },
+  "notation.meter": { explainer: "staffPreview" },
+  "notation.scale": { explainer: "staffPreview" },
+  "notation.colorNotes": { explainer: "staffPreview" },
+  // E11 tempo and spacing strip.
+  "games.speed": { explainer: "paceStrip" },
+  "games.courseSpeedFactor": { explainer: "paceStrip", unit: "×" },
+  "games.coursePacing": { explainer: "paceStrip" },
+  "games.restEveryNotes": { explainer: "paceStrip" },
+  "games.restBeats": { explainer: "paceStrip" },
+  "pitchCatcher.fallSeconds": { explainer: "paceStrip", unit: "s" },
   // Units only.
   "settings.details.longPressMs": { unit: "ms" },
 };

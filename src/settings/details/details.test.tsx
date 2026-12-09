@@ -170,4 +170,20 @@ describe("opening setting details", () => {
     const figure = await within(pop).findByRole("figure", { name: "Glide curve and residual" });
     expect(within(figure).getByRole("img", { name: /Target curve with ease glides/ })).toBeTruthy();
   });
+
+  it.each([
+    ["groove.beatLab.metronome", "Pulse and click"],
+    ["practice.scale.noteGate", "Pulse and click"],
+    ["notes.accuracyEncoding", "Note colours"],
+    ["keyboard.colors.target", "Note colours"],
+    ["notation.minNote", "On the staff"],
+    ["games.courseSpeedFactor", "Tempo and spacing"],
+    ["pitchCatcher.fallSeconds", "Tempo and spacing"],
+  ])("shows E4/E9/E10/E11 for %s", async (id, title) => {
+    render(<SettingControl def={def(id)} />);
+    fireEvent.contextMenu(row(id));
+    const pop = await screen.findByRole("dialog");
+    expect(await within(pop).findByRole("figure", { name: title })).toBeTruthy();
+    if (id === "groove.beatLab.metronome") expect(pop.querySelectorAll(".explainer-metro-row")).toHaveLength(3);
+  });
 });
