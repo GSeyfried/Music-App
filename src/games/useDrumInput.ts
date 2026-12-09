@@ -33,7 +33,7 @@ export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, a
   useMidiEvents(
     (event) => {
       if (!isNoteStart(event)) return;
-      const lane = drumLaneForMidi(event.note, getAppSetting("groove.midiLowNote"), getAppSetting("groove.midiHighNote"), getAppSetting("groove.midiHatNote"));
+      const lane = drumLaneForMidi(event.note, getAppSetting("groove.midiKickNote"), getAppSetting("groove.midiSnareNote"), getAppSetting("groove.midiHatNote"));
       if (lane) hitRef.current(lane, performance.now());
     },
     () => listeningRef.current() && getAppSetting("groove.inputMode") === "midi",

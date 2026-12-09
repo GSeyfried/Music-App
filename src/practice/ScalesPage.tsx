@@ -19,7 +19,7 @@ import { setText, useFrame } from "../lib/useFrame";
 import { parseLibraryId } from "../library/catalog";
 import { SCALE_ITEMS, scaleId } from "../library/scales";
 import { useNavPage, useNavStore } from "../nav/NavContext";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { Widget } from "../components/ui/Widgets";
 import { usePractice, usePracticeStore } from "./PracticeContext";
 import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES, scaleDefaults, scaleName, scaleNotes, scaleReference } from "./scales";
@@ -52,9 +52,9 @@ function StartFromMyNote({ onFound }: { onFound: (midi: number) => void }) {
     if (!listening) return;
     const p = live.lastPitch;
     state.current = stepStartNote(state.current, p ? { midi: p.midi, clarity: p.clarity } : null, now, {
-      minClarity: getAppSetting("practice.startNote.minClarity"),
-      maxDriftCents: getAppSetting("practice.startNote.maxDriftCents"),
-      holdMs: getAppSetting("practice.startNote.holdMs"),
+      minClarity: resolveAppSetting("practice.startNote.minClarity"),
+      maxDriftCents: resolveAppSetting("practice.startNote.maxDriftCents"),
+      holdMs: resolveAppSetting("practice.startNote.holdMs"),
     });
     const s = state.current;
     if (s.found !== null) {

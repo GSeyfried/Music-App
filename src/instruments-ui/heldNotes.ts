@@ -78,9 +78,9 @@ export function useMidiEvents(onEvent: (ev: MidiEvent) => void, enabled: () => b
   });
 }
 
-/** How long a pitch frame stays "current" (registry `input.pitchFreshMs`). */
+/** How long a pitch frame stays "current" (registry `pitch.staleMs`, shared with the tuner). */
 export function pitchFreshMs(): number {
-  return getAppSetting("input.pitchFreshMs");
+  return getAppSetting("pitch.staleMs");
 }
 
 /** The latest pitch frame if it is still current, else null. */

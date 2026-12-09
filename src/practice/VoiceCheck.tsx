@@ -11,9 +11,8 @@ import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
 import { InputGate } from "../components/InputGate";
 import { noteLabel } from "../lib/tuner";
-import { pitchFreshMs } from "../instruments-ui/heldNotes";
 import { setText, useFrame } from "../lib/useFrame";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { normalizeRange, nudgeRange, saveVoiceRange, useVoiceRange, type MidiRange } from "./voiceRange";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 import {
@@ -67,11 +66,11 @@ export function RangeFinder() {
   const pos = (m: number) => ((m - ladder.low) / (ladder.high - ladder.low)) * 100;
 
   useFrame((now) => {
-    const frame = live.lastPitch && now - live.pitchAt <= pitchFreshMs() ? live.lastPitch : null;
+    const frame = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
     const cfg = {
-      minClarity: getAppSetting("voice.rangeFinder.minClarity"),
-      maxStabilityCents: getAppSetting("voice.rangeFinder.maxStabilityCents"),
-      holdMs: getAppSetting("voice.rangeFinder.holdMs"),
+      minClarity: resolveAppSetting("voice.rangeFinder.minClarity"),
+      maxStabilityCents: resolveAppSetting("voice.rangeFinder.maxStabilityCents"),
+      holdMs: resolveAppSetting("voice.rangeFinder.holdMs"),
     };
     const pitched = frame && frame.midi !== null ? frame.midi : null;
     setText(noteEl.current, pitched !== null ? noteLabel(pitched) : "–");
