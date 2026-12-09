@@ -74,6 +74,29 @@
   opacity: 0.7;
 }
 
+.reading-note-target {
+  position: absolute;
+  z-index: 3;
+  top: 24px;
+  bottom: 24px;
+  left: var(--reading-left);
+  width: 38px;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  cursor: crosshair;
+}
+
+.reading-note-target:hover,
+.reading-note-target.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.reading-note-target:focus-visible { outline: none; box-shadow: var(--focus); }
+
 .reading-feedback {
   min-height: 28px;
   color: var(--text-dim);
@@ -103,6 +126,87 @@
 
 @media (max-width: 560px) {
   .reading-letter-buttons { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ---- Note Defence ------------------------------------------------------- */
+
+.note-defence-stage {
+  position: relative;
+  min-height: 172px;
+  overflow: hidden;
+  border-radius: var(--r-md);
+}
+
+.note-defence-stage .reading-staff { border-color: var(--border-strong); }
+
+.note-defence-canvas {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.note-defence-break {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+}
+
+.note-defence-controls {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.note-defence-queue {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 90px;
+}
+
+.note-defence-queue button {
+  display: grid;
+  place-items: center;
+  min-width: 68px;
+  min-height: 64px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--answer-color) 22%, var(--surface-2));
+  border: 2px solid var(--answer-color);
+  border-radius: 50%;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--answer-color) 20%, transparent);
+}
+
+.note-defence-queue button.is-loaded {
+  min-width: 88px;
+  min-height: 80px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--answer-color) 22%, transparent);
+}
+
+.note-defence-queue strong { font-size: var(--fs-xl); }
+.note-defence-queue small { color: var(--text-dim); }
+.note-defence-queue button:disabled { opacity: 0.6; }
+
+.note-defence-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  color: var(--text-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-defence-queue button { box-shadow: none; }
 }
 
 /* ---- Pitch Catcher -------------------------------------------------------- */

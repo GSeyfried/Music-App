@@ -14,6 +14,7 @@ export const SCORE_KEYS = {
   readingRapidWait: "reading:rapid:wait",
   readingRapidHardcore: "reading:rapid:hardcore",
   readingWave: "reading:wave",
+  readingDefence: "reading:defence",
 } as const;
 
 export const BEAT_LAB_PREFIX = "beatLab:";

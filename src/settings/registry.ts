@@ -93,6 +93,7 @@ export type ReadingClef = "treble" | "bass" | "both";
 export type ReadingAccidentals = "none" | "sharps" | "flats" | "mixed";
 export type ReadingInputMode = "letters" | "midi" | "microphone";
 export type ReadingRapidMode = "wait" | "hardcore";
+export type NoteDefenceInputMode = "launcher" | "direct";
 export type LibraryHighlight = "perLaunch" | "perDay" | "off";
 // PRODUCE (docs/projects/produce/README.md)
 export type ProduceSnap = "off" | "bar" | "beat" | "1/8" | "1/16";
@@ -546,6 +547,18 @@ export interface AppSettings extends EffectParamSettings {
   "reading.waveMinimumMs": number;
   "reading.waveRamp": number;
   "reading.waveSpacing": number;
+  "reading.defenceInputMode": NoteDefenceInputMode;
+  "reading.defenceLives": number;
+  "reading.defenceStartMs": number;
+  "reading.defenceMinimumMs": number;
+  "reading.defenceRamp": number;
+  "reading.defenceWaveStartNotes": number;
+  "reading.defenceWaveGrowth": number;
+  "reading.defenceWaveMaxNotes": number;
+  "reading.defenceWaveSpan": number;
+  "reading.defenceBreakMs": number;
+  "reading.defenceQueuePreview": number;
+  "reading.defenceProjectileMs": number;
   "groove.difficulty": GrooveDifficulty;
   "groove.mode": GrooveMode;
   "groove.inputMode": GrooveInputMode;
@@ -983,6 +996,18 @@ export const APP_DEFAULTS: AppSettings = {
   "reading.waveMinimumMs": 2800,
   "reading.waveRamp": 0.97,
   "reading.waveSpacing": 0.22,
+  "reading.defenceInputMode": "launcher",
+  "reading.defenceLives": 3,
+  "reading.defenceStartMs": 11_000,
+  "reading.defenceMinimumMs": 3_500,
+  "reading.defenceRamp": 0.92,
+  "reading.defenceWaveStartNotes": 3,
+  "reading.defenceWaveGrowth": 1,
+  "reading.defenceWaveMaxNotes": 7,
+  "reading.defenceWaveSpan": 0.42,
+  "reading.defenceBreakMs": 1_400,
+  "reading.defenceQueuePreview": 3,
+  "reading.defenceProjectileMs": 220,
   "groove.difficulty": "easy",
   "groove.mode": "practice",
   "groove.inputMode": "pads",
@@ -2841,6 +2866,67 @@ export const SETTINGS: SettingDef[] = [
     id: "reading.waveSpacing", source: "app", kind: "number", min: 0.12, max: 0.4, step: 0.01,
     label: "Wave note spacing", description: "Horizontal spacing between newly generated Wave notes, as a fraction of the staff width.",
     category: "Wave", tier: "internal", scope: "app",
+  },
+  {
+    id: "reading.defenceInputMode", source: "app", kind: "choice", label: "Note Defence input",
+    description: "Aim and fire preset answers, or answer directly with the selected reading input.",
+    category: "Note Defence", tier: "daily", scope: "app",
+    options: [{ value: "launcher", label: "Launcher queue" }, { value: "direct", label: "Direct answers" }],
+  },
+  {
+    id: "reading.defenceLives", source: "app", kind: "number", min: 0, max: 3, step: 1,
+    label: "Note Defence lives", description: "Lives lost to wrong shots or escaped notes. Zero is endless practice with no game over.",
+    category: "Note Defence", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.defenceStartMs", source: "app", kind: "number", min: 4000, max: 20000, step: 500,
+    label: "Starting crossing time", description: "Time a Note Defence target takes to cross the staff in wave one, in ms.",
+    category: "Note Defence", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.defenceMinimumMs", source: "app", kind: "number", min: 1500, max: 10000, step: 250,
+    label: "Fastest crossing time", description: "Shortest staff-crossing time reached by later Note Defence waves.",
+    category: "Note Defence", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.defenceRamp", source: "app", kind: "number", min: 0.8, max: 1, step: 0.01,
+    label: "Wave speed ramp", description: "Multiplier applied to crossing time after each wave; lower speeds up sooner.",
+    category: "Note Defence", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.defenceWaveStartNotes", source: "app", kind: "number", min: 1, max: 8, step: 1,
+    label: "First wave size", description: "Number of targets in the first Note Defence wave.",
+    category: "Note Defence", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.defenceWaveGrowth", source: "app", kind: "number", min: 0, max: 3, step: 1,
+    label: "Wave growth", description: "Targets added after each completed wave.",
+    category: "Note Defence", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.defenceWaveMaxNotes", source: "app", kind: "number", min: 1, max: 10, step: 1,
+    label: "Largest wave", description: "Maximum number of targets in a Note Defence wave.",
+    category: "Note Defence", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.defenceWaveSpan", source: "app", kind: "number", min: 0.2, max: 0.75, step: 0.01,
+    label: "Wave spread", description: "Share of the staff occupied by a newly launched wave.",
+    category: "Note Defence", tier: "internal", scope: "app",
+  },
+  {
+    id: "reading.defenceBreakMs", source: "app", kind: "number", min: 300, max: 5000, step: 100,
+    label: "Wave break", description: "Pause between Note Defence waves, in ms.",
+    category: "Note Defence", tier: "advanced", scope: "app",
+  },
+  {
+    id: "reading.defenceQueuePreview", source: "app", kind: "number", min: 1, max: 3, step: 1,
+    label: "Queue preview", description: "How many preset answers are visible, including the loaded answer.",
+    category: "Note Defence", tier: "daily", scope: "app",
+  },
+  {
+    id: "reading.defenceProjectileMs", source: "app", kind: "number", min: 0, max: 1000, step: 20,
+    label: "Shot travel time", description: "Duration of the launcher shot animation. Reduced motion makes shots instant.",
+    category: "Note Defence", tier: "internal", scope: "app",
   },
   {
     id: "groove.difficulty",

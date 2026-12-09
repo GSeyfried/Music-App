@@ -67,7 +67,7 @@ export const LIVE_WIDGETS: PageWidgetDecl[] = [
 ];
 /** A game page: the play field ("game", full width, its gameplay settings) and the setup row ("options", between rounds). */
 const game = (label: string, gameSettings: AppSettingId[], pageSettings: AppSettingId[], optionsLabel = "Options"): PageDecl => ({
-  title: label.replace(/ note reading$/, ""),
+  title: label.replace(/ (note )?reading( game)?$/, ""),
   widgets: [
     { id: "game", label, wide: true, settings: gameSettings, blurb: "The game" },
     { id: "options", label: optionsLabel, wide: true, optional: true, blurb: "Setup, between rounds" },
@@ -188,6 +188,7 @@ export const PAGE_WIDGETS = {
   catcher: game("Pitch Catcher", ["pitchCatcher.choiceCount", "pitchCatcher.fallSeconds", "pitchCatcher.autoAdvance"], ["pitchCatcher.octaves", "pitchCatcher.notePitchClasses"]),
   rapid: game("Rapid Fire note reading", ["reading.rapidMode", "reading.sessionNotes", "reading.lives"], READING_INPUT),
   wave: game("Wave note reading", ["reading.lives", "reading.waveNotes"], READING_INPUT),
+  defence: game("Note Defence reading game", ["reading.defenceLives", "reading.defenceWaveStartNotes", "reading.defenceQueuePreview"], ["reading.defenceInputMode", ...READING_INPUT]),
   groove: game("GROOVE · Beat Practice", ["groove.bpm", "groove.timingToleranceMs", "groove.difficulty"], [...DRUM_INPUT, "groove.keyboardMap", "groove.micMinLevelDb", "groove.micMinRiseDb", "groove.midiKickNote", "groove.midiSnareNote", "groove.midiHatNote"]),
   beats: game("GROOVE · Beat Lab", ["groove.beatLab.bpm", "groove.beatLab.bars", "groove.beatLab.metronome", "groove.beatLab.demo", "groove.beatLab.showPattern"], DRUM_INPUT),
   pulse: game("GROOVE · Pulse Gap", ["groove.pulse.bpm", "groove.pulse.silentBars"], DRUM_INPUT),

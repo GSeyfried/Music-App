@@ -48,6 +48,7 @@ export const PAGE_NEEDS_SETTINGS = [
   "practice.theory.listenInput",
   "groove.inputMode",
   "reading.inputMode",
+  "reading.defenceInputMode",
   "score.listen",
   "nav.practiceLiveWidgets",
 ] as const satisfies readonly AppSettingId[];
@@ -61,6 +62,8 @@ const sheetHears = () => getAppSetting("score.listen") === "microphone";
 const grooveHears = () => getAppSetting("groove.inputMode") === "microphone";
 const readingHears = () => getAppSetting("reading.inputMode") !== "letters";
 const readingUsesMic = () => getAppSetting("reading.inputMode") === "microphone";
+const defenceHears = () => getAppSetting("reading.defenceInputMode") === "direct" && readingHears();
+const defenceUsesMic = () => getAppSetting("reading.defenceInputMode") === "direct" && readingUsesMic();
 
 const NONE: PageNeeds = { mic: false, analysis: false };
 const VOICE: PageNeeds = { mic: true, analysis: true };
@@ -94,6 +97,7 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     catcher: GAME(NONE),
     rapid: GAME({ mic: readingUsesMic, analysis: readingHears }),
     wave: GAME({ mic: readingUsesMic, analysis: readingHears }),
+    defence: GAME({ mic: defenceUsesMic, analysis: defenceHears }),
     groove: GROOVE,
     beats: GROOVE,
     pulse: GROOVE,

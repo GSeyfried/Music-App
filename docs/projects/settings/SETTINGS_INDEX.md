@@ -368,6 +368,18 @@ when it is added (like the scale's tempo and octave). Formula: [practice-lab](..
 | `reading.waveNotes` | Notes in the wave | Number of simultaneous scrolling notes. | 4 | app | Wave generator | exists |
 | `reading.waveStartMs` / `reading.waveMinimumMs` / `reading.waveRamp` | Wave speed | Initial and minimum staff-crossing times, with the multiplier applied after each answer. | 9000 ms / 2800 ms / 0.97 | app | Wave animation | exists (advanced) |
 | `reading.waveSpacing` | Wave note spacing | Horizontal distance between generated notes as a fraction of staff width. | 0.22 | app | Wave generator | exists (internal) |
+| `reading.defenceInputMode` | Note Defence input | Aim and fire the preset answer queue, or use A–G/MIDI/microphone to hit the nearest matching target. | Launcher queue | app | Note Defence options and input | exists |
+| `reading.defenceLives` | Note Defence lives | Wrong shots and escaped targets spend a life; 0 is endless practice with no game over. | 3 | app | Note Defence run state | exists |
+| `reading.defenceStartMs` | Starting crossing time | Time a target takes to cross the staff in wave one. | 11000 ms | app | Note Defence movement | exists (advanced) |
+| `reading.defenceMinimumMs` | Fastest crossing time | Shortest staff-crossing time reached by later waves. | 3500 ms | app | Note Defence movement | exists (advanced) |
+| `reading.defenceRamp` | Wave speed ramp | Crossing-time multiplier applied after each wave. | 0.92 | app | Note Defence movement | exists (advanced) |
+| `reading.defenceWaveStartNotes` | First wave size | Targets in wave one. | 3 | app | Note Defence wave generator | exists |
+| `reading.defenceWaveGrowth` | Wave growth | Targets added after each completed wave. | 1 | app | Note Defence wave generator | exists (advanced) |
+| `reading.defenceWaveMaxNotes` | Largest wave | Maximum targets in one wave. | 7 | app | Note Defence wave generator | exists (advanced) |
+| `reading.defenceWaveSpan` | Wave spread | Share of the staff occupied by a newly launched wave. | 0.42 | app | Note Defence wave layout | exists (internal) |
+| `reading.defenceBreakMs` | Wave break | Pause between waves. | 1400 ms | app | Note Defence wave pacing | exists (advanced) |
+| `reading.defenceQueuePreview` | Queue preview | Preset answers visible, including the loaded answer. | 3 | app | Note Defence launcher | exists |
+| `reading.defenceProjectileMs` | Shot travel time | Launcher shot animation duration; reduced motion makes it instant. | 220 ms | app | Note Defence canvas | exists (internal) |
 | `groove.difficulty` | Echo difficulty | Controls remembered phrase length, density, and syncopation without displaying future hits. | Easy | app | Games › GROOVE Echo | exists |
 | `groove.mode` | GROOVE mode | Beat Practice teaches named subdivision phrases; Echo tests memory; Free drums gives unscored input feedback. | Beat Practice | app | GROOVE mode dropdown | exists |
 | `groove.inputMode` | Percussion input | Use three touch pads, a computer-keyboard map, gated microphone onsets, or three MIDI drum notes. Microphone scores combined timing only. | Touch pads | app | GROOVE input dropdown, pads and visual trails | exists |

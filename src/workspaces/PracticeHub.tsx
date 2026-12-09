@@ -87,6 +87,7 @@ function useCardMeta(): Record<string, ReactNode> {
   const rapidMode = useAppSetting("reading.rapidMode");
   const [rapidBest] = useBestScore(rapidMode === "wait" ? SCORE_KEYS.readingRapidWait : SCORE_KEYS.readingRapidHardcore);
   const [waveBest] = useBestScore(SCORE_KEYS.readingWave);
+  const [defenceBest] = useBestScore(SCORE_KEYS.readingDefence);
   const beatBests = useBestScores(BEAT_LAB_PREFIX);
   const [pulseBest] = useBestScore(SCORE_KEYS.pulseGap);
   const graded = Object.keys(beatBests).length;
@@ -100,6 +101,7 @@ function useCardMeta(): Record<string, ReactNode> {
     catcher: bestMeta(catcherBest),
     rapid: bestMeta(rapidBest, rapidMode === "wait" ? "Wait" : "Hardcore"),
     wave: bestMeta(waveBest),
+    defence: bestMeta(defenceBest),
     groove: bestMeta(grooveBest, grooveDifficulty),
     beats: beatLabMeta,
     pulse: bestMeta(pulseBest),

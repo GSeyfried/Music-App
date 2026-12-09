@@ -45,7 +45,7 @@ describe("catalog integrity", () => {
     const inView = (v: string) => CATALOG.filter((e) => e.views.includes(v as never)).map((e) => e.id);
     expect(inView("sing")).toEqual(expect.arrayContaining(["sing", "scales", "tuner", "steady", "voice", "glider", "catcher"]));
     expect(inView("play")).toEqual(expect.arrayContaining(["sheet", "groove", "beats", "pulse", "rhythm-assessment"]));
-    expect(inView("read")).toEqual(expect.arrayContaining(["theory", "rapid", "wave", "library"]));
+    expect(inView("read")).toEqual(expect.arrayContaining(["theory", "rapid", "wave", "defence", "library"]));
     expect(catalogTitle("library")).toBe("Library");
   });
 
@@ -67,7 +67,7 @@ describe("gallery query", () => {
   it("filters by view and kind; All lists everything; no kinds = all kinds", () => {
     const ids = (q: Parameters<typeof galleryEntries>[0]) => galleryEntries(q).map((e) => e.id);
     expect(ids({ view: "all", kinds: [], search: "" })).toHaveLength(CATALOG.length);
-    expect(ids({ view: "read", kinds: ["game"], search: "" })).toEqual(["rapid", "wave"]);
+    expect(ids({ view: "read", kinds: ["game"], search: "" })).toEqual(["rapid", "wave", "defence"]);
     expect(ids({ view: "sing", kinds: ["widget"], search: "" })).toEqual(["widget-tuner", "widget-pitch"]);
     expect(ids({ view: "play", kinds: ["tool", "game", "widget"], search: "" })).not.toContain("glider");
   });

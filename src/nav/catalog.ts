@@ -67,10 +67,10 @@ export const CATALOG: readonly CatalogEntry[] = [
 
   // ---- Read -------------------------------------------------------------------------------
   { id: "theory", views: ["read"], kind: "tool", title: "Theory", blurb: "Notes, intervals, scales and chords — read, name, play, with explanations.", page: page("theory", "Theory"), needs: ["keys", "midi"], keywords: ["intervals", "chords", "staff", "notes"] },
-  // Reading games (Codex, src/games/RapidFire.tsx, ReadingWave.tsx). Add the next one here.
+  // Reading games (src/games/RapidFire.tsx, ReadingWave.tsx, NoteDefence.tsx). Add the next one here.
   { id: "rapid", views: ["read"], kind: "game", title: "Rapid Fire", blurb: "Name one written note at a time, at your pace or against an accelerating clock.", page: page("rapid", "Rapid Fire"), needs: ["keys", "midi", "mic"], keywords: ["reading", "notes", "staff", "sight-reading"] },
   { id: "wave", views: ["read"], kind: "game", title: "Wave", blurb: "Read a moving line from left to right before each note reaches the miss line.", page: page("wave", "Wave"), needs: ["keys", "midi", "mic"], keywords: ["reading", "notes", "staff", "sight-reading"] },
-  // Slot: Note defence (REQUESTS 13g, PENDING) — one entry: { id: "defence", views: ["read"], kind: "game", page: page("<page id>", "Note defence"), ... }.
+  { id: "defence", views: ["read"], kind: "game", title: "Note Defence", blurb: "Aim a launcher, manage its colored answer queue, and stop notes arriving in faster waves.", page: page("defence", "Note Defence"), needs: ["keys", "midi", "mic"], keywords: ["reading", "notes", "staff", "tower defence", "defense"] },
   { id: "library", views: ["read"], kind: "tool", title: "Library", blurb: "Sheet music, songs, scales and your references — pick something to practise.", page: page("hub", "Library"), tab: "library", needs: ["none"], keywords: ["music", "songs", "scores", "browse"] },
 
   // ---- Widgets: a live widget on its own small page (src/widgets/WidgetGalleryPage.tsx) ------

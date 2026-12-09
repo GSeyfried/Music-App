@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { vexKeyOf, type SpelledPitch } from "../music/spelling";
 import { drawStave, readInk, svgContext } from "../notation/stave";
 import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
-import type { ReadingNote, WaveNote } from "./readingLogic";
+import { readingNoteName, type ReadingNote, type WaveNote } from "./readingLogic";
 
 const writtenPitch = (note: ReadingNote): SpelledPitch => ({
   letter: note.letter as SpelledPitch["letter"],
@@ -11,7 +11,19 @@ const writtenPitch = (note: ReadingNote): SpelledPitch => ({
 });
 
 /** A reading-game view over the one shared VexFlow stave builder. */
-export function ReadingNotation({ notes, wave = false, label }: { notes: readonly (ReadingNote | WaveNote)[]; wave?: boolean; label: string }) {
+export function ReadingNotation({
+  notes,
+  wave = false,
+  label,
+  selectedId = null,
+  onSelect,
+}: {
+  notes: readonly (ReadingNote | WaveNote)[];
+  wave?: boolean;
+  label: string;
+  selectedId?: number | null;
+  onSelect?: (id: number) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
   const redraw = useRedrawTriggers(host);
@@ -59,6 +71,17 @@ export function ReadingNotation({ notes, wave = false, label }: { notes: readonl
     <figure className={wave ? "reading-staff reading-staff-wave" : "reading-staff"} aria-label={label}>
       <div ref={host} role="img" aria-label={label} />
       {wave && <span className="reading-miss-line" aria-hidden="true" />}
+      {onSelect && notes.map((note) => (
+        <button
+          key={note.id}
+          type="button"
+          className={`reading-note-target${note.id === selectedId ? " is-selected" : ""}`}
+          style={{ "--reading-left": `${12 + ("x" in note ? note.x : 0.5) * 82}%` } as CSSProperties}
+          aria-label={`Aim at ${readingNoteName(note, true)}`}
+          aria-pressed={note.id === selectedId}
+          onClick={(event) => { event.stopPropagation(); onSelect(note.id); }}
+        />
+      ))}
       {error && <figcaption className="inline-warning">Notation could not be drawn.</figcaption>}
     </figure>
   );

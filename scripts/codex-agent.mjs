@@ -52,7 +52,7 @@ for (const dir of ["node_modules", "dist"]) {
 
 const preamble = `You are a coding agent on the Music App repo, working in a dedicated git worktree (${wt}) on branch ${branch}.
 Read AGENTS.md first and follow it exactly (code boundaries, settings principle with SETTINGS_INDEX.md rows, checks).
-Commit locally on this branch in small logical commits; end each message with "Co-Authored-By: Codex <noreply@openai.com>". Never push, never touch other branches.
+Commit locally on this branch in small logical commits; end each message with "Co-Authored-By: Codex <noreply@openai.com>". Never push, never touch other branches. If the sandbox blocks git writes (index.lock), do not retry or work around it: leave the work uncommitted, and put the intended commit split and messages in your report; the coordinator commits.
 Before each commit run: npm run typecheck && npx vitest run --configLoader runner (full suite must pass; the runner loader avoids writing through the node_modules symlink), npm run graph:check, npm run docs:links; on Rust changes also npm run engine:test and cargo build -p voiceloop.
 Reuse shared modules (see docs/projects/quality/DRIFT_AUDIT.md and graph-allowlist.json); do not add another keyboard, staff, meter, options panel, popover or session loop.
 Finish with a short report: commits (hash + one line), what changed, anything left PENDING, anything you spotted.

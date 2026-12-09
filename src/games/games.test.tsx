@@ -34,6 +34,7 @@ describe("Games hub", () => {
     expect(within(games).getByRole("button", { name: /Pitch Catcher.*No best score yet/ })).toBeTruthy();
     expect(within(games).getByRole("button", { name: /Rapid Fire.*No best score yet/ })).toBeTruthy();
     expect(within(games).getByRole("button", { name: /Wave.*No best score yet/ })).toBeTruthy();
+    expect(within(games).getByRole("button", { name: /Note Defence.*No best score yet/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Range Finder/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Voice check/ }));
     expect(nav.getSnapshot().active).toBe("practice");
@@ -161,5 +162,17 @@ describe("Games hub", () => {
     expect(screen.getByRole("figure", { name: "Scrolling note-reading staff" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Note letters" })).toBeTruthy();
     expect(screen.getByText("Read from left to right")).toBeTruthy();
+  });
+
+  it("opens Note Defence with a selectable staff, three-answer queue, and fire controls", async () => {
+    renderApp();
+    openGame(/Note Defence/);
+    expect(await screen.findByRole("heading", { name: "Note Defence" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start defence" }));
+    expect(screen.getByRole("figure", { name: "Note Defence moving staff" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Aim at/ })).toHaveLength(3);
+    expect(within(screen.getByRole("list", { name: "Loaded answer queue" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Fire" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Swap" })).toBeTruthy();
   });
 });

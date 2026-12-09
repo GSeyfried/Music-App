@@ -84,6 +84,7 @@ export const PAGE_OPTIONS: Partial<Record<NavTab, Record<string, PageOptions>>> 
     pulse: { categories: ["Groove"], tab: "games", inputs: ["microphone", "midi"] },
     rapid: { categories: ["Reading games"], tab: "games", inputs: ["microphone", "midi"] },
     wave: { categories: ["Reading games"], tab: "games", inputs: ["microphone", "midi"] },
+    defence: { categories: ["Reading games"], tab: "games", inputs: ["microphone", "midi"] },
   },
 };
 
