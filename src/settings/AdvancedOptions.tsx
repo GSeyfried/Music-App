@@ -61,7 +61,7 @@ export function AdvancedOptions({
           )}
           {tuner && (
             <section>
-              <h4>Tuner</h4>
+              <h4>Pitch analysis</h4>
               <TunerSettings />
             </section>
           )}

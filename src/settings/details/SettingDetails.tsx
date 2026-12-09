@@ -10,9 +10,9 @@ import { Button } from "../../components/ui/controls";
 import { EnclosingMenuContext } from "../../components/ui/enclosingMenu";
 import { Popover, type PopoverAnchor } from "../../components/ui/Popover";
 import { useUiOptional } from "../../components/UiContext";
-import { getAppSetting, setAppSetting, useAppSetting } from "../appSettings";
+import { resolveAppSetting, setAppSetting, useAppSetting } from "../appSettings";
 import { APP_DEFAULTS, type AppSettingId, type SettingDef } from "../registry";
-import { formatSettingNumber, SettingControl } from "../SettingControl";
+import { formatStepped, SettingControl } from "../SettingControl";
 import { SETTINGS_TABS } from "../settingsTabs";
 import { detailsMeta } from "./detailsMeta";
 import { connectedList, loadIndexRows, type IndexRow } from "./indexRows";
@@ -28,7 +28,7 @@ export function formatValue(def: SettingDef, value: unknown, unit?: string): str
     case "choice":
       return def.options.find((o) => o.value === String(value))?.label ?? String(value);
     case "number":
-      return `${formatSettingNumber(Number(value), def.step)}${u}`;
+      return `${formatStepped(Number(value), def.step)}${u}`;
     case "multi":
     case "pitchClasses":
       return Array.isArray(value) ? `${value.length} selected` : String(value);
@@ -42,7 +42,7 @@ export function formatValue(def: SettingDef, value: unknown, unit?: string): str
 /** Range or option text for the value block. Pure, for tests. */
 export function rangeText(def: SettingDef, unit?: string): string | null {
   const u = unit ? (unit === "¢" ? "¢" : ` ${unit}`) : "";
-  if (def.kind === "number") return `${formatSettingNumber(def.min, def.step)}–${formatSettingNumber(def.max, def.step)}${u}, step ${formatSettingNumber(def.step, def.step)}`;
+  if (def.kind === "number") return `${formatStepped(def.min, def.step)}–${formatStepped(def.max, def.step)}${u}, step ${formatStepped(def.step, def.step)}`;
   return null;
 }
 
@@ -158,7 +158,7 @@ export default function SettingDetails({ def, anchor, onClose }: { def: SettingD
 
         {meta.explainer && showVisual && (
           <Suspense fallback={<div className="explainer explainer-loading" aria-hidden="true" />}>
-            <Explainer explainer={meta.explainer} settingId={id} variant={meta.variant} value={shown} read={(other) => (other === id ? (shown as never) : getAppSetting(other))} />
+            <Explainer explainer={meta.explainer} settingId={id} variant={meta.variant} value={shown} read={(other) => (other === id ? (shown as never) : (resolveAppSetting(other) as never))} />
           </Suspense>
         )}
 

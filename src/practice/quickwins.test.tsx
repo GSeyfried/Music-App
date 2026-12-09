@@ -26,10 +26,16 @@ describe("difficulty presets", () => {
     expect(difficultyOf({ ...DEFAULT_SCORING, noteTimingThresholdMs: 70 })).toBe("custom");
   });
 
-  it("switches to custom only when a hand edit changes something", () => {
-    expect(difficultyAfterEdit("hard", DEFAULT_SCORING, { transposition: true })).toBe("custom");
-    expect(difficultyAfterEdit("easy", DEFAULT_SCORING, { notePitchThresholdCents: 30 })).toBe("custom");
+  it("only tolerance values decide the preset", () => {
+    // Switches never change the difficulty (they used to flip it to Custom).
+    expect(difficultyAfterEdit("hard", DEFAULT_SCORING, { transposition: true })).toBe("hard");
+    expect(difficultyAfterEdit("medium", DEFAULT_SCORING, { octaveInvariant: true })).toBe("medium");
+    expect(difficultyAfterEdit("medium", DEFAULT_SCORING, { tempoTolerant: true })).toBe("medium");
     expect(difficultyAfterEdit("easy", DEFAULT_SCORING, { transposition: false })).toBe("easy");
+    // A tolerance edit shows the preset the values match, or Custom.
+    expect(difficultyAfterEdit("easy", DEFAULT_SCORING, { notePitchThresholdCents: 30 })).toBe("custom");
+    expect(difficultyAfterEdit("custom", { ...DEFAULT_SCORING, notePitchThresholdCents: 30 }, { notePitchThresholdCents: 25 })).toBe("medium");
+    expect(difficultyAfterEdit("medium", DEFAULT_SCORING, DIFFICULTY_PRESETS.hard)).toBe("hard");
   });
 });
 
@@ -67,7 +73,7 @@ function rig() {
 }
 
 describe("practice store: difficulty and generated references", () => {
-  it("applies a preset as the default config, and a hand edit switches to custom", async () => {
+  it("applies a preset as the default config; switches keep it, a tolerance edit makes it custom", async () => {
     const { store } = rig();
     await store.refresh();
     expect(getAppSetting("practice.difficulty")).toBe("medium");
@@ -75,8 +81,10 @@ describe("practice store: difficulty and generated references", () => {
     expect(getAppSetting("practice.difficulty")).toBe("hard");
     expect(store.getSnapshot().config.scoring).toMatchObject(DIFFICULTY_PRESETS.hard);
     await store.setScoring({ octaveInvariant: true });
-    expect(getAppSetting("practice.difficulty")).toBe("custom");
+    expect(getAppSetting("practice.difficulty")).toBe("hard");
     expect(store.getSnapshot().config.scoring).toMatchObject({ ...DIFFICULTY_PRESETS.hard, octaveInvariant: true });
+    await store.setScoring({ noteTimingThresholdMs: 50 });
+    expect(getAppSetting("practice.difficulty")).toBe("custom");
     await store.applyDifficulty("easy");
     expect(store.getSnapshot().config.scoring).toMatchObject(DIFFICULTY_PRESETS.easy);
   });
@@ -170,8 +178,10 @@ describe("Practice Lab UI: difficulty and scales", () => {
     const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(crumbs).toEqual(["Practice", "Scales & arpeggios", "A harmonic minor scale"]);
 
-    // A hand edit of a tolerance switches to Custom.
+    // A compare switch keeps the difficulty; a tolerance edit switches to Custom.
     fireEvent.click(await screen.findByRole("button", { name: "Ignore octave" }));
+    await waitFor(() => expect(getAppSetting("practice.difficulty")).toBe("hard"));
+    fireEvent.click(screen.getByRole("button", { name: "Increase On time within" }));
     await waitFor(() => expect(within(screen.getByRole("radiogroup", { name: "Difficulty" })).getByRole("radio", { name: "Custom" }).getAttribute("aria-checked")).toBe("true"));
   });
 });

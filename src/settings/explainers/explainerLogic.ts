@@ -3,10 +3,9 @@
 // practice/difficulty, scoreBand) instead of restating them.
 
 import { smoothToward, isSteadyPitch, stepHold, holdProgress, stepVoiceStart, VOICE_START_IDLE, type Hold, type VoiceStartState } from "../../games/logic";
-import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from "../../practice/difficulty";
 import { scoreBand, type ScoreBand, type ScoreBands } from "../../lib/scoreBand";
 import type { PitchFrame } from "../../engine/protocol";
-import { GAME_DIFFICULTY_STABILITY_CENTS, GAME_DIFFICULTY_TOLERANCE_CENTS, settingById, type GameDifficulty } from "../registry";
+import { PITCH_MATCH_DIFFICULTY, settingById, type GameDifficulty } from "../registry";
 import type { VoiceFrame } from "./demoSignals";
 
 // ---- E1 cents meter ---------------------------------------------------------
@@ -42,23 +41,25 @@ function label(settingId: string, v: string): string {
   return (def && def.kind === "choice" ? def.options.find((o) => o.value === v)?.label : undefined) ?? v;
 }
 
-/** Pitch Glider: pipe opening ±N¢ and wobble threshold per difficulty (registry constants). */
+const LEVELS = Object.keys(PITCH_MATCH_DIFFICULTY) as GameDifficulty[];
+
+/** Pitch Glider: pipe opening ±N¢ and wobble threshold per difficulty (the shared PITCH_MATCH_DIFFICULTY table). */
 export function gameDials(): Dial[] {
-  return (Object.keys(GAME_DIFFICULTY_TOLERANCE_CENTS) as GameDifficulty[]).map((d) => ({
+  return LEVELS.map((d) => ({
     id: d,
     label: label("games.difficulty", d),
-    goodCents: GAME_DIFFICULTY_TOLERANCE_CENTS[d],
-    stabilityLimit: GAME_DIFFICULTY_STABILITY_CENTS[d],
+    goodCents: PITCH_MATCH_DIFFICULTY[d].glider.toleranceCents,
+    stabilityLimit: PITCH_MATCH_DIFFICULTY[d].glider.stabilityCents,
   }));
 }
 
-/** Practice scoring: in-tune and wrong-note bands per difficulty preset. */
+/** Practice scoring: in-tune and wrong-note bands per difficulty (the same table). */
 export function practiceDials(): Dial[] {
-  return DIFFICULTY_ORDER.map((d) => ({
+  return LEVELS.map((d) => ({
     id: d,
     label: label("practice.difficulty", d),
-    goodCents: DIFFICULTY_PRESETS[d].notePitchThresholdCents,
-    closeCents: DIFFICULTY_PRESETS[d].wrongNoteCents,
+    goodCents: PITCH_MATCH_DIFFICULTY[d].practice.notePitchThresholdCents,
+    closeCents: PITCH_MATCH_DIFFICULTY[d].practice.wrongNoteCents,
   }));
 }
 

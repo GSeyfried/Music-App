@@ -34,7 +34,7 @@ export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, a
       if (listeningRef.current() && input === "midi") {
         for (const event of live.midi.toArray().slice(-count)) {
           if (event.kind !== "noteOn" || event.velocity <= 0) continue;
-          const lane = drumLaneForMidi(event.note, getAppSetting("groove.midiLowNote"), getAppSetting("groove.midiHighNote"), getAppSetting("groove.midiHatNote"));
+          const lane = drumLaneForMidi(event.note, getAppSetting("groove.midiKickNote"), getAppSetting("groove.midiSnareNote"), getAppSetting("groove.midiHatNote"));
           if (lane) hitRef.current(lane, performance.now());
         }
       }

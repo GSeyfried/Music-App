@@ -19,7 +19,7 @@ export interface ExplainerProps {
   /** This setting's value as the popover shows it (live, preview draft, or text being typed). */
   value: unknown;
   /** Any setting, with this one replaced by `value`. */
-  read: <K extends AppSettingId>(id: K) => AppSettings[K];
+  read: <K extends AppSettingId>(id: K) => NonNullable<AppSettings[K]>;
 }
 
 // ---- Clock -----------------------------------------------------------------
