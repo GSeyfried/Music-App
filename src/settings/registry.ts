@@ -20,6 +20,7 @@ import {
   type TransportState,
 } from "../models/domain";
 import { DEFAULT_NOTE_COLORS } from "./noteColors";
+import { CLOSE_CENTS, CONFIDENT_CLARITY, IN_TUNE_CENTS, STALE_MS } from "../lib/tuner";
 import { DEFAULT_NOISE_CONFIG, type NoiseClickBleed, type NoiseLearnMode } from "../noise/types";
 import { EFFECT_DEFS, MAX_EFFECTS_PER_TRACK, effectParamSettingId, effectTableDefaults, type EffectKind, type EffectPreset } from "../effects/types";
 
@@ -399,6 +400,20 @@ export interface AppSettings extends EffectParamSettings {
   /** Shared key names and note colours for on-screen keyboards; tools may override. */
   "keyboard.keyLabels": TheoryKeyLabels;
   "keyboard.noteColors": boolean;
+  /** Tuner and live-pitch display thresholds (src/lib/tuner.ts defaults). */
+  "pitch.staleMs": number;
+  "tuner.inTuneCents": number;
+  "tuner.closeCents": number;
+  /** null follows pitch.minClarity. */
+  "tuner.minClarity": number | null;
+  "tuner.needleEasing": number;
+  /** Level meter display (src/components/LevelMeter.tsx). */
+  "meter.floorDb": number;
+  "meter.peakHoldMs": number;
+  "meter.staleMs": number;
+  "meter.release": number;
+  "meter.hotDb": number;
+  "meter.clipDb": number;
   "audio.previewVolume": number;
   /** Concert pitch (A4, Hz) shared by the tuner, pitch and chord reading, and previews. */
   "tuning.referenceA4": number;
@@ -732,6 +747,17 @@ export const APP_DEFAULTS: AppSettings = {
   "session.hold.holdMs": 600,
   "keyboard.keyLabels": "c",
   "keyboard.noteColors": false,
+  "pitch.staleMs": STALE_MS,
+  "tuner.inTuneCents": IN_TUNE_CENTS,
+  "tuner.closeCents": CLOSE_CENTS,
+  "tuner.minClarity": CONFIDENT_CLARITY,
+  "tuner.needleEasing": 0.45,
+  "meter.floorDb": -60,
+  "meter.peakHoldMs": 1200,
+  "meter.staleMs": 400,
+  "meter.release": 0.25,
+  "meter.hotDb": -12,
+  "meter.clipDb": -3,
   "audio.previewVolume": 0.5,
   "tuning.referenceA4": 440,
   "audio.previewThroughEngine": true,
@@ -2876,6 +2902,73 @@ export const SETTINGS: SettingDef[] = [
     category: "Keyboard and staff",
     tier: "preferences",
     scope: "app",
+  },
+  // ---- Display thresholds (internal: registered so they are defined once and documented) ----
+  {
+    id: "pitch.staleMs", source: "app", kind: "number", min: 50, max: 2000, step: 10,
+    label: "Pitch freshness",
+    description: "A pitch reading older than this (ms) counts as no reading: the tuner shows Listening…, the glider sinks and the Range Finder stops counting.",
+    category: "Pitch detection", tier: "internal", scope: "app",
+  },
+  {
+    id: "tuner.inTuneCents", source: "app", kind: "number", min: 1, max: 25, step: 1,
+    label: "Tuner in tune within",
+    description: "The tuner (and live pitch colours) call a note in tune within this many cents. Stricter than Practice scoring on purpose: a tuner is for tuning, Practice for singing a line.",
+    category: "Tuner", tier: "internal", scope: "app",
+  },
+  {
+    id: "tuner.closeCents", source: "app", kind: "number", min: 2, max: 50, step: 1,
+    label: "Tuner close within",
+    description: "Beyond in tune but within this many cents the tuner shows Close; further is Off.",
+    category: "Tuner", tier: "internal", scope: "app",
+  },
+  {
+    id: "tuner.minClarity", source: "app", kind: "number", min: 0.5, max: 0.99, step: 0.01, inherits: "pitch.minClarity",
+    label: "Tuner confident clarity",
+    description: "Below this clarity the tuner marks its reading \"probably\" and dims it. Set stricter (0.9) than the shared pitch clarity.",
+    category: "Tuner", tier: "internal", scope: "app",
+  },
+  {
+    id: "tuner.needleEasing", source: "app", kind: "number", min: 0.05, max: 1, step: 0.05,
+    label: "Tuner needle easing",
+    description: "Fraction of the way the needle moves toward the new reading each frame (1 = jumps).",
+    category: "Tuner", tier: "internal", scope: "app",
+  },
+  {
+    id: "meter.floorDb", source: "app", kind: "number", min: -96, max: -20, step: 1,
+    label: "Level meter floor",
+    description: "Quietest level the input meters draw (dBFS, the left edge).",
+    category: "Audio input", tier: "internal", scope: "app",
+  },
+  {
+    id: "meter.peakHoldMs", source: "app", kind: "number", min: 0, max: 5000, step: 100,
+    label: "Level meter peak hold",
+    description: "How long (ms) the peak marker stays at the loudest recent level.",
+    category: "Audio input", tier: "internal", scope: "app",
+  },
+  {
+    id: "meter.staleMs", source: "app", kind: "number", min: 50, max: 2000, step: 50,
+    label: "Level meter freshness",
+    description: "A level reading older than this (ms) shows as no signal.",
+    category: "Audio input", tier: "internal", scope: "app",
+  },
+  {
+    id: "meter.release", source: "app", kind: "number", min: 0.05, max: 1, step: 0.05,
+    label: "Level meter release",
+    description: "Fraction of the way the bar falls toward a quieter level each frame (it rises at once).",
+    category: "Audio input", tier: "internal", scope: "app",
+  },
+  {
+    id: "meter.hotDb", source: "app", kind: "number", min: -40, max: 0, step: 1,
+    label: "Level meter hot from",
+    description: "Peaks above this (dBFS) colour the meter as hot.",
+    category: "Audio input", tier: "internal", scope: "app",
+  },
+  {
+    id: "meter.clipDb", source: "app", kind: "number", min: -20, max: 0, step: 0.5,
+    label: "Level meter clip from",
+    description: "Peaks above this (dBFS) colour the meter as clipping.",
+    category: "Audio input", tier: "internal", scope: "app",
   },
   {
     id: "tuning.referenceA4",

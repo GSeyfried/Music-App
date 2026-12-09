@@ -16,6 +16,7 @@ import {
 import { APP_DEFAULTS, SETTINGS } from "./registry";
 import { formatStepped, stepDecimals } from "./SettingControl";
 import { SETTINGS_TABS, tabSections } from "./settingsTabs";
+import { accuracy } from "../lib/tuner";
 import { referenceA4Patch } from "./useReferenceA4Sync";
 
 const KEY = "voiceloop.appSettings.v1";
@@ -157,6 +158,13 @@ describe("settings UI fixes", () => {
     expect(formatStepped(0.8, 0.01)).toBe("0.80");
     expect(formatStepped(440, 1)).toBe("440");
     expect(stepDecimals(1e-7)).toBe(7);
+  });
+
+  it("tuner thresholds come from the registry defaults and can be passed in", () => {
+    expect(APP_DEFAULTS["tuner.inTuneCents"]).toBe(5);
+    expect(resolveAppSetting("tuner.minClarity")).toBe(0.9);
+    expect(accuracy(8)).toBe("close");
+    expect(accuracy(8, 10, 20)).toBe("inTune");
   });
 
   it("hides Pocket-only settings on desktop", () => {

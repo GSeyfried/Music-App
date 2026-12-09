@@ -26,12 +26,33 @@ export function pitchClassName(pc: number, spelling: NoteSpelling = "common"): s
   return table[((Math.round(pc) % 12) + 12) % 12];
 }
 
+// Display thresholds. These are the defaults of registry settings
+// (`pitch.staleMs`, `tuner.minClarity`, `tuner.inTuneCents`,
+// `tuner.closeCents`); callers pass the current values. This module cannot
+// read settings itself (registry -> noteColors -> tuner would be a cycle).
+
 /** A frame older than this is treated as "no data" rather than shown. */
 export const STALE_MS = 250;
 /** Below this clarity the reading is shown as "probable" (dimmed). */
 export const CONFIDENT_CLARITY = 0.9;
 export const IN_TUNE_CENTS = 5;
 export const CLOSE_CENTS = 15;
+/** Stability label bands (std dev, cents): Very steady / Steady / Wavering; above is Unsteady. */
+export const STABILITY_LABEL_CENTS = [4, 10, 25] as const;
+
+export interface TunerThresholds {
+  staleMs: number;
+  confidentClarity: number;
+  inTuneCents: number;
+  closeCents: number;
+}
+
+export const DEFAULT_TUNER_THRESHOLDS: TunerThresholds = {
+  staleMs: STALE_MS,
+  confidentClarity: CONFIDENT_CLARITY,
+  inTuneCents: IN_TUNE_CENTS,
+  closeCents: CLOSE_CENTS,
+};
 
 export function noteName(midi: number): { name: string; octave: number } {
   const n = Math.round(midi);
@@ -58,18 +79,19 @@ export function formatHz(hz: number | null | undefined): string {
 
 export type Accuracy = "inTune" | "close" | "off";
 
-export function accuracy(cents: number): Accuracy {
+export function accuracy(cents: number, inTuneCents = IN_TUNE_CENTS, closeCents = CLOSE_CENTS): Accuracy {
   const a = Math.abs(Math.round(cents));
-  return a <= IN_TUNE_CENTS ? "inTune" : a <= CLOSE_CENTS ? "close" : "off";
+  return a <= inTuneCents ? "inTune" : a <= closeCents ? "close" : "off";
 }
 
 export type StabilityLabel = "Very steady" | "Steady" | "Wavering" | "Unsteady" | "—";
 
 export function stabilityLabel(stabilityCents: number | null | undefined): StabilityLabel {
   if (stabilityCents === null || stabilityCents === undefined || !Number.isFinite(stabilityCents)) return "—";
-  if (stabilityCents <= 4) return "Very steady";
-  if (stabilityCents <= 10) return "Steady";
-  if (stabilityCents <= 25) return "Wavering";
+  const [very, steady, wavering] = STABILITY_LABEL_CENTS;
+  if (stabilityCents <= very) return "Very steady";
+  if (stabilityCents <= steady) return "Steady";
+  if (stabilityCents <= wavering) return "Wavering";
   return "Unsteady";
 }
 
@@ -97,11 +119,13 @@ export interface TunerInputs {
   frame: PitchFrame | null;
   /** Milliseconds since `frame` arrived. */
   ageMs: number;
+  /** Current threshold settings; defaults when omitted (tests). */
+  thresholds?: TunerThresholds;
 }
 
-export function tunerDisplay({ analysis, frame, ageMs }: TunerInputs): TunerDisplay {
+export function tunerDisplay({ analysis, frame, ageMs, thresholds: t = DEFAULT_TUNER_THRESHOLDS }: TunerInputs): TunerDisplay {
   if (!analysis) return { kind: "off", label: "Tuner off" };
-  if (!frame || ageMs > STALE_MS) return { kind: "unpitched", reason: null, label: "Listening…", clarity: 0 };
+  if (!frame || ageMs > t.staleMs) return { kind: "unpitched", reason: null, label: "Listening…", clarity: 0 };
   if (frame.hz === null || frame.note === null) {
     return { kind: "unpitched", reason: frame.unpitched, label: describeUnpitched(frame.unpitched), clarity: frame.clarity };
   }
@@ -115,8 +139,8 @@ export function tunerDisplay({ analysis, frame, ageMs }: TunerInputs): TunerDisp
     centsText: formatCents(cents),
     hzText: formatHz(frame.hz),
     clarity: frame.clarity,
-    confident: frame.clarity >= CONFIDENT_CLARITY,
-    accuracy: accuracy(cents),
+    confident: frame.clarity >= t.confidentClarity,
+    accuracy: accuracy(cents, t.inTuneCents, t.closeCents),
     stabilityCents: frame.stabilityCents,
     stability: stabilityLabel(frame.stabilityCents),
   };

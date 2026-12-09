@@ -10,9 +10,9 @@ import { useRef, useState } from "react";
 import { useLive } from "../engine/EngineContext";
 import { Button } from "../components/ui/controls";
 import { InputGate } from "../components/InputGate";
-import { noteLabel, STALE_MS } from "../lib/tuner";
+import { noteLabel } from "../lib/tuner";
 import { setText, useFrame } from "../lib/useFrame";
-import { resolveAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { normalizeRange, nudgeRange, saveVoiceRange, useVoiceRange, type MidiRange } from "./voiceRange";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
 import {
@@ -66,7 +66,7 @@ export function RangeFinder() {
   const pos = (m: number) => ((m - ladder.low) / (ladder.high - ladder.low)) * 100;
 
   useFrame((now) => {
-    const frame = live.lastPitch && now - live.pitchAt <= STALE_MS ? live.lastPitch : null;
+    const frame = live.lastPitch && now - live.pitchAt <= getAppSetting("pitch.staleMs") ? live.lastPitch : null;
     const cfg = {
       minClarity: resolveAppSetting("voice.rangeFinder.minClarity"),
       maxStabilityCents: resolveAppSetting("voice.rangeFinder.maxStabilityCents"),

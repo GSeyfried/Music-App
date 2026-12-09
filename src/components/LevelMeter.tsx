@@ -5,12 +5,12 @@ import { useRef } from "react";
 import { useEngineState, useLive } from "../engine/EngineContext";
 import { formatDb } from "../lib/format";
 import { setText, useFrame } from "../lib/useFrame";
+import { getAppSetting } from "../settings/appSettings";
 
-const FLOOR_DB = -60;
-const STALE_MS = 400;
-const PEAK_HOLD_MS = 1200;
-
-export const dbToFraction = (db: number) => Math.min(1, Math.max(0, (db - FLOOR_DB) / -FLOOR_DB));
+// Display constants are registry settings (`meter.*`, internal).
+/** Quietest level drawn (left edge of the meter), dBFS. */
+export const dbToFraction = (db: number, floorDb = getAppSetting("meter.floorDb")) =>
+  Math.min(1, Math.max(0, (db - floorDb) / -floorDb));
 
 export function LevelMeter({ compact = false, label = "Input level" }: { compact?: boolean; label?: string }) {
   const live = useLive();
@@ -23,15 +23,15 @@ export function LevelMeter({ compact = false, label = "Input level" }: { compact
   const shown = useRef(0);
 
   useFrame((now) => {
-    const level = live.level && now - live.levelAt < STALE_MS ? live.level : null;
+    const level = live.level && now - live.levelAt < getAppSetting("meter.staleMs") ? live.level : null;
     const target = level ? dbToFraction(level.rmsDb) : 0;
     // Fast attack, gentle release.
-    shown.current = target > shown.current ? target : shown.current + (target - shown.current) * 0.25;
+    shown.current = target > shown.current ? target : shown.current + (target - shown.current) * getAppSetting("meter.release");
     const peakDb = level?.peakDb ?? -120;
-    if (peakDb >= hold.current.db || now - hold.current.at > PEAK_HOLD_MS) hold.current = { db: peakDb, at: now };
+    if (peakDb >= hold.current.db || now - hold.current.at > getAppSetting("meter.peakHoldMs")) hold.current = { db: peakDb, at: now };
     if (fill.current) {
       fill.current.style.transform = `scaleX(${shown.current.toFixed(3)})`;
-      fill.current.dataset.hot = peakDb > -3 ? "clip" : peakDb > -12 ? "hot" : "ok";
+      fill.current.dataset.hot = peakDb > getAppSetting("meter.clipDb") ? "clip" : peakDb > getAppSetting("meter.hotDb") ? "hot" : "ok";
     }
     if (peak.current) peak.current.style.left = `${(dbToFraction(hold.current.db) * 100).toFixed(1)}%`;
     setText(text.current, level ? formatDb(level.peakDb) : "—");
