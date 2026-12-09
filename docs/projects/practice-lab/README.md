@@ -347,6 +347,44 @@ colors are individually saved registry settings (`keyboard.colors.*`). The
 saved global 12-note palette (`notes.colorMap`) can color active musical states
 and is enabled by default in the theory trainer.
 
+## Steady-note tools (2026-12-09)
+
+Built on one steady-note detector (drift audit step 1; REQUESTS_2026-12-09 #2, #15).
+
+| File | Role |
+| --- | --- |
+| `src/session/hold.ts` | The one "hold a steady note" detector: idle / tracking / held / lost, with progress 0–1. The target is an exact note, a pitch class in any octave, or any note. Thresholds are parameters (min clarity, max wobble, tolerance cents, hold ms). Used by Scales "Start from my note", the Range Finder, the Pitch Glider hands-free start, Scales Wait mode and Steady. |
+| `src/session/waitRun.ts` | Wait pacing over a note list: each note waits until it is held, then the next one starts. Supports Skip and records per-note times. |
+| `src/session/steady.ts` | Stability practice: a random hold between min and max, then a new target inside the voice range within a largest jump. Supports Skip. There is no failure. |
+| `src/practice/TargetReadout.tsx` | Shared readout: target note, sung note, cents and a hold bar. It is painted each frame through refs. |
+| `src/practice/ScaleWait.tsx` | Scales › Pace: Wait. Sing the scale on the card, with Hear note, Skip note (N) and Close. |
+| `src/practice/StabilityPractice.tsx` | Tuner & range › Steady tab, with Start, Hear target, Skip (N), Stop and the options inline. |
+
+Settings: `practice.scale.pace` (default Tempo, which is unchanged),
+`practice.scale.wait*`, `tuner.steady.*` and `preview.noteSeconds`. Clarity
+is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. The
+existing callers resolve their overrides through `resolveAppSetting`
+(SETTINGS_INDEX.md, "Steady-note tools").
+
+### Reference check (2026-12-09)
+
+Compared with: Synthesia and Simply Piano "wait for me" modes (commercial,
+behaviour only), Yousician singing exercises (commercial), and Sing Sharp /
+Vanido note-hold drills (commercial). This check used product knowledge only,
+within this session. The forum and issue-tracker skim is PENDING.
+
+| Gap or known problem | Source | Us | Action |
+| --- | --- | --- | --- |
+| Wait modes that accept any sound let you skip ahead by humming anything | Piano-app wait-mode reviews | Handled: the exact target (or its pitch class with "any octave") must be held within tolerance | — |
+| Singers land an octave away from the written note | Vocal-trainer complaints | Handled: `practice.scale.waitAnyOctave` | — |
+| The mic picks up a played cue and counts it as the singer | Speaker bleed, a recurring pitch-app problem | Partly handled: the cue can be turned off (`waitPlayNote`, `tuner.steady.playTarget`) | PENDING: ignore frames while a cue plays |
+| Vibrato reads as "not steady" | Vocal-trainer complaints | Handled for normal vibrato: there is no wobble gate and the tolerance is ±25¢. Wide vibrato still drops the hold | PENDING: a median-smoothed hold option |
+| Pass/fail on hold drills discourages beginners | Beginner-trainer feedback | Handled: Steady has no failure, and drifting out only restarts the hold | — |
+| Glide shapes between notes | REQUESTS #2 | Missing | PENDING: needs the target-contour model (drift audit step 7) |
+
+Not verified with a real voice or native audio. The tests are pure logic plus
+jsdom UI smoke tests.
+
 ## Reference check (2026-12-07)
 
 Compared with: [Notation Training](https://www.notationtraining.com/) (web,

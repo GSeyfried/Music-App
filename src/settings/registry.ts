@@ -498,7 +498,6 @@ export interface AppSettings extends EffectParamSettings {
   "games.gravity": number;
   "games.minClarity": number | null;
   /** Best Pitch Glider score per difficulty. */
-  "games.bestScores": Record<GameDifficulty, number>;
   "pitchCatcher.choiceCount": number;
   "pitchCatcher.autoAdvance": boolean;
   /** Consecutive correct answers needed before another choice is added. */
@@ -526,7 +525,6 @@ export interface AppSettings extends EffectParamSettings {
   "groove.failureThreshold": number;
   "groove.successThreshold": number;
   "groove.nextRoundDelayMs": number;
-  "groove.bestScores": Record<GrooveDifficulty, number>;
   /** Subtracted from every play-along hit (input/output latency compensation), ms. */
   "groove.latencyOffsetMs": number;
   "groove.beatLab.beatId": string;
@@ -544,10 +542,8 @@ export interface AppSettings extends EffectParamSettings {
   "groove.beatLab.tempoStep": number;
   "groove.beatLab.recommendationMode": RhythmRecommendationMode;
   /** Internal data: best score per beat type id. */
-  "groove.beatLab.best": Record<string, number>;
   "groove.pulse.bpm": number;
   "groove.pulse.silentBars": number;
-  "groove.pulse.best": number;
   "score.mode": ScoreMode;
   "score.listen": ScoreListen;
   /** Playback and metronome tempo as a percentage of the score's. */
@@ -575,9 +571,24 @@ export interface AppSettings extends EffectParamSettings {
   /** null follows keyboard.noteColors. */
   "score.keyboardNoteColors": boolean | null;
   "score.keyboardCollapsed": boolean;
+  // ---- Steady-note tools (session/hold.ts): Scales pace, Tuner › Steady, previews ----
+  "practice.scale.pace": ScalePace;
+  "practice.scale.waitHoldMs": number;
+  "practice.scale.waitToleranceCents": number;
+  "practice.scale.waitAnyOctave": boolean;
+  "practice.scale.waitPlayNote": boolean;
+  "tuner.steady.minHoldMs": number;
+  "tuner.steady.maxHoldMs": number;
+  "tuner.steady.toleranceCents": number;
+  "tuner.steady.maxLeapSemitones": number;
+  "tuner.steady.playTarget": boolean;
+  "preview.noteSeconds": number;
   // ---- instruments-ui / Play along (drift consolidation) ----
   "hardware.midiMonitorKeys": Exclude<ScoreKeyboard, "off" | "auto">;
 }
+
+/** Scales: Tempo = sing along at the tempo (scored in Sing it back); Wait = each note advances once held. */
+export type ScalePace = "tempo" | "wait";
 
 export type AppSettingId = keyof AppSettings;
 
@@ -817,7 +828,6 @@ export const APP_DEFAULTS: AppSettings = {
   "games.pitchSmoothingMs": 30,
   "games.gravity": 0.25,
   "games.minClarity": null,
-  "games.bestScores": { superEasy: 0, easy: 0, medium: 0, hard: 0 },
   "pitchCatcher.choiceCount": 2,
   "pitchCatcher.autoAdvance": true,
   "pitchCatcher.advanceStreak": 3,
@@ -843,7 +853,6 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.failureThreshold": 55,
   "groove.successThreshold": 80,
   "groove.nextRoundDelayMs": 1800,
-  "groove.bestScores": { easy: 0, medium: 0, hard: 0 },
   "groove.latencyOffsetMs": 0,
   "groove.beatLab.beatId": "pulse",
   "groove.beatLab.bpm": 80,
@@ -859,10 +868,8 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.beatLab.greatMs": 45,
   "groove.beatLab.tempoStep": 8,
   "groove.beatLab.recommendationMode": "nextUngraded",
-  "groove.beatLab.best": {},
   "groove.pulse.bpm": 80,
   "groove.pulse.silentBars": 2,
-  "groove.pulse.best": 0,
   "score.mode": "follow",
   "score.listen": "microphone",
   "score.tempoPercent": 100,
@@ -886,6 +893,17 @@ export const APP_DEFAULTS: AppSettings = {
   "score.keyboardScroll": "fit",
   "score.keyboardNoteColors": null,
   "score.keyboardCollapsed": false,
+  "practice.scale.pace": "tempo",
+  "practice.scale.waitHoldMs": 1000,
+  "practice.scale.waitToleranceCents": 25,
+  "practice.scale.waitAnyOctave": false,
+  "practice.scale.waitPlayNote": true,
+  "tuner.steady.minHoldMs": 1000,
+  "tuner.steady.maxHoldMs": 5000,
+  "tuner.steady.toleranceCents": 25,
+  "tuner.steady.maxLeapSemitones": 7,
+  "tuner.steady.playTarget": true,
+  "preview.noteSeconds": 0.9,
   // ---- instruments-ui / Play along (drift consolidation) ----
   "hardware.midiMonitorKeys": "61",
 };
@@ -4040,8 +4058,144 @@ export const SETTINGS: SettingDef[] = [
     tier: "advanced",
     scope: "app",
   },
+  // ---- Steady-note tools (session/hold.ts; REQUESTS_2026-12-09 #2, #15) ----
+  // Clarity for both is the shared pitch.minClarity; freshness is pitch.staleMs.
+  {
+    id: "practice.scale.pace",
+    source: "app",
+    kind: "choice",
+    options: [
+      { value: "tempo", label: "Tempo" },
+      { value: "wait", label: "Wait" },
+    ],
+    label: "Pace",
+    description: "Tempo: add the scale to your references and sing it in time (scored in Sing it back). Wait: sing it here; each note waits until you hold it in tune.",
+    category: "Practice scales",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitHoldMs",
+    source: "app",
+    kind: "number",
+    min: 200,
+    max: 5000,
+    step: 100,
+    label: "Wait: hold time",
+    description: "How long (ms) each note must be held in tune before Wait mode moves on.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitToleranceCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 100,
+    step: 5,
+    label: "Wait: in-tune range",
+    description: "How far (cents) from the note still counts as holding it in Wait mode.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitAnyOctave",
+    source: "app",
+    kind: "bool",
+    label: "Wait: any octave",
+    description: "Accept the right note in any octave, not only the written one.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitPlayNote",
+    source: "app",
+    kind: "bool",
+    label: "Wait: play each note",
+    description: "Play each note when it becomes the target, so you hear it before singing.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.minHoldMs",
+    source: "app",
+    kind: "number",
+    min: 200,
+    max: 20000,
+    step: 100,
+    label: "Steady: shortest hold",
+    description: "The shortest time (ms) a target must be held before it changes. Each target picks a random time between the shortest and longest.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.maxHoldMs",
+    source: "app",
+    kind: "number",
+    min: 200,
+    max: 20000,
+    step: 100,
+    label: "Steady: longest hold",
+    description: "The longest time (ms) a target may ask you to hold.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.toleranceCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 100,
+    step: 5,
+    label: "Steady: in-tune range",
+    description: "How far (cents) from the target still counts as holding it. Drifting out restarts that target's hold; nothing fails.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.maxLeapSemitones",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 24,
+    step: 1,
+    label: "Steady: largest jump",
+    description: "The largest step (semitones) between one target and the next. Targets stay inside your saved voice range.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.playTarget",
+    source: "app",
+    kind: "bool",
+    label: "Steady: play each target",
+    description: "Play each new target note so you hear it before singing.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "preview.noteSeconds",
+    source: "app",
+    kind: "number",
+    min: 0.2,
+    max: 3,
+    step: 0.1,
+    label: "Note preview length",
+    description: "How long (seconds) a single played note lasts in Pitch Catcher, Scales Wait mode and Steady practice.",
+    category: "Practice",
+    tier: "advanced",
+    scope: "app",
+  },
   // ---- instruments-ui / Play along (drift consolidation) ----
-
   {
     id: "hardware.midiMonitorKeys",
     source: "app",

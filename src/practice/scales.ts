@@ -7,6 +7,11 @@
 // Intervals match crates/voiceloop-analysis/src/theory.rs (ScaleKind::intervals).
 
 import { getAppSetting } from "../settings/appSettings";
+
+/** Split a MIDI note into the scale card's tonic (0 = C) and octave (C4 = MIDI 60 → 4). */
+export function tonicAndOctave(midi: number): { tonic: number; octave: number } {
+  return { tonic: ((midi % 12) + 12) % 12, octave: Math.floor(midi / 12) - 1 };
+}
 import { NOTE_NAMES } from "../lib/tuner";
 import type { ScaleDirection } from "../settings/registry";
 import type { NoteEvent } from "../engine/protocol";

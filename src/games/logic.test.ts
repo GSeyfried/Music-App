@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PitchFrame } from "../engine/protocol";
-import { normalizeRange, nudgeRange } from "../practice/voiceRange";
+import { normalizeRange, nudgeRange, updateExtreme } from "../practice/voiceRange";
 import {
   CRAFT_X,
   CRAFT_RADIUS,
@@ -11,8 +11,6 @@ import {
   gateGeometry,
   gameConfig,
   hitsGate,
-  holdProgress,
-  isSteadyPitch,
   makeGate,
   makeRest,
   newGame,
@@ -24,13 +22,9 @@ import {
   smoothToward,
   stabilityToleranceCentsFor,
   stepGame,
-  stepHold,
   steeringPitch,
-  stepVoiceStart,
   targetCueFor,
   togglePlay,
-  updateExtreme,
-  VOICE_START_IDLE,
   type GameState,
   type Gate,
 } from "./logic";
@@ -47,31 +41,8 @@ const frame = (midi: number | null, clarity = 0.95, stabilityCents: number | nul
   octaveCorrected: false,
 });
 
-const cfg = { minClarity: 0.85, maxStabilityCents: 30, holdMs: 800 };
-
+// Hold detection (Range Finder capture, hands-free start) is tested in session/hold.test.ts.
 describe("range finder capture", () => {
-  it("accepts only clear, steady pitches", () => {
-    expect(isSteadyPitch(frame(60), cfg)).toBe(true);
-    expect(isSteadyPitch(frame(null), cfg)).toBe(false);
-    expect(isSteadyPitch(frame(60, 0.7), cfg)).toBe(false);
-    expect(isSteadyPitch(frame(60, 0.95, 45), cfg)).toBe(false);
-    expect(isSteadyPitch(frame(60, 0.95, null), cfg)).toBe(false);
-    expect(isSteadyPitch(null, cfg)).toBe(false);
-  });
-
-  it("holds a semitone, restarts on a new one and drops on noise", () => {
-    let h = stepHold(null, frame(47.8), 0, cfg);
-    expect(h).toEqual({ note: 48, sinceMs: 0 });
-    h = stepHold(h, frame(48.3), 500, cfg);
-    expect(h).toEqual({ note: 48, sinceMs: 0 });
-    expect(holdProgress(h, 400, 800)).toBeCloseTo(0.5);
-    expect(holdProgress(h, 900, 800)).toBe(1);
-    h = stepHold(h, frame(50), 600, cfg);
-    expect(h).toEqual({ note: 50, sinceMs: 600 });
-    expect(stepHold(h, frame(50, 0.5), 700, cfg)).toBeNull();
-    expect(holdProgress(null, 1000, 800)).toBe(0);
-  });
-
   it("keeps the most extreme captured note per phase", () => {
     expect(updateExtreme("low", null, 50)).toBe(50);
     expect(updateExtreme("low", 50, 47)).toBe(47);
@@ -133,20 +104,6 @@ describe("hands-free game start", () => {
     expect(randomStartPitchClass(1)).toBe(11);
   });
 
-  it("starts after at most a quarter-second hold and ignores octave", () => {
-    let state = stepVoiceStart(VOICE_START_IDLE, 48.1, 0, 0, 250, 45);
-    state = stepVoiceStart(state, 60.1, 0, 249, 250, 45);
-    expect(state.ready).toBe(false);
-    state = stepVoiceStart(state, 72.1, 0, 250, 250, 45);
-    expect(state).toMatchObject({ progress: 1, ready: true });
-  });
-
-  it("resets the hold for a wrong, unclear, or out-of-tune note", () => {
-    const holding = stepVoiceStart(VOICE_START_IDLE, 60, 0, 0, 250, 45);
-    expect(stepVoiceStart(holding, 61, 0, 200, 250, 45)).toEqual(VOICE_START_IDLE);
-    expect(stepVoiceStart(holding, null, 0, 200, 250, 45)).toEqual(VOICE_START_IDLE);
-    expect(stepVoiceStart(holding, 60.49, 0, 200, 250, 45)).toEqual(VOICE_START_IDLE);
-  });
 });
 
 describe("pitch glider", () => {

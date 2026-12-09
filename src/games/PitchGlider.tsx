@@ -16,9 +16,13 @@ import { noteLabel } from "../lib/tuner";
 import { fitCanvas, paintBackground, setText, useFrame } from "../lib/useFrame";
 import { drawPitchLanes } from "../instruments-ui/pitchLanes";
 import { getAppSetting, resolveAppSetting, setAppSetting, setAppSettings, useAppSetting } from "../settings/appSettings";
-import { GAME_VIEWPORT_PAN_SMOOTHING_MS, settingById, type SettingDef } from "../settings/registry";
+import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
+import { isTypingTarget } from "../lib/shortcuts";
+import { usePageShortcuts } from "../lib/pageShortcuts";
+import { recordBestScore, useBestScore } from "../lib/useBestScore";
+import { SCORE_KEYS } from "../lib/scoreKeys";
 import { NOTE_NAMES, noteColor } from "../settings/noteColors";
-import { SettingControl } from "../settings/SettingControl";
 import { stopPreview, type PreviewNote } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import type { ReferenceDetail, ReferenceSummary } from "../practice/types";
@@ -39,15 +43,13 @@ import {
   randomStartPitchClass,
   smoothToward,
   stepGame,
-  stepVoiceStart,
   steeringPitch,
   targetCueFor,
   togglePlay,
   type GamePhase,
   type GameState,
-  type VoiceStartState,
-  VOICE_START_IDLE,
 } from "./logic";
+import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
 
 /** Trail samples kept behind the glider (one per frame). */
 const TRAIL = 90;
@@ -60,10 +62,6 @@ function useGameRange(): MidiRange {
   return source === "myRange" ? voice : normalizeRange(low, high);
 }
 
-function Setting({ id }: { id: string }) {
-  const def = settingById(id) as SettingDef;
-  return <SettingControl def={def} />;
-}
 
 export function PitchGlider() {
   const client = useEngineClient();
@@ -79,7 +77,7 @@ export function PitchGlider() {
   const courseSpeedFactor = useAppSetting("games.courseSpeedFactor");
   const coursePacing = useAppSetting("games.coursePacing");
   const noteColors = useAppSetting("notes.colorMap");
-  const best = useAppSetting("games.bestScores");
+  const [best] = useBestScore(SCORE_KEYS.glider(difficulty));
   const [references, setReferences] = useState<ReferenceSummary[]>([]);
   const [referenceDetail, setReferenceDetail] = useState<ReferenceDetail | null>(null);
   const [phase, setPhase] = useState<GamePhase>("ready");
@@ -95,7 +93,7 @@ export function PitchGlider() {
   const lastNow = useRef<number | null>(null);
   const theme = useRef<{ version: number; colors: CanvasTheme } | null>(null);
   const startPitchClassRef = useRef(startPitchClass);
-  const voiceStart = useRef<VoiceStartState>(VOICE_START_IDLE);
+  const voiceStart = useRef<HoldState>(HOLD_IDLE);
 
   useEffect(() => {
     let active = true;
@@ -149,7 +147,7 @@ export function PitchGlider() {
     const wasOver = game.current.phase === "over" || game.current.phase === "won";
     game.current = togglePlay(game.current);
     if (wasOver) trail.current = [];
-    voiceStart.current = VOICE_START_IDLE;
+    voiceStart.current = HOLD_IDLE;
     lastNow.current = null;
     setPhase(game.current.phase);
   };
@@ -161,6 +159,7 @@ export function PitchGlider() {
   const toggleRef = useRef(press);
   toggleRef.current = press;
 
+  usePageShortcuts("Pitch Glider", [{ keys: ["Space"], label: "Start, pause or resume the glider" }]);
   // Space starts/pauses the game here instead of the looper's play/stop. The
   // capture-phase listener on window runs before the global shortcut handler.
   const overlayOpen = ui.overlay !== null || ui.menu !== null;
@@ -168,8 +167,7 @@ export function PitchGlider() {
     if (overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.code === "Space" || e.key === " ") || e.shiftKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (isTypingTarget(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) void toggleRef.current();
@@ -219,21 +217,26 @@ export function PitchGlider() {
     const target = midi === null ? null : pitchToHeight(midi, r);
     const before = game.current;
     if (before.phase === "ready" || before.phase === "over" || before.phase === "won") {
-      voiceStart.current = stepVoiceStart(
+      // `midi` is already clarity-gated and fresh (steeringPitch); any octave of the prompt counts.
+      voiceStart.current = stepHold(
         voiceStart.current,
-        midi,
-        startPitchClassRef.current,
+        midi === null ? null : { midi, clarity: 1 },
         now,
-        resolveAppSetting("games.voiceStartHoldMs"),
-        getAppSetting("games.voiceStartToleranceCents"),
+        {
+          minClarity: 0,
+          maxDriftCents: null,
+          toleranceCents: getAppSetting("games.voiceStartToleranceCents"),
+          holdMs: resolveAppSetting("games.voiceStartHoldMs"),
+        },
+        { pitchClass: startPitchClassRef.current },
       );
     } else {
-      voiceStart.current = VOICE_START_IDLE;
+      voiceStart.current = HOLD_IDLE;
     }
-    if ((before.phase === "ready" || before.phase === "over" || before.phase === "won") && voiceStart.current.ready) {
+    if ((before.phase === "ready" || before.phase === "over" || before.phase === "won") && voiceStart.current.status === "held") {
       game.current = togglePlay(before);
       if (before.phase === "over" || before.phase === "won") trail.current = [];
-      voiceStart.current = VOICE_START_IDLE;
+      voiceStart.current = HOLD_IDLE;
       lastNow.current = null;
     } else if (before.phase === "ready" && target !== null) {
       // Before starting, the glider already follows your voice so you can find your footing.
@@ -254,14 +257,11 @@ export function PitchGlider() {
       if (g.phase === "over" || g.phase === "won") {
         setLastScore(g.score);
         const d = getAppSetting("games.difficulty");
-        const bests = getAppSetting("games.bestScores");
-        const beat = g.score > (bests[d] ?? 0);
-        setNewBest(beat);
-        if (beat) setAppSetting("games.bestScores", { ...bests, [d]: g.score });
+        setNewBest(g.score > 0 && recordBestScore(SCORE_KEYS.glider(d), g.score));
         const nextStart = randomStartPitchClass(Math.random());
         startPitchClassRef.current = nextStart;
         setStartPitchClass(nextStart);
-        voiceStart.current = VOICE_START_IDLE;
+        voiceStart.current = HOLD_IDLE;
       }
     }
     setText(scoreEl.current, String(g.score));
@@ -275,7 +275,7 @@ export function PitchGlider() {
     draw(ctx, theme.current.colors, g, trail.current, r, viewport, midi, noteColors, cfg.speed, width, height, dpr);
   });
 
-  const bestHere = best[difficulty] ?? 0;
+  const bestHere = best ?? 0;
   const customRange = normalizeRange(getAppSetting("games.rangeLowMidi"), getAppSetting("games.rangeHighMidi"));
   const setCustom = (end: "low" | "high", v: number) => {
     const cur = normalizeRange(getAppSetting("games.rangeLowMidi"), getAppSetting("games.rangeHighMidi"));
@@ -369,8 +369,8 @@ export function PitchGlider() {
           </div>
         )}
       </div>
-      <div className="glider-settings">
-        <Field label="Course" className="glider-course-control">
+      <ToolOptions>
+        <Field label="Course" className="tool-options-field">
           <Select value={courseId} onChange={(value) => setAppSetting("games.courseId", value)}>
             <option value="free">Free flight</option>
             <optgroup label="Scales">
@@ -402,17 +402,17 @@ export function PitchGlider() {
           Browse library…
         </Button>
         {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
-        {selectedCourse && <Setting id="games.coursePacing" />}
-        {selectedCourse && <Setting id="games.courseSpeedFactor" />}
-        <Setting id="games.difficulty" />
-        <Setting id="games.speed" />
-        {!selectedCourse && <Setting id="games.freeTargetMode" />}
-        {!selectedCourse && <Setting id="games.pipeDistanceSemitones" />}
-        {!selectedCourse && <Setting id="games.freeNotePitchClasses" />}
-        <Setting id="games.restEveryNotes" />
-        <Setting id="games.restBeats" />
-        <Setting id="games.viewportSemitones" />
-        <Setting id="games.range" />
+        {selectedCourse && <SettingRow id="games.coursePacing" />}
+        {selectedCourse && <SettingRow id="games.courseSpeedFactor" />}
+        <SettingRow id="games.difficulty" />
+        <SettingRow id="games.speed" />
+        {!selectedCourse && <SettingRow id="games.freeTargetMode" />}
+        {!selectedCourse && <SettingRow id="games.pipeDistanceSemitones" />}
+        {!selectedCourse && <SettingRow id="games.freeNotePitchClasses" />}
+        <SettingRow id="games.restEveryNotes" />
+        <SettingRow id="games.restBeats" />
+        <SettingRow id="games.viewportSemitones" />
+        <SettingRow id="games.range" />
         {rangeSource === "custom" && (
           <>
             <Stepper
@@ -433,7 +433,7 @@ export function PitchGlider() {
             />
           </>
         )}
-      </div>
+      </ToolOptions>
     </section>
   );
 }

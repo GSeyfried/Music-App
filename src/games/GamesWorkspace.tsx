@@ -6,7 +6,8 @@
 
 import { InputGate } from "../components/InputGate";
 import { Button } from "../components/ui/controls";
-import { useBestScore } from "../lib/useBestScore";
+import { useBestScore, useBestScores } from "../lib/useBestScore";
+import { BEAT_LAB_PREFIX, SCORE_KEYS } from "../lib/scoreKeys";
 import { Hub, HubCard, HubContinue, HubSection } from "../nav/Hub";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import type { NavPage } from "../nav/navStore";
@@ -33,9 +34,6 @@ export const GAME_PAGES: Record<GamePageId, NavPage> = {
   pulse: { id: "pulse", title: "GROOVE · Pulse Gap" },
   "rhythm-assessment": { id: "rhythm-assessment", title: "Rhythm assessment" },
 };
-
-/** Best-score key for Pitch Catcher (useBestScore / scores.best). */
-export const CATCHER_BEST_KEY = "catcher";
 
 const DIFFICULTY_LABEL: Record<string, string> = { superEasy: "super easy", easy: "easy", medium: "medium", hard: "hard" };
 
@@ -107,13 +105,13 @@ function GamesHub() {
   const nav = useNavStore();
   const showContinue = useAppSetting("nav.showContinueCard");
   const last = useLastActivity("games");
-  const gliderBests = useAppSetting("games.bestScores");
   const gliderDifficulty = useAppSetting("games.difficulty");
-  const grooveBests = useAppSetting("groove.bestScores");
+  const [gliderBest] = useBestScore(SCORE_KEYS.glider(gliderDifficulty));
   const grooveDifficulty = useAppSetting("groove.difficulty");
-  const [catcherBest] = useBestScore(CATCHER_BEST_KEY);
-  const beatBests = useAppSetting("groove.beatLab.best");
-  const pulseBest = useAppSetting("groove.pulse.best");
+  const [grooveBest] = useBestScore(SCORE_KEYS.grooveEcho(grooveDifficulty));
+  const [catcherBest] = useBestScore(SCORE_KEYS.catcher);
+  const beatBests = useBestScores(BEAT_LAB_PREFIX);
+  const [pulseBest] = useBestScore(SCORE_KEYS.pulseGap);
   const graded = Object.keys(beatBests).length;
   const beatLabMeta = graded ? `${graded} of ${BEAT_TYPES.length} beat types graded` : "No grades yet";
   const open = (id: GamePageId) => nav.push("games", GAME_PAGES[id]);
@@ -128,7 +126,7 @@ function GamesHub() {
           <HubCard
             title="Pitch Glider"
             blurb="Steer a glider with your voice through openings in drifting walls."
-            meta={bestMeta(gliderBests[gliderDifficulty], DIFFICULTY_LABEL[gliderDifficulty] ?? gliderDifficulty)}
+            meta={bestMeta(gliderBest, DIFFICULTY_LABEL[gliderDifficulty] ?? gliderDifficulty)}
             onOpen={() => open("glider")}
           />
         </HubSection>
@@ -144,7 +142,7 @@ function GamesHub() {
           <HubCard
             title="GROOVE · Beat Practice"
             blurb="Speak Coconut and Watermelon rhythms, then play them on drums, keys, MIDI, or touch."
-            meta={bestMeta(grooveBests[grooveDifficulty], grooveDifficulty)}
+            meta={bestMeta(grooveBest, grooveDifficulty)}
             onOpen={() => open("groove")}
           />
           <HubCard

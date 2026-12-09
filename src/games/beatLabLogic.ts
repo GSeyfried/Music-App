@@ -69,6 +69,7 @@ export interface BeatGrade {
   meanSignedMs: number | null;
   /** Standard deviation of matched-hit errors: lower is steadier. */
   spreadMs: number | null;
+  /** Letter grade, or "" when graded without letter thresholds (Pulse Gap uses the shared score bands). */
   letter: string;
   /** One-line coaching, e.g. “You tend to rush by ~20 ms.” */
   advice: string;
@@ -89,7 +90,7 @@ export function letterFor(score: number, t: GradeThresholds): string {
  * Grade a play-along attempt at the metronome's tempo. `offsetMs` is subtracted from every
  * hit (input latency compensation). Every attempt gets a grade — there is no fail state.
  */
-export function gradeBeat(pattern: RhythmPattern, played: { atMs: number; lane: DrumLane }[], bpm: number, toleranceMs: number, scoreLanes: boolean, offsetMs: number, t: GradeThresholds): BeatGrade {
+export function gradeBeat(pattern: RhythmPattern, played: { atMs: number; lane: DrumLane }[], bpm: number, toleranceMs: number, scoreLanes: boolean, offsetMs: number, t: GradeThresholds | null): BeatGrade {
   const shifted = played.map((p) => ({ ...p, atMs: p.atMs - offsetMs }));
   const score = scoreRhythm(pattern, shifted, bpm, toleranceMs, scoreLanes);
   const errors = score.hits.filter((h) => h.errorMs !== null).map((h) => h.errorMs as number);
@@ -103,7 +104,7 @@ export function gradeBeat(pattern: RhythmPattern, played: { atMs: number; lane: 
   else if (score.extra > 0) advice = `${score.extra} extra hit${score.extra === 1 ? "" : "s"} — leave the rests empty.`;
   else if (scoreLanes && score.laneAccuracy !== null && score.laneAccuracy < 0.9) advice = "Timing is good — now check which drum each hit belongs on.";
   else advice = "Locked in. Try it faster, or move on to the next beat type.";
-  return { score, meanSignedMs, spreadMs, letter: letterFor(score.score, t), advice };
+  return { score, meanSignedMs, spreadMs, letter: t ? letterFor(score.score, t) : "", advice };
 }
 
 /** Classify one hit for the result timeline. */

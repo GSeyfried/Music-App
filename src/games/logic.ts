@@ -33,54 +33,8 @@ import type { MidiRange } from "../practice/voiceRange";
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
-// ---- Range Finder -------------------------------------------------------------
-
-export interface CaptureConfig {
-  minClarity: number;
-  maxStabilityCents: number;
-  holdMs: number;
-}
-
-/** A confident, steady pitch: pitched, clear enough, and with a known, small wobble. */
-export function isSteadyPitch(frame: PitchFrame | null, cfg: Pick<CaptureConfig, "minClarity" | "maxStabilityCents">): boolean {
-  if (!frame || frame.midi === null || frame.hz === null) return false;
-  if (frame.clarity < cfg.minClarity) return false;
-  return frame.stabilityCents !== null && frame.stabilityCents <= cfg.maxStabilityCents;
-}
-
-/** A note being held: the semitone and when holding it started. */
-export interface Hold {
-  note: number;
-  sinceMs: number;
-}
-
-/**
- * Advance the hold with one reading. A steady pitch on the same semitone keeps
- * the hold; a different semitone starts a new one; anything else drops it.
- */
-export function stepHold(hold: Hold | null, frame: PitchFrame | null, nowMs: number, cfg: CaptureConfig): Hold | null {
-  if (!isSteadyPitch(frame, cfg)) return null;
-  const note = Math.round(frame!.midi!);
-  if (hold && hold.note === note) return hold;
-  return { note, sinceMs: nowMs };
-}
-
-/** 0..1 progress toward capturing the held note. */
-export function holdProgress(hold: Hold | null, nowMs: number, holdMs: number): number {
-  if (!hold) return 0;
-  return holdMs <= 0 ? 1 : clamp((nowMs - hold.sinceMs) / holdMs, 0, 1);
-}
-
-export type RangePhase = "low" | "high";
-
-/**
- * Keep the most extreme captured note for the phase: the lowest while finding
- * the bottom, the highest while finding the top.
- */
-export function updateExtreme(phase: RangePhase, current: number | null, captured: number): number {
-  if (current === null) return captured;
-  return phase === "low" ? Math.min(current, captured) : Math.max(current, captured);
-}
+// The Range Finder's hold detection is session/hold.ts; its range helpers are
+// practice/voiceRange.ts.
 
 // ---- Pitch Glider: input ------------------------------------------------------
 
@@ -118,37 +72,13 @@ export function smoothToward(current: number, target: number, dtMs: number, tauM
   return current + (target - current) * (1 - Math.exp(-dtMs / tauMs));
 }
 
-export interface VoiceStartState {
-  sinceMs: number | null;
-  progress: number;
-  ready: boolean;
-}
-
-export const VOICE_START_IDLE: VoiceStartState = { sinceMs: null, progress: 0, ready: false };
-
-/** Pick a randomized note name (pitch class); octave-specific starts are intentionally deferred. */
+/**
+ * Pick a randomized note name (pitch class) for the hands-free start; holding
+ * it is session/hold.ts with a pitch-class target. Octave-specific starts are
+ * intentionally deferred.
+ */
 export function randomStartPitchClass(rand01: number): number {
   return Math.min(11, Math.floor(clamp(rand01, 0, 0.999999) * 12));
-}
-
-/** Hold the prompted pitch class steadily; any octave currently qualifies. */
-export function stepVoiceStart(
-  state: VoiceStartState,
-  sungMidi: number | null,
-  targetPitchClass: number,
-  nowMs: number,
-  holdMs: number,
-  toleranceCents: number,
-): VoiceStartState {
-  if (state.ready) return state;
-  if (sungMidi === null) return VOICE_START_IDLE;
-  const nearest = Math.round(sungMidi);
-  const pitchClass = ((nearest % 12) + 12) % 12;
-  const inTune = Math.abs(sungMidi - nearest) * 100 <= toleranceCents;
-  if (pitchClass !== targetPitchClass || !inTune) return VOICE_START_IDLE;
-  const sinceMs = state.sinceMs ?? nowMs;
-  const progress = holdMs <= 0 ? 1 : Math.min(1, (nowMs - sinceMs) / holdMs);
-  return { sinceMs, progress, ready: progress >= 1 };
 }
 
 // ---- Pitch Glider: world ------------------------------------------------------
