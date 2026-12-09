@@ -72,6 +72,22 @@ describe("Theory robustness", () => {
     expect(within(t).getByRole("button", { name: /Next/ })).toBeTruthy();
   });
 
+  it("number keys answer in the first choice panel in layout order", async () => {
+    setAppSetting("practice.theory.topic", "chords");
+    setAppSetting("practice.theory.chordRoots", ["C"]);
+    setAppSetting("practice.theory.accidentals", ["natural"]);
+    setAppSetting("practice.theory.chordQualities", ["major", "minor"]);
+    setAppSetting("practice.theory.inversions", ["0"]);
+    setAppSetting("practice.theory.chordPromptSurface", "piano");
+    setAppSetting("practice.theory.chordAnswerSurfaces", ["staff", "name"]);
+    setAppSetting("practice.theory.layout", { order: ["name", "staff", "piano", "sound"], hidden: [], wide: [] });
+    const t = await openTheory();
+    fireEvent.keyDown(window, { key: "1" });
+    // The Name panel (first in the layout) got the answer, right or wrong.
+    expect(panel(t, "Name").querySelector(".theory-panel-status[data-ok]")).toBeTruthy();
+    expect(panel(t, "Staff").querySelector(".theory-panel-status[data-ok]")).toBeNull();
+  });
+
   it("extended-chord inversions never crash (C13, every inversion)", () => {
     for (let inversion = 0; inversion < 7; inversion++) {
       const c = renderChord({ root: "C", definitionId: "dominant-13", inversion }, 4);

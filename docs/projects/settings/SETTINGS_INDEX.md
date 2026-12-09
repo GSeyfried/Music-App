@@ -556,6 +556,10 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `practice.theory.soundPanel` | Sound panel | Sound as a fourth panel in every topic: prompt (hear it) or answer (sing/play to the mic; pitch only, any octave). Replaces `chordSoundSurface`. | off | app | Theory exercise | exists |
 | `practice.theory.explainOnMistake` | Explanations | After a wrong answer: open the explanation automatically, show a Why? button, or off. Learn is always available (shows the answer only after an attempt or on request). | Open automatically | app | Theory exercise | exists |
 | `practice.theory.optionsOpen` | Options drawer open | Whether Theory's options drawer is expanded; collapsed it shows a one-line summary. | closed | app | Theory header | internal |
+| `practice.theory.keyPreviewMs` | Key sound length | Sound length of a key press on the Theory piano. | 700 ms | app | Theory piano | exists |
+| `practice.theory.melodicStepMs` | Note spacing (one at a time) | Onset spacing for melodic playback (note length = 90%), Theory page and explanation Listen blocks. | 500 ms | app | Theory Hear it, explanation Listen | exists |
+| `practice.theory.keyboard.lowMidi` | Piano lowest key | Minimum low key of the Theory piano (widened to fit the question − 2). | 41 (F2) | app | Theory piano | exists |
+| `practice.theory.keyboard.highMidi` | Piano highest key | Minimum high key of the Theory piano (widened to fit the question + 2). | 81 (A5) | app | Theory piano | exists |
 | `practice.theory.autoNextMs` | Auto-advance | Move on this long after a solve; 0 waits for Enter/N/Next. | 0 | app | Theory exercise | exists |
 | `practice.theory.notes.names` | Notes: note names | The 21 single-accidental spellings, individually included/excluded. | Naturals + C♯ D♭ D♯ E♭ F♯ G♭ G♯ A♭ A♯ B♭ | app | Notes pool | exists |
 | `practice.theory.notes.maxLedger` | Notes: ledger lines | Most ledger lines above/below the note's staff. | 2 | app | Notes pool | exists |

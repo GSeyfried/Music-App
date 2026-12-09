@@ -62,8 +62,9 @@ function renderBlock(block: ExplainBlock, seen: Set<string>, links: boolean) {
         </figure>
       );
     case "listen": {
+      const step = getAppSetting("practice.theory.melodicStepMs");
       const clipNotes = (clip: { midis: number[]; simultaneous: boolean }, at: number) =>
-        clip.simultaneous ? clip.midis.map((midi) => ({ midi, start: at, duration: 1.2 })) : clip.midis.map((midi, i) => ({ midi, start: at + i * 0.45, duration: 0.42 }));
+        clip.simultaneous ? clip.midis.map((midi) => ({ midi, start: at, duration: 1.2 })) : clip.midis.map((midi, i) => ({ midi, start: at + (i * step) / 1000, duration: (step * 0.9) / 1000 }));
       const length = (clip: { midis: number[]; simultaneous: boolean }) => (clip.simultaneous ? 1.4 : clip.midis.length * 0.45 + 0.3);
       const playAll = () => {
         let at = 0;

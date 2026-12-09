@@ -216,6 +216,10 @@ export interface AppSettings extends EffectParamSettings {
   "practice.theory.layout": TheoryLayout;
   "explain.display": ExplainDisplay;
   "explain.termLinks": boolean;
+  "practice.theory.keyPreviewMs": number;
+  "practice.theory.melodicStepMs": number;
+  "practice.theory.keyboard.lowMidi": number;
+  "practice.theory.keyboard.highMidi": number;
   "audio.keepAlive": boolean;
   "library.seedPreinstalled": boolean;
   "practice.scale.melodicDescent": MelodicDescent;
@@ -531,6 +535,10 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.topic": "notes",
   "explain.display": "side",
   "explain.termLinks": true,
+  "practice.theory.keyPreviewMs": 700,
+  "practice.theory.melodicStepMs": 500,
+  "practice.theory.keyboard.lowMidi": 41,
+  "practice.theory.keyboard.highMidi": 81,
   "audio.keepAlive": true,
   "library.seedPreinstalled": true,
   "practice.scale.melodicDescent": "classical",
@@ -1424,6 +1432,30 @@ export const SETTINGS: SettingDef[] = [
       { value: "button", label: "Why? button" },
       { value: "off", label: "Off" },
     ],
+  },
+  {
+    id: "practice.theory.keyPreviewMs", source: "app", kind: "number", min: 200, max: 2000, step: 100,
+    label: "Key sound length",
+    description: "How long a key sounds when you press it on the Theory piano (ms).",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.melodicStepMs", source: "app", kind: "number", min: 200, max: 1200, step: 50,
+    label: "Note spacing (one at a time)",
+    description: "Time between notes when an interval, scale or arpeggio plays one note at a time (ms), in the Theory page and its explanations. Slower helps hearing each note.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.keyboard.lowMidi", source: "app", kind: "number", min: 21, max: 60, step: 1,
+    label: "Piano lowest key",
+    description: "Lowest key the Theory piano always shows (MIDI number; 41 = F2). It widens further when a question needs it.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.theory.keyboard.highMidi", source: "app", kind: "number", min: 60, max: 108, step: 1,
+    label: "Piano highest key",
+    description: "Highest key the Theory piano always shows (MIDI number; 81 = A5). It widens further when a question needs it.",
+    category: "Theory trainer", tier: "advanced", scope: "app",
   },
   {
     id: "practice.theory.autoNextMs", source: "app", kind: "number", min: 0, max: 5000, step: 250,

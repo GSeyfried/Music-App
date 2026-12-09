@@ -18,8 +18,8 @@ import { DEFAULT_LAYOUT, normalizeLayout, setHidden, setWide, stepPanel, movePan
 export const PANEL_SETTINGS: Record<TheoryPanelId, AppSettingId[]> = {
   staff: ["practice.theory.staff.size", "practice.theory.staff.contrast", "practice.theory.staff.noteNames", "practice.theory.staff.noteColors", "practice.theory.clef"],
   name: ["practice.theory.name.size", "practice.theory.name.detail"],
-  piano: ["practice.theory.keyboard.labels", "practice.theory.keyboard.size", "practice.theory.keyboard.contrast", "practice.theory.keyboardNoteColors"],
-  sound: [],
+  piano: ["practice.theory.keyboard.labels", "practice.theory.keyboard.size", "practice.theory.keyboard.contrast", "practice.theory.keyboardNoteColors", "practice.theory.keyPreviewMs", "practice.theory.keyboard.lowMidi", "practice.theory.keyboard.highMidi"],
+  sound: ["practice.theory.melodicStepMs"],
 };
 
 const DRAG_TYPE = "application/x-theory-panel";
