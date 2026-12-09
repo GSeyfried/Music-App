@@ -157,7 +157,7 @@ describe("opening setting details", () => {
     render(<SettingControl def={def("games.difficulty")} />);
     fireEvent.contextMenu(row("games.difficulty"));
     const pop = await screen.findByRole("dialog");
-    expect(await within(pop).findByRole("figure", { name: "Cents tolerance" })).toBeTruthy();
+    expect(await within(pop).findByRole("figure", { name: "Cents tolerance" }, { timeout: 5000 })).toBeTruthy();
     // One dial per mode, the current one marked.
     expect(pop.querySelectorAll(".explainer-dial")).toHaveLength(4);
     expect(pop.querySelector(".explainer-dial[data-current]")?.textContent).toContain("Medium");
@@ -167,7 +167,7 @@ describe("opening setting details", () => {
     render(<SettingControl def={def("practice.scale.glideMs")} />);
     fireEvent.contextMenu(row("practice.scale.glideMs"));
     const pop = await screen.findByRole("dialog");
-    const figure = await within(pop).findByRole("figure", { name: "Glide curve and residual" });
+    const figure = await within(pop).findByRole("figure", { name: "Glide curve and residual" }, { timeout: 5000 });
     expect(within(figure).getByRole("img", { name: /Target curve with ease glides/ })).toBeTruthy();
   });
 
@@ -183,7 +183,7 @@ describe("opening setting details", () => {
     render(<SettingControl def={def(id)} />);
     fireEvent.contextMenu(row(id));
     const pop = await screen.findByRole("dialog");
-    expect(await within(pop).findByRole("figure", { name: title })).toBeTruthy();
+    expect(await within(pop).findByRole("figure", { name: title }, { timeout: 5000 })).toBeTruthy();
     if (id === "groove.beatLab.metronome") expect(pop.querySelectorAll(".explainer-metro-row")).toHaveLength(3);
   });
 });

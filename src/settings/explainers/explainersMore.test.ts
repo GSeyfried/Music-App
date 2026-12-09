@@ -4,8 +4,8 @@ import { APP_DEFAULTS, GAME_GATE_SPACING, GAME_SPEEDS, type AppSettingId } from 
 import { DEFAULT_NOTE_COLORS } from "../noteColors";
 import { metronomePlan } from "./explainerLogic";
 import { metronomeSpec } from "./MetronomeExplainer";
-import { QUALITY_STEPS, qualityStrip } from "./ColorPreviewExplainer";
-import { demoPhrase, staffPreviewFor } from "./StaffPreviewExplainer";
+import { QUALITY_STEPS, qualityStrip } from "./NoteColorsExplainer";
+import { demoPhrase, staffPreviewFor } from "./NotationExplainer";
 import { PACE_SONG_BPM, paceEvents, paceRows } from "./PaceStripExplainer";
 import { planNotation } from "../../notation/engrave";
 import { whereUsedTarget } from "../details/whereUsed";

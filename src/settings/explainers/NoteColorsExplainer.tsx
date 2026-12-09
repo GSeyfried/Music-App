@@ -106,7 +106,7 @@ const KEY_COLOR_VARS: Record<string, string> = {
 
 const STATE_KEYS = { pressed: [60], target: [62], correct: [64], wrong: [65], playback: [67], next: [69] };
 
-export default function ColorPreviewExplainer({ settingId, variant, value, read }: ExplainerProps) {
+export default function NoteColorsExplainer({ settingId, variant, value, read }: ExplainerProps) {
   const colors = (settingId === "notes.colorMap" ? value : read("notes.colorMap")) as string[];
   switch (variant) {
     case "encoding":

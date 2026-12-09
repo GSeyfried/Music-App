@@ -67,7 +67,7 @@ function Trace({ notes }: { notes: TimedNote[] }) {
   );
 }
 
-export default function StaffPreviewExplainer(props: ExplainerProps) {
+export default function NotationExplainer(props: ExplainerProps) {
   const notes = useMemo(demoPhrase, []);
   const { overrides, options, showTrace } = staffPreviewFor(props);
   return (
