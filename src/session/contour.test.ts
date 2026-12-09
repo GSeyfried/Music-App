@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "../../crates/voiceloop-analysis/testdata/contour_vectors.json?raw";
 import type { CurveSample, EvalParams, GlideCurve, GlideShape, StepNote, TargetContour } from "../models/domain";
-import { DEFAULT_GLIDE, LiveContour, evaluateContour, glideProgress, residualAt, targetFromCurve, targetFromSteps } from "./contour";
+import { DEFAULT_GLIDE, LiveContour, StepRun, evaluateContour, glideProgress, residualAt, targetFromCurve, targetFromSteps } from "./contour";
 
 interface StepsInput {
   name: string;
@@ -97,6 +97,26 @@ describe("contour live use", () => {
     expect(residualAt(target, 500, 61)).toBeCloseTo(0, 3);
     expect(residualAt(target, 200, 60.25)).toBeCloseTo(25, 3);
     expect(residualAt(target, 2000, 60)).toBeNull();
+  });
+
+  it("builds a step target from a run whose notes arrive as it happens (Glider pipes)", () => {
+    const run = new StepRun();
+    // Pipe on C4 for 0–400 ms (sung 10¢ sharp), nothing until 600, then D4 to 1000 (sung exactly).
+    for (let t = 0; t < 1000; t += 10) {
+      const target = t < 400 ? 60 : t < 600 ? null : 62;
+      const sung = t < 400 ? 60.1 : t < 600 ? 61 : 62;
+      const r = run.step(t, target, sung, 1);
+      if (t === 200) expect(r).toBeCloseTo(10, 6);
+      if (t === 500) expect(r).toBeNull();
+    }
+    const ev = run.finish(1000);
+    expect(run.notes).toEqual([
+      { startMs: 0, endMs: 400, midi: 60 },
+      { startMs: 600, endMs: 1000, midi: 62 },
+    ]);
+    expect(ev?.report.regions.map((g) => Math.round(g.medianCents ?? NaN))).toEqual([10, 0]);
+    expect(ev?.report.overall).toBeGreaterThan(99);
+    expect(new StepRun().finish(100)).toBeNull();
   });
 
   it("scores a live run on the target clock", () => {

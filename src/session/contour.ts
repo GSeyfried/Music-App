@@ -522,6 +522,47 @@ export function residualAt(target: TargetContour, tMs: number, sungMidi: number,
 }
 
 /**
+ * A target that is only known as it happens (the Pitch Glider: the note of the
+ * pipe the glider is in). `step` records the current target note (or null)
+ * and the sung pitch each frame; `finish` turns the notes into a step target
+ * and scores the run with the shared evaluator (fixed time).
+ */
+export class StepRun {
+  readonly notes: StepNote[] = [];
+  readonly samples: CurveSample[] = [];
+  private open: { midi: number; startMs: number } | null = null;
+
+  constructor(
+    readonly params: EvalParams = { ...DEFAULT_EVAL_PARAMS, alignment: "fixed" },
+    readonly transitionWindowMs = 120,
+  ) {}
+
+  /** Record one frame; returns the sung pitch's cents from the target, or null. */
+  step(tMs: number, targetMidi: number | null, sungMidi: number | null, clarity: number): number | null {
+    if (this.open && this.open.midi !== targetMidi) {
+      this.notes.push({ startMs: this.open.startMs, endMs: tMs, midi: this.open.midi });
+      this.open = null;
+    }
+    if (targetMidi !== null && !this.open) this.open = { midi: targetMidi, startMs: tMs };
+    const last = this.samples[this.samples.length - 1];
+    if (!last || tMs > last.tMs) this.samples.push({ tMs, midi: sungMidi, clarity });
+    if (targetMidi === null || sungMidi === null || clarity < this.params.minClarity) return null;
+    return fold(sungMidi - targetMidi, this.params.octaveInvariant) * 100;
+  }
+
+  /** Close the run at `tMs` and score it (null when nothing was targeted). */
+  finish(tMs: number): ContourEvaluation | null {
+    if (this.open) {
+      this.notes.push({ startMs: this.open.startMs, endMs: tMs, midi: this.open.midi });
+      this.open = null;
+    }
+    if (this.notes.length === 0) return null;
+    const target = targetFromSteps(this.notes, DEFAULT_GLIDE, CONTOUR_HOP_MS, this.transitionWindowMs);
+    return evaluateContour(target, this.samples, { ...this.params, alignment: "fixed", offsetMs: 0, tempoRatio: 1 });
+  }
+}
+
+/**
  * Collects live readings on the target's clock (fixed time) and scores them
  * with the same evaluator on demand. `push` returns the frame's residual for
  * immediate feedback.

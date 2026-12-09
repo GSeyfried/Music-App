@@ -47,10 +47,14 @@ import {
   steeringPitch,
   targetCueFor,
   togglePlay,
+  gateUnderCraft,
+  gliderPitchText,
   type GamePhase,
   type GameState,
 } from "./logic";
 import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
+import { DEFAULT_EVAL_PARAMS, StepRun } from "../session/contour";
+import type { ContourReport } from "../models/domain";
 
 /** Trail samples kept behind the glider (one per frame). */
 const TRAIL = 90;
@@ -95,6 +99,10 @@ export function PitchGlider() {
   const theme = useRef<{ version: number; colors: CanvasTheme } | null>(null);
   const startPitchClassRef = useRef(startPitchClass);
   const voiceStart = useRef<HoldState>(HOLD_IDLE);
+  // The run's pitch score: the pipe notes as a step target, scored by the shared contour evaluator.
+  const pitchRun = useRef<StepRun | null>(null);
+  const runMs = useRef(0);
+  const [pitchResult, setPitchResult] = useState<ContourReport | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -246,6 +254,25 @@ export function PitchGlider() {
       game.current = stepGame(before, cfg, dt, midi, stabilityCents, Math.random);
     }
     const g = game.current;
+    // A run starts with the first playing frame (voice start or the Play button) and ends at game over / course end.
+    if (g.phase === "playing" && !pitchRun.current) {
+      pitchRun.current = new StepRun(
+        {
+          ...DEFAULT_EVAL_PARAMS,
+          alignment: "fixed",
+          transitionWeight: getAppSetting("practice.scoring.transitionWeight"),
+          residualSmoothMs: getAppSetting("practice.scoring.residualSmoothMs"),
+        },
+        getAppSetting("practice.scoring.transitionWindowMs"),
+      );
+      runMs.current = 0;
+      setPitchResult(null);
+    } else if (g.phase === "playing" && pitchRun.current) {
+      runMs.current += Math.min(dt, 100);
+      pitchRun.current.step(runMs.current, gateUnderCraft(g)?.targetMidi ?? null, midi, 1);
+    } else if (g.phase === "ready") {
+      pitchRun.current = null;
+    }
     const nextTarget = g.gates.find((gate) => !gate.passed && !gate.rest)?.targetMidi ?? midi ?? cameraMidi.current;
     cameraMidi.current = smoothToward(cameraMidi.current, nextTarget, dt, GAME_VIEWPORT_PAN_SMOOTHING_MS);
     const viewport = pitchViewport(r, cameraMidi.current, viewportSemitones);
@@ -257,6 +284,8 @@ export function PitchGlider() {
       setPhase(g.phase);
       if (g.phase === "over" || g.phase === "won") {
         setLastScore(g.score);
+        setPitchResult(pitchRun.current?.finish(runMs.current)?.report ?? null);
+        pitchRun.current = null;
         const d = getAppSetting("games.difficulty");
         setNewBest(g.score > 0 && recordBestScore(SCORE_KEYS.glider(d), g.score));
         const nextStart = randomStartPitchClass(Math.random());
@@ -352,6 +381,7 @@ export function PitchGlider() {
                   Score <strong>{lastScore}</strong> · Best <strong>{bestHere}</strong>
                 </p>
                 {newBest && <p className="glider-best">New best on {difficulty}!</p>}
+                {gliderPitchText(pitchResult) && <p className="glider-pitch num">{gliderPitchText(pitchResult)}</p>}
                 <p>
                   Sing <strong style={{ color: noteColor(noteColors, startPitchClass) }}>{NOTE_NAMES[startPitchClass]}</strong> for ¼ second to play again, or use the button.
                 </p>
@@ -361,6 +391,7 @@ export function PitchGlider() {
               <>
                 <h3>Course complete</h3>
                 <p className="glider-final num"><strong>{selectedCourse?.title}</strong> · {lastScore} notes</p>
+                {gliderPitchText(pitchResult) && <p className="glider-pitch num">{gliderPitchText(pitchResult)}</p>}
                 <p>You flew the complete melody. Replay it, speed it up, or choose another course.</p>
               </>
             )}

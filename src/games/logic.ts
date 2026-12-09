@@ -6,6 +6,7 @@
 // `width` units wide (the canvas aspect ratio), so collisions use one scale.
 
 import type { PitchFrame } from "../engine/protocol";
+import type { ContourReport } from "../models/domain";
 import {
   GAME_DIFFICULTY_TOLERANCE_CENTS,
   GAME_DIFFICULTY_STABILITY_CENTS,
@@ -370,6 +371,24 @@ export function hitsGate(craftY: number, gate: Gate, verticalRadius = gate.craft
   if (gate.rest) return false;
   const overlapsX = CRAFT_X + horizontalRadius > gate.x && CRAFT_X - horizontalRadius < gate.x + gate.width;
   return overlapsX && (craftY - verticalRadius < gate.gapBottom || craftY + verticalRadius > gate.gapTop);
+}
+
+/**
+ * The pipe the glider is inside now (its centre within the pipe's width), or
+ * null between pipes and at rests. Its target note is the contour target for
+ * the run's pitch score (session/contour.ts StepRun).
+ */
+export function gateUnderCraft(state: Pick<GameState, "gates">): Gate | null {
+  return state.gates.find((g) => !g.rest && g.x <= CRAFT_X && CRAFT_X <= g.x + g.width) ?? null;
+}
+
+/** One line for the end-of-run overlay from the run's contour report. */
+export function gliderPitchText(r: Pick<ContourReport, "overall" | "medianAbsCents" | "regions"> | null): string | null {
+  if (!r) return null;
+  if (r.overall === null) return "Not enough clear singing inside the pipes to score your pitch.";
+  const pipes = r.regions.filter((g) => !g.uncertain).length;
+  const typical = r.medianAbsCents === null ? "" : ` · typically ${Math.round(r.medianAbsCents)}¢ off`;
+  return `Pitch match ${Math.round(r.overall)}${typical} (${pipes} pipe${pipes === 1 ? "" : "s"})`;
 }
 
 /** True once the craft is wholly past the pipe's right edge. */

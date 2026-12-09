@@ -25,6 +25,8 @@ import {
   steeringPitch,
   targetCueFor,
   togglePlay,
+  gateUnderCraft,
+  gliderPitchText,
   type GameState,
   type Gate,
 } from "./logic";
@@ -343,5 +345,23 @@ describe("pitch glider", () => {
     const restarted = togglePlay({ ...p, phase: "over", score: 7 });
     expect(restarted).toMatchObject({ phase: "playing", score: 0, gates: [] });
     expect(togglePlay({ ...p, phase: "won", score: 7 }).phase).toBe("playing");
+  });
+});
+
+describe("Pitch Glider pitch score (contour)", () => {
+  it("targets the pipe the glider is in, never a rest", () => {
+    const cfg = gameConfig(2, "medium", { low: 48, high: 72 }, "normal", 0.5, 60);
+    const inside = { ...makeGate(CRAFT_X - 0.01, cfg, 0.5), targetMidi: 60 };
+    const ahead = { ...makeGate(CRAFT_X + 0.5, cfg, 0.5), targetMidi: 62 };
+    expect(gateUnderCraft({ gates: [inside, ahead] })?.targetMidi).toBe(60);
+    expect(gateUnderCraft({ gates: [ahead] })).toBeNull();
+    expect(gateUnderCraft({ gates: [makeRest(CRAFT_X - 0.01, cfg, 60)] })).toBeNull();
+  });
+
+  it("phrases the run's score honestly", () => {
+    expect(gliderPitchText(null)).toBeNull();
+    expect(gliderPitchText({ overall: null, medianAbsCents: null, regions: [] })).toMatch(/Not enough clear singing/);
+    const region = { index: 0, startMs: 0, endMs: 1, targetMidi: 60, frames: 9, sungFrames: 9, coverage: 1, medianCents: 4, spreadCents: 2, uncertain: false, missed: false };
+    expect(gliderPitchText({ overall: 92.4, medianAbsCents: 6.2, regions: [region, region] })).toBe("Pitch match 92 · typically 6¢ off (2 pipes)");
   });
 });
