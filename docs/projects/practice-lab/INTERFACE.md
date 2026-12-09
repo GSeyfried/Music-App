@@ -111,6 +111,9 @@ interface PracticeConfig {
 }
 
 interface ScoringConfig {
+  /** "notes" = note by note; "contour" = frame by frame against the target curve (README "Contour model"). */
+  model: "notes" | "contour";        // engine default "notes"; the app sends practice.scoring.model (default "contour")
+  contour: ContourScoring;
   referencePitch: "nearestSemitone" | "asSung"; // default "nearestSemitone"
   transposition: boolean;            // default false: compare intervals, report the key change
   octaveInvariant: boolean;          // default false
@@ -124,6 +127,20 @@ interface ScoringConfig {
   gridSnapTolerance: number;         // 0.25  of a grid step
   noteTimingThresholdMs: number;     // 60    individual notes called out as late/early
   notePitchThresholdCents: number;   // 25    individual notes called out as out of tune
+  legatoGlideMs: number;             // 160   slide pieces this short are merged into the note they join
+  legatoGapMs: number;               // 50
+}
+
+interface ContourScoring {
+  target: "curve" | "centredCurve" | "steps"; // recorded references; a generated take's own target wins
+  alignment: "auto" | "dtw" | "fixed";         // auto = fixed when both takes are start-aligned on trusted grids
+  dtwBandMs: number;                 // 300   (10..=5000)
+  transitionWindowMs: number;        // 120   around jumps and note edges next to silence
+  transitionWeight: number;          // 0     (0..=1) weight of transition frames
+  glideWeight: number;               // 1     (0..=1) weight of frames on a target glide
+  curveSmoothMs: number;             // 50    running median on a recorded reference curve
+  residualSmoothMs: number;          // 200   credit taken on the residual's running mean (within a region)
+  minCoverage: number;               // 0.3   regions sung less than this are "missed"
 }
 // All PracticeConfig / ScoringConfig fields are optional on input; omitted fields keep defaults.
 
@@ -258,6 +275,9 @@ interface Take {
   onsets: Onset[];                // existing Onset type
   grid: TakeGrid | null;          // only when recorded in Metronome mode with a mapped clock
   timing: TakeTiming;
+  /** Generated takes only (scales, arpeggios): the notes are exact steps joined by this glide.
+   *  Omitted for recorded takes. GlideShape: src/models/domain.ts (contour.rs). */
+  target?: { glide: GlideShape };
 }
 
 interface PitchPoint { frame: number; midi: number | null; clarity: number }
@@ -297,6 +317,11 @@ interface AttemptReport {
   feedback: Feedback[];
   limitations: Limitation[];
   config: ScoringConfig;          // settings that produced this report
+  model: "notes" | "contour";     // older reports omit it (= notes)
+  /** Contour model only: per-region median/spread/coverage and the curve scores.
+   *  ContourReport: src/models/domain.ts (contour.rs). In this model scores.overall = contour.overall
+   *  and the pitch feedback items come from the regions; timing feedback still comes from the notes. */
+  contour?: ContourReport;
 }
 
 type NoteStatus = "matched" | "missed" | "extra";

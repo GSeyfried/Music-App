@@ -41,7 +41,7 @@ settings are tuned separately. Build each tool once and reuse it.
 - **Scoring is split by design today.** The Glider uses a continuous model in
   TypeScript, Sing it back and Scales use discrete-note alignment in Rust, and
   Sheet music uses DP following in Rust. The target-contour model (#1/#2) is
-  the unification target.
+  the unification target. (Update 2026-12-09: built; see step 7 progress.)
 - **The graph's communities match the proposed Sing/Read split.** One
   community holds games and practice together (63 files). Another holds
   theory, explain and library. This supports the Practice+Games merge (#16).
@@ -279,6 +279,16 @@ Run `npm run graph -- --diff` before and after.
   GROOVE Echo keeps its own call-and-response scheduler. The hook lives in `games/` rather than
   `session/` because it depends on the drum input and scheduler. Pulse Gap no longer reads Beat
   Lab's letter thresholds; it grades on the shared score bands (spotted item 5).
+- **7 done for voice scoring** (D-025; [practice-lab](../practice-lab/README.md#contour-model-2026-12-09)).
+  `voiceloop-analysis/src/contour.rs` is the one target-contour model (steps, glides with a
+  shape/length/radius, recorded curves; bounded DTW or fixed time; per-region median, spread and
+  coverage; one overall formula). `session/contour.ts` is its TS twin, held identical by shared
+  vectors (`crates/voiceloop-analysis/testdata/contour_vectors.json`). Sing it back scores with it
+  by default (`practice.scoring.model`, note mode kept); Scales Tempo mode scores against the glide
+  curve its take carries; Wait mode draws it; the Glider's run gets a pitch score from it
+  (`StepRun`) while its crash rules and difficulty stay as they were. PENDING: Tuner › Steady and
+  Play along evaluation on the same residuals; the Glider's gates themselves still use their own
+  cents openings (a difficulty feature, deliberately unchanged).
 
 | # | Step | Impact | Effort |
 | --- | --- | --- | --- |
