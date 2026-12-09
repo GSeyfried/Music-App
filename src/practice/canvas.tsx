@@ -9,8 +9,11 @@ import { beginCanvas, useFrame } from "../lib/useFrame";
 import { drawLinearLanes, PITCH_GUTTER as GUTTER, PITCH_LABEL_FONT } from "../instruments-ui/pitchLanes";
 import { boxAt, foldToOctave, layoutRoll, liveTone, scale, type TargetBox } from "./geometry";
 import { usePracticeStore } from "./PracticeContext";
-import { centsTone, cents as fmtCents } from "./text";
+import { centsTone, cents as fmtCents, type PitchBandConfig } from "./text";
 import type { AttemptReport, Take, TakeGrid } from "./types";
+import type { TargetContour, TraceFrame } from "../models/domain";
+import { residualAt } from "../session/contour";
+import { contourTargetForTake } from "./contourScoring";
 
 interface Frame {
   ctx: CanvasRenderingContext2D;
@@ -170,6 +173,70 @@ export function ResultRoll({ report, reference, height = 260 }: { report: Attemp
   );
 }
 
+// ---- contour result (target curve vs your curve) ----------------------------------------------
+
+/**
+ * Pitch-curve result: the target curve (thin), your curve aligned onto it
+ * (thick), and the residual between them shaded by its band (the smoothed
+ * residual the score uses; frames that do not count are faint). Same lanes as
+ * every pitch view (instruments-ui/pitchLanes). Gaps are never bridged.
+ */
+export function ContourOverlay({ trace, config, height = 260 }: { trace: TraceFrame[]; config: PitchBandConfig; height?: number }) {
+  const ref = useStaticCanvas((f) => {
+    const voiced = trace.filter((p) => p.target !== null || p.sung !== null);
+    if (voiced.length === 0) return;
+    const values = voiced.flatMap((p) => [p.target, p.sung]).filter((m): m is number => m !== null);
+    const lo = Math.floor(Math.min(...values)) - 2;
+    const hi = Math.ceil(Math.max(...values)) + 2;
+    const y = lanes(f, lo, hi);
+    const t0 = voiced[0].tMs - 100;
+    const t1 = voiced[voiced.length - 1].tMs + 100;
+    const x = scale(t0, t1, GUTTER, f.w - 4);
+    const { ctx, theme } = f;
+    const step = Math.max(1, x(t0 + 10) - x(t0));
+    // Residual shading.
+    for (const p of trace) {
+      if (p.target === null || p.sung === null) continue;
+      const tone = centsTone(p.smoothedCents ?? p.residualCents, false, config);
+      ctx.fillStyle = p.weight > 0 ? toneColour(theme, tone) : theme.textDim;
+      ctx.globalAlpha = p.weight > 0 ? 0.35 * Math.min(1, p.weight + 0.3) : 0.12;
+      const a = y(p.target);
+      const b = y(p.sung);
+      ctx.fillRect(x(p.tMs) - step / 2, Math.min(a, b), step + 0.5, Math.max(1, Math.abs(b - a)));
+    }
+    ctx.globalAlpha = 1;
+    const line = (pick: (p: TraceFrame) => number | null, colour: string, width: number) => {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      let pen = false;
+      let prevT = -Infinity;
+      for (const p of trace) {
+        const m = pick(p);
+        if (m === null || p.tMs - prevT > 25) pen = false;
+        if (m === null) continue;
+        if (pen) ctx.lineTo(x(p.tMs), y(m));
+        else ctx.moveTo(x(p.tMs), y(m));
+        pen = true;
+        prevT = p.tMs;
+      }
+      ctx.stroke();
+    };
+    line((p) => p.target, theme.textDim, 2);
+    line((p) => p.sung, theme.pitch, 2.5);
+  }, trace);
+  return (
+    <canvas
+      ref={ref}
+      className="pl-canvas"
+      style={{ height }}
+      role="img"
+      aria-label="Pitch curve: the thin line is the target, the thick line is your voice lined up with it, shading shows how far apart they are"
+    />
+  );
+}
+
 // ---- live overlay -------------------------------------------------------------------------
 
 /**
@@ -184,6 +251,8 @@ export function LiveOverlay({ reference, windowMs = 8000, height = 240 }: { refe
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useTheme(ref);
   const frozen = useRef<{ trace: unknown; offsetMs: number | null; lo: number; hi: number } | null>(null);
+  // Contour model: the reference's target curve (its glides or its recorded curve), built once per reference and config.
+  const contour = useRef<{ reference: Take | null; config: unknown; target: TargetContour | null }>({ reference: null, config: null, target: null });
   useFrame((now) => {
     const f = begin(ref.current, theme.current);
     if (!f) return;
@@ -204,6 +273,12 @@ export function LiveOverlay({ reference, windowMs = 8000, height = 240 }: { refe
       frozen.current = { trace: live.trace, offsetMs: null, lo: lo - pad, hi: hi + pad };
     }
     const fz = frozen.current;
+    const cfgNow = store.getSnapshot().config.scoring;
+    if (contour.current.reference !== reference || contour.current.config !== cfgNow) {
+      const target = reference && cfgNow.model === "contour" ? contourTargetForTake(reference, cfgNow) : null;
+      contour.current = { reference, config: cfgNow, target };
+    }
+    const curve = contour.current.target;
     if (fz.offsetMs === null && live.anchor && notes[live.anchor.referenceIndex]) {
       fz.offsetMs = live.anchor.startMs - (notes[live.anchor.referenceIndex].startFrame * 1000) / sr;
     }
@@ -247,6 +322,29 @@ export function LiveOverlay({ reference, windowMs = 8000, height = 240 }: { refe
       ctx.fillStyle = th.text;
       ctx.fillText(`Start on ${noteLabel(boxes[0].midi)}`, Math.min(f.w - 90, x(head) + 8), Math.max(10, y(boxes[0].midi + 0.5) - 10));
     }
+    // The target curve, on the same placement as the boxes.
+    if (curve) {
+      ctx.strokeStyle = th.text;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let pen = false;
+      const k0 = Math.max(0, Math.floor((t0 - offsetMs) / curve.hopMs));
+      const k1 = Math.min(curve.points.length - 1, Math.ceil((t1 - offsetMs) / curve.hopMs));
+      for (let k = k0; k <= k1; k++) {
+        const m = curve.points[k];
+        if (m === null) {
+          pen = false;
+          continue;
+        }
+        const px = x(offsetMs + k * curve.hopMs);
+        if (pen) ctx.lineTo(px, y(m));
+        else ctx.moveTo(px, y(m));
+        pen = true;
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     // "Now" line.
     ctx.fillStyle = th.gridStrong;
     ctx.fillRect(Math.round(x(head)), 0, 1, f.h);
@@ -269,7 +367,15 @@ export function LiveOverlay({ reference, windowMs = 8000, height = 240 }: { refe
       }
       const p = shown(s.midi, s.elapsedMs);
       if (prev && s.elapsedMs - prev.t <= 80) {
-        const tone = s.clarity < 0.8 || waiting ? "none" : liveTone(s.midi, p.b, scoring, scoring.octaveInvariant);
+        const residual = curve && !waiting ? residualAt(curve, s.elapsedMs - offsetMs, s.midi, scoring.octaveInvariant) : null;
+        const tone =
+          s.clarity < 0.8 || waiting
+            ? "none"
+            : curve
+              ? residual === null
+                ? "none"
+                : (centsTone(residual, false, scoring) as "good" | "close" | "off")
+              : liveTone(s.midi, p.b, scoring, scoring.octaveInvariant);
         ctx.strokeStyle = tone === "none" ? th.pitch : toneColour(th, tone);
         ctx.globalAlpha = s.clarity < 0.8 || p.clamped ? 0.4 : 1;
         ctx.beginPath();

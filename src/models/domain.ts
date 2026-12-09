@@ -226,3 +226,117 @@ export interface PerformanceTake {
   pitch: PitchObservation[];
   rhythm: RhythmObservation[];
 }
+
+// ---- Target contour (crates/voiceloop-analysis/src/contour.rs) ------------
+// A target is a time → pitch curve; an attempt is scored frame by frame as a
+// cents residual against it. TS twin of the evaluator: src/session/contour.ts.
+
+export type GlideCurve = "step" | "linear" | "ease" | "radius";
+export type GlideLengthMode = "ms" | "fraction";
+export type GlidePlacement = "centred" | "arrive";
+
+export interface GlideShape {
+  curve: GlideCurve;
+  lengthMode: GlideLengthMode;
+  lengthMs: number;
+  /** Of the shorter of the two notes. */
+  lengthFraction: number;
+  /** Corner rounding for "radius", 0..1. */
+  radius: number;
+  placement: GlidePlacement;
+  /** Notes further apart than this are not joined (the silence stays a gap). */
+  maxJoinGapMs: number;
+}
+
+export interface StepNote {
+  startMs: number;
+  endMs: number;
+  midi: number;
+}
+
+export interface CurveSample {
+  tMs: number;
+  midi: number | null;
+  clarity: number;
+}
+
+export type FrameKind = "hold" | "glide" | "transition" | "gap";
+
+export interface TargetRegion {
+  startMs: number;
+  endMs: number;
+  midi: number;
+}
+
+export interface TargetContour {
+  hopMs: number;
+  points: (number | null)[];
+  kinds: FrameKind[];
+  regionOf: (number | null)[];
+  regions: TargetRegion[];
+}
+
+export type ContourAlignment = "auto" | "dtw" | "fixed";
+
+export interface EvalParams {
+  alignment: ContourAlignment;
+  offsetMs: number;
+  tempoRatio: number;
+  dtwBandMs: number;
+  glideWeight: number;
+  transitionWeight: number;
+  minClarity: number;
+  minFrames: number;
+  minCoverage: number;
+  fullCreditCents: number;
+  zeroCreditCents: number;
+  residualSmoothMs: number;
+  octaveInvariant: boolean;
+  transposition: boolean;
+}
+
+export interface ContourRegionResult {
+  index: number;
+  startMs: number;
+  endMs: number;
+  targetMidi: number;
+  frames: number;
+  sungFrames: number;
+  coverage: number;
+  /** Median of the smoothed residual (vibrato averaged out), cents. */
+  medianCents: number | null;
+  /** Median absolute deviation of the raw residual, cents. */
+  spreadCents: number | null;
+  uncertain: boolean;
+  missed: boolean;
+}
+
+export interface ContourReport {
+  alignment: ContourAlignment;
+  tempoRatio: number;
+  offsetMs: number;
+  transpositionSemitones: number;
+  frames: number;
+  sungFrames: number;
+  coverage: number;
+  intonation: number | null;
+  overall: number | null;
+  medianCents: number | null;
+  medianAbsCents: number | null;
+  regions: ContourRegionResult[];
+  uncertain: boolean;
+}
+
+export interface TraceFrame {
+  tMs: number;
+  target: number | null;
+  sung: number | null;
+  residualCents: number | null;
+  smoothedCents: number | null;
+  weight: number;
+}
+
+export interface ContourEvaluation {
+  report: ContourReport;
+  trace: TraceFrame[];
+}

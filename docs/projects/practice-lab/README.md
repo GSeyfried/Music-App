@@ -16,6 +16,7 @@ contract is [INTERFACE.md](INTERFACE.md).
 | Piece | File | What it does |
 | --- | --- | --- |
 | Takes, scoring, feedback, trend | `crates/voiceloop-analysis/src/practice.rs` (+ `practice/tests.rs`) | `Take`, `TakeRecorder`, `analyze_take`, `score_attempt`, `Feedback`/`Limitation`, `trend`, `note_centre` |
+| Target contour model | `crates/voiceloop-analysis/src/contour.rs` (+ `contour/tests.rs`) | steps / glides / recorded curves, DTW or fixed alignment, frame-by-frame cents residual ([contour model](#contour-model-2026-12-09)) |
 | Comparison improvements | `crates/voiceloop-analysis/src/melody.rs` | tempo-tolerant alignment (robust Theil–Sen fit), transposition from matched intervals, known tempo ratio for grid alignment |
 | Segmenter fixes | `crates/voiceloop-analysis/src/segment.rs` | portamento onsets, off-pitch vibrato (see Defects) |
 | SMF meter | `crates/voiceloop-analysis/src/midi.rs` | tempo + time-signature meta events, `MidiOptions::for_meter` |
@@ -161,6 +162,105 @@ Feedback rules. Every item needs agreement among several notes:
 
 Trend uses the least-squares slope of `overall` over the last 10 scored attempts.
 `improving` / `declining` require |slope| ≥ 1 point per attempt and ≥3 attempts.
+
+## Contour model (2026-12-09)
+
+REQUESTS_2026-12-09 #1/#2, drift audit step 7, [D-025](../../DECISIONS.md#d-025-one-target-contour-model-for-pitch-scoring-accepted-2026-12-09).
+Two scoring models sit behind `practice.scoring.model` (registry; the practice store copies it
+and the `practice.scoring.*` values into the engine's `ScoringConfig.model` / `.contour`):
+
+- **notes**: the note-by-note model above (segment, align notes, judge each note's centre). For
+  exact-note drills.
+- **contour** (default for Sing it back): the target is a time → pitch curve and the attempt is
+  scored frame by frame as a cents residual against it, so sliding between notes is not an error.
+
+| Piece | File |
+| --- | --- |
+| Model + evaluator (Rust, pure) | `crates/voiceloop-analysis/src/contour.rs` (+ `contour/tests.rs`) |
+| Practice adapter (`score_attempt`, `contour_target`, `contour_params`, contour feedback) | `crates/voiceloop-analysis/src/practice.rs` |
+| TS twin for live use and drawing | `src/session/contour.ts` (checked against `crates/voiceloop-analysis/testdata/contour_vectors.json` by `contour.test.ts`) |
+| Practice side (settings → config, take → target, scale glide) | `src/practice/contourScoring.ts` |
+| Result view (Score by, curve overlay, region table) | `src/practice/ContourResult.tsx`, `ContourOverlay` in `src/practice/canvas.tsx` |
+| Scales glide curve (Wait mode) | `src/practice/ScaleCurve.tsx` |
+| Pitch Glider run score | `StepRun` in `session/contour.ts`, `gateUnderCraft` in `games/logic.ts` |
+
+**Targets.** One of:
+- *steps*: notes at exact pitches joined by glides (`GlideShape`: curve step / linear / ease
+  (smoothstep) / radius (a straight slide whose two corners are parabolic blends taking `radius`
+  of the glide); length in ms or as a fraction of the shorter note; centred on the change or
+  arriving on the next note's start; never more than half of either note; notes further apart
+  than `maxJoinGapMs` are not joined). Generated scales and arpeggios carry their glide in
+  `Take.target` (from `practice.scale.glide*` when added) and their pitch curve follows it.
+- *recorded curve*: the reference's own pitch frames (clarity ≥ `minClarity`), running median
+  over `curveSmoothMs`, unvoiced frames kept as gaps; optionally each note region shifted so its
+  median lands on the semitone (`centredCurve`); or the reference notes as exact *steps*.
+
+Everything is sampled on a 10 ms hop with a frame kind (hold / glide / transition / gap) and a
+note region per frame. Transition frames are hold frames within ±`transitionWindowMs`/2 of a
+jump in the target (a step join, or a note start/end next to silence; recorded curves also use
+every note boundary). A glided join has no jump, so its frames are glide frames scored against
+the curve.
+
+**Alignment.** *Fixed* time (attempt ms = target ms × tempo ratio + offset) when both takes sit
+on trusted, start-aligned grids (the existing grid rule; `alignment = auto`), or when chosen.
+Otherwise bounded *DTW* between the first and last voiced frames of target and attempt: cost
+`min(|Δsemitones|, 2)/2` when both are voiced, 0.5 when only one is, 0 when neither; 0.05 extra
+per horizontal/vertical step; a Sakoe–Chiba band of `dtwBandMs` around the straight line
+(widened to stay connected). Each target frame takes its lowest-cost matched attempt frame.
+Transposition (when allowed) is the rounded median pitch difference; octaves fold when ignored.
+
+**Formula.** With r = sung − target in cents, m = the mean of r over scored frames of the same
+region within ±`residualSmoothMs`/2 (cancels vibrato, keeps drift), and weights w = 1 (hold),
+`glideWeight` (glide), `transitionWeight` (transition), 0 (gap):
+
+```text
+credit     = clamp(1 − (|m| − 10) / 40, 0, 1)          (same 10¢ / 50¢ as note intonation)
+coverage   = Σ w·[sung] / Σ w
+intonation = 100 · Σ w·credit·[sung] / Σ w·[sung]
+overall    = 100 · Σ w·credit·[sung] / Σ w             (= intonation × coverage)
+```
+
+Per region: `medianCents` = median of m (vibrato averaged out), `spreadCents` = median absolute
+deviation of the raw r (≈ 0.7 × vibrato extent), coverage, `missed` when coverage <
+`minCoverage`. Honesty: only confident frames count as sung; a region with fewer than
+`minPitchFrames` sung frames is uncertain (no statistics); with fewer than
+`max(minPitchFrames, 10% of scored frames)` in all, the report is uncertain and `overall` /
+`intonation` are null. In contour mode `scores.overall` is the contour overall (the trend uses
+it), the pitch feedback (flat/sharp bias, out-of-tune, unsteady, missed, unclear, strong
+intonation) comes from the regions with the same agreement rules as the note model, and the
+timing feedback still comes from the notes.
+
+**Validation.** `contour/tests.rs`: glide shapes are monotonic and symmetric; exact singing scores
+100 in both alignments; a singer sliding 120 ms into each note scores > 97 against steps with the
+default window and clearly less with every frame counted; −30¢ throughout reads −30 per region
+and intonation 50; an attempt 20% slower and 400 ms late is aligned by DTW (ratio 1.2, offset
+400 ms, > 85) but not by fixed time (< 40); silence is uncertain; half sung gives coverage 0.5;
++3 semitones is measured as a transposition. `practice/tests.rs` (synthesised audio through the
+real tracker): a 200 ms glide into every note with ±30¢ vibrato scores > 80 with every region
+within 15¢ and no out-of-tune feedback; an injected −30¢ note reads −30 ± 8 and is the only
+out-of-tune region; a generated glide target aligned by grid scores > 99; reports round-trip
+and old reports still load.
+
+**Limits (PENDING).** DTW maps every target frame to some attempt frame, so a note left out in
+the middle of continuous singing can read as "off" rather than "missed" (silence in its place
+does read as missed). No real-voice validation yet. Glide settings apply when a scale is added
+(like its tempo and octave), not to scales already in the library.
+
+### Reference check (contour model, 2026-12-09)
+
+Compared with (product knowledge only, this session; the forum and issue-tracker skim is
+PENDING): Yousician and Smule (pitch-line singing games, commercial), Sing&See and Vocal Pitch
+Monitor (continuous pitch-curve trainers, commercial), and Melodyne's pitch-curve view
+(commercial, behaviour only).
+
+| Gap or known problem | Source | Us | Action |
+| --- | --- | --- | --- |
+| Note-snapped references punish slides and scoops | User report (#1); karaoke-game complaints | Handled: contour model, transition window, glide targets | — |
+| Vibrato counted as being out of tune | Singing-game reviews | Handled: credit on the residual averaged over `residualSmoothMs` within a note | Real-voice tuning PENDING |
+| Being scored against the reference singer's own intonation | Sing-along apps that use a recording as the target | Handled: `contourTarget = centredCurve` or `steps` | — |
+| Timing drift makes curve comparisons unfair | Pitch-line games without tempo fitting | Handled: bounded DTW (free takes), fixed time on the click | — |
+| A skipped note can be hidden by time warping | DTW-based scorers | PENDING: detect long warps and report them as missed | — |
+| Input latency shifts the curve | Recurring in rhythm/pitch games | Partly: DTW absorbs a constant offset; fixed mode relies on the existing latency compensation | — |
 
 ## Numerical validation
 
@@ -380,7 +480,7 @@ within this session. The forum and issue-tracker skim is PENDING.
 | The mic picks up a played cue and counts it as the singer | Speaker bleed, a recurring pitch-app problem | Partly handled: the cue can be turned off (`waitPlayNote`, `tuner.steady.playTarget`) | PENDING: ignore frames while a cue plays |
 | Vibrato reads as "not steady" | Vocal-trainer complaints | Handled for normal vibrato: there is no wobble gate and the tolerance is ±25¢. Wide vibrato still drops the hold | PENDING: a median-smoothed hold option |
 | Pass/fail on hold drills discourages beginners | Beginner-trainer feedback | Handled: Steady has no failure, and drifting out only restarts the hold | — |
-| Glide shapes between notes | REQUESTS #2 | Missing | PENDING: needs the target-contour model (drift audit step 7) |
+| Glide shapes between notes | REQUESTS #2 | Handled (2026-12-09): `practice.scale.glide*`; Tempo mode scores against the curve, Wait mode draws it ([contour model](#contour-model-2026-12-09)) | — |
 
 Not verified with a real voice or native audio. The tests are pure logic plus
 jsdom UI smoke tests.

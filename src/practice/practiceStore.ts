@@ -15,6 +15,7 @@ import type { EngineStore } from "../engine/store";
 import { allAppSettings, getAppSetting, setAppSetting } from "../settings/appSettings";
 import type { Difficulty } from "../settings/registry";
 import { DIFFICULTY_PRESETS, difficultyAfterEdit, difficultyOf, isPreset } from "./difficulty";
+import { contourScoringFromSettings, sameContourScoring } from "./contourScoring";
 import {
   DEFAULT_PRACTICE_CONFIG,
   type AttemptRecord,
@@ -28,6 +29,7 @@ import {
   type ReferenceDetail,
   type ReferenceSummary,
   type ScoringConfig,
+  type ScoringModel,
   type Take,
   type Trend,
 } from "./types";
@@ -197,6 +199,7 @@ export class PracticeStore {
       const [status, config] = await Promise.all([this.client.call("practice_status"), this.client.call("practice_get_config")]);
       this.set({ status, config });
       this.syncDifficulty();
+      await this.syncContourScoring();
     });
     if (!this.snapshot.unsupported) await this.loadReferences();
   }
@@ -274,7 +277,32 @@ export class PracticeStore {
     const referenceId = this.snapshot.selectedId;
     if (!referenceId) return Promise.resolve();
     this.set({ lastAttemptOptions: options, view: "reference", result: null });
-    return this.statusCommand(() => this.client.call("practice_start_attempt", { referenceId, options }));
+    return this.statusCommand(async () => {
+      await this.syncContourScoring();
+      return this.client.call("practice_start_attempt", { referenceId, options });
+    });
+  }
+
+  /**
+   * The scoring model and contour settings live in the app settings
+   * (`practice.scoring.*`); copy them into the engine's scoring config when
+   * they differ. Engines without the contour model (no `model` in their
+   * config) are left alone.
+   */
+  async syncContourScoring(): Promise<void> {
+    const scoring = this.snapshot.config.scoring;
+    if (scoring.model === undefined) return;
+    const want = contourScoringFromSettings();
+    if (sameContourScoring(scoring, want)) return;
+    const config = await this.client.call("practice_set_config", { config: { ...this.snapshot.config, scoring: { ...scoring, ...want } } });
+    this.set({ config });
+  }
+
+  /** Score by notes or by the pitch curve: saved, and the open result is re-scored. */
+  setScoringModel(model: ScoringModel): Promise<unknown> {
+    setAppSetting("practice.scoring.model", model);
+    const want = contourScoringFromSettings();
+    return this.snapshot.result?.take ? this.rescoreWith(want) : this.attempt(() => this.syncContourScoring());
   }
 
   /** Repeat the exercise with the same options. */

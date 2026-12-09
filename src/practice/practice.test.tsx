@@ -424,9 +424,18 @@ describe("Practice Lab UI", () => {
     const feedback = screen.getByRole("region", { name: "Feedback" });
     expect(within(feedback).getByText(/A missed note/)).toBeTruthy();
     expect(within(feedback).getByText(/E4 wasn't heard\./)).toBeTruthy();
-    const table = within(screen.getByRole("region", { name: "Note by note" })).getByRole("table");
-    expect(within(table).getAllByText("Missed").length).toBe(1);
+    // Scored by the pitch curve by default (practice.scoring.model = contour): one row per reference note.
+    const curveTable = within(screen.getByRole("region", { name: "Pitch curve" })).getByRole("table");
+    expect(within(curveTable).getAllByRole("row").length).toBe(1 + 8);
+    expect(within(result).getByText(/Sung for \d+% of the curve/)).toBeTruthy();
     expect(screen.getByText(/compared with your own average/)).toBeTruthy();
+    // Score by note re-scores the attempt and brings back the note-by-note table.
+    const scoreBy = within(result).getByRole("radiogroup", { name: "Score by" });
+    expect(within(scoreBy).getByRole("radio", { name: "Pitch curve" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(scoreBy).getByRole("radio", { name: "Note by note" }));
+    const table = within(await screen.findByRole("region", { name: "Note by note" })).getByRole("table");
+    expect(within(table).getAllByText("Missed").length).toBe(1);
+    expect(screen.queryByRole("region", { name: "Pitch curve" })).toBeNull();
 
     // Re-score with a tolerance toggle.
     const ignoreTempo = within(feedback).getByRole("button", { name: "Ignore tempo" });

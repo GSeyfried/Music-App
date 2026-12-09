@@ -18,6 +18,8 @@ import {
 import { rangeFor } from "./KeyboardRangeExplainer";
 import { rulesFor } from "./HoldRingExplainer";
 import { APP_DEFAULTS, PITCH_MATCH_DIFFICULTY } from "../registry";
+import { demoSinger, demoTarget, glideFrom, paramsFrom } from "./GlideContourExplainer";
+import { evaluateContour } from "../../session/contour";
 
 describe("demo signals", () => {
   it("is deterministic and stays near the target", () => {
@@ -161,6 +163,25 @@ describe("E6 bar mode", () => {
     ]);
     expect(unreachableBands({ great: 85, good: 65, fair: 40 })).toEqual([]);
     expect(unreachableBands({ great: 60, good: 70, fair: 40 })).toEqual(["good"]);
+  });
+});
+
+describe("E12 glide contour", () => {
+  const read = ((id: string) => APP_DEFAULTS[id as keyof typeof APP_DEFAULTS]) as never;
+
+  it("draws the target from the glide settings and scores the sliding demo voice", () => {
+    const glide = glideFrom(read);
+    expect(glide.curve).toBe(APP_DEFAULTS["practice.scale.glideCurve"]);
+    const target = demoTarget(glide, APP_DEFAULTS["practice.scoring.transitionWindowMs"]);
+    expect(target.kinds).toContain("glide");
+    const still = { ...DEFAULT_VOICE, vibratoCents: 0, driftCents: 0, jitterCents: 0 };
+    const r = evaluateContour(target, demoSinger(still), paramsFrom(read)).report;
+    // The singer slides over 160 ms where the target glides over 120 ms: nearly all credit.
+    expect(r.overall).toBeGreaterThan(90);
+    // Scored against exact steps with every frame counted, the same slides cost more.
+    const steps = demoTarget({ ...glide, curve: "step" }, 0);
+    const strict = evaluateContour(steps, demoSinger(still), { ...paramsFrom(read), transitionWeight: 1, residualSmoothMs: 0 }).report;
+    expect(strict.overall!).toBeLessThan(r.overall! - 5);
   });
 });
 

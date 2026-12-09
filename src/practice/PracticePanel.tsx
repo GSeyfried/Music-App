@@ -18,6 +18,7 @@ import { ViewMenu } from "../components/ui/Widgets";
 import { useNavPage, useNavStore } from "../nav/NavContext";
 import { setText, useFrame } from "../lib/useFrame";
 import { LiveOverlay, ReferenceCurve, ResultRoll } from "./canvas";
+import { ContourDetail, ScoringModelToggle, contourSummary } from "./ContourResult";
 import { displayOctaveShift } from "./geometry";
 import { usePractice, usePracticeStore } from "./PracticeContext";
 import {
@@ -733,6 +734,8 @@ function ResultView() {
           </Button>
         </div>
         <ScoreRow scores={rep.scores} grid={rep.timing.basis === "grid"} />
+        <ScoringModelToggle result={result} />
+        {rep.contour && <p className="hint">{contourSummary(rep.contour)}</p>}
         <p className="hint">
           {c.matched} of {c.referenceNotes} notes sung{c.missed ? `, ${c.missed} missed` : ""}
           {c.extra ? `, ${c.extra} extra` : ""}
@@ -758,6 +761,17 @@ function ResultView() {
         {!result.take && <p className="hint pl-small">This attempt is too old to re-score with different options.</p>}
       </Widget>
 
+      {rep.contour ? (
+        <Widget id="pitch-curve" label="Pitch curve" wide settings={settingIdsIn("Practice")}>
+          <h2 className="card-title">Pitch curve</h2>
+          <ContourDetail result={result} detail={detail} />
+          <ul className="pl-limits" aria-label="About these measurements">
+            {rep.limitations.map((l, i) => (
+              <li key={`${l.code}-${i}`}>{phraseLimitation(l)}</li>
+            ))}
+          </ul>
+        </Widget>
+      ) : (
       <Widget id="note-by-note" label="Note by note" wide settings={settingIdsIn("Practice")}>
         <h2 className="card-title">Note by note</h2>
         <NotationViewPicker />
@@ -782,6 +796,7 @@ function ResultView() {
           ))}
         </ul>
       </Widget>
+      )}
     </>
   );
 }

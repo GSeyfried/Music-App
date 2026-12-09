@@ -283,6 +283,33 @@ available as the explicit `Any` and `Top` chord rules.
 performances show lost positions that the cost model cannot fix. The session
 architecture does not change.
 
+## D-025 One target-contour model for pitch scoring (Accepted, 2026-12-09)
+
+**Decision.** Pitch matching against a target is scored by one model: the
+target is a time → pitch curve (steps joined by glides of a given length and
+shape, or a recorded reference curve with gaps kept), and the attempt is
+scored frame by frame as a cents residual against it, after bounded DTW or
+fixed-time alignment, with per-note-region statistics and one documented
+overall formula (practice-lab README, "Contour model").
+
+- The reference implementation is Rust (`voiceloop-analysis/src/contour.rs`),
+  used by Practice Lab scoring. A TypeScript twin (`src/session/contour.ts`)
+  serves live, per-frame feedback (Scales, the Pitch Glider, live overlays).
+  The two stay numerically identical through shared JSON vectors written by
+  the Rust tests and replayed by the TS tests.
+- Note-by-note scoring stays as a second model behind `practice.scoring.model`
+  for exact-note drills; contour is the default for Sing it back.
+- Credit is taken on the residual averaged over a short window within one note
+  (vibrato is not error); frames around jumps can be weighted down; target
+  glides are scored against the curve.
+
+**Why.** Snapping the reference to note centres and scoring note by note
+counted slides and scoops as pitch error (REQUESTS_2026-12-09 #1), and the
+Glider, Sing it back and Scales each had their own scoring (drift audit).
+
+**Revisit** if real-voice takes show DTW hiding skipped notes, or when Play
+along's evaluation adopts the same residuals.
+
 ## Open tradeoffs
 
 - **Duplex alignment:** separate CPAL input and output streams have independent

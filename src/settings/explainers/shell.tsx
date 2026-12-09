@@ -100,6 +100,11 @@ export function usePitchStream(voice: VoiceOptions = DEFAULT_VOICE): PitchStream
   }, [source, liveQueue, voice]);
 }
 
+/** Which signal the frame's switch selects (visuals with their own demo use it). */
+export function usePitchSource(): Source {
+  return useContext(StreamContext).source;
+}
+
 /** Copies live pitch frames into the queue; starts input when allowed (no input gating). */
 function LiveFeed({ queue }: { queue: VoiceFrame[] }) {
   const live = useLive();

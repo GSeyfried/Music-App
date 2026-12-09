@@ -16,6 +16,9 @@ import { NOTE_NAMES } from "../lib/tuner";
 import type { ScaleDirection } from "../settings/registry";
 import type { NoteEvent } from "../engine/protocol";
 import type { PitchPoint, Reference, ScaleKind, Take } from "./types";
+import type { GlideShape } from "../models/domain";
+import { CONTOUR_HOP_MS, targetFromSteps } from "../session/contour";
+import { scaleGlideFromSettings } from "./contourScoring";
 
 export const SCALE_INTERVALS: Record<ScaleKind, readonly number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11],
@@ -78,11 +81,18 @@ export interface ScaleOptions {
   beatUnit: number;
   /** Fraction of each slot the note sounds. */
   noteGate: number;
+  /**
+   * Glide between notes (`practice.scale.glide*`). When set, the take carries
+   * it as its contour target and its pitch curve follows the glides; without
+   * it the curve is exact steps.
+   */
+  glide?: GlideShape | null;
 }
 
 /** Named defaults, from the settings registry (`practice.scale.*`). */
-export function scaleDefaults(): Pick<ScaleOptions, "octave" | "direction" | "noteBeats" | "bpm" | "noteGate"> {
+export function scaleDefaults(): Pick<ScaleOptions, "octave" | "direction" | "noteBeats" | "bpm" | "noteGate" | "glide"> {
   return {
+    glide: scaleGlideFromSettings(),
     octave: getAppSetting("practice.scale.octave"),
     direction: getAppSetting("practice.scale.direction"),
     noteBeats: getAppSetting("practice.scale.noteBeats"),
@@ -119,12 +129,12 @@ export function scaleTake(opts: ScaleOptions): Take {
  * A Take holding any note sequence exactly (scales, chord arpeggios …): one note per slot,
  * on the grid, in tune, fully clear.
  */
-export function notesTake(midis: readonly number[], opts: Pick<ScaleOptions, "bpm" | "noteBeats" | "noteGate" | "beatsPerBar" | "beatUnit">): Take {
+export function notesTake(midis: readonly number[], opts: Pick<ScaleOptions, "bpm" | "noteBeats" | "noteGate" | "beatsPerBar" | "beatUnit" | "glide">): Take {
   const sr = SCALE_SAMPLE_RATE;
   const beatFrames = (sr * 60) / opts.bpm;
   const slot = beatFrames * opts.noteBeats;
   const notes: NoteEvent[] = [];
-  const pitch: PitchPoint[] = [];
+  let pitch: PitchPoint[] = [];
   midis.forEach((midi, i) => {
     const startFrame = Math.round(i * slot);
     const endFrame = Math.round(i * slot + slot * opts.noteGate);
@@ -135,7 +145,22 @@ export function notesTake(midis: readonly number[], opts: Pick<ScaleOptions, "bp
     }
     notes.push({ startFrame, endFrame, note: midi, midi, cents: 0, stabilityCents: 0, clarity: 1, frames });
   });
+  const glide = opts.glide ?? null;
+  if (glide) {
+    // The pitch curve follows the target (steps joined by the glides), on the same 10 ms hop.
+    const ms = (f: number) => (f * 1000) / sr;
+    const target = targetFromSteps(
+      notes.map((n) => ({ startMs: ms(n.startFrame), endMs: ms(n.endFrame), midi: n.midi })),
+      glide,
+      CONTOUR_HOP_MS,
+      0,
+    );
+    const hop = (sr * CONTOUR_HOP_MS) / 1000;
+    pitch = target.points.flatMap((m, k) => (m === null ? [] : [{ frame: Math.round(k * hop), midi: m, clarity: 1 }]));
+    for (const n of notes) n.frames = pitch.filter((p) => p.frame >= n.startFrame && p.frame < n.endFrame).length;
+  }
   return {
+    ...(glide ? { target: { glide } } : {}),
     sampleRate: sr,
     durationFrames: Math.round(midis.length * slot),
     notes,

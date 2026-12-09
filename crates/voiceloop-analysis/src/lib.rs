@@ -20,6 +20,7 @@
 //! - [`onset`]    energy-based onset detection (percussive and plucked attacks)
 //! - [`rhythm`]   timing of onsets against a tempo grid; tempo estimation
 //! - [`melody`]   reference melodies and performed-versus-reference comparison
+//! - [`contour`]  target contours (steps, glides, recorded curves) and frame-by-frame cents scoring
 //! - [`practice`] Practice Lab takes, attempt scoring, feedback items, progress trend
 //! - [`theory`]   intervals, scales, key estimation, chord identification
 //! - [`chord`]    chord recognition from mixed audio: chroma, template matching, multi-note, smoothing
@@ -30,6 +31,7 @@
 //! - [`signal`]   deterministic synthetic signals for tests and benchmarks
 
 pub mod chord;
+pub mod contour;
 pub mod denoise;
 pub mod melody;
 pub mod midi;

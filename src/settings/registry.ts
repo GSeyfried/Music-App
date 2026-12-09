@@ -20,6 +20,7 @@ import {
   type TransportState,
 } from "../models/domain";
 import { DEFAULT_NOTE_COLORS } from "./noteColors";
+import type { ContourAlignment, GlideCurve, GlideLengthMode, GlidePlacement } from "../models/domain";
 import { CLOSE_CENTS, CONFIDENT_CLARITY, IN_TUNE_CENTS, STALE_MS } from "../lib/tuner";
 import { DEFAULT_NOISE_CONFIG, type NoiseClickBleed, type NoiseLearnMode } from "../noise/types";
 import { EFFECT_DEFS, MAX_EFFECTS_PER_TRACK, effectParamSettingId, effectTableDefaults, type EffectKind, type EffectPreset } from "../effects/types";
@@ -640,7 +641,30 @@ export interface AppSettings extends EffectParamSettings {
   "score.loopRepeats": number;
   "score.zoomMode": ScoreZoomMode;
   "score.zoomFitMax": number;
+  // ---- Target contour (session/contour.ts, voiceloop-analysis contour.rs; REQUESTS #1, #2) ----
+  "practice.scoring.model": ScoringModelSetting;
+  "practice.scoring.contourTarget": ContourTargetSetting;
+  "practice.scoring.alignment": ContourAlignment;
+  "practice.scoring.transitionWindowMs": number;
+  "practice.scoring.transitionWeight": number;
+  "practice.scoring.glideWeight": number;
+  "practice.scoring.residualSmoothMs": number;
+  "practice.scoring.dtwBandMs": number;
+  "practice.scoring.curveSmoothMs": number;
+  "practice.scoring.minCoverage": number;
+  "practice.scale.glideCurve": GlideCurve;
+  "practice.scale.glideLengthMode": GlideLengthMode;
+  "practice.scale.glideMs": number;
+  "practice.scale.glideFraction": number;
+  "practice.scale.glideRadius": number;
+  "practice.scale.glidePlacement": GlidePlacement;
+  "practice.scale.glideMaxGapMs": number;
 }
+
+/** Practice scoring: note by note, or frame by frame against the target curve. */
+export type ScoringModelSetting = "notes" | "contour";
+/** Contour target for a recorded reference: its curve, the curve centred on each note, or exact steps. */
+export type ContourTargetSetting = "curve" | "centredCurve" | "steps";
 
 /** Scales: Tempo = sing along at the tempo (scored in Sing it back); Wait = each note advances once held. */
 export type ScalePace = "tempo" | "wait";
@@ -1008,6 +1032,24 @@ export const APP_DEFAULTS: AppSettings = {
   "score.loopRepeats": 0,
   "score.zoomMode": "fit",
   "score.zoomFitMax": 1.6,
+  // ---- Target contour ----
+  "practice.scoring.model": "contour",
+  "practice.scoring.contourTarget": "curve",
+  "practice.scoring.alignment": "auto",
+  "practice.scoring.transitionWindowMs": 120,
+  "practice.scoring.transitionWeight": 0,
+  "practice.scoring.glideWeight": 1,
+  "practice.scoring.residualSmoothMs": 200,
+  "practice.scoring.dtwBandMs": 300,
+  "practice.scoring.curveSmoothMs": 50,
+  "practice.scoring.minCoverage": 0.3,
+  "practice.scale.glideCurve": "ease",
+  "practice.scale.glideLengthMode": "ms",
+  "practice.scale.glideMs": 120,
+  "practice.scale.glideFraction": 0.25,
+  "practice.scale.glideRadius": 0.5,
+  "practice.scale.glidePlacement": "centred",
+  "practice.scale.glideMaxGapMs": 300,
 };
 
 interface Base {
@@ -4667,6 +4709,138 @@ export const SETTINGS: SettingDef[] = [
     category: "Sheet music",
     tier: "advanced",
     scope: "app",
+  },
+  // ---- Target contour (session/contour.ts, voiceloop-analysis contour.rs; REQUESTS_2026-12-09 #1, #2) ----
+  // The practice.scoring.* values go to the engine's ScoringConfig (practice/contourScoring.ts).
+  {
+    id: "practice.scoring.model", source: "app", kind: "choice",
+    options: [
+      { value: "contour", label: "Pitch curve" },
+      { value: "notes", label: "Note by note" },
+    ],
+    label: "Score by",
+    description: "Pitch curve: your voice is compared with the reference curve moment by moment, so sliding between notes is not an error. Note by note: each sung note is matched to a reference note and judged on its centre (for exact-note drills).",
+    category: "Practice", tier: "daily", scope: "app",
+  },
+  {
+    id: "practice.scoring.contourTarget", source: "app", kind: "choice",
+    options: [
+      { value: "curve", label: "As sung" },
+      { value: "centredCurve", label: "Centred on notes" },
+      { value: "steps", label: "Exact notes" },
+    ],
+    label: "Curve to match",
+    description: "Pitch-curve scoring of a recorded reference: its curve as sung (slides, vibrato and all), the same curve with each note moved onto its semitone, or exact notes as steps. Generated scales always use their own steps and glides.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scoring.alignment", source: "app", kind: "choice",
+    options: [
+      { value: "auto", label: "Automatic" },
+      { value: "dtw", label: "Follow my timing" },
+      { value: "fixed", label: "Fixed time" },
+    ],
+    label: "Curve alignment",
+    description: "How your take is lined up with the reference curve. Automatic uses fixed time when both were recorded with the click from the bar line, and follows your timing otherwise.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scoring.transitionWindowMs", source: "app", kind: "number", min: 0, max: 400, step: 10,
+    label: "Note-change window",
+    description: "Around each jump between notes (and each start or end of a note), this much time (ms) counts as a transition, scored at the transition weight.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scoring.transitionWeight", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Transition weight",
+    description: "How much the moments inside a note-change window count (0 = ignored, 1 = like any other moment).",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scoring.glideWeight", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Glide weight",
+    description: "How much moments on a target glide count. They are scored against the curve, so 1 rewards following the glide.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scoring.residualSmoothMs", source: "app", kind: "number", min: 0, max: 500, step: 10,
+    label: "Vibrato averaging",
+    description: "Pitch-curve credit is taken on your distance from the curve averaged over this window (ms, within one note), so vibrato around the note is not counted as error. 0 scores every moment as it is.",
+    category: "Practice", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scoring.dtwBandMs", source: "app", kind: "number", min: 50, max: 2000, step: 50,
+    label: "Timing freedom",
+    description: "When following your timing: how far (ms) your take may drift from an even stretch of the reference.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scoring.curveSmoothMs", source: "app", kind: "number", min: 0, max: 200, step: 10,
+    label: "Reference curve smoothing",
+    description: "Running-median window (ms) applied to a recorded reference curve before matching. Gaps stay gaps.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scoring.minCoverage", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Missed below",
+    description: "A note sung for less than this share of its length counts as missed in pitch-curve scoring.",
+    category: "Practice", tier: "internal", scope: "app",
+  },
+  {
+    id: "practice.scale.glideCurve", source: "app", kind: "choice",
+    options: [
+      { value: "step", label: "Step" },
+      { value: "linear", label: "Straight" },
+      { value: "ease", label: "Smooth" },
+      { value: "radius", label: "Rounded" },
+    ],
+    label: "Glide shape",
+    description: "How the target moves from one scale note to the next: a jump, a straight slide, a smooth S-curve, or a straight slide with rounded corners. Tempo mode scores you against this curve; Wait mode draws it.",
+    category: "Practice scales", tier: "daily", scope: "app",
+  },
+  {
+    id: "practice.scale.glideLengthMode", source: "app", kind: "choice",
+    options: [
+      { value: "ms", label: "Milliseconds" },
+      { value: "fraction", label: "Share of the note" },
+    ],
+    label: "Glide length in",
+    description: "Give the glide length in milliseconds, or as a share of the shorter of the two notes.",
+    category: "Practice scales", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scale.glideMs", source: "app", kind: "number", min: 0, max: 1000, step: 10,
+    label: "Glide length",
+    description: "How long (ms) each glide between notes takes. Never more than half of either note.",
+    category: "Practice scales", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scale.glideFraction", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Glide share",
+    description: "Glide length as a share of the shorter of the two notes (when the length is given as a share).",
+    category: "Practice scales", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scale.glideRadius", source: "app", kind: "number", min: 0, max: 1, step: 0.05,
+    label: "Corner rounding",
+    description: "For the rounded shape: how much of the glide the two rounded corners take (0 = a straight slide, 1 = all curve).",
+    category: "Practice scales", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scale.glidePlacement", source: "app", kind: "choice",
+    options: [
+      { value: "centred", label: "Across the change" },
+      { value: "arrive", label: "Arrive on the beat" },
+    ],
+    label: "Glide timing",
+    description: "Centre each glide on the note change, or finish it as the next note starts (leave early, arrive on time).",
+    category: "Practice scales", tier: "advanced", scope: "app",
+  },
+  {
+    id: "practice.scale.glideMaxGapMs", source: "app", kind: "number", min: 0, max: 2000, step: 50,
+    label: "Join notes across gaps up to",
+    description: "Notes separated by a longer silence (ms) are not joined by a glide; the silence stays a gap.",
+    category: "Practice scales", tier: "internal", scope: "app",
   },
 ];
 
