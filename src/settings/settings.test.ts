@@ -15,6 +15,19 @@ describe("settings registry", () => {
     for (const s of SETTINGS) expect(index, `${s.id} missing from SETTINGS_INDEX.md`).toContain(`\`${s.id}\``);
   });
 
+  it("has one index row per setting, and built settings are not marked proposed", () => {
+    const rows = new Map<string, string[]>();
+    for (const line of index.split("\n")) {
+      const m = /^\| `([^`]+)` \|/.exec(line);
+      if (m) rows.set(m[1], [...(rows.get(m[1]) ?? []), line]);
+    }
+    const registered = new Set(SETTINGS.map((s) => s.id));
+    for (const [id, lines] of rows) {
+      expect(lines.length, `${id} has ${lines.length} rows in SETTINGS_INDEX.md`).toBe(1);
+      if (registered.has(id)) expect(/\|\s*proposed\s*\|\s*$/.test(lines[0]), `${id} is built but marked proposed`).toBe(false);
+    }
+  });
+
   it("stores app settings and resets to defaults", () => {
     setAppSetting("practice.difficulty", "hard");
     expect(getAppSetting("practice.difficulty")).toBe("hard");

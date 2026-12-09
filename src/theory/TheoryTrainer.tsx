@@ -12,6 +12,7 @@ import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSett
 import { SETTINGS, settingById, type AppSettingId, type SettingDef, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
 import { SettingControl } from "../settings/SettingControl";
 import { useExplain } from "../explain/ExplainContext";
+import { usePageShortcuts } from "../lib/pageShortcuts";
 import { LESSONS } from "./lessons";
 import { TheoryExercise } from "./TheoryExercise";
 import { useOpenedChordSet } from "./useOpenedChordSet";
@@ -92,6 +93,24 @@ export function TheoryTrainer() {
       setAppSetting("practice.theory.optionsOpen", !optionsOpen);
     }
   };
+  // What the shortcut sheet (?) lists first on this page. Keep in step with the handlers here and in TheoryExercise.
+  const letterKeys = useAppSetting("practice.theory.letterShortcuts");
+  usePageShortcuts("Theory", [
+    { keys: ["1–9"], label: "Choose an answer (in panel order)" },
+    { keys: ["Enter"], label: "Next question, or check the keys you played" },
+    { keys: ["Shift", "E"], label: "Explain this question" },
+    { keys: ["⌫"], label: "Clear the keys you played" },
+    ...(letterKeys
+      ? [
+          { keys: ["H"], label: "Hear the question (also Space)" },
+          { keys: ["S"], label: "Skip" },
+          { keys: ["W"], label: "Why was that wrong" },
+          { keys: ["L"], label: "Topic lesson" },
+          { keys: ["[", "]"], label: "Previous / next topic" },
+          { keys: ["O"], label: "Options" },
+        ]
+      : []),
+  ]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => pageKeys.current(e);
     window.addEventListener("keydown", handler, true);

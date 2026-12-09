@@ -137,7 +137,7 @@ control thread (an unoptimised build would stall command handling).
 
 ## D-017 Keep our YIN pitch estimator; compare before replacing (Accepted, backend-dsp)
 
-See `docs/projects/backend-dsp/DSP_ASSESSMENT.md`. Measured on a numerical
+See `docs/projects/archive/backend-dsp/DSP_ASSESSMENT.md`. Measured on a numerical
 model: within 0.5 cents on clean tones, no octave errors with a weak
 fundamental. GPL/AGPL libraries are excluded by D-007; neural estimators are
 too heavy for now. Revisit with pYIN or the `pitch-detection` crate if

@@ -50,6 +50,7 @@ only.
 
 On the Mac: `npm run engine:test`, `npm run typecheck`, `cargo build -p voiceloop`, `npm run refs:verify`.
 On the Windows PC: only `npm run typecheck` and `npm run refs:verify`.
+After doc edits (any machine): `npm run docs:links` checks every relative link and anchor.
 
 ## Workspace boundary
 

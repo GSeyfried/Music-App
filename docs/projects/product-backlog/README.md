@@ -1,9 +1,13 @@
 # Cross-cutting product backlog
 
-Status: **PENDING — documented from user feedback 2026-12-08.** This project
+Status: **mostly PENDING** — documented from user feedback 2026-12-08. The practice-tool consolidation audit is delivered as [practice-lab/CONSOLIDATION.md](../practice-lab/CONSOLIDATION.md); inbox, search, theme coverage and saved-work deletion are not built. This project
 owns product capabilities that span several workspaces and would otherwise be
 lost between feature-specific project documents. Nothing below is implemented
 unless its owning project says otherwise.
+
+## Request lists
+
+- [2026-12-09 feature requests](REQUESTS_2026-12-09.md): gliding scoring, Scales wait mode, Play along, reading games, widget popovers, Sing/Play/Read merge.
 
 ## In-app bug and feature inbox
 

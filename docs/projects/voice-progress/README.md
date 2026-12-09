@@ -1,7 +1,10 @@
 # Voice progress: range training, profiles, milestones
 
-Status: **proposed (2026-11-17), not started.** Builds on the Range Finder
-(Games tab) and Practice Lab.
+Status: **proposed (2026-11-17), not started** (checked 2026-12-09: no profiles
+or range history in `src/`). Builds on Practice › Voice check (the Range Finder,
+`src/practice/VoiceCheck.tsx`, moved from Games) and the
+[Practice Lab](../practice-lab/README.md). Saved range is still the single
+app-wide `voice.rangeLowMidi` / `voice.rangeHighMidi`.
 
 ## Goal
 

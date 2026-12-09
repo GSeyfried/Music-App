@@ -1,8 +1,11 @@
 # Visualization
 
-Status: **layer-summary data path implemented (2026-11-17); rendering proposed.**
-The engine, bridge contract, store, and mock provide per-layer loudness data;
-the loop-circle UI itself is not implemented or hardware-verified. Settings for
+Status (2026-12-09): **built, not hardware-verified.** Loop circles draw
+per-layer radial rings, playhead emphasis and bar/beat ticks
+(`src/components/TrackCard.tsx`, `src/lib/layerRings.ts`, `src/lib/loopTicks.ts`);
+note colors (`src/settings/noteColors.ts`) and the opt-in pitch-reactive theme
+(`theme.pitchReactive`, `src/settings/useThemeEffects.ts`) exist. The sections
+below are the original 2026-11-17 proposal; open questions are under PENDING. Settings for
 this area are listed in [settings/SETTINGS_INDEX.md](../settings/SETTINGS_INDEX.md).
 
 ## 1. Loop circles: radial histogram, playhead, beat ticks
@@ -64,5 +67,3 @@ Proposed:
 - Default 12-color palette (for example a hue wheel aligned to the circle of
   fifths, or to chromatic order).
 - Whether loop rings color layers by detected note, or keep a per-track color.
-- **Timing:** the loop circle touches `TrackCard.tsx`/`styles.css`, which other
-  sessions were editing on 2026-11-17. Start only after that work is committed.

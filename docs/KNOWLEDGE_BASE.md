@@ -38,7 +38,7 @@ Longer notes on each: `docs/REFERENCE_PACKAGE_ASSESSMENT.md` and the
 
 ## Libraries considered but not pinned
 
-From `docs/projects/backend-dsp/DSP_ASSESSMENT.md`. Not downloaded; check the
+From `docs/projects/archive/backend-dsp/DSP_ASSESSMENT.md`. Not downloaded; check the
 current version and licence before adopting.
 
 | Library | Licence | Role | Status |
@@ -119,5 +119,5 @@ Build and run on macOS: `docs/MAC_SETUP.md`.
 
 - Architecture and threads: `docs/ARCHITECTURE.md`
 - Why each choice was made: `docs/DECISIONS.md` (D-001 to D-024)
-- Backend status, test commands, next steps: `docs/projects/backend-dsp/README.md`
-- Frontend-facing API: `docs/projects/backend-dsp/INTERFACE.md`
+- Backend status, test commands, next steps: `docs/projects/archive/backend-dsp/README.md`
+- Frontend-facing API: `docs/projects/archive/backend-dsp/INTERFACE.md`

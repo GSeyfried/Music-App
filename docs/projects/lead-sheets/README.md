@@ -1,6 +1,12 @@
 # Lead sheets and harmonic awareness (Milestones B-C)
 
-Status: **planned, not built**. Written 2026-12-03 against the score-library work (merged into `main` 2026-12-05).
+Status (2026-12-09): **partly built.** MusicXML `<harmony>` with a root is now
+parsed into `Harmony` (`crates/voiceloop-score/src/model.rs`, `musicxml.rs`;
+`PartMeasure.harmonies`) and Theory practises a song's chords from it
+(`src/theory/chordSources.ts`). Not built: the chord-text parser and
+`harmony.rs` model below, chord-symbol rendering (B4) and the practice/
+accompaniment modes (C1–C3). The audit table is from 2026-12-03.
+Written 2026-12-03 against the score-library work (merged into `main` 2026-12-05).
 Companion: [music-acquisition](../music-acquisition/README.md).
 
 ## Audit result (current code)

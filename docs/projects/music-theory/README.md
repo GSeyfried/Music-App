@@ -2,7 +2,10 @@
 
 Status: **chord translation exercise, spelling model and curriculum settings
 implemented (2026-12-08); playback timeline, Learn sections and note-reading
-curriculum PENDING.** Chords come from the shared [chord catalog](CHORD_CATALOG.md).
+curriculum PENDING.** Update 2026-12-09: four topics (notes, intervals, scales,
+chords) with movable panels, the app-wide explanation panel, a glossary and one
+lesson per topic are built (sections below; research and roadmap in
+[LAB_RESEARCH.md](LAB_RESEARCH.md)). Chords come from the shared [chord catalog](CHORD_CATALOG.md).
 
 Built so far:
 
@@ -13,8 +16,9 @@ Built so far:
 - `src/theory/chordCurriculum.ts`: chord pools from settings over catalog `ChordRef`s,
   register-aware voicing, keys comparison (exact / voicing / inversion / different),
   one-step semantic distractors and enharmonic-aware grading.
-- `src/theory/ChordTranslation.tsx`: the role-based exercise below (Staff, Name,
-  Piano, optional Sound) mounted as Theory's “Chords & inversions”.
+- `src/theory/TheoryExercise.tsx` / `TheoryTrainer.tsx` (with `topics/chords.ts`): the
+  role-based exercise below (Staff, Name, Piano, optional Sound). It began as
+  `ChordTranslation.tsx`, which was folded into the shared topic exercise.
 
 This project owns theory pedagogy and exercise behavior. It should reuse the
 shared notation, keyboard, preview playback, Library content and theory model;

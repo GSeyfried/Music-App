@@ -343,7 +343,9 @@ Recurring problems checked for:
   while the software stays fully local on one Mac. Later, pick one: a fetch
   script that downloads and hash-checks the catalog entries, committing the
   scores (or Git LFS), or a build that tolerates a missing catalog. Setup note:
-  `docs/MAC_SETUP.md`.
+  `docs/MAC_SETUP.md`. Update: the build now tolerates a missing catalog
+  (`build.rs` stages optional scores; empty catalog when absent, commit `0b13d90`);
+  a fetch script or committing the scores remains open.
 - Native validation beyond the completed smoke test: a human voice/instrument,
   audible preview/metronome assessment, and longer sessions on varied scores.
 - Real-voice and real-instrument validation: tune `confirmFrames`,

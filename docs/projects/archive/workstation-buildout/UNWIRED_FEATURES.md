@@ -1,5 +1,8 @@
 # Workstation vertical-integration audit
 
+> **Archived (2026-12-09):** a 2026-11-19 snapshot; several "absent" rows have
+> since been built. Current status: [project index](../../README.md).
+
 Audit date: 2026-11-19
 
 This inventory distinguishes capabilities that already exist in code from partial foundations and product ideas that have not been implemented. It reflected the workstation-buildout working tree as of the audit date; that work has since been merged into `main` (2026-12-05).

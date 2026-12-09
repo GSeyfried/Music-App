@@ -1,6 +1,12 @@
 # PRODUCE: the DAW workspace
 
-Status: **plan + scaffold in progress** (2026-11-18).
+Status (2026-12-09): **engine (slices 2–3) and UI built and connected** through the
+`arrangement_*` Tauri commands (`src/produce/arrangementStore.ts`). Hardware
+playback, meters/master gain, MIDI regions, warp and automation are PENDING
+(lists below). The tab names in "Tabs" were later replaced by
+[navigation](../navigation/README.md) (PLAY · PRODUCE │ PRACTICE · GAMES │ LIBRARY).
+
+History: plan + scaffold started 2026-11-18.
 
 ## The request
 
@@ -12,7 +18,7 @@ Status: **plan + scaffold in progress** (2026-11-18).
 Also from earlier: tracks and layers become their own items in timeline lanes
 (GarageBand-style), which you can move, trim, stretch and warp. Timing fixes
 for layers belong here, not in loop settings
-([PRODUCT_DIRECTION.md](../workstation-buildout/PRODUCT_DIRECTION.md),
+([PRODUCT_DIRECTION.md](../archive/workstation-buildout/PRODUCT_DIRECTION.md),
 [PER_TRACK_LOOPS.md](../looper-01/PER_TRACK_LOOPS.md)).
 
 ## Tabs
@@ -296,7 +302,7 @@ Built:
 
 PENDING:
 
-- Native launch and the engine side of the contract (slices 2–3); hardware playback not verified.
+- Hardware playback through a real device (the engine side, slices 2–3, is built; see "Engine status").
 - Lane and master meters, master gain (contract has neither).
 - Marquee selection; touch long-press for context menus (right-click, Shift+F10 and the overflow
   routes work today); pinch zoom.

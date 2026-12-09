@@ -249,6 +249,7 @@ export interface AppSettings extends EffectParamSettings {
   "explain.mode": ExplainModeSetting;
   "practice.theory.solveWhen": TheorySolveWhen;
   "practice.theory.letterShortcuts": boolean;
+  "practice.theory.showAnswerName": boolean;
   "practice.theory.panelDoubleClick": TheoryPanelDoubleClick;
   "practice.theory.keyboard.labels": TheoryKeyLabels;
   "practice.theory.keyboard.size": TheoryPanelSize;
@@ -583,6 +584,7 @@ export const APP_DEFAULTS: AppSettings = {
   "practice.theory.layout": { order: ["staff", "name", "piano", "sound"], hidden: [], wide: ["piano"] },
   "practice.theory.solveWhen": "any",
   "practice.theory.letterShortcuts": true,
+  "practice.theory.showAnswerName": true,
   "practice.theory.panelDoubleClick": "settings",
   "practice.theory.keyboard.labels": "off",
   "practice.theory.keyboard.size": "medium",
@@ -1366,6 +1368,12 @@ export const SETTINGS: SettingDef[] = [
     id: "practice.theory.letterShortcuts", source: "app", kind: "bool",
     label: "Letter shortcuts",
     description: "Single-key shortcuts in Theory: H or Space hear, S skip, W why, [ ] topic, O options. Enter, 1–9 and Backspace always work.",
+    category: "Theory trainer", tier: "preferences", scope: "app",
+  },
+  {
+    id: "practice.theory.showAnswerName", source: "app", kind: "bool",
+    label: "Name the answer by Next",
+    description: "After a question is solved or revealed, show its name (chord, scale, interval or note) next to the Next button.",
     category: "Theory trainer", tier: "preferences", scope: "app",
   },
   {

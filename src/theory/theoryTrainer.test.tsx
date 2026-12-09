@@ -44,6 +44,24 @@ describe("Theory topics", () => {
     expect(within(t).queryByRole("button", { name: /Next/ })).toBeNull();
   });
 
+  it("names the solved answer beside Next; Shift+E explains; ? lists Theory keys first", async () => {
+    setAppSetting("practice.theory.notes.names", ["G"]);
+    setAppSetting("practice.theory.rangeLowMidi", 67);
+    setAppSetting("practice.theory.rangeHighMidi", 67);
+    setAppSetting("practice.theory.notes.answers", ["name"]);
+    const t = await openTheory();
+    expect(t.querySelector(".theory-solved-name")).toBeNull();
+    const right = within(panel(t, "Name")).getAllByRole("button").find((b) => /^\dG$/.test(b.textContent ?? ""))!;
+    fireEvent.click(right);
+    expect(t.querySelector(".theory-solved-name")?.textContent).toMatch(/G/);
+    act(() => { fireEvent.keyDown(window, { key: "E", shiftKey: true }); });
+    expect(screen.getByRole("complementary", { name: "Explanation" })).toBeTruthy();
+    act(() => { fireEvent.keyDown(window, { key: "?" }); });
+    const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(headings[0]).toBe("Theory (this page)");
+    setAppSetting("practice.theory.showAnswerName", false);
+  });
+
   it("Intervals: name it, with the Why? button when explanations are on request", async () => {
     setAppSetting("practice.theory.topic", "intervals");
     setAppSetting("practice.theory.intervals.set", ["P5"]);

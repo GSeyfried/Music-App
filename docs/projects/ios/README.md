@@ -6,6 +6,11 @@ Related: [COMPATIBILITY_MATRIX.md](COMPATIBILITY_MATRIX.md),
 [PRODUCT_APPS.md](PRODUCT_APPS.md),
 `scripts/ios-setup-check.sh`, `src-tauri/Info.ios.plist`.
 
+> **Scope note (2026-12-09):** this document covers the *Tauri* iOS path, which
+> is still unverified on device. The separate native SwiftUI app, VoiceLoop
+> Pocket ([D-021](../../DECISIONS.md), [SWIFT_APP.md](SWIFT_APP.md),
+> [song-builder](../song-builder/README.md)), is built and has run on an iPhone.
+
 **Nothing in this document has run on an iPhone, iPad, or simulator.** The
 toolchain snapshot changed on 2026-11-19: Xcode 27.2 is selected, iPhoneOS and
 Simulator SDK/runtime 27.2 are installed, both Rust ARM iOS targets are

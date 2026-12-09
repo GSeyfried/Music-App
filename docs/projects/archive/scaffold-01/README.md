@@ -1,6 +1,10 @@
 # Scaffold 01: native workstation foundation and reference library
 
-**Status:** code complete 2026-11-16. Awaiting first build and run on macOS.
+> **Archived (2026-12-09):** complete. The macOS build, engine tests and app
+> launch have since been verified; current status lives in the
+> [project index](../../README.md). Kept as the record of the first milestone.
+
+**Status (historical):** code complete 2026-11-16. Awaiting first build and run on macOS.
 
 ## Scope
 

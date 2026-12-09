@@ -162,6 +162,8 @@
 .theory-next-row { align-items: center; gap: 10px; flex-wrap: wrap; min-height: var(--hit, 44px); }
 .theory-next-row kbd { margin-left: 6px; font-size: 0.75em; opacity: 0.8; }
 .theory-shortcuts { margin-left: auto; font-size: 0.8rem; }
+.theory-solved-name { font-weight: 600; font-size: 1.05rem; color: var(--good); }
+.theory-solved-name[data-shown="revealed"] { color: var(--text-dim); }
 .theory-piano-actions { min-height: 2.2em; }
 .theory-learn { border-top: 1px solid var(--border); padding-top: 6px; }
 
