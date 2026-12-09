@@ -79,7 +79,7 @@ function playWebAudio(notes: PreviewNote[], instrument: PreviewInstrument, secon
   master.gain.value = getAppSetting("audio.previewVolume");
   master.connect(ac.destination);
   const t = ac.currentTime + 0.05;
-  const a4 = getAppSetting("audio.previewTuningA4");
+  const a4 = getAppSetting("tuning.referenceA4");
   const oscs: OscillatorNode[] = [];
   for (const n of notes) {
     if (instrument === "piano") oscs.push(...pianoNote(ac, master, midiToHz(n.midi, a4), t + n.start, n.duration));
@@ -138,7 +138,7 @@ export function playPreview(notes: PreviewNote[], instrument: PreviewInstrument 
   const request = {
     notes: notes.map((n) => ({ midi: n.midi, start: Math.max(0, n.start), duration: Math.max(0, n.duration) })),
     gain: getAppSetting("audio.previewVolume"),
-    tuningA4: getAppSetting("audio.previewTuningA4"),
+    tuningA4: getAppSetting("tuning.referenceA4"),
   };
   engine.call("preview_play", { request }).catch(() => {
     // Engine audio is not running: play here instead, unless already stopped/replaced.

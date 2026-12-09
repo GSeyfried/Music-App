@@ -103,7 +103,6 @@ and items listed under `## PENDING` headings.
 
 - Answered by the live wiring (2026-12-09 check): live display is built, in both PLAY and Practice, with block/hop/event rate under… ([§](polyphonic-analysis/README.md#pending))
 - Target sources first: guitar, piano, or voice-plus-instrument? ([§](polyphonic-analysis/README.md#pending))
-- Should `analysis.chord.tuningA4Hz` follow `tuner.referenceA4` automatically? ([§](polyphonic-analysis/README.md#pending))
 - Evaluate on real recordings and tune `minConfidence` / `harmonicWeight`. ([§](polyphonic-analysis/README.md#pending))
 - More chord shapes (6, 9, add9, power chords) would need additions to `theory::CHORD_SHAPES` (shared with `identify_chord`). ([§](polyphonic-analysis/README.md#pending))
 - Automatic tuning-offset estimation for sources far from A4 = 440. ([§](polyphonic-analysis/README.md#pending))

@@ -4,6 +4,7 @@ import { useThemeEffects } from "./settings/useThemeEffects";
 import { useAnalysisWhenNeeded } from "./settings/useAnalysisWhenNeeded";
 import { useMicWhenNeeded } from "./settings/useMicWhenNeeded";
 import { useNoiseConfigSync } from "./noise/useNoise";
+import { useReferenceA4Sync } from "./settings/useReferenceA4Sync";
 import { Alerts, EngineModeBanner, MicPermissionBanner, Toasts } from "./components/Alerts";
 import { MidiIndicator } from "./components/HardwarePanels";
 import { InputCluster } from "./components/InputControls";
@@ -98,6 +99,7 @@ function Shell() {
   useAnalysisWhenNeeded(active.needs.analysis);
   useMicWhenNeeded(workspace, active.needs.mic);
   useNoiseConfigSync();
+  useReferenceA4Sync();
   const { setOverlay } = ui;
   useEffect(() => onAppMenu((id) => id === "settings" && setOverlay("settings")), [setOverlay]);
   return (

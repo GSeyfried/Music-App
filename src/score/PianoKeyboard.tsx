@@ -29,7 +29,7 @@ export interface PianoKeyboardProps {
   playback: number[];
   /** What the input shows: "midi" reads held keys, "microphone" the nearest detected note, null nothing. */
   input: "midi" | "microphone" | null;
-  labels: "off" | "c" | "all";
+  labels: "off" | "c" | "white" | "all";
   scroll: "fit" | "follow";
   /** App note-color map used only for keys the player is actively pressing. */
   pressedNoteColors?: string[] | null;
@@ -120,7 +120,7 @@ export function PianoKeyboard(props: PianoKeyboardProps) {
         low={lo}
         high={hi}
         states={states}
-        labels={labels === "all" ? "white" : labels}
+        labels={labels}
         useNoteColors={pressedNoteColors ? "played" : false}
         palette={pressedNoteColors}
         dots

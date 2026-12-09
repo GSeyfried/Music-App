@@ -4,7 +4,15 @@
 
 import { useMemo, useRef } from "react";
 import { useEngineState, useLive } from "../engine/EngineContext";
-import { centsToAngle, IN_TUNE_CENTS, tunerDisplay } from "../lib/tuner";
+import { centsToAngle, tunerDisplay, type TunerThresholds } from "../lib/tuner";
+import { getAppSetting, resolveAppSetting, useAppSetting } from "../settings/appSettings";
+
+const thresholds = (): TunerThresholds => ({
+  staleMs: getAppSetting("pitch.staleMs"),
+  confidentClarity: resolveAppSetting("tuner.minClarity"),
+  inTuneCents: getAppSetting("tuner.inTuneCents"),
+  closeCents: getAppSetting("tuner.closeCents"),
+});
 import { setAttr, setText, useFrame } from "../lib/useFrame";
 import { LevelMeter } from "./LevelMeter";
 
@@ -53,7 +61,7 @@ export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
   }, []);
 
   useFrame((now) => {
-    const d = tunerDisplay({ analysis, frame: live.lastPitch, ageMs: now - live.pitchAt });
+    const d = tunerDisplay({ analysis, frame: live.lastPitch, ageMs: now - live.pitchAt, thresholds: thresholds() });
     const el = root.current;
     if (!el) return;
     setAttr(el, "data-state", d.kind);
@@ -67,7 +75,7 @@ export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
       setText(hz.current, d.hzText);
       setText(stability.current, d.stability);
       const target = centsToAngle(d.cents, SWEEP);
-      angle.current += (target - angle.current) * 0.45;
+      angle.current += (target - angle.current) * getAppSetting("tuner.needleEasing");
       if (clarityFill.current) clarityFill.current.style.transform = `scaleX(${d.clarity.toFixed(3)})`;
       setText(clarityText.current, `${Math.round(d.clarity * 100)}%`);
     } else {
@@ -88,7 +96,7 @@ export function Tuner({ size = "large" }: { size?: "large" | "compact" }) {
     setAttr(needle.current, "transform", `rotate(${angle.current.toFixed(2)} ${CX} ${CY})`);
   });
 
-  const inTuneDeg = centsToAngle(IN_TUNE_CENTS, SWEEP);
+  const inTuneDeg = centsToAngle(useAppSetting("tuner.inTuneCents"), SWEEP);
   return (
     <div className={`tuner tuner-${size}`} ref={root} data-state="off" aria-live="off">
       <div className="tuner-dial">

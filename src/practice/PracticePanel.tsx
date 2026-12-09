@@ -40,6 +40,7 @@ import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { octavesToFit } from "./voiceRange";
 import { settingById, type Difficulty } from "../settings/registry";
+import { TOLERANCE_KEYS, TOLERANCE_LIMITS } from "./difficulty";
 import { navSingKey, singStack, storeSingKey } from "./singNav";
 import type { PracticeStore } from "./practiceStore";
 import { useEnsureVoiceInput } from "./useEnsureVoiceInput";
@@ -173,12 +174,14 @@ function captureOptions(mode: Mode, bars: number | null, name?: string): Capture
 
 const DIFFICULTY_DEF = settingById("practice.difficulty");
 
-/** Easy / Medium / Hard (registry `practice.difficulty`); Custom shows only after a hand edit. */
+/** Easy / Medium / Hard (registry `practice.difficulty`); Custom shows only after a tolerance edit. */
 function DifficultyControl() {
   const store = usePracticeStore();
   const value = useAppSetting("practice.difficulty");
   const busy = usePractice((s) => s.busy);
   const phase = usePractice((s) => s.status?.phase ?? "idle");
+  const scoring = usePractice((s) => s.config.scoring);
+  const hasTake = usePractice((s) => Boolean(s.result?.take));
   if (!DIFFICULTY_DEF || DIFFICULTY_DEF.kind !== "choice") return null;
   const options = DIFFICULTY_DEF.options
     .filter((o) => o.value !== "custom" || value === "custom")
@@ -193,6 +196,27 @@ function DifficultyControl() {
         disabled={busy || phase !== "idle"}
         onChange={(d) => void store.applyDifficulty(d)}
       />
+      <details className="pl-tolerances">
+        <summary>Tolerances</summary>
+        {TOLERANCE_KEYS.map((k) => {
+          const lim = TOLERANCE_LIMITS[k];
+          return (
+            <Stepper
+              key={k}
+              label={lim.label}
+              help={lim.help}
+              value={scoring[k]}
+              min={lim.min}
+              max={lim.max}
+              step={lim.step}
+              editable
+              format={(v) => `${v}${lim.unit}`}
+              disabled={busy || phase !== "idle"}
+              onChange={(v) => void (hasTake ? store.rescore({ [k]: v }) : store.setScoring({ [k]: v }))}
+            />
+          );
+        })}
+      </details>
     </div>
   );
 }

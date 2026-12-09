@@ -120,7 +120,6 @@ Essentia is AGPL: it may be used as a reference only, never as code
   PLAY and Practice, with block/hop/event rate under `analysis.chords.*`.
   Still open: chord timelines after recording (on takes and loop layers).
 - Target sources first: guitar, piano, or voice-plus-instrument?
-- Should `analysis.chord.tuningA4Hz` follow `tuner.referenceA4` automatically?
 - Evaluate on real recordings and tune `minConfidence` / `harmonicWeight`.
 - More chord shapes (6, 9, add9, power chords) would need additions to
   `theory::CHORD_SHAPES` (shared with `identify_chord`).
