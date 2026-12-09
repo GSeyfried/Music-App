@@ -7,8 +7,7 @@ import { useEnsureInput } from "../components/InputGate";
 import { Button, usePress } from "../components/ui/controls";
 import { PageHeader } from "../components/ui/primitives";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { settingById, type SettingDef } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { scoreBand } from "../lib/scoreBand";
 import { attemptPattern, beatTypeById, gradeBeat, type BeatGrade } from "./beatLabLogic";
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
@@ -24,9 +23,6 @@ const thresholds = () => ({
   d: getAppSetting("groove.beatLab.gradeD"),
 });
 
-function Setting({ id }: { id: string }) {
-  return <SettingControl def={settingById(id) as SettingDef} />;
-}
 
 export function PulseGap() {
   const ensureInput = useEnsureInput();
@@ -130,12 +126,12 @@ export function PulseGap() {
         </button>
       </div>
       {!busy && (
-        <div className="glider-settings">
-          <Setting id="groove.inputMode" />
-          <Setting id="groove.pulse.bpm" />
-          <Setting id="groove.pulse.silentBars" />
-          <Setting id="groove.latencyOffsetMs" />
-        </div>
+        <ToolOptions>
+          <SettingRow id="groove.inputMode" />
+          <SettingRow id="groove.pulse.bpm" />
+          <SettingRow id="groove.pulse.silentBars" />
+          <SettingRow id="groove.latencyOffsetMs" />
+        </ToolOptions>
       )}
     </section>
   );

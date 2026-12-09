@@ -5,8 +5,8 @@ import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { GROOVE_MODE_OPTIONS, settingById, type GrooveDifficulty, type GrooveMode, type SettingDef } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { GROOVE_MODE_OPTIONS, type GrooveDifficulty, type GrooveMode } from "../settings/registry";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import {
   advanceChallenge,
   choosePattern,
@@ -38,9 +38,6 @@ const GROOVE_HEADLINE: Record<ScoreBand, string> = {
   work: "Try the shape again",
 };
 
-function Setting({ id }: { id: string }) {
-  return <SettingControl def={settingById(id) as SettingDef} />;
-}
 
 interface Round {
   pattern: RhythmPattern;
@@ -313,26 +310,26 @@ export function GrooveEcho() {
       {inputMode === "midi" && <p className="hint groove-mic-note">External drums: note {midiLowNote} kick · {midiHighNote} snare · {midiHatNote} hi-hat. Open the device in Settings › MIDI input.</p>}
 
       {(phase === "ready" || phase === "result") && (
-        <div className="glider-settings">
-          <Field label="GROOVE mode" className="glider-course-control">
+        <ToolOptions>
+          <Field label="GROOVE mode" className="tool-options-field">
             <Select<GrooveMode> value={mode} onChange={(value) => setAppSetting("groove.mode", value)} options={GROOVE_MODE_OPTIONS} />
           </Field>
-          {mode === "practice" && <Setting id="groove.practicePattern" />}
-          {mode === "practice" && <Setting id="groove.practiceLayer" />}
-          {mode === "practice" && <Setting id="groove.practiceTiming" />}
-          {mode === "echo" && <Setting id="groove.difficulty" />}
-          <Setting id="groove.inputMode" />
-          {mode !== "freePlay" && <Setting id="groove.bpm" />}
-          {mode === "echo" && <Setting id="groove.autoAdvance" />}
-          {mode === "echo" && <Setting id="groove.continuous" />}
-          {mode !== "freePlay" && <Setting id="groove.timingToleranceMs" />}
-          {inputMode === "keyboard" && <Setting id="groove.keyboardMap" />}
-          {inputMode === "microphone" && <Setting id="groove.micMinLevelDb" />}
-          {inputMode === "microphone" && <Setting id="groove.micMinRiseDb" />}
-          {inputMode === "midi" && <Setting id="groove.midiLowNote" />}
-          {inputMode === "midi" && <Setting id="groove.midiHighNote" />}
-          {inputMode === "midi" && <Setting id="groove.midiHatNote" />}
-        </div>
+          {mode === "practice" && <SettingRow id="groove.practicePattern" />}
+          {mode === "practice" && <SettingRow id="groove.practiceLayer" />}
+          {mode === "practice" && <SettingRow id="groove.practiceTiming" />}
+          {mode === "echo" && <SettingRow id="groove.difficulty" />}
+          <SettingRow id="groove.inputMode" />
+          {mode !== "freePlay" && <SettingRow id="groove.bpm" />}
+          {mode === "echo" && <SettingRow id="groove.autoAdvance" />}
+          {mode === "echo" && <SettingRow id="groove.continuous" />}
+          {mode !== "freePlay" && <SettingRow id="groove.timingToleranceMs" />}
+          {inputMode === "keyboard" && <SettingRow id="groove.keyboardMap" />}
+          {inputMode === "microphone" && <SettingRow id="groove.micMinLevelDb" />}
+          {inputMode === "microphone" && <SettingRow id="groove.micMinRiseDb" />}
+          {inputMode === "midi" && <SettingRow id="groove.midiLowNote" />}
+          {inputMode === "midi" && <SettingRow id="groove.midiHighNote" />}
+          {inputMode === "midi" && <SettingRow id="groove.midiHatNote" />}
+        </ToolOptions>
       )}
     </section>
   );

@@ -2,8 +2,7 @@ import { Button } from "../components/ui/controls";
 import { PageHeader } from "../components/ui/primitives";
 import { useNavStore } from "../nav/NavContext";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
-import { settingById, type SettingDef } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { assessRhythm } from "./rhythmAssessment";
 
 export function RhythmAssessmentPage() {
@@ -39,9 +38,9 @@ export function RhythmAssessmentPage() {
         <p>{assessment.recommendationReason}</p>
         <Button size="lg" icon="play" onPress={practise}>Open in Beat Lab</Button>
       </div>
-      <div className="glider-settings">
-        <SettingControl def={settingById("groove.beatLab.recommendationMode") as SettingDef} />
-      </div>
+      <ToolOptions>
+        <SettingRow id="groove.beatLab.recommendationMode" />
+      </ToolOptions>
     </section>
   );
 }

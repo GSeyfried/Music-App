@@ -9,8 +9,8 @@ import { Field, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
 import { useUi } from "../components/UiContext";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { SETTINGS, settingById, type AppSettingId, type SettingDef, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { SETTINGS, type AppSettingId, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
+import { SettingRow } from "../components/ui/ToolOptions";
 import { useExplain } from "../explain/ExplainContext";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { LESSONS } from "./lessons";
@@ -38,10 +38,6 @@ const COMMON: AppSettingId[] = ["practice.theory.panelDoubleClick", "practice.th
 const KEY_TONICS = (SETTINGS.find((d) => d.id === "practice.theory.chordKeyTonic") as { options: { value: string; label: string }[] }).options;
 const LABEL: Record<string, string> = { staff: "Staff", name: "Name", piano: "Piano", sound: "Sound" };
 
-function Setting({ id }: { id: AppSettingId }) {
-  const def = settingById(id);
-  return def ? <SettingControl def={def as SettingDef} /> : null;
-}
 
 export function TheoryTrainer() {
   const openedSet = useOpenedChordSet();
@@ -194,15 +190,15 @@ export function TheoryTrainer() {
               </div>
             )}
             <div className="theory-options-grid">
-              {TOPIC_POOLS[topic].map((id) => <Setting key={id} id={id} />)}
-              <Setting id={TOPIC_ANSWERS_ID[topic]} />
-              <Setting id="practice.theory.solveWhen" />
+              {TOPIC_POOLS[topic].map((id) => <SettingRow key={id} id={id} />)}
+              <SettingRow id={TOPIC_ANSWERS_ID[topic]} />
+              <SettingRow id="practice.theory.solveWhen" />
             </div>
             <details className="theory-options-more">
               <summary>More options</summary>
               <div className="theory-options-grid">
-                {COMMON.map((id) => <Setting key={id} id={id} />)}
-                {topic === "chords" && <Setting id="practice.theory.minorKeyChords" />}
+                {COMMON.map((id) => <SettingRow key={id} id={id} />)}
+                {topic === "chords" && <SettingRow id="practice.theory.minorKeyChords" />}
               </div>
             </details>
             <div className="pl-row">

@@ -15,9 +15,9 @@ import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
 import { noteLabel, STALE_MS } from "../lib/tuner";
 import { fitCanvas, setText, useFrame } from "../lib/useFrame";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { GAME_VIEWPORT_PAN_SMOOTHING_MS, settingById, type SettingDef } from "../settings/registry";
+import { GAME_VIEWPORT_PAN_SMOOTHING_MS } from "../settings/registry";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { NOTE_NAMES, noteColor } from "../settings/noteColors";
-import { SettingControl } from "../settings/SettingControl";
 import { stopPreview, type PreviewNote } from "../audio/instruments";
 import { usePreviewToggle } from "../audio/usePreviewToggle";
 import type { ReferenceDetail, ReferenceSummary } from "../practice/types";
@@ -57,10 +57,6 @@ function useGameRange(): MidiRange {
   return source === "myRange" ? voice : normalizeRange(low, high);
 }
 
-function Setting({ id }: { id: string }) {
-  const def = settingById(id) as SettingDef;
-  return <SettingControl def={def} />;
-}
 
 export function PitchGlider() {
   const client = useEngineClient();
@@ -372,8 +368,8 @@ export function PitchGlider() {
           </div>
         )}
       </div>
-      <div className="glider-settings">
-        <Field label="Course" className="glider-course-control">
+      <ToolOptions>
+        <Field label="Course" className="tool-options-field">
           <Select value={courseId} onChange={(value) => setAppSetting("games.courseId", value)}>
             <option value="free">Free flight</option>
             <optgroup label="Scales">
@@ -405,17 +401,17 @@ export function PitchGlider() {
           Browse library…
         </Button>
         {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
-        {selectedCourse && <Setting id="games.coursePacing" />}
-        {selectedCourse && <Setting id="games.courseSpeedFactor" />}
-        <Setting id="games.difficulty" />
-        <Setting id="games.speed" />
-        {!selectedCourse && <Setting id="games.freeTargetMode" />}
-        {!selectedCourse && <Setting id="games.pipeDistanceSemitones" />}
-        {!selectedCourse && <Setting id="games.freeNotePitchClasses" />}
-        <Setting id="games.restEveryNotes" />
-        <Setting id="games.restBeats" />
-        <Setting id="games.viewportSemitones" />
-        <Setting id="games.range" />
+        {selectedCourse && <SettingRow id="games.coursePacing" />}
+        {selectedCourse && <SettingRow id="games.courseSpeedFactor" />}
+        <SettingRow id="games.difficulty" />
+        <SettingRow id="games.speed" />
+        {!selectedCourse && <SettingRow id="games.freeTargetMode" />}
+        {!selectedCourse && <SettingRow id="games.pipeDistanceSemitones" />}
+        {!selectedCourse && <SettingRow id="games.freeNotePitchClasses" />}
+        <SettingRow id="games.restEveryNotes" />
+        <SettingRow id="games.restBeats" />
+        <SettingRow id="games.viewportSemitones" />
+        <SettingRow id="games.range" />
         {rangeSource === "custom" && (
           <>
             <Stepper
@@ -436,7 +432,7 @@ export function PitchGlider() {
             />
           </>
         )}
-      </div>
+      </ToolOptions>
     </section>
   );
 }

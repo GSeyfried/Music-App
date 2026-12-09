@@ -6,13 +6,9 @@ import { useBestScore } from "../lib/useBestScore";
 import { noteLabel } from "../lib/tuner";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
-import { settingById, type SettingDef } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { makePitchQuestion, nextChoiceCount, type PitchQuestion } from "./pitchCatcherLogic";
 
-function Setting({ id }: { id: string }) {
-  return <SettingControl def={settingById(id) as SettingDef} />;
-}
 
 function newQuestion(): PitchQuestion {
   return makePitchQuestion(
@@ -144,13 +140,13 @@ export function PitchCatcher() {
         </>
       )}
       {(question === null || picked !== null) && (
-        <div className="glider-settings">
-          <Setting id="pitchCatcher.choiceCount" />
-          <Setting id="pitchCatcher.autoAdvance" />
-          <Setting id="pitchCatcher.fallSeconds" />
-          <Setting id="pitchCatcher.octaves" />
-          <Setting id="pitchCatcher.notePitchClasses" />
-        </div>
+        <ToolOptions>
+          <SettingRow id="pitchCatcher.choiceCount" />
+          <SettingRow id="pitchCatcher.autoAdvance" />
+          <SettingRow id="pitchCatcher.fallSeconds" />
+          <SettingRow id="pitchCatcher.octaves" />
+          <SettingRow id="pitchCatcher.notePitchClasses" />
+        </ToolOptions>
       )}
     </section>
   );

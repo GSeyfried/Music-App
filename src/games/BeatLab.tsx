@@ -9,8 +9,7 @@ import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
-import { settingById, type SettingDef } from "../settings/registry";
-import { SettingControl } from "../settings/SettingControl";
+import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { BEAT_TYPES, attemptPattern, beatTypeById, gradeBeat, hitTone, letterFor, type BeatGrade, type BeatType } from "./beatLabLogic";
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { DrumLane, PlayedHit, RhythmPattern } from "./grooveLogic";
@@ -22,9 +21,6 @@ type Phase = "ready" | "demo" | "countIn" | "play" | "result";
 
 const BAND_WORD: Record<ScoreBand, string> = { great: "Great", good: "Good", fair: "Fair", work: "Keep working" };
 
-function Setting({ id }: { id: string }) {
-  return <SettingControl def={settingById(id) as SettingDef} />;
-}
 
 const thresholds = () => ({ a: getAppSetting("groove.beatLab.gradeA"), b: getAppSetting("groove.beatLab.gradeB"), c: getAppSetting("groove.beatLab.gradeC"), d: getAppSetting("groove.beatLab.gradeD") });
 
@@ -151,11 +147,11 @@ export function BeatLab() {
       <PageHeader title="GROOVE · Beat Lab" trailing={best[beat.id] !== undefined ? <div className="groove-best num">Best <strong>{gradeLabel(best[beat.id])}</strong></div> : undefined} />
       <p className="hint">Pick a beat type, hear it, then play it with the metronome. Every attempt is graded — keep playing through mistakes.</p>
 
-      <div className="glider-settings">
-        <Field label="Beat type" className="glider-course-control">
+      <ToolOptions>
+        <Field label="Beat type" className="tool-options-field">
           <Select value={beat.id} onChange={chooseBeat} options={options} disabled={busy} />
         </Field>
-      </div>
+      </ToolOptions>
 
       <div className="beat-lab-about">
         <strong>{beat.name}</strong> <span className="hint">· {beat.meter} · suggested {beat.bpm} BPM</span>
@@ -197,15 +193,15 @@ export function BeatLab() {
       {inputMode === "microphone" && <p className="hint groove-mic-note">Microphone mode grades timing only (one drum). If grades always say “late”, set Rhythm latency offset.</p>}
 
       {!busy && (
-        <div className="glider-settings">
-          <Setting id="groove.inputMode" />
-          <Setting id="groove.beatLab.bpm" />
-          <Setting id="groove.beatLab.bars" />
-          <Setting id="groove.beatLab.metronome" />
-          <Setting id="groove.beatLab.demo" />
-          <Setting id="groove.beatLab.showPattern" />
-          <Setting id="groove.latencyOffsetMs" />
-        </div>
+        <ToolOptions>
+          <SettingRow id="groove.inputMode" />
+          <SettingRow id="groove.beatLab.bpm" />
+          <SettingRow id="groove.beatLab.bars" />
+          <SettingRow id="groove.beatLab.metronome" />
+          <SettingRow id="groove.beatLab.demo" />
+          <SettingRow id="groove.beatLab.showPattern" />
+          <SettingRow id="groove.latencyOffsetMs" />
+        </ToolOptions>
       )}
     </section>
   );

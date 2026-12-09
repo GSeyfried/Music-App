@@ -222,33 +222,6 @@
   font-weight: 700;
 }
 
-.glider-settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s-4);
-  margin-top: var(--s-4);
-}
-
-.glider-course-control {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-  color: var(--text-dim);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-
-.glider-course-control select {
-  min-width: 210px;
-  min-height: var(--hit);
-  padding: 0 var(--s-3);
-  color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-}
-
 /* ---- GROOVE · Echo -------------------------------------------------------- */
 
 .groove-echo .games-head > div:first-child {
