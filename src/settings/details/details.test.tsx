@@ -162,4 +162,12 @@ describe("opening setting details", () => {
     expect(pop.querySelectorAll(".explainer-dial")).toHaveLength(4);
     expect(pop.querySelector(".explainer-dial[data-current]")?.textContent).toContain("Medium");
   });
+
+  it("shows the E12 glide curve for glide and contour settings", async () => {
+    render(<SettingControl def={def("practice.scale.glideMs")} />);
+    fireEvent.contextMenu(row("practice.scale.glideMs"));
+    const pop = await screen.findByRole("dialog");
+    const figure = await within(pop).findByRole("figure", { name: "Glide curve and residual" });
+    expect(within(figure).getByRole("img", { name: /Target curve with ease glides/ })).toBeTruthy();
+  });
 });

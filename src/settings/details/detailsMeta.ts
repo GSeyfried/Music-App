@@ -6,7 +6,7 @@
 
 import type { AppSettingId } from "../registry";
 
-export type ExplainerId = "centsMeter" | "pitchTrace" | "holdRing" | "levelGate" | "keyboardRange" | "beatGrid";
+export type ExplainerId = "centsMeter" | "pitchTrace" | "holdRing" | "levelGate" | "keyboardRange" | "beatGrid" | "glideContour";
 
 export interface DetailsMeta {
   explainer?: ExplainerId;
@@ -51,6 +51,17 @@ export const DETAILS_META: Partial<Record<AppSettingId, DetailsMeta>> = {
   "practice.theory.keyboard.highMidi": { explainer: "keyboardRange", variant: "theoryKeys" },
   "voice.rangeLowMidi": { explainer: "keyboardRange", variant: "voice" },
   "voice.rangeHighMidi": { explainer: "keyboardRange", variant: "voice" },
+  // E12 glide contour: target curve, demo voice, residual.
+  "practice.scale.glideCurve": { explainer: "glideContour" },
+  "practice.scale.glideLengthMode": { explainer: "glideContour" },
+  "practice.scale.glideMs": { explainer: "glideContour", unit: "ms" },
+  "practice.scale.glideFraction": { explainer: "glideContour" },
+  "practice.scale.glideRadius": { explainer: "glideContour" },
+  "practice.scale.glidePlacement": { explainer: "glideContour" },
+  "practice.scoring.transitionWindowMs": { explainer: "glideContour", unit: "ms" },
+  "practice.scoring.transitionWeight": { explainer: "glideContour" },
+  "practice.scoring.glideWeight": { explainer: "glideContour" },
+  "practice.scoring.residualSmoothMs": { explainer: "glideContour", unit: "ms" },
   // E5 beat grid.
   "groove.timingToleranceMs": { explainer: "beatGrid", variant: "tolerance", unit: "ms" },
   "groove.latencyOffsetMs": { explainer: "beatGrid", variant: "latency", unit: "ms" },

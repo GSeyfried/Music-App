@@ -7,6 +7,7 @@ import { SettingControl } from "../SettingControl";
 import type { ExplainerId } from "../details/detailsMeta";
 import BeatGridExplainer from "./BeatGridExplainer";
 import CentsMeterExplainer from "./CentsMeterExplainer";
+import GlideContourExplainer from "./GlideContourExplainer";
 import HoldRingExplainer from "./HoldRingExplainer";
 import KeyboardRangeExplainer from "./KeyboardRangeExplainer";
 import LevelGateExplainer from "./LevelGateExplainer";
@@ -20,6 +21,7 @@ const VISUALS: Record<ExplainerId, { title: string; pitch: boolean; Component: (
   levelGate: { title: "Level and threshold", pitch: false, Component: LevelGateExplainer },
   keyboardRange: { title: "Range on the keyboard", pitch: false, Component: KeyboardRangeExplainer },
   beatGrid: { title: "Timing window", pitch: false, Component: BeatGridExplainer },
+  glideContour: { title: "Glide curve and residual", pitch: true, Component: GlideContourExplainer },
 };
 
 const DEMO_VOICE_IDS = ["explainers.voice.vibratoCents", "explainers.voice.vibratoHz", "explainers.voice.driftCents", "explainers.voice.jitterCents", "explainers.voice.settleMs"] as const;
