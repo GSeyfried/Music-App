@@ -1,5 +1,18 @@
 # Free music sources — variety research (2026-12-08)
 
+## OpenScore Lieder: searchable index, fetched on demand
+We don't bundle the 1,462 songs. `data/indexes/openscore-lieder.json` (metadata only: id, title,
+composer, years, set, lyricist, language) is committed; scores are downloaded when wanted:
+
+    npm run lieder -- search erlkönig            # words match title/composer/set/lyricist
+    npm run lieder -- search --composer schubert --lang DE --limit 50
+    npm run lieder -- fetch 29062370             # → music/downloads/openscore-lieder/*.mxl (git-ignored)
+    npm run lieder -- index                      # rebuild the index from upstream metadata
+
+Fetched `.mxl` files import directly in the Library (verified: Schubert "Der Erlkönig" imports with
+no warnings). Licence CC0; credit to OpenScore requested. PENDING: browse/fetch from inside the
+Library UI (would need a network permission decision).
+
 Rule of thumb: US public domain = published 1930 or earlier (as of 2026). Verdicts: **bundle**,
 **per-item** (bundle only after checking each piece), **import-only** (user brings it), **avoid**.
 Anything unconfirmed is PENDING. Downloads of large datasets need the user's go-ahead.

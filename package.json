@@ -21,6 +21,7 @@
     "refs:fetch": "node scripts/reference-packages.mjs fetch",
     "refs:lock": "node scripts/reference-packages.mjs lock",
     "refs:verify": "node scripts/reference-packages.mjs verify",
+    "lieder": "node scripts/openscore-lieder.mjs",
     "refs:status": "node scripts/reference-packages.mjs status",
     "test": "vitest run",
     "test:watch": "vitest",

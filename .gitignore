@@ -26,5 +26,7 @@ apps/pocket-ios/build/
 apps/pocket-ios/Local.xcconfig
 # Validated redistributable scores (see music/preinstalled/README.md); kept out of git as a precaution.
 music/preinstalled/
+# On-demand downloads (e.g. scripts/openscore-lieder.mjs fetch); import from the Library.
+music/downloads/
 # Staged by src-tauri/build.rs from music/preinstalled (or an empty placeholder catalog).
 src-tauri/resources/scores/
