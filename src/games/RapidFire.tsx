@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { ToolOptions } from "../components/ui/ToolOptions";
+import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
 import { SCORE_KEYS } from "../lib/scoreKeys";
 import { useBestScore } from "../lib/useBestScore";
@@ -77,7 +78,8 @@ export function RapidFire() {
   const waitScore = scoreWait(run.correct, run.attempted, run.totalResponseMs);
   const best = mode === "wait" ? waitBest : hardBest;
   return (
-    <section className="card reading-game" aria-label="Rapid Fire note reading">
+    <>
+      <Widget id="game" className="reading-game">
       <PageHeader title="Rapid Fire" trailing={<div className="num">{mode === "wait" ? `${run.correct}/${run.attempted}` : `Score ${run.correct} · ${getAppSetting("reading.lives") === 0 ? "Sudden death" : `Lives ${run.lives}`}`} · Best {best ?? 0}</div>} />
       <p className="hint">{mode === "wait" ? "Read a set of notes at your own pace. Accuracy comes before response time." : "Name each note before time runs out. The answer window gets shorter as you score."}</p>
       {run.phase === "idle" ? <div className="reading-ready"><strong>One note at a time.</strong><Button size="lg" icon="play" onPress={start}>Start reading</Button></div> : <>
@@ -86,7 +88,12 @@ export function RapidFire() {
         <ReadingLetterButtons disabled={run.phase !== "playing" || input !== "letters"} onAnswer={respond} />
         {run.phase === "complete" && <Button size="lg" icon="play" onPress={start}>Play again</Button>}
       </>}
-      {(run.phase === "idle" || run.phase === "complete") && <ToolOptions ids={["reading.rapidMode", "reading.inputMode", "reading.clef", "reading.accidentals", "reading.rangeLowMidi", "reading.rangeHighMidi", input !== "letters" && "reading.exactOctave", mode === "wait" ? "reading.sessionNotes" : "reading.lives"]} />}
-    </section>
+      </Widget>
+      {(run.phase === "idle" || run.phase === "complete") && (
+        <Widget id="options" className="game-options">
+          <ToolOptions ids={["reading.rapidMode", "reading.inputMode", "reading.clef", "reading.accidentals", "reading.rangeLowMidi", "reading.rangeHighMidi", input !== "letters" && "reading.exactOctave", mode === "wait" ? "reading.sessionNotes" : "reading.lives"]} />
+        </Widget>
+      )}
+    </>
   );
 }

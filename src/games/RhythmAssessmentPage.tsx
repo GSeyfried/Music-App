@@ -1,4 +1,5 @@
 import { Button } from "../components/ui/controls";
+import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
 import { useNavStore } from "../nav/NavContext";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
@@ -18,7 +19,8 @@ export function RhythmAssessmentPage() {
     nav.push("practice", { id: "beats", title: "GROOVE · Beat Lab" });
   };
   return (
-    <section className="card rhythm-assessment" aria-label="Rhythm assessment">
+    <>
+      <Widget id="game" className="rhythm-assessment">
       <PageHeader title="Rhythm assessment" />
       <p className="hint">A compact view of your saved Beat Lab bests. It recommends practice; it does not turn one attempt into a permanent skill judgment.</p>
       <div className="rhythm-assessment-summary">
@@ -40,9 +42,12 @@ export function RhythmAssessmentPage() {
         <p>{assessment.recommendationReason}</p>
         <Button size="lg" icon="play" onPress={practise}>Open in Beat Lab</Button>
       </div>
-      <ToolOptions>
+      </Widget>
+      <Widget id="options" className="game-options">
+        <ToolOptions>
         <SettingRow id="groove.beatLab.recommendationMode" />
       </ToolOptions>
-    </section>
+      </Widget>
+    </>
   );
 }

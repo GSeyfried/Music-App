@@ -5,6 +5,7 @@
 // component feeds it pitch each animation frame and draws on a canvas using
 // the app's theme tokens.
 
+import { Widget } from "../widgets/WidgetPage";
 import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEngineClient, useLive } from "../engine/EngineContext";
@@ -329,7 +330,8 @@ export function PitchGlider() {
   });
 
   return (
-    <section className="card pitch-glider" aria-label="Pitch Glider">
+    <>
+      <Widget id="game" className="pitch-glider">
       <PageHeader
         title="Pitch Glider"
         trailing={
@@ -399,7 +401,9 @@ export function PitchGlider() {
           </div>
         )}
       </div>
-      <ToolOptions>
+      </Widget>
+      <Widget id="options" className="game-options">
+        <ToolOptions>
         <Field label="Course" className="tool-options-field">
           <Select value={courseId} onChange={(value) => setAppSetting("games.courseId", value)}>
             <option value="free">Free flight</option>
@@ -464,7 +468,8 @@ export function PitchGlider() {
           </>
         )}
       </ToolOptions>
-    </section>
+      </Widget>
+    </>
   );
 }
 

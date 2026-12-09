@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Widget } from "../widgets/WidgetPage";
 import { playBeatPattern, playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drums";
 import { Button, usePress } from "../components/ui/controls";
 import { useEnsureInput } from "../components/InputGate";
@@ -226,7 +227,8 @@ export function GrooveEcho() {
   };
 
   return (
-    <section className="card groove-echo" aria-label={title}>
+    <>
+      <Widget id="game" className="groove-echo" label={title}>
       <PageHeader title={title} trailing={mode === "echo" ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
       <p className="hint">
         {mode === "practice"
@@ -307,9 +309,10 @@ export function GrooveEcho() {
       {inputMode === "keyboard" && <p className="hint groove-mic-note">Computer keyboard: {keys.kick.toUpperCase()} kick · {keys.snare.toUpperCase()} snare · {keys.hat.toUpperCase()} hi-hat.</p>}
       {inputMode === "microphone" && <p className="hint groove-mic-note">Acoustic mode accepts attacks above both noise thresholds. It scores one combined timing line, not individual drum parts.</p>}
       {inputMode === "midi" && <p className="hint groove-mic-note">External drums: note {midiKickNote} kick · {midiSnareNote} snare · {midiHatNote} hi-hat. Open the device in Settings › MIDI input.</p>}
-
+      </Widget>
       {(phase === "ready" || phase === "result") && (
-        <ToolOptions>
+        <Widget id="options" className="game-options">
+          <ToolOptions>
           <Field label="GROOVE mode" className="tool-options-field">
             <Select<GrooveMode> value={mode} onChange={(value) => setAppSetting("groove.mode", value)} options={GROOVE_MODE_OPTIONS} />
           </Field>
@@ -329,8 +332,9 @@ export function GrooveEcho() {
           {inputMode === "midi" && <SettingRow id="groove.midiSnareNote" />}
           {inputMode === "midi" && <SettingRow id="groove.midiHatNote" />}
         </ToolOptions>
+        </Widget>
       )}
-    </section>
+    </>
   );
 }
 

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { scheduleBeatAttempt } from "../audio/drums";
 import { useEnsureInput } from "../components/InputGate";
 import { Button } from "../components/ui/controls";
+import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
@@ -67,7 +68,8 @@ export function PulseGap() {
   };
 
   return (
-    <section className="card groove-echo pulse-gap" aria-label="GROOVE · Pulse Gap">
+    <>
+      <Widget id="game" className="groove-echo pulse-gap">
       <PageHeader title="GROOVE · Pulse Gap" trailing={best !== null && best > 0 ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
       <p className="hint">Hear one guide bar, then keep the quarter-note pulse after the click disappears. Any drum or mapped key counts as a tap.</p>
       <div className={`groove-stage is-${phase === "countIn" ? "remember" : phase}`}>
@@ -87,15 +89,18 @@ export function PulseGap() {
           <span>Tap pulse</span><kbd>{keys.kick.toUpperCase()}</kbd>
         </button>
       </div>
+      </Widget>
       {!busy && (
-        <ToolOptions>
+        <Widget id="options" className="game-options">
+          <ToolOptions>
           <SettingRow id="groove.inputMode" />
           <SettingRow id="groove.pulse.bpm" />
           <SettingRow id="groove.pulse.silentBars" />
           <SettingRow id="groove.latencyOffsetMs" />
         </ToolOptions>
+        </Widget>
       )}
-    </section>
+    </>
   );
 }
 

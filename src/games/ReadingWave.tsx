@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../components/ui/controls";
 import { ToolOptions } from "../components/ui/ToolOptions";
+import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
 import { useFrame } from "../lib/useFrame";
 import { SCORE_KEYS } from "../lib/scoreKeys";
@@ -111,7 +112,8 @@ export function ReadingWave() {
   }, [recordBest, run.phase, run.score]);
 
   return (
-    <section className="card reading-game" aria-label="Wave note reading">
+    <>
+      <Widget id="game" className="reading-game">
       <PageHeader title="Wave" trailing={<div className="num">Score {run.score} · {getAppSetting("reading.lives") === 0 ? "Sudden death" : `Lives ${run.lives}`} · Best {best ?? 0}</div>} />
       <p className="hint">Answer the leftmost note first. The wave moves faster after every correct answer.</p>
       {run.phase === "idle" ? <div className="reading-ready"><strong>Keep your eyes on the miss line.</strong><Button size="lg" icon="play" onPress={start}>Start wave</Button></div> : <>
@@ -120,7 +122,12 @@ export function ReadingWave() {
         <ReadingLetterButtons disabled={run.phase !== "playing" || input !== "letters"} onAnswer={respond} />
         {run.phase === "complete" && <Button size="lg" icon="play" onPress={start}>Play again</Button>}
       </>}
-      {(run.phase === "idle" || run.phase === "complete") && <ToolOptions ids={["reading.inputMode", "reading.clef", "reading.accidentals", "reading.rangeLowMidi", "reading.rangeHighMidi", input !== "letters" && "reading.exactOctave", "reading.lives", "reading.waveNotes"]} />}
-    </section>
+      </Widget>
+      {(run.phase === "idle" || run.phase === "complete") && (
+        <Widget id="options" className="game-options">
+          <ToolOptions ids={["reading.inputMode", "reading.clef", "reading.accidentals", "reading.rangeLowMidi", "reading.rangeHighMidi", input !== "letters" && "reading.exactOctave", "reading.lives", "reading.waveNotes"]} />
+        </Widget>
+      )}
+    </>
   );
 }

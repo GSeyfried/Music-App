@@ -27,6 +27,7 @@ import { isSingPage } from "../practice/singNav";
 import { ScalesPage } from "../practice/ScalesPage";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { GamePage, isGamePage } from "../games/GamePages";
+import { PageMenu, PageSettingsButton } from "../widgets/WidgetPage";
 import { PracticeHub } from "./PracticeHub";
 import { WidgetGalleryPage } from "../widgets/WidgetGalleryPage";
 import "../practice/practice.css";
@@ -70,12 +71,20 @@ export function PracticeLab() {
   const id = page && (TOOL_PAGES.has(page.id) || page.id === "widget" || isSingPage(page) || isGamePage(page.id)) ? page.id : "hub";
   if (isGamePage(id)) {
     return (
+      // Games use the shared page layout too (src/widgets/pageWidgets.ts: game + options widgets).
       <PracticeProvider>
-        <div className="games" data-page={id}>
-          <ErrorBoundary label={page?.title ?? "Game"} resetKey={id}>
-            <GamePage id={id} />
-          </ErrorBoundary>
-        </div>
+        <WidgetsProvider key={id} page={id}>
+          <div className="practice dashboard game-page" data-page={id}>
+            <div className="dashboard-bar pl-row">
+              <PageSettingsButton />
+              <PageMenu />
+            </div>
+            <ErrorBoundary label={page?.title ?? "Game"} resetKey={id}>
+              <GamePage id={id} />
+            </ErrorBoundary>
+            {liveWidgets && capturing && <LiveWidgets />}
+          </div>
+        </WidgetsProvider>
       </PracticeProvider>
     );
   }

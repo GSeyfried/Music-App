@@ -2,6 +2,7 @@ import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { playPreview, stopPreview } from "../audio/instruments";
 import { Button } from "../components/ui/controls";
+import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
 import { useBestScore } from "../lib/useBestScore";
 import { SCORE_KEYS } from "../lib/scoreKeys";
@@ -86,7 +87,8 @@ export function PitchCatcher() {
   });
 
   return (
-    <section className="card pitch-catcher" aria-label="Pitch Catcher">
+    <>
+      <Widget id="game" className="pitch-catcher">
       <PageHeader
         title="Pitch Catcher"
         trailing={
@@ -141,15 +143,18 @@ export function PitchCatcher() {
           {picked !== null && <Button size="lg" icon="play" onPress={next}>Next pitch</Button>}
         </>
       )}
+      </Widget>
       {(question === null || picked !== null) && (
-        <ToolOptions>
+        <Widget id="options" className="game-options">
+          <ToolOptions>
           <SettingRow id="pitchCatcher.choiceCount" />
           <SettingRow id="pitchCatcher.autoAdvance" />
           <SettingRow id="pitchCatcher.fallSeconds" />
           <SettingRow id="pitchCatcher.octaves" />
           <SettingRow id="pitchCatcher.notePitchClasses" />
         </ToolOptions>
+        </Widget>
       )}
-    </section>
+    </>
   );
 }

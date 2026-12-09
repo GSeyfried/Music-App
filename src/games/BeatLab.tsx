@@ -2,6 +2,7 @@
 // a few bars, get a grade. Every attempt runs to the end and is graded — mistakes never stop
 // the game, and a grading problem falls back to a message instead of an error.
 
+import { Widget } from "../widgets/WidgetPage";
 import { useMemo, useRef, useState } from "react";
 import { scheduleBeatAttempt } from "../audio/drums";
 import { Button } from "../components/ui/controls";
@@ -101,7 +102,8 @@ export function BeatLab() {
   const patternVisible = showPattern === "always" || (showPattern === "beforeStart" && !busy);
 
   return (
-    <section className="card groove-echo beat-lab" aria-label="GROOVE · Beat Lab">
+    <>
+      <Widget id="game" className="groove-echo beat-lab">
       <PageHeader title="GROOVE · Beat Lab" trailing={best[beat.id] !== undefined ? <div className="groove-best num">Best <strong>{gradeLabel(best[beat.id])}</strong></div> : undefined} />
       <p className="hint">Pick a beat type, hear it, then play it with the metronome. Every attempt is graded — keep playing through mistakes.</p>
 
@@ -149,9 +151,10 @@ export function BeatLab() {
         </button>
       </div>
       {inputMode === "microphone" && <p className="hint groove-mic-note">Microphone mode grades timing only (one drum). If grades always say “late”, set Rhythm latency offset.</p>}
-
+      </Widget>
       {!busy && (
-        <ToolOptions>
+        <Widget id="options" className="game-options">
+          <ToolOptions>
           <SettingRow id="groove.inputMode" />
           <SettingRow id="groove.beatLab.bpm" />
           <SettingRow id="groove.beatLab.bars" />
@@ -160,8 +163,9 @@ export function BeatLab() {
           <SettingRow id="groove.beatLab.showPattern" />
           <SettingRow id="groove.latencyOffsetMs" />
         </ToolOptions>
+        </Widget>
       )}
-    </section>
+    </>
   );
 }
 

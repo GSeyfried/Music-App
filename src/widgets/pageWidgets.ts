@@ -65,6 +65,19 @@ export const LIVE_WIDGETS: PageWidgetDecl[] = [
   { id: "chord", label: "Live chord", blurb: "The chord you are playing" },
   { id: "pitch", label: "Live pitch", wide: true, settings: settingIdsIn("Pitch detection"), blurb: "Your pitch over the last seconds" },
 ];
+/** A game page: the play field ("game", full width, its gameplay settings) and the setup row ("options", between rounds). */
+const game = (label: string, gameSettings: AppSettingId[], pageSettings: AppSettingId[], optionsLabel = "Options"): PageDecl => ({
+  title: label.replace(/ note reading$/, ""),
+  widgets: [
+    { id: "game", label, wide: true, settings: gameSettings, blurb: "The game" },
+    { id: "options", label: optionsLabel, wide: true, optional: true, blurb: "Setup, between rounds" },
+    ...LIVE_UNDER,
+  ],
+  settings: pageSettings,
+});
+const READING_INPUT: AppSettingId[] = ["reading.inputMode", "reading.clef", "reading.accidentals", "reading.rangeLowMidi", "reading.rangeHighMidi", "reading.exactOctave"];
+const DRUM_INPUT: AppSettingId[] = ["groove.inputMode", "groove.latencyOffsetMs"];
+
 /** A live widget alone on its page (the widget gallery's pages, layout key "widget-<id>"). */
 const standalone = (id: string): PageDecl => {
   const w = LIVE_WIDGETS.find((x) => x.id === id)!;
@@ -169,6 +182,16 @@ export const PAGE_WIDGETS = {
   "widget-tuner": standalone("tuner"),
   "widget-chord": standalone("chord"),
   "widget-pitch": standalone("pitch"),
+  // ---- Games (REQUESTS #20): the play field is the "game" widget (its settings: how the game
+  // plays); "options" is the setup row shown between rounds; page settings are the input setup.
+  glider: game("Pitch Glider", ["games.difficulty", "games.speed", "games.viewportSemitones"], ["games.range", "games.restEveryNotes", "games.restBeats"], "Course & options"),
+  catcher: game("Pitch Catcher", ["pitchCatcher.choiceCount", "pitchCatcher.fallSeconds", "pitchCatcher.autoAdvance"], ["pitchCatcher.octaves", "pitchCatcher.notePitchClasses"]),
+  rapid: game("Rapid Fire note reading", ["reading.rapidMode", "reading.sessionNotes", "reading.lives"], READING_INPUT),
+  wave: game("Wave note reading", ["reading.lives", "reading.waveNotes"], READING_INPUT),
+  groove: game("GROOVE · Beat Practice", ["groove.bpm", "groove.timingToleranceMs", "groove.difficulty"], [...DRUM_INPUT, "groove.keyboardMap", "groove.micMinLevelDb", "groove.micMinRiseDb", "groove.midiKickNote", "groove.midiSnareNote", "groove.midiHatNote"]),
+  beats: game("GROOVE · Beat Lab", ["groove.beatLab.bpm", "groove.beatLab.bars", "groove.beatLab.metronome", "groove.beatLab.demo", "groove.beatLab.showPattern"], DRUM_INPUT),
+  pulse: game("GROOVE · Pulse Gap", ["groove.pulse.bpm", "groove.pulse.silentBars"], DRUM_INPUT),
+  "rhythm-assessment": game("Rhythm assessment", ["groove.beatLab.recommendationMode"], []),
 } satisfies Record<string, PageDecl>;
 
 export type PageKey = keyof typeof PAGE_WIDGETS;
