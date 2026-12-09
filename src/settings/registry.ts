@@ -508,7 +508,22 @@ export interface AppSettings extends EffectParamSettings {
   "score.keyboardScroll": ScoreKeyboardScroll;
   "score.keyboardNoteColors": boolean;
   "score.keyboardCollapsed": boolean;
+  // ---- Steady-note tools (session/hold.ts): Scales pace, Tuner › Steady, previews ----
+  "practice.scale.pace": ScalePace;
+  "practice.scale.waitHoldMs": number;
+  "practice.scale.waitToleranceCents": number;
+  "practice.scale.waitAnyOctave": boolean;
+  "practice.scale.waitPlayNote": boolean;
+  "tuner.steady.minHoldMs": number;
+  "tuner.steady.maxHoldMs": number;
+  "tuner.steady.toleranceCents": number;
+  "tuner.steady.maxLeapSemitones": number;
+  "tuner.steady.playTarget": boolean;
+  "preview.noteSeconds": number;
 }
+
+/** Scales: Tempo = sing along at the tempo (scored in Sing it back); Wait = each note advances once held. */
+export type ScalePace = "tempo" | "wait";
 
 export type AppSettingId = keyof AppSettings;
 
@@ -797,6 +812,17 @@ export const APP_DEFAULTS: AppSettings = {
   "score.keyboardScroll": "fit",
   "score.keyboardNoteColors": false,
   "score.keyboardCollapsed": false,
+  "practice.scale.pace": "tempo",
+  "practice.scale.waitHoldMs": 1000,
+  "practice.scale.waitToleranceCents": 25,
+  "practice.scale.waitAnyOctave": false,
+  "practice.scale.waitPlayNote": true,
+  "tuner.steady.minHoldMs": 1000,
+  "tuner.steady.maxHoldMs": 5000,
+  "tuner.steady.toleranceCents": 25,
+  "tuner.steady.maxLeapSemitones": 7,
+  "tuner.steady.playTarget": true,
+  "preview.noteSeconds": 0.9,
 };
 
 interface Base {
@@ -3787,6 +3813,143 @@ export const SETTINGS: SettingDef[] = [
     label: "Start with piano collapsed",
     description: "In Score view, replace the frozen piano with a small vertical Piano pill until you open it.",
     category: "Sheet music",
+    tier: "advanced",
+    scope: "app",
+  },
+  // ---- Steady-note tools (session/hold.ts; REQUESTS_2026-12-09 #2, #15) ----
+  // Clarity for both comes from practice.startNote.minClarity (the shared hold family).
+  {
+    id: "practice.scale.pace",
+    source: "app",
+    kind: "choice",
+    options: [
+      { value: "tempo", label: "Tempo" },
+      { value: "wait", label: "Wait" },
+    ],
+    label: "Pace",
+    description: "Tempo: add the scale to your references and sing it in time (scored in Sing it back). Wait: sing it here; each note waits until you hold it in tune.",
+    category: "Practice scales",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitHoldMs",
+    source: "app",
+    kind: "number",
+    min: 200,
+    max: 5000,
+    step: 100,
+    label: "Wait: hold time",
+    description: "How long (ms) each note must be held in tune before Wait mode moves on.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitToleranceCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 100,
+    step: 5,
+    label: "Wait: in-tune range",
+    description: "How far (cents) from the note still counts as holding it in Wait mode.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitAnyOctave",
+    source: "app",
+    kind: "bool",
+    label: "Wait: any octave",
+    description: "Accept the right note in any octave, not only the written one.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "practice.scale.waitPlayNote",
+    source: "app",
+    kind: "bool",
+    label: "Wait: play each note",
+    description: "Play each note when it becomes the target, so you hear it before singing.",
+    category: "Practice scales",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.minHoldMs",
+    source: "app",
+    kind: "number",
+    min: 200,
+    max: 20000,
+    step: 100,
+    label: "Steady: shortest hold",
+    description: "The shortest time (ms) a target must be held before it changes. Each target picks a random time between the shortest and longest.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.maxHoldMs",
+    source: "app",
+    kind: "number",
+    min: 200,
+    max: 20000,
+    step: 100,
+    label: "Steady: longest hold",
+    description: "The longest time (ms) a target may ask you to hold.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.toleranceCents",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 100,
+    step: 5,
+    label: "Steady: in-tune range",
+    description: "How far (cents) from the target still counts as holding it. Drifting out restarts that target's hold; nothing fails.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.maxLeapSemitones",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 24,
+    step: 1,
+    label: "Steady: largest jump",
+    description: "The largest step (semitones) between one target and the next. Targets stay inside your saved voice range.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "tuner.steady.playTarget",
+    source: "app",
+    kind: "bool",
+    label: "Steady: play each target",
+    description: "Play each new target note so you hear it before singing.",
+    category: "Voice",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "preview.noteSeconds",
+    source: "app",
+    kind: "number",
+    min: 0.2,
+    max: 3,
+    step: 0.1,
+    label: "Note preview length",
+    description: "How long (seconds) a single played note lasts in Pitch Catcher, Scales Wait mode and Steady practice.",
+    category: "Practice",
     tier: "advanced",
     scope: "app",
   },

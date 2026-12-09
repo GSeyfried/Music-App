@@ -344,6 +344,24 @@ tuning; only the first few are likely user-facing.
 | `groove.nextRoundDelayMs` | Next-round pause | Time the result remains visible before continuous Echo starts again. | 1800 ms | app | internal GROOVE timing | exists |
 | `groove.bestScores` | Echo best scores | Removed 2026-12-09: migrated into `scores.best` as `grooveEcho:<difficulty>` (`lib/scoreKeys.ts`). | — | app | GROOVE Echo result | removed (migrated) |
 
+## Steady-note tools (exists: `src/session/hold.ts`; Scales Wait mode, Tuner & range › Steady; REQUESTS_2026-12-09 #2, #15)
+
+Clarity comes from `practice.startNote.minClarity` until the hold families are merged (drift audit, `session.hold.*`).
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `practice.scale.pace` | Pace | Tempo: add the scale to your references and sing it in time (scored in Sing it back). Wait: sing it on the card; each note waits until you hold it in tune. | Tempo | app | Scale exercise card | exists |
+| `practice.scale.waitHoldMs` | Wait: hold time | How long each note must be held in tune before Wait mode moves on. | 1000 ms | app | Scale Wait run | exists (advanced) |
+| `practice.scale.waitToleranceCents` | Wait: in-tune range | Cents from the note that still count as holding it. PENDING: fold into the shared pitch-matching tolerance table (settings consolidation). | 25 ¢ | app | Scale Wait run | exists (advanced) |
+| `practice.scale.waitAnyOctave` | Wait: any octave | Accept the right note in any octave, not only the written one. | Off | app | Scale Wait run | exists (advanced) |
+| `practice.scale.waitPlayNote` | Wait: play each note | Play each note when it becomes the target. | On | app | Scale Wait run | exists (advanced) |
+| `tuner.steady.minHoldMs` | Steady: shortest hold | Shortest random hold before the target changes. | 1000 ms | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.maxHoldMs` | Steady: longest hold | Longest random hold before the target changes. | 5000 ms | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.toleranceCents` | Steady: in-tune range | Cents from the target that still count as holding it; drifting out restarts that hold. PENDING: fold into the shared tolerance table. | 25 ¢ | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.maxLeapSemitones` | Steady: largest jump | Largest step between targets; targets stay inside the saved voice range. | 7 | app | Tuner & range › Steady | exists (advanced) |
+| `tuner.steady.playTarget` | Steady: play each target | Play each new target note. | On | app | Tuner & range › Steady | exists (advanced) |
+| `preview.noteSeconds` | Note preview length | Length of a single played note (was Pitch Catcher's hard-coded 0.9 s). | 0.9 s | app | Pitch Catcher, Scales Wait, Steady | exists (advanced) |
+
 ## Navigation, layout density and score bands (see [navigation](../navigation/README.md), [COHESION.md](../navigation/COHESION.md))
 
 | Setting | Label | Description | Default | Scope | Connected element | Status |

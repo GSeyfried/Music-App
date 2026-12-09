@@ -36,7 +36,7 @@ export function PitchCatcher() {
 
   const hear = (midi = question?.targetMidi) => {
     if (midi === undefined) return;
-    playPreview([{ midi, start: 0, duration: 0.9 }]);
+    playPreview([{ midi, start: 0, duration: getAppSetting("preview.noteSeconds") }]);
   };
   const next = () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
