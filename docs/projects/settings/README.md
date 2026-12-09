@@ -139,6 +139,24 @@ numbers show the precision of their step (0.707 no longer shows as 0.71);
 stopped; tuner, pitch-freshness and level-meter display constants are
 registered (`tuner.*`, `pitch.staleMs`, `meter.*`, internal).
 
+## Setting details, popovers and widgets (2026-12-09)
+
+- **One popover**: `src/components/ui/Popover.tsx` (portal, top z-index, stacked, focus trap and
+  return, Escape / outside press closes the topmost only, owns the keyboard). Context menus, page
+  Options, View / Panels menus, widget and Theory panel settings, and setting details all use it.
+  `PopoverButton` is the toggle-button form. Capture-phase page key handlers must check
+  `isInPopover(e.target)`.
+- **Setting details** (backlog #22): every `SettingControl` row opens a details popover on
+  right-click, long-press, Shift+F10 or "More…" in its help. Spec, build status and the explainer
+  catalogue: [SETTING_EXPLAINERS.md](SETTING_EXPLAINERS.md). Per-setting explainer/unit metadata:
+  `src/settings/details/detailsMeta.ts`; "where used" is read from this folder's SETTINGS_INDEX.md.
+- **Widgets** (backlog #7, #9): `Widget` and Theory's `TheoryPanel` share `WidgetFrame.tsx`: ⋯ menu,
+  right-click → settings popover at the pointer (`widgets.rightClick`), corner resize saved in
+  `widgets.sizes`. A widget lists its settings with `settings={settingIdsIn("Category")}` and they
+  render through `ToolOptions`.
+- New settings: `widgets.*`, `settings.details.*`, `explainers.voice.*` (SETTINGS_INDEX.md,
+  "Shared UI" section).
+
 ## Proposed structure
 
 - One central registry: each setting is a typed entry with `id`, `label`,

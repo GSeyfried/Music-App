@@ -1,10 +1,35 @@
 # Setting details and explainer visuals
 
-Status: **PLANNED** (product backlog #22, [REQUESTS_2026-12-09](../product-backlog/REQUESTS_2026-12-09.md)).
-Nothing here is built yet. This doc covers the interaction, a small set of reusable
+Status: **BUILT (first pass)**: shell, details popover and E1, E2, E3, E6, E8 (product backlog #22,
+[REQUESTS_2026-12-09](../product-backlog/REQUESTS_2026-12-09.md)). See [Build status](#build-status-2026-12-09)
+for what is built and what is still PENDING. This doc covers the interaction, a small set of reusable
 explainer visuals, which settings get which visual, and problems found while going
 through the whole registry (340 entries in `src/settings/registry.ts` on 2026-12-09) and
 [SETTINGS_INDEX.md](SETTINGS_INDEX.md).
+
+## Build status (2026-12-09)
+
+Code: `src/components/ui/Popover.tsx` (the one popover), `src/settings/details/` (store,
+`useDetailsTrigger`, `SettingDetails`, `detailsMeta`, `indexRows`), `src/settings/explainers/`
+(`shell.tsx`, `demoSignals.ts`, `explainerLogic.ts`, one file per visual). Tests:
+`details.test.tsx`, `explainers.test.ts`, `src/components/ui/popover.test.tsx`.
+
+| Piece | Status | Notes |
+| --- | --- | --- |
+| Opening (1.1): right-click / Ctrl+click, long-press with slop and click swallow, Shift+F10 / ContextMenu, "More…" in `HelpTip`, excluded text inputs, `settings.details.openOn` | BUILT | Every `SettingControl` row (so every Settings / Advanced / Options / widget / Theory panel / `ToolOptions` row). The 150 ms "fill" is a ring around the control. |
+| Container (1.2): popover at the pointer, clamped, dialog with focus trap/return, owns the keyboard, drag by header, CSS resize remembered (`settings.details.width/height`), one at a time, top z-index, stacks above widget popovers | BUILT | Capture-phase page handlers (Theory letters, Glider Space, Explain Esc) now ignore keys from inside a popover. |
+| Contents (1.3): label + id, description, now / default / range / options with units, control + slider, explainer bound to live / draft / typed value, where used, Reset, Advanced settings ›, enclosing widget/panel menu | BUILT | "Where used" is read lazily from SETTINGS_INDEX.md's Connected element column (no registry `usedIn` yet). Links that navigate and flash the element: **PENDING** (needs the settings-search highlight). Reset is not an undo step: **PENDING** (no settings undo exists). Slider is linear: log scale for wide ranges **PENDING**. |
+| Apply mode (1.3.5): live and preview with Apply/Cancel | BUILT | Engine-owned descriptors (`externalDetails.ts`) and their 150 ms debounce: **PENDING** (most were registered by the settings consolidation; transport / metronome remain engine-only). |
+| Signal (1.4): synthetic demo voice (deterministic, `explainers.voice.*`), "Demo voice / My input" switch, reduced motion = still frame + Step | BUILT | Live input uses `useEnsureInput` + live pitch frames; a dedicated `settingsExplainer` mic reason needs an engine `InputReason` change: **PENDING**. The mock engine does not share `voiceAt` yet: **PENDING**. Stability matches the tracker's rules (median of 3, 25 frames, reset > 0.8 st, ≥ 5 frames); a fixture checked against the Rust tracker's own numbers: **PENDING**. `settings.details.autoPlaySound` not added (no explainer plays sound yet). |
+| E1 `centsMeter` | BUILT | `TunerDial` split out of `Tuner.tsx`; mode compare for `games.difficulty` and `practice.difficulty` from `PITCH_MATCH_DIFFICULTY`; single band for `games.voiceStartToleranceCents`, `practice.startNote.maxDriftCents`; wobble limit for `voice.rangeFinder.maxStabilityCents`; `tuning.referenceA4` (440 tone read against the reference). Zoom ±50 / ±150 / ±300. |
+| E2 `pitchTrace` | BUILT | Own small canvas (raw, followed via `smoothToward`, wobble envelope, target band at the Glider difficulty) for `games.pitchSmoothingMs` and the demo-voice settings. Refactoring `PitchCurve` onto a `PitchSource`: **PENDING**. Gravity / clarity-gap variants: **PENDING**. |
+| E3 `holdRing` | BUILT | Drives `src/session/hold.ts` with each tool's own config: `games.voiceStartHoldMs`, `voice.rangeFinder.holdMs`, `practice.startNote.holdMs`. |
+| E4 `metronome`, E5 `beatGrid` | **PENDING** | Not started in this pass (top-10 items 5, 6, 8). |
+| E6 `levelGate` | BUILT | Level mode on `grooveLogic.acceptsAcousticHit` for `groove.micMinLevelDb` / `groove.micMinRiseDb` (rise bracket); bar mode for `scores.bandGreat/Good/Fair` with unreachable-band warning. Dragging the threshold line on the picture: **PENDING** (use the slider). Reusing `LevelMeter` with `source`/`markers`: **PENDING**. |
+| E7, E9, E10, E11 | **PENDING** | E9 is top-10 item 9. |
+| E8 `keyboardRange` | BUILT | `DigitalKeyboard` with the range, endpoints and Glider viewport: `games.rangeLow/HighMidi`, `games.viewportSemitones`, `practice.theory.rangeLow/HighMidi`, `practice.theory.keyboard.low/highMidi`, `voice.rangeLow/HighMidi`. ▶ to play the ends: **PENDING**. |
+| E12 | **PENDING** (blocked) | Waits for the target-contour model. |
+| Registry `details` field | **PENDING** | `src/settings/details/detailsMeta.ts` holds explainer / variant / unit per id, with a test that every id is registered. |
 
 The user's request: right-click or long-press a setting to open a small modal with its
 details and, where it helps, a live visual that shows what the setting does to pitch or
@@ -377,33 +402,41 @@ Suggested phases: **(a)** shell + E1 + E2 (items 1–4); **(b)** E5 + E6 + E4 (i
 
 ## 4. Spotted while auditing
 
+Status after the [settings consolidation](README.md#settings-consolidation-2026-12-09)
+(2026-12-09): items marked **FIXED** were resolved there; **KEPT** means deliberately left
+separate (with the reason in the README); the rest are still open.
+
 ### 4.1 Settings that duplicate or overlap each other
 
-- **Three A4 references**: `tuner.referenceA4` (engine `analysisConfig.tracker.tuning`,
+- **FIXED** (one `tuning.referenceA4`). **Three A4 references**: `tuner.referenceA4` (engine `analysisConfig.tracker.tuning`,
   `SettingsSheet.tsx:139`), `audio.previewTuningA4` (`registry.ts:2744`) and
   `analysis.chord.tuningA4Hz` (index :229). If the tuner is set to 442, previews still play
   at 440 and chords are read at 440. One source with derived values.
-- **Five clarity gates** with different defaults: `games.minClarity` 0.8,
+- **FIXED** (shared `pitch.minClarity` with per-tool overrides; `practice.minClarity` kept). **Five clarity gates** with different defaults: `games.minClarity` 0.8,
   `voice.rangeFinder.minClarity` 0.85, `practice.startNote.minClarity` 0.85,
   `practice.minClarity` 0.8 (engine), and the tuner's hard-coded `CONFIDENT_CLARITY` 0.9
   (`src/lib/tuner.ts:32`).
-- **Four "hold steady" triples** (clarity + steadiness ¢ + hold ms):
+- **FIXED** (shared `session.hold.*` + `src/session/hold.ts`; E3 now shows each tool's rules). Still
+  open: `session.hold.steadyCents` feeds a *centring* tolerance in Scales "Start from my note"
+  (`ScalesPage.tsx` passes it as `toleranceCents`) but its Range Finder override is a *wobble*
+  limit (`maxDriftCents`), so one shared value means two different things.
+  **Four "hold steady" triples** (clarity + steadiness ¢ + hold ms):
   `voice.rangeFinder.*` (30¢ / 800 ms), `practice.startNote.*` (35¢ / 600 ms),
   `games.voiceStart*` (45¢ / 250 ms), and the planned Scales Wait mode. E3 would make the
   differences visible; consider one shared "steady note" preset with per-tool overrides.
-- **Two difficulty ladders with the same names**: `games.difficulty` and
+- **FIXED** (one `PITCH_MATCH_DIFFICULTY` table; E1 reads it). **Two difficulty ladders with the same names**: `games.difficulty` and
   `practice.difficulty` (see 3, unclear descriptions). Glider's per-mode tolerance and
   stability values exist only as constants (`registry.ts:106-118`); the index lists them as
   `games.pitchToleranceCents` / `games.stabilityToleranceCents` (index :276-279). Register them
   (internal) so the explainer and future Custom mode read one source.
-- **Key-label settings ×3 with different option sets**: `keyboard.noteLabels` (bool),
+- **FIXED** (shared `keyboard.keyLabels`, `keyboard.noteColors`, `notation.colorNotes`; Pocket's bool kept). **Key-label settings ×3 with different option sets**: `keyboard.noteLabels` (bool),
   `practice.theory.keyboard.labels` (off/c/white/all, `registry.ts:1390`),
   `score.keyboardLabels` (c/all/off). The same goes for note colours on keys ×2
   (`practice.theory.keyboardNoteColors` `:1203`, `score.keyboardNoteColors` `:3782`) and on
   staff notes ×2 (`practice.theory.staff.noteColors`, `notation.colorNotes`).
-- **Staff size ×3**: `notation.scale` (number, `:1968`), `practice.theory.staff.size`
+- **KEPT**. **Staff size ×3**: `notation.scale` (number, `:1968`), `practice.theory.staff.size`
   (small/medium/large, `:1423`), `score.zoom` (number, `:3629`).
-- **Scale direction ×2 with different options**: `practice.scale.direction` {upDown, up}
+- **KEPT**. **Scale direction ×2 with different options**: `practice.scale.direction` {upDown, up}
   (`:1782`) vs `practice.theory.scales.direction` {up, down, upDown} (`:1640`).
 - **Theory range ×2**: `practice.theory.rangeLowMidi/HighMidi` (questions, `:1177`) vs
   `practice.theory.keyboard.lowMidi/highMidi` (keys shown, `:1502`). These are different
@@ -411,16 +444,16 @@ Suggested phases: **(a)** shell + E1 + E2 (items 1–4); **(b)** E5 + E6 + E4 (i
   description should say which is which.
 - **Timing windows**: `groove.timingToleranceMs` 140, `groove.beatLab.greatMs` 45 (index
   only), and `practice.noteTimingThresholdMs` 60, all with different meanings of "on time".
-- **Score thresholds**: `scores.band*` (85/65/40), Beat Lab `gradeA..D` (90/80/70/60), Groove
+- **KEPT** (now ordered and clamped). **Score thresholds**: `scores.band*` (85/65/40), Beat Lab `gradeA..D` (90/80/70/60), Groove
   `failure/successThreshold` (55/80).
 
 ### 4.2 SETTINGS_INDEX.md vs registry
 
-- Duplicate row: `view.livePitchPanel` at SETTINGS_INDEX.md:400 **and** :409, with different
+- **FIXED** (the index test now enforces one row per id). Duplicate row: `view.livePitchPanel` at SETTINGS_INDEX.md:400 **and** :409, with different
   descriptions (only :409 mentions Games, which matches the registry).
 - Stored values in `AppSettings` with no index row: `library.recent` (`registry.ts:206`),
   `nav.lastActivity` (`:208`), `scores.best` (`:210`).
-- Stale status: `view.timingReadout` is "proposed" (index :381) but wired
+- **FIXED** (and the test rejects "proposed" on built ids). Stale status: `view.timingReadout` is "proposed" (index :381) but wired
   (`TrackInspector.tsx:25`). The section heading "Visuals and theme (proposed)" (:368) sits
   over rows that all exist.
 - `practice.theory.noteLetters` has an index row (:533, proposed) but no registry or
@@ -435,13 +468,14 @@ Suggested phases: **(a)** shell + E1 + E2 (items 1–4); **(b)** E5 + E6 + E4 (i
 - Effect parameter defaults (79 ids) are covered only by the compact table at index :500-521,
   so a per-id check finds no rows. That works today, but the planned `usedIn` consistency test
   must accept the table form.
-- Engine-owned practice tolerances (`practice.wrongNoteCents` etc., index :245-260) and the
+- **Partly FIXED** (Practice tolerances are editable under Difficulty › Tolerances; tuner display
+  constants registered; transport / metronome still engine-only). Engine-owned practice tolerances (`practice.wrongNoteCents` etc., index :245-260) and the
   tuner/metronome rows have no registry entries, so no settings UI can render them
   generically. That is why section 1.6 needs descriptors.
 
 ### 4.3 Controls that seem broken or confusingly named
 
-- **Toggling a tolerance switch flips Difficulty to Custom.** `ToleranceToggles`
+- **FIXED** (only tolerance values decide the level; tolerances are editable). **Toggling a tolerance switch flips Difficulty to Custom.** `ToleranceToggles`
   (`PracticePanel.tsx:459, 557, 732`) call `setScoring`/`rescore`, which call
   `markHandEdit` → `difficultyAfterEdit` (`practiceStore.ts:336-346, 392-396`;
   `difficulty.ts:46`). That marks *any* changed key as Custom, but `difficultyOf` only compares
@@ -449,10 +483,10 @@ Suggested phases: **(a)** shell + E1 + E2 (items 1–4); **(b)** E5 + E6 + E4 (i
   tolerances. Also, `practice.difficulty`'s description promises "editing a tolerance by
   hand", but no UI edits the cents or ms values directly. The details popover's E1 slider
   could be that editor.
-- **Groove MIDI note ids don't match the drums**: `groove.midiLowNote` is the *kick*
+- **FIXED** (`groove.midiKickNote` / `midiSnareNote`, migrated). **Groove MIDI note ids don't match the drums**: `groove.midiLowNote` is the *kick*
   (`registry.ts:2612`) and `groove.midiHighNote` is the *snare* (`:2625`), next to
   `groove.midiHatNote`. Rename to `midiKickNote` / `midiSnareNote` with a migration.
-- **Pocket (iOS) settings show on desktop but do nothing there**: `keyboard.octave`,
+- **FIXED** (hidden on desktop). **Pocket (iOS) settings show on desktop but do nothing there**: `keyboard.octave`,
   `keyboard.noteLabels`, `pocket.songBpm`, `pocket.quantizeSubdivision`,
   `pocket.quantizeStrength` (`registry.ts:888-913`, category "Pocket", mapped into Play &
   Produce in `settingsTabs.ts:26`). No desktop code reads them; only
@@ -461,19 +495,19 @@ Suggested phases: **(a)** shell + E1 + E2 (items 1–4); **(b)** E5 + E6 + E4 (i
 - **`audio.preview*` ids in the "Practice scales" category**: `audio.previewVolume`
   (`:2731`), `audio.previewTuningA4` (`:2744`) and `audio.previewThroughEngine` are app-wide
   preview settings filed under scales.
-- **Number formatting drops precision**: `SettingControl.tsx:44` formats any `step < 1` with
+- **FIXED** (`formatStepped`; the details slider is still linear, log scale PENDING). **Number formatting drops precision**: `SettingControl.tsx:44` formats any `step < 1` with
   `toFixed(2)`. Effect defaults with `step 0.001` (e.g. `effects.filter.q` 0.707 shows as
   0.71) and 20..20000 Hz ranges at step 0.001 are unusable in a `Stepper`. They are internal
   today, but any explainer slider must use log scales and unit-aware formatting.
-- **Unordered thresholds**: `scores.bandGreat` 50..100, `bandGood` 30..99, `bandFair` 0..98
+- **FIXED** (ordered and clamped; E6 bar mode still warns if a band is unreachable). **Unordered thresholds**: `scores.bandGreat` 50..100, `bandGood` 30..99, `bandFair` 0..98
   (`registry.ts:1133-1150`) can be set so Good > Great; `scoreBand` (`scoreBand.ts:52`) then
   silently skips a band. The same applies to `groove.failureThreshold` / `successThreshold`
   (`:2671`) and to `games.rangeLowMidi` / `HighMidi`. Clamp against the neighbour, and show the
   zones in E6 bar mode.
-- **`TransportControl` renders nothing without a looper** (`SettingControl.tsx:137`), so
+- **FIXED** (shown disabled with a reason). **`TransportControl` renders nothing without a looper** (`SettingControl.tsx:137`), so
   `transport.overdubStart` silently disappears from Advanced settings when audio isn't running.
   It should show disabled with a reason, per the no-input-gating direction.
-- **Hard-coded display constants outside the registry** (Settings principle): tuner
+- **FIXED** (`tuner.*`, `pitch.staleMs`, `meter.*` registered; the tuner draws its band from `tuner.inTuneCents`). **Hard-coded display constants outside the registry** (Settings principle): tuner
   `IN_TUNE_CENTS` 5, `CLOSE_CENTS` 15, `CONFIDENT_CLARITY` 0.9, `STALE_MS` 250
   (`src/lib/tuner.ts:30-34`), stability labels 4/10/25¢ (`:70-73`), needle easing 0.45
   (`Tuner.tsx:70`); level meter `FLOOR_DB` −60, `PEAK_HOLD_MS` 1200, release 0.25, hot/clip
@@ -489,7 +523,9 @@ Suggested phases: **(a)** shell + E1 + E2 (items 1–4); **(b)** E5 + E6 + E4 (i
 
 ## PENDING
 
-- Forum and issue-tracker part of the reference check (1.8) before building.
+- Forum and issue-tracker part of the reference check (1.8). It was not done before this
+  first build pass (time); still owed, with a short post-build check.
+- E4, E5, E7, E9, E10, E11; the smaller gaps listed in [Build status](#build-status-2026-12-09).
 - Whether `details.usedIn` moves into the registry (generated into the index) or the index stays
   hand-written with a consistency test. This is tied to the README's registry-location question.
 - `glideContour` (E12) waits for the shared target-contour model.
