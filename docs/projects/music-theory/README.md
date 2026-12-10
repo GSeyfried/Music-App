@@ -6,6 +6,9 @@ curriculum PENDING.** Update 2026-12-09: four topics (notes, intervals, scales,
 chords) with movable panels, the app-wide explanation panel, a glossary and one
 lesson per topic are built (sections below; research and roadmap in
 [LAB_RESEARCH.md](LAB_RESEARCH.md)). Chords come from the shared [chord catalog](CHORD_CATALOG.md).
+Update 2026-12-09 (REQUESTS #14): the **Theory wiki** joins glossary terms, lessons, scale,
+interval and chord pages and new connecting articles into one browsable knowledge base with a
+starter learning path; see [WIKI.md](WIKI.md).
 
 Built so far:
 
@@ -280,4 +283,6 @@ handled, PENDING or not applicable.
   definition, click/Enter = the term's own explanation. `Term` component for use elsewhere.
 - `src/theory/lessons.ts`: one lesson per topic (steps, mnemonic, strips, staff, listen clips).
   **Lesson** button in the Theory topbar, shortcut `L`.
-- PENDING: progressive hints, lessons per sub-skill ("Drill this"), more terms (cadence, mode names, figured bass).
+- PENDING: progressive hints, lessons per sub-skill ("Drill this"), figured bass. (Cadence,
+  modes and 30 more terms were added with the [Theory wiki](WIKI.md); every term opens its wiki
+  article.)

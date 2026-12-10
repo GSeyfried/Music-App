@@ -276,6 +276,11 @@ and items listed under `## PENDING` headings.
 - Note-reading pools PENDING. ([§](music-theory/README.md#delivery-slices))
 - Progressive hints, lessons per sub-skill ("Drill this"), more terms (cadence, mode names, figured bass). ([§](music-theory/README.md#glossary-and-lessons-2026-12-08))
 
+### [music-theory/WIKI.md](music-theory/WIKI.md)
+
+- Curriculum design (#19): more learning paths, levels, prerequisites, review; checks as scored Theory exercises. ([§](music-theory/WIKI.md#curriculum-hooks-19))
+- Dynamics/articulation sound examples need velocity and gate on preview notes; percussion notation as an explain block; song-building and improvisation tutorials; explain panel back history. ([§](music-theory/WIKI.md#pending))
+
 ### [music-theory/REFERENCE_CHECK.md](music-theory/REFERENCE_CHECK.md)
 
 - Explicit exact-versus-enharmonic search mode is still PENDING. Playback marks chord keys together; timed per-note highlighting for scales… ([§](music-theory/REFERENCE_CHECK.md#after-build-check))
