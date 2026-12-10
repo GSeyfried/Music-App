@@ -55,6 +55,7 @@ pub mod routing;
 pub mod score_follow;
 pub mod settings;
 pub mod song;
+pub mod stream;
 pub mod transport;
 
 pub use analysis::AnalysisConfig;

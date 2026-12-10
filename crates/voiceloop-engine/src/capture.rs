@@ -22,12 +22,13 @@ use cpal::{FromSample, SizedSample};
 use serde::Serialize;
 
 use crate::analysis::AnalysisFeed;
-use crate::clock::{self, add_saturating, Anchor, StreamStats, XrunDetector};
+use crate::clock::{self, add_saturating, Anchor, StreamStats};
 use crate::devices;
 use crate::error::EngineError;
 use crate::looper::IoCounters;
 use crate::meter::{MeterAccumulator, MeterFrame};
 use crate::routing::{InputRoute, RouteCell};
+use crate::stream::{build_for_format, error_callback, stream_setup, CallbackClock, StreamSetup};
 
 /// Meter windows per second produced by the audio thread (UI throttles further).
 const METER_WINDOWS_PER_SECOND: u32 = 100;
@@ -104,10 +105,7 @@ impl InputCapture {
     /// Open and start an input stream.
     pub fn open(request: CaptureRequest, taps: InputTaps) -> Result<Self, EngineError> {
         let CaptureRequest { device, config: supported, buffer_size, route, stats } = request;
-        let sample_format = supported.sample_format();
-        let (buffer, _clamped) = devices::buffer_size_for(buffer_size, supported.buffer_size());
-        let mut config: cpal::StreamConfig = supported.into();
-        config.buffer_size = buffer;
+        let StreamSetup { config, sample_format, requested_buffer_size } = stream_setup(supported, buffer_size);
         let (route, _) = route.resolve(config.channels);
 
         let window = (config.sample_rate / METER_WINDOWS_PER_SECOND).max(1);
@@ -117,23 +115,13 @@ impl InputCapture {
         clock::init_epoch();
 
         let parts = Parts { window, producer, taps, stats: stats.clone(), route: cell.clone() };
-        use cpal::SampleFormat as F;
-        let stream = match sample_format {
-            F::F32 => build::<f32>(&device, &config, parts),
-            F::I16 => build::<i16>(&device, &config, parts),
-            F::U16 => build::<u16>(&device, &config, parts),
-            F::I32 => build::<i32>(&device, &config, parts),
-            F::I8 => build::<i8>(&device, &config, parts),
-            F::U8 => build::<u8>(&device, &config, parts),
-            F::F64 => build::<f64>(&device, &config, parts),
-            other => return Err(EngineError::UnsupportedFormat(other.to_string())),
-        }?;
+        let stream = build_for_format!(
+            sample_format,
+            build(&device, &config, parts),
+            [F32 => f32, I16 => i16, U16 => u16, I32 => i32, I8 => i8, U8 => u8, F64 => f64]
+        )?;
         stream.play()?;
 
-        let requested_buffer_size = match config.buffer_size {
-            cpal::BufferSize::Fixed(n) => Some(n),
-            cpal::BufferSize::Default => None,
-        };
         Ok(Self {
             stream,
             meter_rx: consumer,
@@ -217,10 +205,9 @@ where
     let InputTaps { mut looper, mut analysis } = taps;
     // Allocated here, before the callback exists.
     let mut scratch = vec![0.0f32; channels];
-    let mut xrun = XrunDetector::default();
-    let mut origin: Option<cpal::StreamInstant> = None;
+    let mut clock_watch = CallbackClock::default();
     let mut total_frames: u64 = 0;
-    let err_stats = stats.clone();
+    let on_error = error_callback(stats.clone());
 
     let stream = device.build_input_stream(
         *config,
@@ -228,15 +215,10 @@ where
             // REALTIME: no allocation, locks, logging, or blocking below.
             let frames = data.len() / channels;
             let ts = info.timestamp();
-            let origin = *origin.get_or_insert(ts.callback);
             let latency_ns = ts.callback.checked_duration_since(ts.capture).map(|d| d.as_nanos() as u64);
             let anchor = Anchor { host_ns: clock::host_now_ns(), frame: total_frames, ..Anchor::default() };
             stats.on_block(anchor, frames, latency_ns);
-            if let Some(cb) = ts.callback.checked_duration_since(origin) {
-                if let Some(lost) = xrun.observe(cb.as_nanos() as u64, frames, sample_rate) {
-                    stats.on_discontinuity(lost);
-                }
-            }
+            clock_watch.observe(ts.callback, frames, sample_rate, &stats);
 
             let route = route.input_route();
             let (mut looper_dropped, mut analysis_dropped, mut non_finite) = (0u64, 0u64, 0u64);
@@ -277,11 +259,7 @@ where
                 add_saturating(&feed.dropped, analysis_dropped);
             }
         },
-        move |err| {
-            // May run on the realtime thread (CPAL 0.16 CoreAudio reports
-            // timestamp failures from inside the callback): store a code only.
-            err_stats.on_stream_error(devices::stream_error_code(err));
-        },
+        on_error,
         None,
     )?;
     Ok(stream)

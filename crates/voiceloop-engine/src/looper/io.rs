@@ -29,12 +29,13 @@ use super::bridge::{BridgeInfo, BridgeStats, InputBridge};
 use super::input_link::{input_link_pair, InputLink, InputLinkControl, InputPort};
 use super::{soft_limit, IoCounters, LooperConfig, LooperCore, LooperHandles, RunState};
 use crate::arrangement::{arrangement_pair, ArrangementControl, ArrangementPlayer};
-use crate::clock::{self, add_saturating, Anchor, StreamStats, XrunDetector};
+use crate::clock::{self, add_saturating, Anchor, StreamStats};
 use crate::devices;
 use crate::error::EngineError;
 use crate::preview::{preview_pair, PreviewControl, PreviewPlayer};
 use crate::song::{song_pair, SongControl, SongPlayer};
 use crate::routing::{MonitorCell, MonitorConfig, OutputRoute, RouteCell};
+use crate::stream::{build_for_format, error_callback, stream_setup, CallbackClock, StreamSetup};
 use crate::transport::TransportState;
 
 /// Largest block processed in one `LooperCore::process` call (scratch buffer size).
@@ -185,10 +186,7 @@ impl LooperPlayback {
         counters: Arc<IoCounters>,
         options: OutputOptions,
     ) -> Result<Self, EngineError> {
-        let sample_format = supported.sample_format();
-        let (buffer, _) = devices::buffer_size_for(options.buffer_size, supported.buffer_size());
-        let mut config: cpal::StreamConfig = supported.into();
-        config.buffer_size = buffer;
+        let StreamSetup { config, sample_format, requested_buffer_size } = stream_setup(supported, options.buffer_size);
         let sample_rate = config.sample_rate;
         let (core, handles) = LooperCore::new(looper, transport, sample_rate)?;
         let memory_bytes = looper.memory_bytes(sample_rate);
@@ -219,21 +217,13 @@ impl LooperPlayback {
             route: route_cell.clone(),
             monitor: monitor.clone(),
         };
-        use cpal::SampleFormat as F;
-        let stream = match sample_format {
-            F::F32 => build::<f32>(&device, &config, parts),
-            F::I16 => build::<i16>(&device, &config, parts),
-            F::U16 => build::<u16>(&device, &config, parts),
-            F::I32 => build::<i32>(&device, &config, parts),
-            F::F64 => build::<f64>(&device, &config, parts),
-            other => return Err(EngineError::UnsupportedFormat(other.to_string())),
-        }?;
+        let stream = build_for_format!(
+            sample_format,
+            build(&device, &config, parts),
+            [F32 => f32, I16 => i16, U16 => u16, I32 => i32, F64 => f64]
+        )?;
         stream.play()?;
 
-        let requested_buffer_size = match config.buffer_size {
-            cpal::BufferSize::Fixed(n) => Some(n),
-            cpal::BufferSize::Default => None,
-        };
         Ok(Self {
             stream,
             handles,
@@ -384,12 +374,11 @@ where
     // Scratch buffers are allocated here, before the callback exists.
     let mut in_buf = vec![0.0f32; MAX_BLOCK];
     let mut out_buf = vec![0.0f32; MAX_BLOCK];
-    let mut xrun = XrunDetector::default();
-    let mut origin: Option<cpal::StreamInstant> = None;
+    let mut clock_watch = CallbackClock::default();
     let mut frames_out: u64 = 0;
     let mut monitor_gain = 0.0f32;
     let mut calibration: Option<CalibrationJob> = None;
-    let err_stats = stats.clone();
+    let on_error = error_callback(stats.clone());
 
     let stream = device.build_output_stream(
         *config,
@@ -397,14 +386,9 @@ where
             // REALTIME: no allocation, locks, blocking, logging, or I/O below.
             let frames = data.len() / channels;
             let ts = info.timestamp();
-            let origin = *origin.get_or_insert(ts.callback);
             let latency_ns = ts.playback.checked_duration_since(ts.callback).map(|d| d.as_nanos() as u64);
             let host_start = clock::host_now_ns();
-            if let Some(cb) = ts.callback.checked_duration_since(origin) {
-                if let Some(lost) = xrun.observe(cb.as_nanos() as u64, frames, sample_rate) {
-                    stats.on_discontinuity(lost);
-                }
-            }
+            clock_watch.observe(ts.callback, frames, sample_rate, &stats);
             let route = route.output_route();
             let monitor_target = monitor.target_gain();
             if calibration.is_none() {
@@ -468,10 +452,7 @@ where
                 block_end_anchor(host_start, frames, sample_rate, frames_out, core.transport_frame(), running, bridge);
             stats.on_block(anchor, frames, latency_ns);
         },
-        move |err| {
-            // May run on the realtime thread: store a code only (formatted on the control thread).
-            err_stats.on_stream_error(devices::stream_error_code(err));
-        },
+        on_error,
         None,
     )?;
     Ok(stream)
