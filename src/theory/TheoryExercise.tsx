@@ -21,6 +21,7 @@ import { widgetDecl } from "../widgets/pageWidgets";
 import type { TheoryPanelId } from "../settings/registry";
 import { useExplain } from "../explain/ExplainContext";
 import { linesToBlocks, type ExplainBlock, type ExplainDoc } from "../explain/types";
+import { articlesForQuestion } from "../wiki/theoryLinks";
 import { spellMidi, type SpelledPitch } from "../music/spelling";
 import { noteLabel } from "../lib/tuner";
 import type { Explanation, Graded, Surface, TopicAdapter } from "./topics/types";
@@ -199,7 +200,9 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
         caption: yours ? "Keys of the answer and of your choice." : "Keys of the answer.",
       });
     }
-    return { id, title: explain.title, source: `Theory · ${adapter.label}`, blocks };
+    // The Theory wiki article for this question (“Open in wiki”) and further reading.
+    const [wiki, ...related] = articlesForQuestion(adapter.id, q);
+    return { id, title: explain.title, source: `Theory · ${adapter.label}`, blocks, wiki, related };
   };
 
   const record = (surface: Surface, graded: Graded, yours: Yours | null = null) => {

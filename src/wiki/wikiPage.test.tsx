@@ -35,7 +35,7 @@ describe("Theory wiki page", () => {
     act(() => nav.navigate("practice", []));
     fireEvent.click(screen.getByRole("button", { name: /Theory wiki/ }));
     expect(nav.getSnapshot().active).toBe("library");
-    expect(nav.getSnapshot().stacks.library.at(-1)?.id).toBe("wiki");
+    expect(nav.getSnapshot().stacks.library.slice(-1)[0]?.id).toBe("wiki");
   });
 
   it("follows term links in place, with back and forward, what links here and the nav title", () => {
@@ -44,7 +44,7 @@ describe("Theory wiki page", () => {
     expect(screen.getByRole("heading", { name: "Scales, chords and keys: how they fit together" })).toBeTruthy();
     const term = within(article()).getAllByRole("button", { name: /glossary/ })[0];
     fireEvent.click(term);
-    const title = nav.getSnapshot().stacks.library.at(-1)!.title;
+    const title = nav.getSnapshot().stacks.library.slice(-1)[0]!.title;
     expect(title).not.toBe("Scales, chords and keys: how they fit together");
     expect(screen.getByRole("heading", { name: title })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back in the wiki" }));

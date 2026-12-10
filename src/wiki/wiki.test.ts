@@ -9,6 +9,7 @@ import { LEARNING_PATHS } from "./paths";
 import { practiceLinkProblem } from "./practiceLinks";
 import { ARTICLES, articleForTerm, articlesIn, outgoingLinks, searchArticles, termsMentioned, whatLinksHere, wikiArticle } from "./registry";
 import { scaleChords } from "./scaleChords";
+import { articlesForQuestion } from "./theoryLinks";
 import { TERM_CATEGORY } from "./content/terms";
 import { WIKI_CATEGORIES } from "./types";
 
@@ -91,5 +92,15 @@ describe("scale chords", () => {
   it("harmonic minor has an augmented III and a major V", () => {
     const a = spellScaleFromPc(57, "harmonicMinor", SCALE_INTERVALS.harmonicMinor, false);
     expect(scaleChords(a).map((x) => x.numeral)).toEqual(["i", "ii°", "III+", "iv", "V", "VI", "vii°"]);
+  });
+});
+
+describe("Theory questions → wiki", () => {
+  it("maps each topic's question to its article first", () => {
+    expect(articlesForQuestion("intervals", { short: "M3" })[0]).toBe("interval/M3");
+    expect(articlesForQuestion("intervals", { short: "d5" })[0]).toBe("interval/A4");
+    expect(articlesForQuestion("scales", { kind: "dorian" })[0]).toBe("scale/dorian");
+    expect(articlesForQuestion("chords", { definition: { family: "seventh" } })[0]).toBe("chords/seventh");
+    expect(articlesForQuestion("notes", {})[0]).toBe("lesson/notes");
   });
 });
