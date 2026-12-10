@@ -19,7 +19,8 @@ import {
   type TrackLoopMode,
   type TransportState,
 } from "../models/domain";
-import { DEFAULT_NOTE_COLORS } from "./noteColors";
+import { DEFAULT_NOTE_COLORS, type AccuracyEncoding } from "./noteColors";
+export type { AccuracyEncoding } from "./noteColors";
 import type { ContourAlignment, GlideCurve, GlideLengthMode, GlidePlacement } from "../models/domain";
 import { CLOSE_CENTS, CONFIDENT_CLARITY, IN_TUNE_CENTS, STALE_MS } from "../lib/tuner";
 import { DEFAULT_NOISE_CONFIG, type NoiseClickBleed, type NoiseLearnMode } from "../noise/types";
@@ -42,7 +43,6 @@ export type ScoreDisplayMode = "score" | "piano" | "falling";
 export type ScoreZoomMode = "fit" | "fixed";
 export type ScoreKeyboard = "off" | "auto" | "25" | "37" | "49" | "61" | "76" | "88";
 export type ScoreKeyboardScroll = "fit" | "follow";
-export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
 export type ScaleDirection = "up" | "upDown";
 export type TheoryClef = "grand" | "treble" | "bass";
 export type TheoryListenInput = "midi" | "microphone";

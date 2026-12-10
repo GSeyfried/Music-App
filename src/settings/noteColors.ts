@@ -3,7 +3,11 @@
 // same way. Colors are computed here as rgb()/rgba() strings, which canvas and
 // CSS both accept.
 
-import type { AccuracyEncoding } from "./registry";
+// Leaf module: registry.ts imports DEFAULT_NOTE_COLORS from here, so nothing
+// here may import the registry (that was an import cycle).
+
+/** How a note's colour shows accuracy (setting notes.accuracyEncoding). */
+export type AccuracyEncoding = "brightness" | "saturation" | "opacity";
 import { SHARP_NOTE_NAMES } from "../lib/tuner";
 
 /** Swatch labels use all-sharp names (the shared table in lib/tuner.ts). */

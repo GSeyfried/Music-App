@@ -2,7 +2,7 @@
 // docs/projects/practice-lab/INTERFACE.md (Rust: crates/voiceloop-engine/src/practice,
 // crates/voiceloop-analysis/src/practice.rs). Keep in sync by hand.
 
-import type { NoteEvent, Onset } from "../engine/protocol";
+import type { NoteEvent, Onset } from "../engine/analysisEvents";
 import type { ContourAlignment, ContourReport, GlideShape } from "../models/domain";
 
 // ---- requests -----------------------------------------------------------------

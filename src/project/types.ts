@@ -1,4 +1,4 @@
-import type { NoteEvent } from "../engine/protocol";
+import type { NoteEvent } from "../engine/analysisEvents";
 
 export type BitDepth = "int16" | "int24" | "float32";
 export type FitMode = "trim" | "reject";

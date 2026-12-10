@@ -17,6 +17,7 @@
 //      `Record<Kind, ...>` tables fail the typecheck until text is added).
 
 import { DEFAULT_TRACK_LOOP, type AudioDevice, type TrackLoop, type TrackLoopMode, type TransportState } from "../models/domain";
+import type { NoteEvent, Onset } from "./analysisEvents";
 import type { PracticeCommands, PracticeEvent, TransportMap } from "../practice/types";
 import type { ProjectCommands, ProjectEngineEvent } from "../project/types";
 import type { ArrangementCommands, ArrangementEngineEvent } from "../produce/types";
@@ -682,22 +683,7 @@ export interface PitchUpdate {
   transportMap?: TransportMap | null;
 }
 
-export interface NoteEvent {
-  startFrame: number;
-  endFrame: number;
-  note: number;
-  midi: number;
-  cents: number;
-  stabilityCents: number;
-  clarity: number;
-  frames: number;
-}
-
-export interface Onset {
-  frame: number;
-  levelDb: number;
-  riseDb: number;
-}
+export type { NoteEvent, Onset } from "./analysisEvents";
 
 /** Mirrors voiceloop-analysis `percussion::HitTimbre`: what an onset sounded like. */
 export interface HitTimbre {
