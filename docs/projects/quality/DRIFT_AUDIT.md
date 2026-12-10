@@ -85,7 +85,15 @@ Derived measures:
   mirrored on purpose.
 - **Settings twins**: registry ids whose last segment reduces to the same
   word set. For example, `rangeLowMidi`, `keyboard.lowMidi` and `midiLowNote`
-  all reduce to "low midi".
+  all reduce to "low midi". A group is settled (not reported) when its ids
+  are one shared setting plus per-tool overrides (registry `inherits`), or
+  when a row of SETTINGS_INDEX.md's
+  [Similar names, different settings](../settings/SETTINGS_INDEX.md#similar-names-different-settings)
+  table covers it. Rows whose reason says PENDING stay reported, labelled
+  "(PENDING)".
+- **Totals**: the summary ends with uncapped counts (duplicate candidates,
+  repeated-code groups, file cycles, open settings-twin groups), also in
+  `graph.json` under `analysis.totals`, for before/after comparisons.
 
 ### How useful is it? (tested against what reading the code found)
 
@@ -241,7 +249,7 @@ Run `npm run graph -- --diff` before and after.
   (`glider:<difficulty>`, `grooveEcho:<difficulty>`, `beatLab:<beatId>`, `pulseGap`, `catcher`).
   `migrateLegacyScores()` runs in `appSettings.load`: it folds the four legacy maps in (the
   higher value wins; default zeros are dropped, except Beat Lab's) and removes their ids.
-- **0d partly.** `PitchGlider.tsx` uses `isTypingTarget`. The type cycles are untouched.
+- **0d partly.** `PitchGlider.tsx` uses `isTypingTarget`. Two of the three type cycles are broken (round 2, below).
 - **1 done.** `session/hold.ts` (`stepHold`, idle/tracking/held/lost) replaces
   `practice/startNote.ts`, the Range Finder hold in `games/logic.ts` (`isSteadyPitch`, `stepHold`,
   `holdProgress`) and the Glider's `stepVoiceStart`. All three callers read their existing
@@ -314,6 +322,79 @@ Run `npm run graph -- --diff` before and after.
   It replaced the copies in Theory (trainer and exercise), the Glider, the reading input, Note
   Defence, Pitch Catcher, the drum keys, Scales, Wait, Steady, Sing it back, Tuner & range and Play
   along. The Explain panel's Escape owner keeps its own (narrower) check on purpose.
+
+### Progress (2026-12-09, drift cleanup round 2)
+
+Graph on `main` at ae48448 vs this round's last commit (`npm run graph`, Totals line):
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Duplicate candidates | 309 | 303 |
+| Repeated-code groups (3+ files) | 123 | 115 |
+| File import cycles | 7 | 5 |
+| Same-meaning settings groups reported | 36 | 5 (all PENDING) |
+| SETTINGS_INDEX exists/wired rows with no registry entry | 81 | 0 |
+
+Of the 36 settings groups, 7 are now one shared setting plus overrides and 24
+are triaged as different settings, with the reason, in SETTINGS_INDEX.md.
+
+- **Pointer drag** done. `lib/pointerDrag.ts` `startPointerDrag` replaces the
+  window pointermove/up wiring in `Popover` (move), `WidgetFrame` (resize) and
+  the Explain panel (width). All three now also end on `pointercancel`.
+- **VexFlow load/error** done. `notation/vexflow.ts` `useVexFlowDraw(host, draw,
+  deps, { prepare, watch })` owns the cancelled flag, the error state and the
+  redraw trigger for `BeatNotation`, `ReadingNotation`, `TheoryStaff`,
+  `notation/Staff` and `ScoreView`.
+- **Explainer boilerplate** done. `usePitchStream()` reads the demo voice
+  itself (shell.tsx); `beginCanvas` (background now optional, jsdom-safe)
+  replaces the fit/transform/clear copies in three explainers and the MIDI
+  monitor; `lib/theme.ts` `readToken` replaces three local `css()` helpers.
+- **Drum mic start** done. `games/useDrumInput.ts` `useEnsureDrumInput()` is
+  the one "start input when `groove.inputMode` is microphone" check for Beat
+  Lab, GROOVE Echo and Pulse Gap. The graph still lists the three call sites
+  (one line each), which is expected.
+- **Cycles** 2 of 3 broken (step 0d). `AccuracyEncoding` lives in
+  `settings/noteColors.ts` (registry re-exports it); `NoteEvent`/`Onset` live in
+  the leaf `engine/analysisEvents.ts` (protocol re-exports them). Skipped on
+  purpose: `SettingControl → details/SettingDetails → explainers/Explainer →
+  SettingControl`. Both forward edges are `lazy()` imports, so there is no
+  module-evaluation cycle; it is a recursive UI (a setting's details show
+  setting controls). Breaking it would mean injecting `SettingControl` as a
+  prop through two lazy layers for no runtime gain.
+- **Engine streams** done (step 9, first half). `voiceloop-engine/src/stream.rs`
+  holds `stream_setup` (config, buffer size, requested size),
+  `build_for_format!` (sample-format dispatch), `CallbackClock` (first
+  timestamp + xrun detector) and `error_callback`. The realtime parts allocate,
+  lock, log and do I/O nowhere. Still shared by name only: the
+  `CaptureInfo`/`OutputInfo` fields (hand-mirrored wire shapes with 55 field
+  reads across crates; a flattened struct is not worth that churn) and the
+  per-direction `set_route`. `npm run engine:test` (271 + 2 passed) and
+  `cargo build -p voiceloop` pass; not run on audio hardware.
+- **Settings** (step 6, part). Merged with the `inherits` model: new shared
+  `nav.letterShortcuts` (Theory and wiki letter shortcuts follow it) and
+  `games.adaptChallenge` (Pitch Catcher's and GROOVE Echo's adaptive challenge
+  follow it); Beat Lab and Pulse Gap tempo override `groove.bpm` but keep their
+  own 80 BPM default. No storage migration was needed: schema 2 stores only
+  changed values, the shared defaults equal the old ones, and a stored value
+  stays as that tool's override (tested in `consolidation.test.ts`). All reads
+  go through the resolver. The 81 index rows are marked **(engine)** (67),
+  **(project)** (7), **(track)** (5), **(Pocket)** (1); stale: `tuner.range`
+  (no code or control; now `proposed`, with the real fixed 65–1400 Hz engine
+  range), and `view.loopRingBins` is noted as the engine constant
+  `LAYER_SUMMARY_BINS`. Transport and metronome defaults were filled from Rust.
+- **Store base** done (step 5, first half). `lib/store.ts` `SnapshotStore`
+  holds the listeners, `subscribe`, `getSnapshot` and shallow-merge `set` for
+  the engine, nav, project, practice, score and arrangement stores.
+- **Misplaced modules** skipped. `lib/useBestScore.ts` is also read by
+  `workspaces/PracticeHub.tsx` and holds keys for Theory; moving it into
+  `games/` would make those import a feature folder. `library/rhythmTiming.ts`
+  is the Library button's schedule and its only caller is `LibraryTab`; it
+  already imports the Beat Lab logic it builds on. The graph also now flags
+  `lib/format.ts → produce` (community drift; generic helpers, not moved).
+- **Spotted**: a stray iCloud copy `src/settings/appSettings 2.ts` was tracked
+  in git (added in b60dcef); removed. The fresh worktree also needed an empty
+  `dist/` for `cargo build -p voiceloop` (`tauri::generate_context!` checks
+  `frontendDist`).
 
 | # | Step | Impact | Effort |
 | --- | --- | --- | --- |
@@ -418,3 +499,9 @@ removed.
   `glider-settings` kind of drift; it is not built yet.
 - Real-user walkthrough before any rename or merge (consolidation audit
   rule).
+- Round 2 leftovers: one reading range, clef and accidentals setting for
+  Theory and the reading games (needs the clef enums unified: "grand" vs
+  "both"); one input-source enum (`reading.inputMode`, `groove.inputMode`);
+  a `makeStoreContext` for the store contexts (they differ in per-client
+  caching and connect timing); the second half of step 9 (one session host
+  for `practice/mod.rs` and `score_follow.rs`).
