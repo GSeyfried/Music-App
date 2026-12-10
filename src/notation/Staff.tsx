@@ -5,12 +5,12 @@
 // lines are justified) and draws them in the theme's ink. Notes take the note
 // color map only when notation.colorNotes is on.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
 import { planNotation, type NotationPlan, type NotationSettings } from "./engrave";
 import { MAJOR_BY_FIFTHS } from "./key";
-import { loadVexFlow, useRedrawTriggers, type VF } from "./vexflow";
+import { useVexFlowDraw, type VF } from "./vexflow";
 import { beamByBeat, breakLines, drawStave, drawTie, headerWidth as staveHeaderWidth, lineSpan, readInk, STAFF_SPACE, svgContext } from "./stave";
 import type { QuantizeOptions, TimedNote } from "./quantize";
 
@@ -194,7 +194,6 @@ export function Staff({
   overrides?: StaffOverrides;
 }) {
   const el = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState<string | null>(null);
   const colors = useAppSetting("notes.colorMap");
   const encoding = useAppSetting("notes.accuracyEncoding");
   const o = overrides ?? {};
@@ -215,29 +214,17 @@ export function Staff({
   const clef = o.clef ?? stored.clef;
   const minNote = o.minNote ?? stored.minNote;
   const minRest = o.minRest ?? stored.minRest;
-  const redraw = useRedrawTriggers(el);
   const plan = useMemo(
     () => planNotation(notes, options, { meter, keySignature, clef, minNote, minRest }),
     [notes, options, meter, keySignature, clef, minNote, minRest],
   );
-  useEffect(() => {
-    let cancelled = false;
-    if (!el.current) return;
-    if (plan.measures.length === 0) {
-      el.current.innerHTML = "";
-      return;
-    }
-    loadVexFlow()
-      .then((mod) => {
-        if (cancelled || !el.current) return;
-        render(mod, el.current, plan, scale, colorNotes, highlight);
-        setError(null);
-      })
-      .catch((e: unknown) => !cancelled && setError(String(e)));
-    return () => {
-      cancelled = true;
-    };
-  }, [plan, scale, colorNotes, colors, encoding, redraw, highlight]);
+  const error = useVexFlowDraw(el, (vf, host) => render(vf, host, plan, scale, colorNotes, highlight), [plan, scale, colorNotes, colors, encoding, highlight], {
+    prepare: (host) => {
+      if (plan.measures.length > 0) return;
+      host.innerHTML = "";
+      return false;
+    },
+  });
   return (
     <figure className="staff" aria-label={label}>
       <div ref={el} className="staff-canvas" />

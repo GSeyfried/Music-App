@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { useRef } from "react";
+import { useVexFlowDraw } from "../notation/vexflow";
 import { beamByBeat, drawStave, readInk, svgContext } from "../notation/stave";
 import type { RhythmPattern } from "./grooveLogic";
 import { inferStepsPerBeat, planBeatNotation } from "./beatNotationPlan";
@@ -8,59 +8,49 @@ const KEY = { kick: "f/3", snare: "c/5", hat: "g/5" } as const;
 
 export function BeatNotation({ pattern, bpm, meter = "4/4", stepsPerBeat, label = "Percussion score" }: { pattern: RhythmPattern; bpm: number; meter?: string; stepsPerBeat?: number; label?: string }) {
   const host = useRef<HTMLDivElement>(null);
-  const [error, setError] = useState(false);
-  const redraw = useRedrawTriggers(host);
   const steps = stepsPerBeat ?? inferStepsPerBeat(pattern);
   const patternKey = pattern.hits.map((hit) => `${hit.beat}:${hit.lane}:${hit.durationBeats ?? ""}:${hit.accent ? 1 : 0}`).join("|");
 
-  useEffect(() => {
-    let cancelled = false;
-    const el = host.current;
-    if (!el) return;
-    el.replaceChildren();
-    loadVexFlow().then((vf) => {
-      if (cancelled || !host.current) return;
-      try {
-        const { StaveNote, Voice, Formatter, Tuplet, Articulation, Dot } = vf;
-        const width = Math.max(460, Math.min(940, host.current.clientWidth || 760));
-        const { ink, lines } = readInk(host.current);
-        const context = svgContext(vf, host.current, { width, height: 170, ink });
-        const timeSpec = meter.split(" ")[0];
-        // Final barline at the end of the pattern (REQUESTS #17).
-        const stave = drawStave(vf, context, { x: 16, y: 35, width: width - 32 }, { clef: "percussion", timeSpec, endBar: "end" }, { ink, lines });
-        const planned = planBeatNotation(pattern, pattern.beats, steps);
-        const notes = planned.map((cell) => {
-          const note = new StaveNote({
-            clef: "percussion",
-            keys: cell.rest ? ["b/4"] : cell.lanes.map((lane) => KEY[lane]),
-            duration: `${cell.duration}${cell.rest ? "r" : ""}`,
-          });
-          if (cell.accent && !cell.rest) note.addModifier(new Articulation("a>"), 0);
-          if (cell.dots) Dot.buildAndAttach([note], { all: true });
-          note.setStyle({ fillStyle: ink, strokeStyle: ink });
-          note.setLedgerLineStyle({ fillStyle: lines, strokeStyle: lines });
-          return note;
+  const error = useVexFlowDraw(
+    host,
+    (vf, el) => {
+      const { StaveNote, Voice, Formatter, Tuplet, Articulation, Dot } = vf;
+      const width = Math.max(460, Math.min(940, el.clientWidth || 760));
+      const { ink, lines } = readInk(el);
+      const context = svgContext(vf, el, { width, height: 170, ink });
+      const timeSpec = meter.split(" ")[0];
+      // Final barline at the end of the pattern (REQUESTS #17).
+      const stave = drawStave(vf, context, { x: 16, y: 35, width: width - 32 }, { clef: "percussion", timeSpec, endBar: "end" }, { ink, lines });
+      const planned = planBeatNotation(pattern, pattern.beats, steps);
+      const notes = planned.map((cell) => {
+        const note = new StaveNote({
+          clef: "percussion",
+          keys: cell.rest ? ["b/4"] : cell.lanes.map((lane) => KEY[lane]),
+          duration: `${cell.duration}${cell.rest ? "r" : ""}`,
         });
-        const tuplets = [] as InstanceType<typeof Tuplet>[];
-        if (steps === 3) {
-          for (let i = 0; i < notes.length; i += 3) tuplets.push(new Tuplet(notes.slice(i, i + 3), { numNotes: 3, notesOccupied: 2, bracketed: true }));
-        }
-        // Beam by beat (the old 1/8 or 1/16 groups left every eighth and sixteenth unbeamed).
-        const [beats, beatType] = timeSpec.split("/").map(Number);
-        const beams = beamByBeat(vf, notes, { beats: beats || pattern.beats, beatType: beatType || 4, ink });
-        const voice = new Voice({ numBeats: pattern.beats, beatValue: 4 }).setStrict(false).addTickables(notes);
-        const formatter = new Formatter().joinVoices([voice]);
-        formatter.format([voice], width - 115);
-        voice.draw(context, stave);
-        beams.forEach((beam) => beam.setContext(context).draw());
-        tuplets.forEach((tuplet) => tuplet.setContext(context).draw());
-        setError(false);
-      } catch {
-        setError(true);
+        if (cell.accent && !cell.rest) note.addModifier(new Articulation("a>"), 0);
+        if (cell.dots) Dot.buildAndAttach([note], { all: true });
+        note.setStyle({ fillStyle: ink, strokeStyle: ink });
+        note.setLedgerLineStyle({ fillStyle: lines, strokeStyle: lines });
+        return note;
+      });
+      const tuplets = [] as InstanceType<typeof Tuplet>[];
+      if (steps === 3) {
+        for (let i = 0; i < notes.length; i += 3) tuplets.push(new Tuplet(notes.slice(i, i + 3), { numNotes: 3, notesOccupied: 2, bracketed: true }));
       }
-    }).catch(() => !cancelled && setError(true));
-    return () => { cancelled = true; };
-  }, [pattern.id, pattern.name, pattern.beats, patternKey, bpm, meter, steps, redraw]);
+      // Beam by beat (the old 1/8 or 1/16 groups left every eighth and sixteenth unbeamed).
+      const [beats, beatType] = timeSpec.split("/").map(Number);
+      const beams = beamByBeat(vf, notes, { beats: beats || pattern.beats, beatType: beatType || 4, ink });
+      const voice = new Voice({ numBeats: pattern.beats, beatValue: 4 }).setStrict(false).addTickables(notes);
+      const formatter = new Formatter().joinVoices([voice]);
+      formatter.format([voice], width - 115);
+      voice.draw(context, stave);
+      beams.forEach((beam) => beam.setContext(context).draw());
+      tuplets.forEach((tuplet) => tuplet.setContext(context).draw());
+    },
+    [pattern.id, pattern.name, pattern.beats, patternKey, bpm, meter, steps],
+    { prepare: (el) => void el.replaceChildren() },
+  );
 
   return (
     <figure className="beat-notation" aria-label={label}>

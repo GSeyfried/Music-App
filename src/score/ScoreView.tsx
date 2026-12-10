@@ -5,7 +5,7 @@
 // display options change. Cursor, marks and selection restyle what is drawn.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { loadVexFlow, useRedrawTriggers } from "../notation/vexflow";
+import { useVexFlowDraw } from "../notation/vexflow";
 import { readInk } from "../notation/stave";
 import { planPart } from "./layout";
 import { renderPlan, type RenderResult } from "./render";
@@ -59,32 +59,24 @@ export function ScoreView({
   const canvas = useRef<HTMLDivElement>(null);
   const cursorEl = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState<RenderResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const redraw = useRedrawTriggers(host);
   const plan = useMemo(() => planPart(score, partId, { showLyrics, showDynamics }), [score, partId, showLyrics, showDynamics]);
 
   // Full draw.
-  useEffect(() => {
-    let cancelled = false;
-    const el = canvas.current;
-    if (!el || !plan) return;
-    loadVexFlow()
-      .then((vf) => {
-        if (cancelled || !canvas.current) return;
-        const { ink, lines: lineInk } = readInk(canvas.current);
-        try {
-          setDrawn(renderPlan(vf, canvas.current, plan, { scale: zoom, fitMax: fitMax ?? undefined, measureNumbers, ink, lineInk }));
-          setError(null);
-        } catch (e) {
-          setDrawn(null);
-          setError(String(e));
-        }
-      })
-      .catch((e: unknown) => !cancelled && setError(String(e)));
-    return () => {
-      cancelled = true;
-    };
-  }, [plan, zoom, fitMax, measureNumbers, redraw]);
+  const error = useVexFlowDraw(
+    canvas,
+    (vf, el) => {
+      if (!plan) return;
+      const { ink, lines: lineInk } = readInk(el);
+      try {
+        setDrawn(renderPlan(vf, el, plan, { scale: zoom, fitMax: fitMax ?? undefined, measureNumbers, ink, lineInk }));
+      } catch (e) {
+        setDrawn(null);
+        throw e;
+      }
+    },
+    [plan, zoom, fitMax, measureNumbers],
+    { prepare: () => (plan ? undefined : false), watch: host },
+  );
 
   // Marks and cursor: restyle existing SVG.
   useLayoutEffect(() => {

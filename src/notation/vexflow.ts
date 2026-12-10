@@ -1,8 +1,9 @@
 // Shared VexFlow plumbing for every staff view (notation/Staff, score/ScoreView,
-// theory/TheoryStaff, games/BeatNotation): one lazy loader and one redraw
-// hook. Stave building (ink, decoration, barlines, beams, ties) is stave.ts.
+// theory/TheoryStaff, games/BeatNotation, games/ReadingNotation): one lazy
+// loader, one redraw hook and one load/draw/error hook (useVexFlowDraw).
+// Stave building (ink, decoration, barlines, beams, ties) is stave.ts.
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState, type DependencyList, type RefObject } from "react";
 
 export type VF = typeof import("vexflow");
 
@@ -59,4 +60,49 @@ export function useRedrawTriggers(el: RefObject<HTMLElement | null>): number {
     };
   }, [el]);
   return tick;
+}
+
+export interface VexFlowDrawOptions<T extends HTMLElement> {
+  /**
+   * Runs synchronously when the effect fires, before VexFlow is loaded (clear
+   * the host, hold its height). Return false to skip drawing (nothing to show);
+   * VexFlow is then not loaded.
+   */
+  prepare?: (el: T) => boolean | void;
+  /** Element whose width/theme changes trigger a redraw (default: the host). */
+  watch?: RefObject<HTMLElement | null>;
+}
+
+/**
+ * Load VexFlow and draw into `host` whenever `deps`, the theme or the width
+ * change. A draw that throws (or a failed load) is reported as the returned
+ * error message; a later successful draw clears it. Every staff view uses this
+ * instead of its own cancelled flag and error state.
+ */
+export function useVexFlowDraw<T extends HTMLElement>(
+  host: RefObject<T | null>,
+  draw: (vf: VF, el: T) => void,
+  deps: DependencyList,
+  options: VexFlowDrawOptions<T> = {},
+): string | null {
+  const [error, setError] = useState<string | null>(null);
+  const redraw = useRedrawTriggers(options.watch ?? host);
+  useEffect(() => {
+    let cancelled = false;
+    const el = host.current;
+    if (!el) return;
+    if (options.prepare?.(el) === false) return;
+    loadVexFlow()
+      .then((vf) => {
+        if (cancelled || !host.current) return;
+        draw(vf, host.current);
+        setError(null);
+      })
+      .catch((e: unknown) => !cancelled && setError(String(e)));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- callers list what their draw reads
+  }, [...deps, redraw]);
+  return error;
 }
