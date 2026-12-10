@@ -9,6 +9,7 @@
 // ignored by EngineStore) and reports command errors through EngineStore's
 // shared error list, so they show in the same alert area as everything else.
 
+import { SnapshotStore } from "../lib/store";
 import type { EngineClient } from "../engine/client";
 import { toEngineError, type EngineEvent } from "../engine/protocol";
 import type { EngineStore } from "../engine/store";
@@ -75,21 +76,7 @@ export interface PracticeLive {
   progressAt: number;
 }
 
-export class PracticeStore {
-  private snapshot: PracticeSnapshot = {
-    status: null,
-    unsupported: false,
-    references: [],
-    selectedId: null,
-    detail: null,
-    result: null,
-    resultTrend: null,
-    config: DEFAULT_PRACTICE_CONFIG,
-    view: "library",
-    busy: false,
-    lastAttemptOptions: {},
-  };
-  private listeners = new Set<() => void>();
+export class PracticeStore extends SnapshotStore<PracticeSnapshot> {
   /** Increments on every practiceState event (orders command replies against events). */
   private stateSeq = 0;
   readonly live: PracticeLive = { trace: [], progress: null, anchor: null, progressAt: 0 };
@@ -97,18 +84,20 @@ export class PracticeStore {
   constructor(
     private client: EngineClient,
     private engineStore: EngineStore,
-  ) {}
-
-  getSnapshot = (): PracticeSnapshot => this.snapshot;
-
-  subscribe = (l: () => void): (() => void) => {
-    this.listeners.add(l);
-    return () => this.listeners.delete(l);
-  };
-
-  private set(patch: Partial<PracticeSnapshot>): void {
-    this.snapshot = { ...this.snapshot, ...patch };
-    for (const l of [...this.listeners]) l();
+  ) {
+    super({
+      status: null,
+      unsupported: false,
+      references: [],
+      selectedId: null,
+      detail: null,
+      result: null,
+      resultTrend: null,
+      config: DEFAULT_PRACTICE_CONFIG,
+      view: "library",
+      busy: false,
+      lastAttemptOptions: {},
+    });
   }
 
   /** Subscribe to engine events and load the library. Returns an unsubscribe function. */

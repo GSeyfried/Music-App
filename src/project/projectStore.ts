@@ -1,3 +1,4 @@
+import { SnapshotStore } from "../lib/store";
 import type { EngineClient } from "../engine/client";
 import { continueNativeClose, onNativeCloseRequested, projectDialogs, recoveryDirectory } from "../engine/bridge";
 import { toEngineError, type EngineEvent } from "../engine/protocol";
@@ -91,37 +92,25 @@ function operationKind(request: ProjectRequest): OpKind | null {
   }
 }
 
-export class ProjectStore {
-  private snapshot: ProjectSnapshot = {
-    project: null,
-    recovery: null,
-    recoveryDir: null,
-    recentPaths: loadRecents(),
-    operation: null,
-    closePrompt: false,
-    closingAfterSave: false,
-    unsupported: false,
-    lastMessage: null,
-  };
-  private listeners = new Set<() => void>();
+export class ProjectStore extends SnapshotStore<ProjectSnapshot> {
   private outcomes = new Map<number, ProjectEvent>();
   private waiters = new Map<number, (event: ProjectEvent) => void>();
 
   constructor(
     private client: EngineClient,
     private engineStore: EngineStore,
-  ) {}
-
-  getSnapshot = (): ProjectSnapshot => this.snapshot;
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  private set(patch: Partial<ProjectSnapshot>): void {
-    this.snapshot = { ...this.snapshot, ...patch };
-    for (const listener of [...this.listeners]) listener();
+  ) {
+    super({
+      project: null,
+      recovery: null,
+      recoveryDir: null,
+      recentPaths: loadRecents(),
+      operation: null,
+      closePrompt: false,
+      closingAfterSave: false,
+      unsupported: false,
+      lastMessage: null,
+    });
   }
 
   async connect(): Promise<() => void> {

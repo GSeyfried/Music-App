@@ -23,6 +23,8 @@
 // (LegacyNavTab): it means "practice", so old deep links, saved Continue
 // cards and callers keep working (./navMigration.ts).
 
+import { SnapshotStore } from "../lib/store";
+
 export type NavTab = "studio" | "produce" | "practice" | "library";
 export const NAV_TABS: readonly NavTab[] = ["studio", "produce", "practice", "library"];
 
@@ -74,22 +76,13 @@ export function migrateNavSnapshot(old: { active: LegacyNavTab; stacks: Partial<
   return { active: toNavTab(old.active), stacks };
 }
 
-export class NavStore {
-  private snapshot: NavSnapshot;
-  private listeners = new Set<() => void>();
+export class NavStore extends SnapshotStore<NavSnapshot> {
   private opensTo: TabOpensTo | (() => TabOpensTo);
 
   constructor(options: NavStoreOptions = {}) {
-    this.snapshot = migrateNavSnapshot({ active: options.initialTab ?? "studio", stacks: { ...emptyStacks(), ...(options.initialStacks ?? {}) } });
+    super(migrateNavSnapshot({ active: options.initialTab ?? "studio", stacks: { ...emptyStacks(), ...(options.initialStacks ?? {}) } }));
     this.opensTo = options.tabOpensTo ?? "resume";
   }
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  getSnapshot = (): NavSnapshot => this.snapshot;
 
   /** Change the tab-switch behaviour later (e.g. when the setting changes). */
   setTabOpensTo(value: TabOpensTo | (() => TabOpensTo)): void {
@@ -165,7 +158,6 @@ export class NavStore {
   private commit(next: NavSnapshot): void {
     const prev = this.snapshot;
     if (next.active === prev.active && NAV_TABS.every((t) => next.stacks[t] === prev.stacks[t])) return;
-    this.snapshot = next;
-    for (const listener of this.listeners) listener();
+    this.publish(next);
   }
 }

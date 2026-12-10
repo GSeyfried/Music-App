@@ -7,6 +7,7 @@
 // local edit happened meanwhile. On an error the message is shown and the
 // page resyncs from `arrangement_get`, so the UI never drifts from the engine.
 
+import { SnapshotStore } from "../lib/store";
 import type { EngineClient } from "../engine/client";
 import { toEngineError } from "../engine/protocol";
 import type { EngineStore } from "../engine/store";
@@ -58,9 +59,7 @@ interface UndoEntry {
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export class ArrangementStore {
-  private state: ArrangementState;
-  private listeners = new Set<() => void>();
+export class ArrangementStore extends SnapshotStore<ArrangementState> {
   private undoStack: UndoEntry[] = [];
   private redoStack: UndoEntry[] = [];
   private version = 0;
@@ -73,7 +72,7 @@ export class ArrangementStore {
     private readonly client: EngineClient,
     private readonly engine: EngineStore,
   ) {
-    this.state = {
+    super({
       doc: { arrangement: emptyArrangement(), assets: [] },
       draft: null,
       loaded: false,
@@ -84,25 +83,11 @@ export class ArrangementStore {
       undoLabel: null,
       redoLabel: null,
       lastLoopRange: null,
-    };
-  }
-
-  // ---- React binding -----------------------------------------------------------
-
-  getSnapshot = (): ArrangementState => this.state;
-
-  subscribe = (l: () => void): (() => void) => {
-    this.listeners.add(l);
-    return () => this.listeners.delete(l);
-  };
-
-  private set(patch: Partial<ArrangementState>): void {
-    this.state = { ...this.state, ...patch };
-    for (const l of [...this.listeners]) l();
+    });
   }
 
   get arrangement(): Arrangement {
-    return this.state.doc.arrangement;
+    return this.snapshot.doc.arrangement;
   }
 
   private error(e: unknown): void {
@@ -134,14 +119,14 @@ export class ArrangementStore {
   }
 
   private adopt(doc: ArrangementDoc): void {
-    const keepArrangement = sameJson(doc.arrangement, this.state.doc.arrangement);
-    const keepAssets = sameJson(doc.assets, this.state.doc.assets);
+    const keepArrangement = sameJson(doc.arrangement, this.snapshot.doc.arrangement);
+    const keepAssets = sameJson(doc.assets, this.snapshot.doc.assets);
     const next = {
-      arrangement: keepArrangement ? this.state.doc.arrangement : doc.arrangement,
-      assets: keepAssets ? this.state.doc.assets : doc.assets,
+      arrangement: keepArrangement ? this.snapshot.doc.arrangement : doc.arrangement,
+      assets: keepAssets ? this.snapshot.doc.assets : doc.assets,
     };
-    if (next.arrangement === this.state.doc.arrangement && next.assets === this.state.doc.assets) return;
-    this.set({ doc: next, selection: this.cleanSelection(this.state.selection, next.arrangement) });
+    if (next.arrangement === this.snapshot.doc.arrangement && next.assets === this.snapshot.doc.assets) return;
+    this.set({ doc: next, selection: this.cleanSelection(this.snapshot.selection, next.arrangement) });
   }
 
   private cleanSelection(sel: Selection, a: Arrangement): Selection {
@@ -159,9 +144,9 @@ export class ArrangementStore {
    * (a slider being dragged, a color being picked) are one undo step.
    */
   apply(label: string, fn: (a: Arrangement) => Arrangement, selection?: Partial<Selection>, coalesce?: string): void {
-    const before = this.state.doc.arrangement;
+    const before = this.snapshot.doc.arrangement;
     const after = fn(before);
-    const selectionBefore = this.state.selection;
+    const selectionBefore = this.snapshot.selection;
     const selectionAfter = this.cleanSelection({ ...selectionBefore, ...selection }, after);
     if (after === before) {
       this.set({ draft: null, selection: selectionAfter });
@@ -185,7 +170,7 @@ export class ArrangementStore {
 
   private replace(a: Arrangement, selection: Selection): void {
     this.version += 1;
-    this.set({ doc: { ...this.state.doc, arrangement: a }, draft: null, selection, dirty: true });
+    this.set({ doc: { ...this.snapshot.doc, arrangement: a }, draft: null, selection, dirty: true });
     this.updateLabels();
     this.scheduleSync();
   }
@@ -196,7 +181,7 @@ export class ArrangementStore {
 
   /** Commit the current drag preview as one undoable edit. */
   commitDraft(label: string, selection?: Partial<Selection>): void {
-    const draft = this.state.draft;
+    const draft = this.snapshot.draft;
     if (!draft) return;
     this.apply(label, () => draft, selection);
   }
@@ -225,12 +210,12 @@ export class ArrangementStore {
   // ---- Selection, tool, cursor -----------------------------------------------------
 
   select(selection: Partial<Selection>): void {
-    this.set({ selection: this.cleanSelection({ ...this.state.selection, ...selection }, this.arrangement) });
+    this.set({ selection: this.cleanSelection({ ...this.snapshot.selection, ...selection }, this.arrangement) });
   }
 
   /** Click (replace), shift/cmd-click (toggle). Also selects the region's lane. */
   clickRegion(regionId: string, trackId: string, additive: boolean): void {
-    const cur = this.state.selection.regionIds;
+    const cur = this.snapshot.selection.regionIds;
     const regionIds = additive ? (cur.includes(regionId) ? cur.filter((id) => id !== regionId) : [...cur, regionId]) : [regionId];
     this.select({ regionIds, trackId });
   }
@@ -262,17 +247,17 @@ export class ArrangementStore {
       this.timer = null;
     }
     if (this.inflight) await this.inflight;
-    if (!this.state.dirty) return;
+    if (!this.snapshot.dirty) return;
     const sent = this.version;
-    const arrangement = this.state.doc.arrangement;
+    const arrangement = this.snapshot.doc.arrangement;
     this.inflight = (async () => {
       try {
         const reply = parseArrangementDoc(await this.client.call("arrangement_set", { arrangement }));
         if (this.version === sent) {
           this.adopt(reply);
           this.set({ dirty: false });
-        } else if (!sameJson(reply.assets, this.state.doc.assets)) {
-          this.set({ doc: { ...this.state.doc, assets: reply.assets } });
+        } else if (!sameJson(reply.assets, this.snapshot.doc.assets)) {
+          this.set({ doc: { ...this.snapshot.doc, assets: reply.assets } });
         }
       } catch (e) {
         this.error(e);
@@ -284,7 +269,7 @@ export class ArrangementStore {
     } finally {
       this.inflight = null;
     }
-    if (this.state.dirty && this.version !== sent) await this.flush();
+    if (this.snapshot.dirty && this.version !== sent) await this.flush();
   }
 
   /** Take the engine's copy after a failed edit. The redo history is dropped. */
@@ -305,15 +290,15 @@ export class ArrangementStore {
 
   async captureFromLooper(args: CaptureFromLooperArgs): Promise<boolean> {
     await this.flush();
-    const before = this.state.doc.arrangement;
-    const selectionBefore = this.state.selection;
+    const before = this.snapshot.doc.arrangement;
+    const selectionBefore = this.snapshot.selection;
     try {
       const doc = parseArrangementDoc(await this.client.call("arrangement_capture_from_looper", args));
       const after = doc.arrangement;
       const added = after.tracks.filter((t) => !before.tracks.some((b) => b.id === t.id));
       const selection: Selection = {
         regionIds: added.flatMap((t) => t.regions.map((r) => r.id)),
-        trackId: added[0]?.id ?? this.state.selection.trackId,
+        trackId: added[0]?.id ?? this.snapshot.selection.trackId,
       };
       this.version += 1;
       this.set({ doc, selection, dirty: false });
@@ -339,7 +324,7 @@ export class ArrangementStore {
     }
   }
 
-  async play(fromFrame: number = this.state.cursor): Promise<void> {
+  async play(fromFrame: number = this.snapshot.cursor): Promise<void> {
     await this.flush();
     try {
       await this.client.call("arrangement_play", { fromFrame: Math.max(0, Math.round(fromFrame)) });
@@ -380,6 +365,6 @@ export class ArrangementStore {
   dispose(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.listeners.clear();
+    this.clearListeners();
   }
 }

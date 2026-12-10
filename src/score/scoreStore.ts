@@ -7,6 +7,7 @@
 // sequence, start/stop) apply only if nothing newer happened since they
 // were sent, so a late reply never overwrites newer state.
 
+import { SnapshotStore } from "../lib/store";
 import type { EngineClient } from "../engine/client";
 import { toEngineError, type EngineEvent, type LooperCommand } from "../engine/protocol";
 import type { EngineStore } from "../engine/store";
@@ -122,39 +123,7 @@ export function playbackNotes(expected: ExpectedEvent[], score: Score | null, pe
   });
 }
 
-export class ScoreStore {
-  private snapshot: ScoreSnapshot = {
-    view: "library",
-    unsupported: false,
-    works: [],
-    query: "",
-    importReports: null,
-    busy: false,
-    work: null,
-    arrangementId: null,
-    score: null,
-    selection: DEFAULT_SELECTION,
-    range: null,
-    expected: null,
-    status: null,
-    marks: [],
-    cursor: null,
-    lastPlayed: null,
-    confidence: 1,
-    tempoRatio: null,
-    wrongTries: 0,
-    pass: 0,
-    passesCompleted: 0,
-    result: null,
-    resultExpected: null,
-    history: [],
-    playbackIndex: null,
-    playbackClock: null,
-    playStart: 0,
-    listenPass: 0,
-    listenPercent: null,
-  };
-  private listeners = new Set<() => void>();
+export class ScoreStore extends SnapshotStore<ScoreSnapshot> {
   /** Bumps on every scoreSession event (orders start/stop replies against events). */
   private statusSeq = 0;
   /** Bumps on every open/selection change (drops stale expected/work replies). */
@@ -166,18 +135,38 @@ export class ScoreStore {
   constructor(
     private client: EngineClient,
     private engineStore: EngineStore,
-  ) {}
-
-  getSnapshot = (): ScoreSnapshot => this.snapshot;
-
-  subscribe = (l: () => void): (() => void) => {
-    this.listeners.add(l);
-    return () => this.listeners.delete(l);
-  };
-
-  private set(patch: Partial<ScoreSnapshot>): void {
-    this.snapshot = { ...this.snapshot, ...patch };
-    for (const l of [...this.listeners]) l();
+  ) {
+    super({
+      view: "library",
+      unsupported: false,
+      works: [],
+      query: "",
+      importReports: null,
+      busy: false,
+      work: null,
+      arrangementId: null,
+      score: null,
+      selection: DEFAULT_SELECTION,
+      range: null,
+      expected: null,
+      status: null,
+      marks: [],
+      cursor: null,
+      lastPlayed: null,
+      confidence: 1,
+      tempoRatio: null,
+      wrongTries: 0,
+      pass: 0,
+      passesCompleted: 0,
+      result: null,
+      resultExpected: null,
+      history: [],
+      playbackIndex: null,
+      playbackClock: null,
+      playStart: 0,
+      listenPass: 0,
+      listenPercent: null,
+    });
   }
 
   async connect(): Promise<() => void> {

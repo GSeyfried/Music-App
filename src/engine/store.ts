@@ -9,6 +9,7 @@
 //             full looper clock/counters). Never triggers React. Visualisers
 //             read it from a requestAnimationFrame callback (lib/useFrame.ts).
 
+import { SnapshotStore } from "../lib/store";
 import { EMPTY_NOISE, type NoiseState } from "../noise/types";
 import type { AudioDevice, TransportState } from "../models/domain";
 import type { PracticeProgress, PracticeStatus, PracticeTakeEvent } from "../practice/types";
@@ -246,9 +247,7 @@ function looperView(s: LooperState): LooperView {
 
 const sameError = (a: EngineError, b: EngineError) => a.kind === b.kind && (a.message ?? "") === (b.message ?? "");
 
-export class EngineStore {
-  private snapshot: EngineSnapshot;
-  private listeners = new Set<() => void>();
+export class EngineStore extends SnapshotStore<EngineSnapshot> {
   private looperKey = "";
   private nextId = 1;
 
@@ -277,7 +276,7 @@ export class EngineStore {
   };
 
   constructor(transportKind: TransportKind = "native") {
-    this.snapshot = {
+    super({
       transportKind,
       devices: [],
       selectedDeviceId: null,
@@ -304,27 +303,19 @@ export class EngineStore {
       sessionInfo: null,
       arrangementPlaying: false,
       noise: EMPTY_NOISE,
-    };
+    });
   }
 
   // ---- React binding ---------------------------------------------------------
 
-  getSnapshot = (): EngineSnapshot => this.snapshot;
-
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
   /** Shallow-merge a change into the snapshot and notify (only if something differs). */
-  set(patch: Partial<EngineSnapshot>): void {
+  override set(patch: Partial<EngineSnapshot>): void {
     let changed = false;
     for (const key of Object.keys(patch) as (keyof EngineSnapshot)[]) {
       if (this.snapshot[key] !== patch[key]) changed = true;
     }
     if (!changed) return;
-    this.snapshot = { ...this.snapshot, ...patch };
-    for (const l of [...this.listeners]) l();
+    super.set(patch);
   }
 
   // ---- Events ------------------------------------------------------------------
