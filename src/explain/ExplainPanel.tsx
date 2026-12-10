@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useRef } from "react";
 import { openPopoverCount } from "../components/ui/Popover";
 import { Button, Segmented } from "../components/ui/controls";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { startPointerDrag } from "../lib/pointerDrag";
 import { useOptionalNavStore } from "../nav/NavContext";
 import { articleDoc, articleForDoc, wikiArticle, wikiNavPage } from "../wiki/registry";
 import { useExplain } from "./ExplainContext";
@@ -74,15 +75,8 @@ export function ExplainPanel() {
 
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault();
-    const startX = e.clientX;
     const start = width;
-    const move = (ev: PointerEvent) => setAppSetting("explain.width", Math.round(Math.min(900, Math.max(280, start + (startX - ev.clientX)))));
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    startPointerDrag(e, { move: (dx) => setAppSetting("explain.width", Math.round(Math.min(900, Math.max(280, start - dx)))) });
   };
 
   return (

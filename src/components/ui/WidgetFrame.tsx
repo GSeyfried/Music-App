@@ -8,6 +8,7 @@ import { useState, type ReactNode, type RefObject } from "react";
 import { getAppSetting, setAppSetting, useAppSetting } from "../../settings/appSettings";
 import { SETTINGS, settingById, type AppSettingId, type SettingDef } from "../../settings/registry";
 import { ToolOptions } from "./ToolOptions";
+import { startPointerDrag } from "../../lib/pointerDrag";
 import type { PageShortcut } from "../../lib/pageShortcuts";
 import { Button } from "./controls";
 import { Popover, type PopoverAnchor } from "./Popover";
@@ -73,23 +74,18 @@ export function ResizeHandle({
         e.preventDefault();
         e.stopPropagation();
         const start = { height: el.getBoundingClientRect().height || el.offsetHeight, wide };
-        const x0 = e.clientX;
-        const y0 = e.clientY;
         const lim = limits();
         let last = start;
-        const move = (ev: PointerEvent) => {
-          last = resizeFromDrag(start, ev.clientX - x0, ev.clientY - y0, lim);
-          onPreview(last);
-        };
-        const up = () => {
-          window.removeEventListener("pointermove", move);
-          window.removeEventListener("pointerup", up);
-          window.removeEventListener("pointercancel", up);
-          if (last !== start) onCommit(last);
-        };
-        window.addEventListener("pointermove", move);
-        window.addEventListener("pointerup", up);
-        window.addEventListener("pointercancel", up);
+        startPointerDrag(e, {
+          move: (dx, dy) => {
+            last = resizeFromDrag(start, dx, dy, lim);
+            onPreview(last);
+          },
+          // A cancelled drag still keeps the size the user saw (as before).
+          end: () => {
+            if (last !== start) onCommit(last);
+          },
+        });
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();

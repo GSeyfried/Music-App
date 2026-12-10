@@ -26,6 +26,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { startPointerDrag } from "../../lib/pointerDrag";
 
 export type PopoverPlacement = "below-start" | "below-end" | "inside-end";
 
@@ -242,18 +243,12 @@ export function Popover({
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const dx = e.clientX - r.left;
-    const dy = e.clientY - r.top;
-    const move = (ev: PointerEvent) => {
-      setDragged(true);
-      setPos(clampToViewport(ev.clientX - dx, ev.clientY - dy, r.width, r.height, window.innerWidth, window.innerHeight));
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    startPointerDrag(e, {
+      move: (dx, dy) => {
+        setDragged(true);
+        setPos(clampToViewport(r.left + dx, r.top + dy, r.width, r.height, window.innerWidth, window.innerHeight));
+      },
+    });
     e.preventDefault();
   };
 
