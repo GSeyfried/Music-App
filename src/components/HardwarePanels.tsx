@@ -24,7 +24,7 @@ import { applyMidi, useMidiEvents, type HeldNote } from "../instruments-ui/heldN
 import { drawCanvasKeyboard } from "../instruments-ui/canvasKeyboard";
 import { KEYBOARD_RANGES, keyName } from "../instruments-ui/keyboardGeometry";
 import { useAppSetting } from "../settings/appSettings";
-import { fitCanvas, setAttr, setText, useFrame } from "../lib/useFrame";
+import { beginCanvas, setAttr, setText, useFrame } from "../lib/useFrame";
 import { Button, Segmented, Stepper } from "./ui/controls";
 
 /** The config start_input would use now: saved settings, else status, else defaults. */
@@ -363,8 +363,9 @@ export function MidiActivity() {
     const c = canvas.current;
     if (palette.current && palette.current.version !== themeVersion()) dirty.current = true;
     if (!dirty.current || !c) return;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
+    const frame = beginCanvas(c);
+    if (!frame) return;
+    const { ctx, width, height } = frame;
     dirty.current = false;
     if (palette.current?.version !== themeVersion()) {
       palette.current = {
@@ -375,9 +376,6 @@ export function MidiActivity() {
       };
     }
     const keyColors = palette.current;
-    const { width, height, dpr } = fitCanvas(c);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
     const notes = new Map<number, number>();
     for (const h of held.current.values()) notes.set(h.note, Math.max(notes.get(h.note) ?? 0, h.velocity));
     drawCanvasKeyboard(ctx, {

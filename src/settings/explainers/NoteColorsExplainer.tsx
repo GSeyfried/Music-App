@@ -11,7 +11,7 @@ import { DigitalKeyboard, keyStatesFrom } from "../../instruments-ui/DigitalKeyb
 import { noteLabel } from "../../lib/tuner";
 import { NOTE_NAMES, noteColor, pitchClass } from "../noteColors";
 import type { AccuracyEncoding } from "../registry";
-import { usePitchStream, useDemoVoice, useExplainerFrame, type ExplainerProps } from "./shell";
+import { usePitchStream, useExplainerFrame, type ExplainerProps } from "./shell";
 import "./explainers-more.css";
 
 const ENCODINGS: { id: AccuracyEncoding; label: string }[] = [
@@ -65,8 +65,7 @@ function Swatches({ colors, current }: { colors: readonly string[]; current?: nu
 }
 
 function ReactiveView({ colors, on, strength }: { colors: readonly string[]; on: boolean; strength: number }) {
-  const voice = useDemoVoice();
-  const stream = usePitchStream(voice);
+  const stream = usePitchStream();
   const [pc, setPc] = useState<number | null>(null);
   const last = useRef<number | null>(null);
   useExplainerFrame((t) => {

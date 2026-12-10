@@ -90,14 +90,20 @@ interface StreamCtx {
 }
 const StreamContext = createContext<StreamCtx>({ source: "synthetic", liveQueue: [] });
 
-/** The pitch stream for a visual: the demo voice, or live frames. Restarts when the voice changes. */
-export function usePitchStream(voice: VoiceOptions = DEFAULT_VOICE): PitchStream {
+/**
+ * The pitch stream for a visual: the demo voice (from the explainers.voice.*
+ * settings unless `voice` is given), or live frames. Restarts when the voice
+ * changes.
+ */
+export function usePitchStream(voice?: VoiceOptions): PitchStream {
   const { source, liveQueue } = useContext(StreamContext);
+  const demo = useDemoVoice();
+  const v = voice ?? demo;
   return useMemo(() => {
     if (source === "live") return { pull: () => liveQueue.splice(0, liveQueue.length) };
-    const run = new VoiceRun(voice);
+    const run = new VoiceRun(v);
     return { pull: (t: number) => run.advanceTo(t) };
-  }, [source, liveQueue, voice]);
+  }, [source, liveQueue, v]);
 }
 
 /** Which signal the frame's switch selects (visuals with their own demo use it). */

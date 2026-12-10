@@ -56,27 +56,29 @@ export function fitCanvas(canvas: HTMLCanvasElement): { width: number; height: n
   return { width, height, dpr };
 }
 
-/** Reset the transform to CSS pixels and paint the whole canvas `bg`. */
+/** Reset the transform to CSS pixels, clear, and paint the whole canvas `bg` (if given). */
 export function paintBackground(
   ctx: CanvasRenderingContext2D,
   size: { width: number; height: number; dpr: number },
-  bg: string,
+  bg?: string,
 ): void {
   ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
   ctx.clearRect(0, 0, size.width, size.height);
+  if (bg === undefined) return;
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size.width, size.height);
 }
 
 /**
- * Start a frame on a canvas: fit it to its box, reset the transform and paint
- * the background. Null when there is no canvas or no 2D context (jsdom).
+ * Start a frame on a canvas: fit it to its box, reset the transform, clear it
+ * and paint the background (left transparent without `bg`). Null when there is
+ * no canvas or no 2D context (jsdom).
  */
 export function beginCanvas(
   canvas: HTMLCanvasElement | null,
-  bg: string,
+  bg?: string,
 ): { ctx: CanvasRenderingContext2D; width: number; height: number; dpr: number } | null {
-  if (!canvas) return null;
+  if (!canvas || typeof canvas.getContext !== "function") return null;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const size = fitCanvas(canvas);

@@ -6,7 +6,8 @@
 // input" the curve loops and your voice is drawn over it.
 
 import { useMemo, useRef } from "react";
-import { fitCanvas, setText } from "../../lib/useFrame";
+import { beginCanvas, setText } from "../../lib/useFrame";
+import { readToken } from "../../lib/theme";
 import { drawPitchLanes } from "../../instruments-ui/pitchLanes";
 import { readCanvasTheme, type CanvasTheme } from "../../lib/theme";
 import type { CurveSample, EvalParams, GlideShape, TargetContour, TraceFrame } from "../../models/domain";
@@ -75,17 +76,11 @@ export function demoSinger(voice: VoiceOptions): CurveSample[] {
   return out;
 }
 
-function css(el: Element, name: string, fallback: string): string {
-  const v = getComputedStyle(el).getPropertyValue(name).trim();
-  return v || fallback;
-}
 
 function draw(el: HTMLCanvasElement, theme: CanvasTheme, trace: TraceFrame[], target: TargetContour, now: number | null) {
-  const ctx = typeof el.getContext === "function" ? el.getContext("2d") : null;
-  if (!ctx) return;
-  const { width, height, dpr } = fitCanvas(el);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+  const frame = beginCanvas(el);
+  if (!frame) return;
+  const { ctx, width, height } = frame;
   const { notes, slotMs } = GLIDE_DEMO;
   const lo = Math.min(...notes) - 1;
   const hi = Math.max(...notes) + 1;
@@ -127,7 +122,7 @@ function draw(el: HTMLCanvasElement, theme: CanvasTheme, trace: TraceFrame[], ta
     ctx.stroke();
   };
   line(target.points, theme.text, 2);
-  line(trace.map((p) => p.sung), css(el, "--viz-pitch", theme.pitch), 1.5);
+  line(trace.map((p) => p.sung), readToken("--viz-pitch", theme.pitch, el), 1.5);
   if (now !== null) {
     ctx.fillStyle = theme.gridStrong;
     ctx.fillRect(Math.round(x(now)), 0, 1, height);

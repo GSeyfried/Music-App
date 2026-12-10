@@ -9,7 +9,7 @@ import { centsToAngle } from "../../lib/tuner";
 import { setAttr, setText } from "../../lib/useFrame";
 import { centsOff } from "./demoSignals";
 import { centsVerdict, dialRange, gameDials, OnTargetShare, practiceDials, referenceOffsetCents, type Dial, type Verdict } from "./explainerLogic";
-import { useDemoVoice, useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
+import { useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
 
 const VERDICT_TEXT: Record<Verdict, string> = { in: "counts", close: "close", out: "off", wobbly: "too wobbly" };
 
@@ -70,8 +70,7 @@ function dialsFor({ settingId, variant, value, read }: ExplainerProps): { dials:
 export default function CentsMeterExplainer(props: ExplainerProps) {
   const { dials, current, caption, stabilityLimit, offsetCents = 0 } = dialsFor(props);
   const range = dialRange(dials);
-  const voice = useDemoVoice();
-  const stream = usePitchStream(voice);
+  const stream = usePitchStream();
   const slots = useRef<Record<string, DialSlot>>({});
   const wobble = useRef<HTMLSpanElement>(null);
   const key = dials.map((d) => `${d.id}:${d.goodCents}:${d.closeCents}:${d.stabilityLimit}`).join("|");

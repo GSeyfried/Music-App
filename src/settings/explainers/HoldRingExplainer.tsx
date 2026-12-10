@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { setAttr, setText } from "../../lib/useFrame";
 import { noteLabel } from "../../lib/tuner";
 import { HOLD_IDLE, stepHoldRing, type HoldRules, type HoldState } from "./explainerLogic";
-import { useDemoVoice, useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
+import { useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
 
 const R = 42;
 const C = 2 * Math.PI * R;
@@ -45,8 +45,7 @@ export function rulesFor({ variant, value, read }: Pick<ExplainerProps, "variant
 
 export default function HoldRingExplainer(props: ExplainerProps) {
   const { rules, caption } = rulesFor(props);
-  const voice = useDemoVoice();
-  const stream = usePitchStream(voice);
+  const stream = usePitchStream();
   const state = useRef<HoldState>(HOLD_IDLE);
   const arc = useRef<SVGCircleElement>(null);
   const root = useRef<HTMLDivElement>(null);

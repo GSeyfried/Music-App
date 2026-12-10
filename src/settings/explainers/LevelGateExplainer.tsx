@@ -7,7 +7,8 @@
 import { useRef, type CSSProperties } from "react";
 import { dbToFraction } from "../../components/LevelMeter";
 import { SCORE_BAND_LABEL, SCORE_BAND_TOKEN, scoreBand, type ScoreBands } from "../../lib/scoreBand";
-import { fitCanvas, setText } from "../../lib/useFrame";
+import { beginCanvas, setText } from "../../lib/useFrame";
+import { readToken } from "../../lib/theme";
 import { DEFAULT_LEVEL, levelAt, levelEvent, passesGate } from "./demoSignals";
 import { bandZones, unreachableBands } from "./explainerLogic";
 import { useExplainerFrame, type ExplainerProps } from "./shell";
@@ -16,9 +17,6 @@ const WINDOW_MS = 3000;
 /** Example scores placed on the bar. */
 export const EXAMPLE_SCORES = [30, 55, 72, 90];
 
-function css(el: Element, name: string, fallback: string): string {
-  return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
-}
 
 function LevelStrip({ minLevelDb, minRiseDb, focus }: { minLevelDb: number; minRiseDb: number; focus: "level" | "rise" }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -37,15 +35,12 @@ function LevelStrip({ minLevelDb, minRiseDb, focus }: { minLevelDb: number; minR
       else swells++;
     }
     setText(tally.current, `${taps} taps and ${swells} swells counted`);
-    if (!el || typeof el.getContext !== "function") return;
-    const ctx = el.getContext("2d");
-    if (!ctx) return;
-    const { width, height, dpr } = fitCanvas(el);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    const frame = beginCanvas(el);
+    if (!el || !frame) return;
+    const { ctx, width, height } = frame;
     const x = (ft: number) => width - ((t - ft) / WINDOW_MS) * width;
     const y = (db: number) => height - dbToFraction(db) * height;
-    ctx.strokeStyle = css(el, "--viz-pitch", "#6ee7d2");
+    ctx.strokeStyle = readToken("--viz-pitch", "#6ee7d2", el);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let px = 0; px <= width; px += 2) {
@@ -55,7 +50,7 @@ function LevelStrip({ minLevelDb, minRiseDb, focus }: { minLevelDb: number; minR
       else ctx.lineTo(px, y(db));
     }
     ctx.stroke();
-    ctx.strokeStyle = css(el, "--caution", "#facc15");
+    ctx.strokeStyle = readToken("--caution", "#facc15", el);
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     ctx.moveTo(0, y(minLevelDb));
@@ -65,7 +60,7 @@ function LevelStrip({ minLevelDb, minRiseDb, focus }: { minLevelDb: number; minR
     for (let s = Math.max(0, first); s <= last; s++) {
       const e = levelEvent(o, s);
       const ok = passesGate(o, s, minLevelDb, minRiseDb);
-      ctx.fillStyle = css(el, ok ? "--good" : "--bad", ok ? "#4ade80" : "#fb7185");
+      ctx.fillStyle = readToken(ok ? "--good" : "--bad", ok ? "#4ade80" : "#fb7185", el);
       ctx.beginPath();
       ctx.arc(x(e.t), y(e.levelDb), 4, 0, Math.PI * 2);
       ctx.fill();

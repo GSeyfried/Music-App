@@ -4,25 +4,21 @@
 // band. Shows the lag smoothing adds and the jitter that leaks through at 0.
 
 import { useRef } from "react";
-import { fitCanvas, setText } from "../../lib/useFrame";
+import { beginCanvas, setText } from "../../lib/useFrame";
+import { readToken } from "../../lib/theme";
 import { GAME_DIFFICULTY_TOLERANCE_CENTS } from "../registry";
 import type { VoiceFrame } from "./demoSignals";
 import { followPath, rmsCents } from "./explainerLogic";
-import { useDemoVoice, useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
+import { useExplainerFrame, usePitchStream, type ExplainerProps } from "./shell";
 
 const WINDOW_MS = 3000;
 
-function css(el: Element, name: string, fallback: string): string {
-  const v = getComputedStyle(el).getPropertyValue(name).trim();
-  return v || fallback;
-}
 
 export default function PitchTraceExplainer({ settingId, variant, value, read }: ExplainerProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lag = useRef<HTMLSpanElement>(null);
   const buffer = useRef<VoiceFrame[]>([]);
-  const voice = useDemoVoice();
-  const stream = usePitchStream(voice);
+  const stream = usePitchStream();
   const tau = variant === "smoothing" ? Number(value) : read("games.pitchSmoothingMs");
   const tolerance = GAME_DIFFICULTY_TOLERANCE_CENTS[read("games.difficulty")];
 
@@ -31,12 +27,9 @@ export default function PitchTraceExplainer({ settingId, variant, value, read }:
     buf.push(...stream.pull(t));
     while (buf.length && buf[0].t < t - WINDOW_MS) buf.shift();
     const el = canvas.current;
-    if (!el || typeof el.getContext !== "function") return;
-    const ctx = el.getContext("2d");
-    if (!ctx) return;
-    const { width, height, dpr } = fitCanvas(el);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    const frame = beginCanvas(el);
+    if (!el || !frame) return;
+    const { ctx, width, height } = frame;
     const raw = buf.map((f) => ({ t: f.t, midi: f.midi }));
     const followed = followPath(raw, tau);
     setText(lag.current, `${Math.round(rmsCents(raw.map((f) => f.midi), followed))}¢`);
@@ -47,7 +40,7 @@ export default function PitchTraceExplainer({ settingId, variant, value, read }:
     const x = (ft: number) => width - ((t - ft) / WINDOW_MS) * width;
     const y = (m: number) => height - ((m - lo) / (hi - lo)) * height;
     // Semitone grid.
-    ctx.strokeStyle = css(el, "--viz-grid-strong", "rgba(255,255,255,0.12)");
+    ctx.strokeStyle = readToken("--viz-grid-strong", "rgba(255,255,255,0.12)", el);
     ctx.lineWidth = 1;
     for (let m = lo; m <= hi; m++) {
       ctx.beginPath();
@@ -56,7 +49,7 @@ export default function PitchTraceExplainer({ settingId, variant, value, read }:
       ctx.stroke();
     }
     // Target lanes with the accepted band.
-    ctx.fillStyle = css(el, "--viz-note", "rgba(110,231,210,0.18)");
+    ctx.fillStyle = readToken("--viz-note", "rgba(110,231,210,0.18)", el);
     let runStart = 0;
     for (let i = 1; i <= buf.length; i++) {
       if (i === buf.length || buf[i].target !== buf[runStart].target) {
@@ -69,7 +62,7 @@ export default function PitchTraceExplainer({ settingId, variant, value, read }:
       }
     }
     // Wobble envelope around the followed path.
-    ctx.fillStyle = css(el, "--viz-pitch-dim", "rgba(110,231,210,0.35)");
+    ctx.fillStyle = readToken("--viz-pitch-dim", "rgba(110,231,210,0.35)", el);
     ctx.globalAlpha = 0.35;
     buf.forEach((f, i) => {
       const m = followed[i];
@@ -94,8 +87,8 @@ export default function PitchTraceExplainer({ settingId, variant, value, read }:
       });
       ctx.stroke();
     };
-    line(raw.map((f) => f.midi), css(el, "--text-faint", "#646b82"), 1);
-    line(followed, css(el, "--viz-pitch", "#6ee7d2"), 2.5);
+    line(raw.map((f) => f.midi), readToken("--text-faint", "#646b82", el), 1);
+    line(followed, readToken("--viz-pitch", "#6ee7d2", el), 2.5);
   });
 
   return (
