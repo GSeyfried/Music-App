@@ -5,7 +5,7 @@ import { scheduleBeatAttempt } from "../audio/drums";
 import { Button } from "../components/ui/controls";
 import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
-import { getAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, useAppSetting, resolveAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { recordBestScore, useBestScore } from "../lib/useBestScore";
 import { SCORE_KEYS } from "../lib/scoreKeys";
@@ -19,7 +19,7 @@ import { useEnsureDrumInput } from "./useDrumInput";
 // Lab's letter thresholds, so changing Beat Lab grades never changes Pulse Gap.
 export function PulseGap() {
   const ensureInput = useEnsureDrumInput();
-  const bpm = useAppSetting("groove.pulse.bpm");
+  const bpm = useResolvedSetting("groove.pulse.bpm");
   const bars = useAppSetting("groove.pulse.silentBars");
   const [best] = useBestScore(SCORE_KEYS.pulseGap);
   const keys = BEAT_KEYBOARD_MAPS[useAppSetting("groove.keyboardMap")];
@@ -34,7 +34,7 @@ export function PulseGap() {
     const grade = gradeBeat(
       target,
       played.current,
-      getAppSetting("groove.pulse.bpm"),
+      resolveAppSetting("groove.pulse.bpm"),
       getAppSetting("groove.timingToleranceMs"),
       false,
       getAppSetting("groove.latencyOffsetMs"),
@@ -49,7 +49,7 @@ export function PulseGap() {
   const start = async () => {
     if (!(await ensureInput())) return;
     clear();
-    const tempo = getAppSetting("groove.pulse.bpm");
+    const tempo = resolveAppSetting("groove.pulse.bpm");
     const silentBars = Math.max(1, getAppSetting("groove.pulse.silentBars"));
     const target = attemptPattern(beatTypeById("pulse"), silentBars);
     const active = scheduleBeatAttempt(null, target.beats, 4, tempo, "countIn");

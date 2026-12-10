@@ -4,7 +4,7 @@ import { playBeatPattern, playDrumHit, scheduleEchoRound, type EchoSchedule } fr
 import { Button, usePress } from "../components/ui/controls";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting, useAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { GROOVE_MODE_OPTIONS, type GrooveDifficulty, type GrooveMode } from "../settings/registry";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { recordBestScore, useBestScore } from "../lib/useBestScore";
@@ -132,7 +132,7 @@ export function GrooveEcho() {
       current.difficulty,
       current.bpm,
       scored.score,
-      getAppSetting("groove.autoAdvance"),
+      resolveAppSetting("groove.autoAdvance"),
       getAppSetting("groove.failureThreshold"),
       getAppSetting("groove.successThreshold"),
     );

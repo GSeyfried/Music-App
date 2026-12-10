@@ -281,7 +281,8 @@ export interface AppSettings extends EffectParamSettings {
   "wiki.audioExamples": boolean;
   "wiki.termLinkTarget": WikiTermLinkTarget;
   "wiki.focusPractice": boolean;
-  "wiki.letterShortcuts": boolean;
+  /** null follows nav.letterShortcuts. */
+  "wiki.letterShortcuts": boolean | null;
   /** Internal: learning-path steps checked off ("<pathId>:<step>"). */
   "wiki.pathProgress": string[];
   /** Staff used when a theory exercise can choose its clef. */
@@ -317,7 +318,8 @@ export interface AppSettings extends EffectParamSettings {
   "explain.width": number;
   "explain.mode": ExplainModeSetting;
   "practice.theory.solveWhen": TheorySolveWhen;
-  "practice.theory.letterShortcuts": boolean;
+  /** null follows nav.letterShortcuts. */
+  "practice.theory.letterShortcuts": boolean | null;
   "practice.theory.showAnswerName": boolean;
   "practice.theory.panelDoubleClick": TheoryPanelDoubleClick;
   /** null follows keyboard.keyLabels. */
@@ -534,7 +536,8 @@ export interface AppSettings extends EffectParamSettings {
   "games.minClarity": number | null;
   /** Best Pitch Glider score per difficulty. */
   "pitchCatcher.choiceCount": number;
-  "pitchCatcher.autoAdvance": boolean;
+  /** null follows games.adaptChallenge. */
+  "pitchCatcher.autoAdvance": boolean | null;
   /** Consecutive correct answers needed before another choice is added. */
   "pitchCatcher.advanceStreak": number;
   "pitchCatcher.fallSeconds": number;
@@ -579,13 +582,16 @@ export interface AppSettings extends EffectParamSettings {
   "groove.practiceTiming": GroovePracticeTiming;
   "groove.keyboardMap": GrooveKeyboardMap;
   "groove.bpm": number;
+  "games.adaptChallenge": boolean;
+  "nav.letterShortcuts": boolean;
   "groove.timingToleranceMs": number;
   "groove.micMinLevelDb": number;
   "groove.micMinRiseDb": number;
   "groove.midiKickNote": number;
   "groove.midiSnareNote": number;
   "groove.midiHatNote": number;
-  "groove.autoAdvance": boolean;
+  /** null follows games.adaptChallenge. */
+  "groove.autoAdvance": boolean | null;
   "groove.continuous": boolean;
   "groove.failureThreshold": number;
   "groove.successThreshold": number;
@@ -593,7 +599,8 @@ export interface AppSettings extends EffectParamSettings {
   /** Subtracted from every play-along hit (input/output latency compensation), ms. */
   "groove.latencyOffsetMs": number;
   "groove.beatLab.beatId": string;
-  "groove.beatLab.bpm": number;
+  /** null follows groove.bpm. */
+  "groove.beatLab.bpm": number | null;
   "groove.beatLab.bars": number;
   "groove.beatLab.demo": boolean;
   "groove.beatLab.metronome": BeatLabMetronome;
@@ -607,7 +614,8 @@ export interface AppSettings extends EffectParamSettings {
   "groove.beatLab.tempoStep": number;
   "groove.beatLab.recommendationMode": RhythmRecommendationMode;
   /** Internal data: best score per beat type id. */
-  "groove.pulse.bpm": number;
+  /** null follows groove.bpm. */
+  "groove.pulse.bpm": number | null;
   "groove.pulse.silentBars": number;
   "score.mode": ScoreMode;
   "score.listen": ScoreListen;
@@ -792,7 +800,7 @@ export const APP_DEFAULTS: AppSettings = {
   "wiki.audioExamples": true,
   "wiki.termLinkTarget": "panel",
   "wiki.focusPractice": true,
-  "wiki.letterShortcuts": true,
+  "wiki.letterShortcuts": null,
   "wiki.pathProgress": [],
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
@@ -821,7 +829,7 @@ export const APP_DEFAULTS: AppSettings = {
   "explain.width": 400,
   "explain.mode": "all",
   "practice.theory.solveWhen": "any",
-  "practice.theory.letterShortcuts": true,
+  "practice.theory.letterShortcuts": null,
   "practice.theory.showAnswerName": true,
   "practice.theory.panelDoubleClick": "settings",
   "practice.theory.keyboard.labels": "off",
@@ -992,7 +1000,7 @@ export const APP_DEFAULTS: AppSettings = {
   "games.gravity": 0.25,
   "games.minClarity": null,
   "pitchCatcher.choiceCount": 2,
-  "pitchCatcher.autoAdvance": true,
+  "pitchCatcher.autoAdvance": null,
   "pitchCatcher.advanceStreak": 3,
   "pitchCatcher.fallSeconds": 6,
   "pitchCatcher.notePitchClasses": Array.from({ length: 12 }, (_, index) => index),
@@ -1035,13 +1043,15 @@ export const APP_DEFAULTS: AppSettings = {
   "groove.practiceTiming": "pulse",
   "groove.keyboardMap": "homeRow",
   "groove.bpm": 92,
+  "games.adaptChallenge": true,
+  "nav.letterShortcuts": true,
   "groove.timingToleranceMs": 140,
   "groove.micMinLevelDb": -24,
   "groove.micMinRiseDb": 18,
   "groove.midiKickNote": 36,
   "groove.midiSnareNote": 38,
   "groove.midiHatNote": 42,
-  "groove.autoAdvance": true,
+  "groove.autoAdvance": null,
   "groove.continuous": true,
   "groove.failureThreshold": 55,
   "groove.successThreshold": 80,
@@ -1465,6 +1475,12 @@ export const SETTINGS: SettingDef[] = [
     options: [{ value: "resume", label: "Where I left off" }, { value: "hub", label: "Home page" }],
   },
   {
+    id: "nav.letterShortcuts", source: "app", kind: "bool",
+    label: "Letter shortcuts",
+    description: "Single-letter page shortcuts (such as H to hear in Theory or / to search the wiki). Off leaves letters for typing and screen readers; Enter, numbers and ⌘ shortcuts always work. Theory and the wiki follow it unless set there.",
+    category: "Navigation", tier: "preferences", scope: "app",
+  },
+  {
     id: "nav.retapTabGoesToHub", source: "app", kind: "bool",
     label: "Click a tab again to go home",
     description: "Clicking the tab you are already on returns to its home page.",
@@ -1767,9 +1783,9 @@ export const SETTINGS: SettingDef[] = [
     category: "Library", tier: "preferences", scope: "app",
   },
   {
-    id: "wiki.letterShortcuts", source: "app", kind: "bool",
+    id: "wiki.letterShortcuts", source: "app", kind: "bool", inherits: "nav.letterShortcuts",
     label: "Wiki letter shortcuts",
-    description: "Single-key shortcuts in the Theory wiki: / search, [ ] back and forward, I index, P practise this, R related.",
+    description: "Single-key shortcuts in the Theory wiki: / search, [ ] back and forward, I index, P practise this, R related. Follows the app-wide letter shortcuts unless set here.",
     category: "Library", tier: "preferences", scope: "app",
   },
   {
@@ -1826,9 +1842,9 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
-    id: "practice.theory.letterShortcuts", source: "app", kind: "bool",
+    id: "practice.theory.letterShortcuts", source: "app", kind: "bool", inherits: "nav.letterShortcuts",
     label: "Letter shortcuts",
-    description: "Single-key shortcuts in Theory: H or Space hear, S skip, W why, [ ] topic, O options. Enter, 1–9 and Backspace always work.",
+    description: "Single-key shortcuts in Theory: H or Space hear, S skip, W why, [ ] topic, O options. Enter, 1–9 and Backspace always work. Follows the app-wide letter shortcuts unless set here.",
     category: "Theory trainer", tier: "preferences", scope: "app",
   },
   {
@@ -2784,8 +2800,9 @@ export const SETTINGS: SettingDef[] = [
     id: "pitchCatcher.autoAdvance",
     source: "app",
     kind: "bool",
+    inherits: "games.adaptChallenge",
     label: "Automatically get harder",
-    description: "Add another note choice after a streak of correct catches, up to four choices.",
+    description: "Add another note choice after a streak of correct catches, up to four choices. Follows the shared Adapt challenge setting unless set here.",
     category: "Pitch Catcher",
     tier: "daily",
     scope: "app",
@@ -3109,7 +3126,7 @@ export const SETTINGS: SettingDef[] = [
     max: 180,
     step: 2,
     label: "GROOVE tempo",
-    description: "Tempo for the heard phrase, count-in, and Beat Practice pulse.",
+    description: "Tempo for the heard phrase, count-in, and Beat Practice pulse. Beat Lab and Pulse Gap keep their own tempo unless set to Shared.",
     category: "Groove",
     tier: "daily",
     scope: "app",
@@ -3121,9 +3138,9 @@ export const SETTINGS: SettingDef[] = [
     category: "Groove", tier: "advanced", scope: "app",
   },
   {
-    id: "groove.beatLab.bpm", source: "app", kind: "number", min: 40, max: 220, step: 1,
+    id: "groove.beatLab.bpm", source: "app", kind: "number", min: 40, max: 220, step: 1, inherits: "groove.bpm",
     label: "Beat Lab tempo",
-    description: "Metronome tempo for Beat Lab. Choosing a beat type sets its suggested tempo.",
+    description: "Metronome tempo for Beat Lab. Choosing a beat type sets its suggested tempo. Its own value by default (80); Shared uses the GROOVE tempo.",
     category: "Groove", tier: "daily", scope: "app",
   },
   {
@@ -3181,9 +3198,9 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
-    id: "groove.pulse.bpm", source: "app", kind: "number", min: 40, max: 180, step: 1,
+    id: "groove.pulse.bpm", source: "app", kind: "number", min: 40, max: 180, step: 1, inherits: "groove.bpm",
     label: "Pulse tempo",
-    description: "Tempo for the audible guide bar and silent pulse challenge.",
+    description: "Tempo for the audible guide bar and silent pulse challenge. Its own value by default (80); Shared uses the GROOVE tempo.",
     category: "Groove", tier: "daily", scope: "app",
   },
   {
@@ -3274,8 +3291,9 @@ export const SETTINGS: SettingDef[] = [
     id: "groove.autoAdvance",
     source: "app",
     kind: "bool",
-    label: "Adapt challenge",
-    description: "Strong rounds get harder, failed rounds get easier, and middle scores keep the same challenge.",
+    inherits: "games.adaptChallenge",
+    label: "Echo: adapt challenge",
+    description: "Strong rounds get harder, failed rounds get easier, and middle scores keep the same challenge. Follows the shared Adapt challenge setting unless set here.",
     category: "Groove",
     tier: "daily",
     scope: "app",
@@ -3361,6 +3379,16 @@ export const SETTINGS: SettingDef[] = [
     description: "Volume of scales and references played to hear them (not recorded into loops).",
     category: "Practice scales",
     tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "games.adaptChallenge",
+    source: "app",
+    kind: "bool",
+    label: "Adapt challenge",
+    description: "Games get harder after strong rounds (and GROOVE Echo easier after failed ones). Pitch Catcher and GROOVE Echo follow it unless set there.",
+    category: "Games",
+    tier: "daily",
     scope: "app",
   },
   // ---- Shared pitch detection and steady-note settings (tools may override) ----

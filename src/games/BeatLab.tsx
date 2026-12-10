@@ -7,7 +7,7 @@ import { scheduleBeatAttempt } from "../audio/drums";
 import { Button } from "../components/ui/controls";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting, useAppSetting, resolveAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { bestScoresWithPrefix, recordBestScore, useBestScores } from "../lib/useBestScore";
 import { BEAT_LAB_PREFIX, SCORE_KEYS } from "../lib/scoreKeys";
@@ -23,7 +23,7 @@ const thresholds = () => ({ a: getAppSetting("groove.beatLab.gradeA"), b: getApp
 export function BeatLab() {
   const ensureInput = useEnsureDrumInput();
   const beatId = useAppSetting("groove.beatLab.beatId");
-  const bpm = useAppSetting("groove.beatLab.bpm");
+  const bpm = useResolvedSetting("groove.beatLab.bpm");
   const bars = useAppSetting("groove.beatLab.bars");
   const showPattern = useAppSetting("groove.beatLab.showPattern");
   const gradeStyle = useAppSetting("groove.beatLab.gradeStyle");
@@ -55,7 +55,7 @@ export function BeatLab() {
     if (!(await ensureInput())) return;
     clear();
     const chosen = beatTypeById(getAppSetting("groove.beatLab.beatId"));
-    const tempo = getAppSetting("groove.beatLab.bpm");
+    const tempo = resolveAppSetting("groove.beatLab.bpm");
     const pattern = attemptPattern(chosen, Math.max(1, getAppSetting("groove.beatLab.bars")));
     const demo = getAppSetting("groove.beatLab.demo") ? attemptPattern(chosen, 1) : null;
     const s = scheduleBeatAttempt(demo, pattern.beats, chosen.beatsPerBar, tempo, getAppSetting("groove.beatLab.metronome"));

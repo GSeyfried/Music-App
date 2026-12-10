@@ -9,7 +9,7 @@ import { Button, Segmented } from "../components/ui/controls";
 import { Field, Select } from "../components/ui/primitives";
 import { InputGate, useEnsureInput } from "../components/InputGate";
 import { useUi } from "../components/UiContext";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, resolveAppSetting, setAppSetting, useAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { SETTINGS, type AppSettingId, type TheoryChordSource, type TheoryClef, type TheoryKeyMode, type TheoryListenInput, type TheoryTopic } from "../settings/registry";
 import { SettingRow } from "../components/ui/ToolOptions";
 import { useExplain } from "../explain/ExplainContext";
@@ -85,7 +85,7 @@ function TheoryTrainerBody() {
       setAppSetting("practice.theory.optionsOpen", false);
       return;
     }
-    if (!getAppSetting("practice.theory.letterShortcuts")) return;
+    if (!resolveAppSetting("practice.theory.letterShortcuts")) return;
     if (e.key === "[" || e.key === "]") {
       e.preventDefault();
       const i = TOPICS.findIndex((x) => x.value === topic);
@@ -101,7 +101,7 @@ function TheoryTrainerBody() {
     }
   };
   // What the shortcut sheet (?) lists first on this page. Keep in step with the handlers here and in TheoryExercise.
-  const letterKeys = useAppSetting("practice.theory.letterShortcuts");
+  const letterKeys = useResolvedSetting("practice.theory.letterShortcuts");
   usePageShortcuts("Theory", [
     { keys: ["1–9"], label: "Choose an answer (in panel order)" },
     { keys: ["Enter"], label: "Next question, or check the keys you played" },

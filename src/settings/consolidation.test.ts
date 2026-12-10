@@ -80,6 +80,30 @@ describe("shared settings with per-tool overrides", () => {
     resetAppSettings();
   });
 
+  it("drift round 2 merges keep each tool's old default", () => {
+    resetAppSettings();
+    // Letter shortcuts and adaptive challenge: one shared switch each.
+    for (const id of ["practice.theory.letterShortcuts", "wiki.letterShortcuts"] as const) expect(resolveAppSetting(id)).toBe(true);
+    for (const id of ["pitchCatcher.autoAdvance", "groove.autoAdvance"] as const) expect(resolveAppSetting(id)).toBe(true);
+    setAppSetting("nav.letterShortcuts", false);
+    setAppSetting("games.adaptChallenge", false);
+    expect(resolveAppSetting("wiki.letterShortcuts")).toBe(false);
+    expect(resolveAppSetting("groove.autoAdvance")).toBe(false);
+    setAppSetting("wiki.letterShortcuts", true);
+    expect(resolveAppSetting("wiki.letterShortcuts")).toBe(true);
+    expect(resolveAppSetting("practice.theory.letterShortcuts")).toBe(false);
+    // Rhythm tempos keep their own 80 BPM until set to Shared (null).
+    expect(resolveAppSetting("groove.beatLab.bpm")).toBe(80);
+    setAppSetting("groove.pulse.bpm", null);
+    expect(resolveAppSetting("groove.pulse.bpm")).toBe(APP_DEFAULTS["groove.bpm"]);
+    resetAppSettings();
+  });
+
+  it("a stored value from before the merge stays as that tool's override", () => {
+    const out = migrateStored({ $schema: 2, "groove.autoAdvance": false });
+    expect(out["groove.autoAdvance"]).toBe(false);
+  });
+
   it("every override points at a registered shared setting of the same kind", () => {
     for (const s of SETTINGS) {
       if (s.source !== "app" || !s.inherits) continue;

@@ -14,7 +14,7 @@ import { glossaryTerm } from "../explain/glossary";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { pageKeyBlocked } from "../lib/shortcuts";
 import { useNavStore } from "../nav/NavContext";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { setAppSetting, useAppSetting, resolveAppSetting, useResolvedSetting } from "../settings/appSettings";
 import { PageMenu, PageSettingsButton, Widget, WidgetsProvider } from "../widgets/WidgetPage";
 import { back, canBack, canForward, currentLocation, forward, indexLocation, isIndexLocation, startHistory, visit, type WikiHistory } from "./history";
 import { LEARNING_PATHS, pathsFor, stepKey } from "./paths";
@@ -48,7 +48,7 @@ function WikiBody({ params }: { params?: Record<string, unknown> }) {
   const defaultCategory = useAppSetting("wiki.defaultCategory");
   const audio = useAppSetting("wiki.audioExamples");
   const termLinks = useAppSetting("explain.termLinks");
-  const letters = useAppSetting("wiki.letterShortcuts");
+  const letters = useResolvedSetting("wiki.letterShortcuts");
   const target = locationFor(params, defaultCategory);
   const [history, setHistory] = useState<WikiHistory>(() => startHistory(target));
   const [query, setQuery] = useState("");
@@ -81,7 +81,7 @@ function WikiBody({ params }: { params?: Record<string, unknown> }) {
   // Page keys: registered for the shortcut sheet; page keys win over app-wide ones.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
-    if (pageKeyBlocked(e) || !getAppSetting("wiki.letterShortcuts")) return;
+    if (pageKeyBlocked(e) || !resolveAppSetting("wiki.letterShortcuts")) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === "/") {
       e.preventDefault();

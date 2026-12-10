@@ -8,7 +8,7 @@ import { useBestScore } from "../lib/useBestScore";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { SCORE_KEYS } from "../lib/scoreKeys";
 import { noteLabel } from "../lib/tuner";
-import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting, useAppSetting, resolveAppSetting } from "../settings/appSettings";
 import { noteColor } from "../settings/noteColors";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { makePitchQuestion, nextChoiceCount, type PitchQuestion } from "./pitchCatcherLogic";
@@ -62,7 +62,7 @@ export function PitchCatcher() {
     const nextCount = nextChoiceCount(
       choiceCount,
       nextStreak,
-      getAppSetting("pitchCatcher.autoAdvance"),
+      resolveAppSetting("pitchCatcher.autoAdvance"),
       getAppSetting("pitchCatcher.advanceStreak"),
     );
     if (nextCount !== choiceCount) {

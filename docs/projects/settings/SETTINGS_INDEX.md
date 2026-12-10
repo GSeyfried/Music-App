@@ -3,6 +3,12 @@
 The source of truth for every setting. See [README.md](README.md) for the rules.
 
 Status values: **exists** or **wired** (in the current tree), **proposed** (not built).
+A bare exists/wired row must have a registry entry (`src/settings/registry.ts`; the code
+graph checks this). Rows owned elsewhere say where: **(engine)** for Rust config and
+constants, **(project)** for transport and metronome state saved with a project,
+**(track)** for per-track loop state, **(Pocket)** for the iOS app's own settings.
+Ids that look alike but are different settings are listed, with the reason, under
+[Similar names, different settings](#similar-names-different-settings).
 Descriptions are user-facing drafts.
 
 Scopes: app / project / track / session.
@@ -56,7 +62,7 @@ Pocket's registry is `apps/pocket-ios/Sources/SongBuilder/PocketSettings.swift` 
 | `songBuilder.clickVolume` | Click volume | Loudness of the click and count-in. | 0.45 | app | — | wired |
 | `songBuilder.masterVolume` | Song volume | Overall Song Builder output level. | 1.0 (was 0.85; too quiet on the iPhone speaker, 2026-11-19) | app | — | wired |
 | `songBuilder.loudnessDb` | Loudness boost | Make-up gain into the master soft limiter: louder on small speakers, at the cost of squashing peaks. Engine `SongSpec.loudnessDb`, 0–12 dB. | 6 dB | app | — (internal) | wired |
-| `audio.ios.sessionMode` | iOS audio mode | `default`: iOS mic gain on and full speaker level. `measurement`: flat signal, no auto gain, but the built-in mic and speaker are much quieter. Engine `AudioConfig.sessionMode`. | Pocket: default · desktop/engine: measurement | app | — (internal) | wired |
+| `audio.ios.sessionMode` | iOS audio mode | `default`: iOS mic gain on and full speaker level. `measurement`: flat signal, no auto gain, but the built-in mic and speaker are much quieter. Engine `AudioConfig.sessionMode`. | Pocket: default · desktop/engine: measurement | app | — (internal) | wired (Pocket) |
 | `songBuilder.defaultKit` | Default drum kit | Kit a new drum part starts with (Studio, 808, Lo-fi). | Studio | app | Add part | wired |
 | `songBuilder.padVelocity` | Pad strength | Velocity of touch-pad hits. | 0.85 | app | Drum pads | wired |
 | `songBuilder.melodyNoteBeats` | Piano note length | Length in beats of a note recorded from the touch piano. | 0.5 | app | Melody part piano | wired |
@@ -70,7 +76,7 @@ Pocket's registry is `apps/pocket-ios/Sources/SongBuilder/PocketSettings.swift` 
 | `songBuilder.voiceDrums.minRiseDb` | Voice hit sharpness | How suddenly (dB) a sound must jump to count. Keep at or below `onsetRiseDb`. | 5 dB (was 10, stricter than the engine's onset detector) | app | — | wired |
 | `songBuilder.micSensitivity` | Mic sensitivity | One slider for how loud a sound must be to count, with a live input meter. Sets the voice-drum gate, the engine onset floor (gate − 3 dB) and the Voice → piano gate (gate + 5 dB). Gate = −25 − 40 × sensitivity dBFS. | 0.75 (gate −55 dB) | app | Drum dock, piano dock, settings sheet | wired |
 | `songBuilder.voiceRecord.mute` | While recording from the mic | `all`: every part goes silent while the mic records (no bleed on the phone speaker); `others`: all but the part recording; `none`: keep playing (headphones). The click and count-in keep playing. Touch pads and keys never mute anything. | all | app | Settings sheet | wired |
-| `analysis.hits.attackSeconds` | Hit attack window | Length of the burst measured on its own (`HitTimbre.attackHz`, the burst's RMS frequency): tells a lip "Ba" from a tongue "Da" before the shared vowel. | 0.008 s | app | — (internal) | wired |
+| `analysis.hits.attackSeconds` | Hit attack window | Length of the burst measured on its own (`HitTimbre.attackHz`, the burst's RMS frequency): tells a lip "Ba" from a tongue "Da" before the shared vowel. | 0.008 s | app | — (internal) | wired (engine) |
 | `songBuilder.voiceDrums.attackWeight` | Ba/Da attack weight | Trained recognition weighs the attack-pitch dimension this much more than the others. `VoiceDrums.attackWeight`. | 2.0 | app | — (internal) | wired |
 | `songBuilder.voiceDrums.minSpread` | Trained-sound spread floor | Smallest per-dimension spread assumed for a trained sound, so five near-identical examples don't make it unmatchable. `VoiceDrums.minSpread`. | 0.06 | app | — (internal) | wired |
 | `songBuilder.melodyVoices` | Melody voices | Engine `MELODY_VOICES`: Piano (two detuned strings, stretched harmonics that decay faster the higher they are, hammer noise, velocity-dependent tone), Electric piano (FM tine), Soft synth, Bass. | — | app | Sound picker | wired |
@@ -126,25 +132,25 @@ Pocket's registry is `apps/pocket-ios/Sources/SongBuilder/PocketSettings.swift` 
 | `songBuilder.chords.voicing` | Chord voicing | `close` ("Smooth"): the inversion nearest the middle of the keyboard octave, so changes move little. `root`: root position with the root in the keyboard octave. | close | app | Song settings › Chord strips | wired (iOS) |
 | `songBuilder.chords.bassZone` | Chord bass zone | The lower part of each strip also plays the root an octave below the chord. | on | app | Song settings › Chord strips | wired (iOS) |
 | `songBuilder.color.<key>` | Song Builder colours | Lane and part colours (hex). Keys and defaults: kick `#FF8A3D`, snare `#4C9DFF`, hat `#34D399`, clap `#B57CFF`, openHat `#2CD3D3`, drums part `#FF5C7A`, melody part `#FFC145`, record `#FF3B4E`. | see description | app | — (internal; iOS pads, grid, part cards, Record) | wired (iOS) |
-| `analysis.hits.enabled` | Hit timbre | Engine: describe each onset's timbre (`hit` event). | on | app (engine `AnalysisConfig.hits`) | — | wired |
-| `analysis.hits.windowSeconds` | Hit window | Engine: sound after the onset that is described. | 0.04 s | app (engine) | — | wired |
-| `analysis.hits.lowHz` | Hit low band edge | Engine: upper edge of the low band. | 250 Hz | app (engine) | — | wired |
-| `analysis.hits.highHz` | Hit high band edge | Engine: lower edge of the high band. | 3000 Hz | app (engine) | — | wired |
+| `analysis.hits.enabled` | Hit timbre | Engine: describe each onset's timbre (`hit` event). | on | app (engine `AnalysisConfig.hits`) | — | wired (engine) |
+| `analysis.hits.windowSeconds` | Hit window | Engine: sound after the onset that is described. | 0.04 s | app (engine) | — | wired (engine) |
+| `analysis.hits.lowHz` | Hit low band edge | Engine: upper edge of the low band. | 250 Hz | app (engine) | — | wired (engine) |
+| `analysis.hits.highHz` | Hit high band edge | Engine: lower edge of the high band. | 3000 Hz | app (engine) | — | wired (engine) |
 
 ## Audio devices and I/O (exists: `AudioConfig`, `routing.rs`; stored in `audio-settings.json`)
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `audio.inputDevice` | Input device | The microphone or interface VoiceLoop records from. | System default | app | Settings › Input; device name display | exists |
-| `audio.outputDevice` | Output device | Where VoiceLoop plays loops, the metronome and monitoring. | System default | app | Settings › Output & format | exists |
-| `audio.missingDevice` | If a device is missing | What to do when the saved device isn't connected. | (see `MissingDevicePolicy`) | app | Settings › Input | exists |
-| `audio.sampleRate` | Sample rate | Requested sample rate. Leave on automatic unless you know you need a specific rate. | Negotiated | app | Settings › Output & format | exists |
-| `audio.bufferSize` | Buffer size | Smaller buffers lower latency but are more likely to click on a busy machine. | Device default | app | Settings › Output & format; diagnostics "Input block" | exists |
-| `audio.inputRoute` | Input channels | Which input channel(s) to record. | (see `InputRoute`) | app | Settings › Input; channel meters | exists |
-| `audio.outputRoute` | Output channels | Which output channels to play through. | (see `OutputRoute`) | app | Settings › Output & format | exists |
-| `audio.monitor` | Monitoring | Whether, and how loudly, you hear your input live. | (see `MonitorConfig`) | app | Settings › Monitoring | exists |
-| `audio.inputLatencyFrames` | Latency compensation | Shifts recordings to line up with what you heard. Set by calibration. | None | app | Settings › Latency & calibration | exists |
-| `midi.inputs` | MIDI inputs | MIDI devices to open at startup. | None | app | Settings › MIDI input | exists |
+| `audio.inputDevice` | Input device | The microphone or interface VoiceLoop records from. | System default | app | Settings › Input; device name display | exists (engine) |
+| `audio.outputDevice` | Output device | Where VoiceLoop plays loops, the metronome and monitoring. | System default | app | Settings › Output & format | exists (engine) |
+| `audio.missingDevice` | If a device is missing | What to do when the saved device isn't connected. | (see `MissingDevicePolicy`) | app | Settings › Input | exists (engine) |
+| `audio.sampleRate` | Sample rate | Requested sample rate. Leave on automatic unless you know you need a specific rate. | Negotiated | app | Settings › Output & format | exists (engine) |
+| `audio.bufferSize` | Buffer size | Smaller buffers lower latency but are more likely to click on a busy machine. | Device default | app | Settings › Output & format; diagnostics "Input block" | exists (engine) |
+| `audio.inputRoute` | Input channels | Which input channel(s) to record. | (see `InputRoute`) | app | Settings › Input; channel meters | exists (engine) |
+| `audio.outputRoute` | Output channels | Which output channels to play through. | (see `OutputRoute`) | app | Settings › Output & format | exists (engine) |
+| `audio.monitor` | Monitoring | Whether, and how loudly, you hear your input live. | (see `MonitorConfig`) | app | Settings › Monitoring | exists (engine) |
+| `audio.inputLatencyFrames` | Latency compensation | Shifts recordings to line up with what you heard. Set by calibration. | None | app | Settings › Latency & calibration | exists (engine) |
+| `midi.inputs` | MIDI inputs | MIDI devices to open at startup. | None | app | Settings › MIDI input | exists (engine) |
 | `audio.micMode` | Microphone | Only when needed: the microphone opens for recording, the tuner, live pitch, Practice Lab and games, and closes again afterwards, so the system mic indicator stays off while you only listen. Always on: it stays open while audio runs. | Only when needed | app | Preferences › Audio input; top-bar mic indicator (`MicIndicator`); `src/engine/micNeeds.ts` | wired |
 | `input.autoStartOnAction` | Start input when needed | Pressing something that needs the microphone (Record, Start a game, Listen, Follow) starts audio input by itself, so no page asks you to start input before you can see it. Off: input starts only from Start input, and pages show a one-line reminder. | On | app | Preferences › Audio input; `InputGate` strip and `useEnsureInput()` (`src/components/InputGate.tsx`) | wired |
 | `audio.micIdleCloseSeconds` | Close the mic after | Seconds the microphone stays open after the last thing that needed it ends (ready again at once). 0 closes it immediately. Sent to the engine as `holdMs` (`set_input_needs`); engine default `mic::DEFAULT_HOLD_MS`. | 10 s | app | Preferences › Audio input (advanced) | wired |
@@ -176,15 +182,15 @@ All `noise.*` values are sent to the engine together with `set_noise_config` (`u
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `transport.bpm` | Tempo | Beats per minute. | PENDING: confirm | project | Transport bar; loop-circle beat ticks (proposed) | exists |
-| `transport.timeSignature` | Time signature | Beats per bar and beat unit. | PENDING: confirm | project | Transport bar; loop-circle measure ticks (proposed) | exists |
+| `transport.bpm` | Tempo | Beats per minute. | 120 BPM | project | Transport bar; loop-circle beat ticks (proposed) | exists (project) |
+| `transport.timeSignature` | Time signature | Beats per bar and beat unit. | 4/4 | project | Transport bar; loop-circle measure ticks (proposed) | exists (project) |
 | `transport.loopMode` / `loopLength` / `loopFit` | Loop length and fit | How long new loops are, in bars/beats, and how recordings fit. | PENDING: confirm | project | Transport bar | exists |
 | `transport.overdubStart` | Overdub start | When an overdub begins after you press Overdub. Loop start waits for the loop's 0 and counts down on the track; Next bar waits for the next bar line; Now starts at once (in Metronome mode, at the next bar). | Loop start | project | Transport bar; "in N" countdown on the track ring | exists |
-| `metronome.enabled` | Metronome | Play a click. | PENDING: confirm | project | Transport bar | exists |
-| `metronome.subdivision` | Click subdivision | Clicks per beat. | PENDING: confirm | project | Transport bar | exists |
-| `metronome.accentDownbeat` | Accent downbeat | Make the first beat of each bar louder. | PENDING: confirm | project | Transport bar | exists |
-| `metronome.gainDb` | Click volume | Metronome volume. | PENDING: confirm | project | Transport bar | exists |
-| `metronome.countInBars` | Count-in | Bars of click before recording starts. | PENDING: confirm | project | Transport bar | exists |
+| `metronome.enabled` | Metronome | Play a click. | on | project | Transport bar | exists (project) |
+| `metronome.subdivision` | Click subdivision | Clicks per beat. | 1 (quarter notes) | project | Transport bar | exists (project) |
+| `metronome.accentDownbeat` | Accent downbeat | Make the first beat of each bar louder. | on | project | Transport bar | exists (project) |
+| `metronome.gainDb` | Click volume | Metronome volume. | −6 dB | project | Transport bar | exists (project) |
+| `metronome.countInBars` | Count-in | Bars of click before recording starts. | 1 bar | project | Transport bar | exists (project) |
 
 ## Per-track loops (exists: `TrackLoop` in `transport.rs` / `domain.ts`; see [PER_TRACK_LOOPS.md](../looper-01/PER_TRACK_LOOPS.md))
 
@@ -194,12 +200,12 @@ engine default (Same as song), the UI sends `setTrackLoop` right after adding th
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `track.loop.mode` | Track loop | How this track loops: Same as song, Bars, Multiple (of the base loop) or Free. Changes only while the track is empty. | Same as song | track | Transport bar "Track N loop" group; track card summary; Track details "Loops" | exists |
+| `track.loop.mode` | Track loop | How this track loops: Same as song, Bars, Multiple (of the base loop) or Free. Changes only while the track is empty. | Same as song | track | Transport bar "Track N loop" group; track card summary; Track details "Loops" | exists (track) |
 | `track.loop.bars` / `beats` | Track bars / + beats | Bars mode: this track's loop length on the song's grid. Changes while empty, or while stopped (layers are kept). | 1 bar + 0 | track | Transport bar "Track N loop" group; track ring ticks | exists |
-| `track.loop.ratio` | Track multiple | Multiple mode: ×¼, ×½, ×1, ×1.5, ×2, ×3, ×4, ×8 or ×16 of the base loop. Changes while empty, or while stopped. | ×1 | track | Transport bar "Track N loop" group | exists |
-| `track.loop.countInBars` | Track count-in | Bars of click before recording on this track starts from stopped. | 1 | track | Transport bar "Track N loop" group | exists |
-| `track.loop.overdubStart` | Track overdub start | When an overdub on this track begins. | Loop start | track | Transport bar "Track N loop" group | exists |
-| `track.loop.loopFit` | Track fit first take | How this track's first take is fitted (Free, or the first Multiple take). | Nearest | track | Transport bar "Track N loop" group | exists |
+| `track.loop.ratio` | Track multiple | Multiple mode: ×¼, ×½, ×1, ×1.5, ×2, ×3, ×4, ×8 or ×16 of the base loop. Changes while empty, or while stopped. | ×1 | track | Transport bar "Track N loop" group | exists (track) |
+| `track.loop.countInBars` | Track count-in | Bars of click before recording on this track starts from stopped. | 1 | track | Transport bar "Track N loop" group | exists (track) |
+| `track.loop.overdubStart` | Track overdub start | When an overdub on this track begins. | Loop start | track | Transport bar "Track N loop" group | exists (track) |
+| `track.loop.loopFit` | Track fit first take | How this track's first take is fitted (Free, or the first Multiple take). | Nearest | track | Transport bar "Track N loop" group | exists (track) |
 | `looper.trackDefaults.mode` | New track loops | How a new track loops. Same as song follows the song's loop; Bars uses its own number of bars on the song's grid; Multiple is a multiple of the first Multiple loop; Free is as long as its first take. | Same as song | app | Settings › New tracks; Add track | exists |
 | `looper.trackDefaults.bars` | New track bars | Loop length in whole bars for a new track in Bars mode (plus the extra beats). | 1 | app | Settings › New tracks | exists |
 | `looper.trackDefaults.beats` | New track extra beats | Beats added after the whole bars for a new track in Bars mode. | 0 | app | Settings › New tracks | exists |
@@ -231,8 +237,8 @@ engine default (Same as song), the UI sends `setTrackLoop` right after adding th
 | `meter.staleMs` | Level meter freshness | A level reading older than this shows as no signal. | 400 ms | app | Input level meter | exists (internal) |
 | `meter.release` | Level meter release | Fraction of the way the bar falls toward a quieter level each frame (it rises at once). | 0.25 | app | Input level meter | exists (internal) |
 | `meter.hotDb` / `meter.clipDb` | Level meter hot / clip | Peaks above these (dBFS) colour the meter hot or clipping. | −12 / −3 dBFS | app | Input level meter | exists (internal) |
-| `tuner.range` | Pitch range | The range of notes the detector listens for: Voice 65–1400 Hz, Low 40–700 Hz, High 100–2000 Hz. | Voice | app (PENDING: confirm) | Tuner; pitch curve | exists |
-| `analysis.enabled` | Pitch analysis | Turn live pitch detection on or off. | PENDING: confirm | app | Tuner; diagnostics "Analysis" | exists |
+| `tuner.range` | Pitch range | The range of notes the detector listens for. Today it is fixed at 65–1400 Hz (`PitchConfig` `min_hz`/`max_hz` defaults in voiceloop-analysis); the Voice / Low (40–700 Hz) / High (100–2000 Hz) presets are not built. (Was marked exists; no control or code reads this id.) | Voice (65–1400 Hz) | app | Tuner; pitch curve | proposed |
+| `analysis.enabled` | Pitch analysis | Turn live pitch detection on or off. | on | app | Tuner; diagnostics "Analysis" | exists (engine) |
 
 ## Chord analysis (wired to live analysis and UI readout)
 
@@ -242,18 +248,18 @@ tuning; only the first few are likely user-facing.
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `analysis.chord.minConfidence` | Chord confidence | How closely the sound must match a chord before a name is shown (0–1). Higher shows fewer, surer chords. | 0.8 | app | Live chord readout | wired |
-| `analysis.chord.holdFrames` | Chord hold | How many analysis frames in a row a new chord must win before the display changes. Higher is steadier but slower. | 3 | app | (none yet) | exists |
+| `analysis.chord.minConfidence` | Chord confidence | How closely the sound must match a chord before a name is shown (0–1). Higher shows fewer, surer chords. | 0.8 | app | Live chord readout | wired (engine) |
+| `analysis.chord.holdFrames` | Chord hold | How many analysis frames in a row a new chord must win before the display changes. Higher is steadier but slower. | 3 | app | (none yet) | exists (engine) |
 | `analysis.chord.tuningA4Hz` | Chord reference A4 | Not a separate setting: always follows `tuning.referenceA4`. | follows `tuning.referenceA4` | app | Chord readout | exists (derived) |
-| `analysis.chord.minRmsDb` | Chord silence level | Below this level (dBFS) no chord is reported. | -50 dB | app | (none yet) | exists |
+| `analysis.chord.minRmsDb` | Chord silence level | Below this level (dBFS) no chord is reported. | -50 dB | app | (none yet) | exists (engine) |
 | `analysis.chord.minHz` / `maxHz` | Chord frequency range | Frequencies considered when reading chords and notes. | 55 / 2000 Hz | app | (none yet) | exists |
-| `analysis.chord.minFftSize` | Analysis resolution | Each block is padded to at least this many samples before the FFT. | 8192 | app | (none yet) | exists |
-| `analysis.chord.peakFloorDb` | Peak floor | Spectral peaks this many dB below the strongest are ignored. | -40 dB | app | (none yet) | exists |
-| `analysis.chord.significantLevel` | Significant peak level | Fraction of the strongest peak a peak needs to count as the bass or as a fundamental of overtones. | 0.1 | app | (none yet) | exists |
+| `analysis.chord.minFftSize` | Analysis resolution | Each block is padded to at least this many samples before the FFT. | 8192 | app | (none yet) | exists (engine) |
+| `analysis.chord.peakFloorDb` | Peak floor | Spectral peaks this many dB below the strongest are ignored. | -40 dB | app | (none yet) | exists (engine) |
+| `analysis.chord.significantLevel` | Significant peak level | Fraction of the strongest peak a peak needs to count as the bass or as a fundamental of overtones. | 0.1 | app | (none yet) | exists (engine) |
 | `analysis.chord.harmonicWeight` / `maxHarmonic` / `harmonicToleranceCents` | Overtone attenuation | Overtones (up to harmonic 8, within 25 cents) count at this fraction of their strength. | 0.5 / 8 / 25 | app | (none yet) | exists |
-| `analysis.chord.bassRootBonus` | Bass root preference | Score bonus for chords whose root is the lowest note; settles sus2/sus4 ambiguity. | 0.03 | app | (none yet) | exists |
-| `analysis.chord.alternatives` | Alternative chords | How many runner-up chords are reported. | 3 | app | (none yet) | exists |
-| `analysis.chord.maxNotes` | Max sounding notes | Most notes reported by the sounding-notes estimate. | 4 | app | (none yet) | exists |
+| `analysis.chord.bassRootBonus` | Bass root preference | Score bonus for chords whose root is the lowest note; settles sus2/sus4 ambiguity. | 0.03 | app | (none yet) | exists (engine) |
+| `analysis.chord.alternatives` | Alternative chords | How many runner-up chords are reported. | 3 | app | (none yet) | exists (engine) |
+| `analysis.chord.maxNotes` | Max sounding notes | Most notes reported by the sounding-notes estimate. | 4 | app | (none yet) | exists (engine) |
 | `analysis.chord.noteMinSalience` / `noteHarmonics` / `noteHarmonicDecay` | Note detection tuning | Relative strength a note needs, harmonics summed per note, and their weight decay. | 0.25 / 6 / 0.8 | app | (none yet) | exists |
 
 ## Practice scoring (exists: `ScoringConfig`, `src/practice/types.ts`)
@@ -262,19 +268,19 @@ tuning; only the first few are likely user-facing.
 | --- | --- | --- | --- | --- | --- | --- |
 | `practice.difficulty` | Difficulty | Super Easy, Easy, Medium or Hard set how close pitch and timing must be. Super Easy accepts a note a sharp or flat away (125¢ / 50¢ / 150 ms). Editing a tolerance under Tolerances shows the level the values match, or Custom; the Ignore key/tempo/octave switches never change it. Values: Practice column of `pitch.difficultyTable`. Kept separate from `games.difficulty` on purpose (a singer may want easy games and hard practice). | Medium | app | Practice Lab Difficulty control and its Tolerances editor (`src/practice/difficulty.ts`); tolerance band on the overlay (proposed) | exists |
 | `pitch.difficultyTable` | Pitch-matching difficulty table | One table of values per level for every pitch-matching tool, with a column per tool where the job differs: Practice wrong-note / in-tune / timing = 125/50/150, 50/35/100, 50/25/60, 35/12/35; live target-hold tolerance = 50/35/25/12; Pitch Glider opening and wobble = 100/60/40/25, pipe width = 0.10/0.13/0.16/0.20, course pace = 1/16, 1/8, 1/2, 1. Medium practice and live hold are the current defaults. Easy/Hard practice and the first three Glider rows are PENDING real-voice tuning. | see description | app | Practice difficulty; Scales Wait; Tuner Steady; Pitch Glider | exists (constant `PITCH_MATCH_DIFFICULTY` in `registry.ts`, not shown) |
-| `practice.wrongNoteCents` | Wrong note beyond | How far off a note can be, in cents, before it counts as a different note. Editable 10–200¢ (step 5) under Difficulty › Tolerances (`TOLERANCE_LIMITS`). | 50 | app (engine practice config) | Practice overlay; Tolerances editor | exists |
-| `practice.notePitchThresholdCents` | In tune within | How close, in cents, a note must be to count as in tune. Editable 5–100¢ under Difficulty › Tolerances. | 25 | app (engine practice config) | Results; overlay colors; Tolerances editor | exists |
-| `practice.noteTimingThresholdMs` | On time within | How early or late, in ms, a note can be and still count as on time. Editable 10–300 ms (step 5) under Difficulty › Tolerances. | 60 | app (engine practice config) | Results; Tolerances editor | exists |
-| `practice.matchWindowMs` | Match window | How far, in ms, VoiceLoop looks to pair a sung note with a reference note. | 250 | app | (none) | exists |
-| `practice.referencePitch` | Reference pitch | Score against the nearest semitone, or against the reference as it was sung. | nearestSemitone | app | Tolerance toggles | exists |
-| `practice.transposition` | Allow transposition | Score the melody shape even when sung in a different key. | off | app | Tolerance toggles | exists |
-| `practice.octaveInvariant` | Ignore octave | Count the right note in any octave as correct. | off | app | Tolerance toggles | exists |
-| `practice.tempoTolerant` | Ignore tempo | Score rhythm relative to your own tempo. | off | app | Tolerance toggles | exists |
+| `practice.wrongNoteCents` | Wrong note beyond | How far off a note can be, in cents, before it counts as a different note. Editable 10–200¢ (step 5) under Difficulty › Tolerances (`TOLERANCE_LIMITS`). | 50 | app (engine practice config) | Practice overlay; Tolerances editor | exists (engine) |
+| `practice.notePitchThresholdCents` | In tune within | How close, in cents, a note must be to count as in tune. Editable 5–100¢ under Difficulty › Tolerances. | 25 | app (engine practice config) | Results; overlay colors; Tolerances editor | exists (engine) |
+| `practice.noteTimingThresholdMs` | On time within | How early or late, in ms, a note can be and still count as on time. Editable 10–300 ms (step 5) under Difficulty › Tolerances. | 60 | app (engine practice config) | Results; Tolerances editor | exists (engine) |
+| `practice.matchWindowMs` | Match window | How far, in ms, VoiceLoop looks to pair a sung note with a reference note. | 250 | app | (none) | exists (engine) |
+| `practice.referencePitch` | Reference pitch | Score against the nearest semitone, or against the reference as it was sung. | nearestSemitone | app | Tolerance toggles | exists (engine) |
+| `practice.transposition` | Allow transposition | Score the melody shape even when sung in a different key. | off | app | Tolerance toggles | exists (engine) |
+| `practice.octaveInvariant` | Ignore octave | Count the right note in any octave as correct. | off | app | Tolerance toggles | exists (engine) |
+| `practice.tempoTolerant` | Ignore tempo | Score rhythm relative to your own tempo. | off | app | Tolerance toggles | exists (engine) |
 | `practice.minClarity` / `minPitchFrames` / `edgeTrimMs` / `gridSubdivision` / `gridSnapTolerance` | Advanced detection | Low-level note-detection tuning. | 0.8 / 4 / 40 / 4 / 0.25 | app | (none) | exists |
 | `practice.legatoGlideMs` / `legatoGapMs` | Legato slides | When you slide smoothly between notes, sung pieces up to this long (ms) that run straight into a note (gap up to `legatoGapMs`) count as part of that note, not as notes of their own. 0 turns it off. | 160 / 50 | app | (none; scoring) | exists (engine ScoringConfig) |
-| `practice.maxTakeSeconds` | Maximum take length | Longest reference or attempt recording. | 60 s | app | Record button | exists |
-| `practice.preRollMs` | Pre-roll | Audio kept from just before you press record. | 250 ms | app | (none) | exists |
-| `practice.latencyOverrideMs` | Latency override | Overrides the measured latency for practice scoring only. | None | app | (none) | exists |
+| `practice.maxTakeSeconds` | Maximum take length | Longest reference or attempt recording. | 60 s | app | Record button | exists (engine) |
+| `practice.preRollMs` | Pre-roll | Audio kept from just before you press record. | 250 ms | app | (none) | exists (engine) |
+| `practice.latencyOverrideMs` | Latency override | Overrides the measured latency for practice scoring only. | None | app | (none) | exists (engine) |
 | `practice.stopStudioOnEnter` | Stop Studio in Practice | Stop loop playback when you open Practice Lab. | on | app | Workspace tabs (sends the transport Stop; a Studio take in progress is finished and kept) | exists |
 | `practice.scale.octave` | Scale octave | Which octave scale exercises start in. 4 starts on middle C's octave. | 4 | app | Scale exercise card › Scale options | exists |
 | `practice.scale.direction` | Scale direction | Sing scale exercises up only, or up and back down. Kept separate from `practice.theory.scales.direction`: that one sets how a scale question is shown (and offers Down), this one what you sing. | Up and down | app | Scale exercise card › Scale options | exists |
@@ -350,7 +356,7 @@ when it is added (like the scale's tempo and octave). Formula: [practice-lab](..
 | `games.bestScores` | Best scores | Removed 2026-12-09: migrated into `scores.best` as `glider:<difficulty>` (`lib/scoreKeys.ts`). | — | app | Pitch Glider game-over screen | removed (migrated) |
 | `games.minClarity` | Glider clarity | Clarity a pitch frame needs for the glider to follow it. Per-tool override of `pitch.minClarity` (stored null = follow it). Internal. | follows `pitch.minClarity` (0.8) | app | Pitch Glider | exists |
 | `pitchCatcher.choiceCount` | Note choices | Number of possible notes shown in Pitch Catcher. | 2 | app | Pitch Catcher controls | exists |
-| `pitchCatcher.autoAdvance` | Automatically get harder | Adds another note choice after a correct streak, up to four. | on | app | Pitch Catcher controls | exists |
+| `pitchCatcher.autoAdvance` | Automatically get harder | Adds another note choice after a correct streak, up to four. Per-tool override of `games.adaptChallenge` (stored null = follow it). | follows `games.adaptChallenge` (on) | app | Pitch Catcher controls | exists |
 | `pitchCatcher.advanceStreak` | Catches to advance | Consecutive correct answers needed to add a choice. | 3 | app | internal Pitch Catcher progression | exists |
 | `pitchCatcher.fallSeconds` | Fall time | Seconds colored choices take to reach the catch line; they wait there rather than failing. | 6 s | app | Pitch Catcher controls | exists |
 | `pitchCatcher.notePitchClasses` | Notes to include | Colored pitch classes allowed as heard targets and falling choices; at least two remain selected. | all 12 | app | Pitch Catcher note picker | exists |
@@ -385,17 +391,18 @@ when it is added (like the scale's tempo and octave). Formula: [practice-lab](..
 | `groove.inputMode` | Percussion input | Use three touch pads, a computer-keyboard map, gated microphone onsets, or three MIDI drum notes. Microphone scores combined timing only. | Touch pads | app | GROOVE input dropdown, pads and visual trails | exists |
 | `groove.practicePattern` | Practice phrase | Named rhythm course. Pear = quarter; Lemon = two eighths; Coconut = two sixteenths plus an eighth; Watermelon = four sixteenths; also includes count-through rests and triplets. | Coconut coconut | app | GROOVE Beat Practice word cards and phrase generator | exists |
 | `groove.beatLab.recommendationMode` | Rhythm recommendation | Prefer new curriculum coverage or the least-developed rhythm family. | Build coverage | app | Rhythm Assessment and Beat Lab next-step recommendation | exists |
-| `groove.pulse.bpm` | Pulse tempo | Tempo for the audible guide and silent pulse attempt. | 80 BPM | app | GROOVE Pulse Gap | exists |
+| `groove.pulse.bpm` | Pulse tempo | Tempo for the audible guide and silent pulse attempt. Per-tool override of `groove.bpm` that keeps its own default (Shared = follow the GROOVE tempo). | 80 BPM | app | GROOVE Pulse Gap | exists |
 | `groove.pulse.silentBars` | Silent bars | Bars tapped after the one-bar click guide disappears. | 2 | app | GROOVE Pulse Gap | exists |
 | `groove.pulse.best` | Pulse best | Removed 2026-12-09: migrated into `scores.best` as `pulseGap` (`lib/scoreKeys.ts`). | — | app | GROOVE Pulse Gap card/result | removed (migrated) |
 | `groove.practiceLayer` | Practice parts | Perform the kick phrase alone, with an eighth-note hi-hat, or with hi-hat and snare backbeats. | Kick phrase | app | Beat Practice generator, playback, pads and scoring | exists |
 | `groove.practiceTiming` | Practice timing | Follow a sounding quarter-note guide at the written tempo or answer freely with tempo-fitted proportional scoring. | Follow the pulse | app | Beat Practice player turn and scoring | exists |
 | `groove.keyboardMap` | Keyboard drum map | Computer keys assigned to kick, snare and hi-hat in that order. | F / J / K | app | Beat Practice/Echo/Free drums keyboard input and pad labels | exists |
-| `groove.bpm` | GROOVE tempo | Tempo of the phrase, count-ins and Beat Practice pulse. | 92 BPM | app | GROOVE Practice/Echo controls | exists |
+| `groove.bpm` | GROOVE tempo | Tempo of the phrase, count-ins and Beat Practice pulse. Shared rhythm-game tempo: `groove.beatLab.bpm` and `groove.pulse.bpm` override it. Kept separate: `practice.scale.defaultBpm` (scale fallback when no looper tempo), the Library content tempos and `pocket.songBpm`. | 92 BPM | app | GROOVE Practice/Echo controls | exists |
+| `games.adaptChallenge` | Adapt challenge | Games get harder after strong rounds (GROOVE Echo also easier after failed ones). Shared: `pitchCatcher.autoAdvance` and `groove.autoAdvance` follow it unless set. | on | app | Settings › Games | exists |
 | `groove.timingToleranceMs` | Rhythm timing window | Maximum early/late match distance; own-tempo modes scale it with the fitted answer tempo. | 140 ms | app | GROOVE Practice/Echo/Beat Lab scoring | exists |
 | `groove.latencyOffsetMs` | Rhythm latency offset | Subtracted from every Beat Lab hit to cancel constant input/output delay (mic, Bluetooth). Echo needs none (it times from your first hit). | 0 ms | app | Beat Lab grading | exists |
 | `groove.beatLab.beatId` | Beat type | Last chosen Beat Lab beat type. | Steady quarters | app | Beat Lab picker | internal |
-| `groove.beatLab.bpm` | Beat Lab tempo | Metronome tempo; choosing a beat type sets its suggested tempo. | 80 BPM | app | Beat Lab | exists |
+| `groove.beatLab.bpm` | Beat Lab tempo | Metronome tempo; choosing a beat type sets its suggested tempo. Per-tool override of `groove.bpm` that keeps its own default (Shared = follow the GROOVE tempo). | 80 BPM | app | Beat Lab | exists |
 | `groove.beatLab.bars` | Bars per attempt | Pattern repeats per graded attempt. | 4 | app | Beat Lab | exists |
 | `groove.beatLab.demo` | Play a demo first | Hear the beat once before the count-in. | on | app | Beat Lab | exists |
 | `groove.beatLab.metronome` | Beat Lab metronome | Throughout / count-in only / off. | Throughout | app | Beat Lab | exists |
@@ -410,7 +417,7 @@ when it is added (like the scale's tempo and octave). Formula: [practice-lab](..
 | `groove.midiKickNote` | External kick note | MIDI note mapped to the kick. Was `groove.midiLowNote` (stored values migrate). | 36 (GM kick) | app | GROOVE external MIDI input | exists |
 | `groove.midiSnareNote` | External snare note | MIDI note mapped to the snare. Was `groove.midiHighNote` (stored values migrate). | 38 (GM snare) | app | GROOVE external MIDI input | exists |
 | `groove.midiHatNote` | External hi-hat note | MIDI note mapped to the hi-hat. | 42 (GM closed hi-hat) | app | GROOVE external MIDI input | exists |
-| `groove.autoAdvance` | Adapt challenge | Scores of 80+ get harder, scores below 55 get easier, and the middle band stays unchanged. | on | app | GROOVE Echo progression/result | exists |
+| `groove.autoAdvance` | Echo: adapt challenge | Scores of 80+ get harder, scores below 55 get easier, and the middle band stays unchanged. Per-tool override of `games.adaptChallenge` (stored null = follow it). | follows `games.adaptChallenge` (on) | app | GROOVE Echo progression/result | exists |
 | `groove.continuous` | Keep going | Automatically starts another Echo phrase after each result. | on | app | GROOVE Echo controls | exists |
 | `groove.failureThreshold` | Easier below | Scores below this value make the next round easier. Always kept below `groove.successThreshold`: an edit is clamped against it (`ORDERED_SETTINGS` in appSettings.ts). Kept separate from `scores.band*`: these drive round-to-round progression, not how a score is labelled. | 55 | app | internal GROOVE progression | exists |
 | `groove.successThreshold` | Harder at | Scores at or above this value make the next round harder. Always kept above `groove.failureThreshold` (clamped). | 80 | app | internal GROOVE progression | exists |
@@ -447,6 +454,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | --- | --- | --- | --- | --- | --- | --- |
 | `nav.tabOpensTo` | Tabs open to | What a top tab shows when you switch back to it: the page you left, or its home page. | Where I left off | app | `src/nav/navStore.ts` (`tabOpensTo` getter), top tabs | registered |
 | `nav.retapTabGoesToHub` | Click a tab again to go home | Clicking the tab you are already on returns to its home page. | on | app | Top tabs (`src/App.tsx`), `NavStore.selectTab` | registered |
+| `nav.letterShortcuts` | Letter shortcuts | Single-letter page shortcuts (H to hear in Theory, / to search the wiki). Shared: `practice.theory.letterShortcuts` and `wiki.letterShortcuts` follow it unless set. | on | app | Settings › General › Navigation | exists |
 | `nav.escGoesBack` | Esc goes back | Esc goes back one page when no panel, menu, editor, selection or full-screen view is open. ⌘[ always goes back. | on | app | `src/components/Shortcuts.tsx`, `back` in `src/lib/shortcuts.ts` | registered |
 | `nav.escAction` | Esc on a page | What Esc does with nothing open on a page with widgets: show the page dashboard (widgets, page settings, keys, Back) or go back (when `nav.escGoesBack` is on). Pages without widgets always go back. | Page dashboard | app | `src/widgets/escDashboard.ts`, `escGoesBack` in `src/components/Shortcuts.tsx` | registered |
 | `nav.showContinueCard` | Show Continue card | One Continue card for the last activity in each populated Practice view (Sing, Play and Read). | on | app | `HubContinue` (`src/nav/Hub.tsx`), `src/nav/lastActivity.ts` | registered |
@@ -474,7 +482,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `wiki.audioExamples` | Wiki sound examples | Shows the listen (play) blocks in wiki articles; off keeps articles silent. | on | app | Theory wiki articles | exists (preferences) |
 | `wiki.termLinkTarget` | Music terms open | Clicking a glossary term outside the wiki opens its article in the side explanation panel, or navigates to the article in the wiki. Inside the wiki, terms always open in place. | In the side panel | app | `src/explain/Term.tsx`, explanation panel | exists (preferences) |
 | `wiki.focusPractice` | Practise links focus the tool | A wiki “Practise this” link also applies the article's focus settings (Theory pools, key) before opening the tool. Off opens the tool with the learner's own settings. | on | app | `src/wiki/practiceLinks.ts` | exists (preferences) |
-| `wiki.letterShortcuts` | Wiki letter shortcuts | Single-key wiki shortcuts: / search, [ ] back/forward, I index, P practise, R related. | on | app | Theory wiki page keys | exists (preferences) |
+| `wiki.letterShortcuts` | Wiki letter shortcuts | Single-key wiki shortcuts: / search, [ ] back/forward, I index, P practise, R related. Per-tool override of `nav.letterShortcuts` (stored null = follow it). | follows `nav.letterShortcuts` (on) | app | Theory wiki page keys | exists (preferences) |
 | `wiki.pathProgress` | Learning path progress | Internal state: learning-path steps the learner checked off (`<pathId>:<step>`). Not in the registry list (like `library.recent`). | none | app | Theory wiki learning path | internal |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
@@ -487,7 +495,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `notes.colorMap` | Note colors | The color for each of the 12 note names. | Hue wheel, C = red (PENDING: tuned palette) | app | Pitch curve, piano roll, staff, loop rings, tuner | exists |
 | `notes.accuracyEncoding` | Accuracy shading | How accuracy and stability show on note colors: brightness, saturation or opacity. | Saturation | app | Same as note colors | exists |
 | `view.loopRingLayers` | Layer rings | Show each loop layer's loudness as its own ring around the track circle. | on | app | Track card ring | exists |
-| `view.loopRingBins` | Layer ring resolution | Number of equal loop slices in each compact per-layer peak summary. Fixed as part of the engine/frontend wire contract. | 128 | app | Track card ring | exists |
+| `view.loopRingBins` | Layer ring resolution | Number of equal loop slices in each compact per-layer peak summary. Fixed as part of the engine/frontend wire contract. Engine constant `LAYER_SUMMARY_BINS` (looper/mod.rs); not a user setting. | 128 | app | Track card ring | exists (engine) |
 | `view.loopRingTicks` | Beat and bar ticks | Show beat and bar marks around the loop circle. | on | app | Track card ring | exists |
 | `view.playheadEmphasis` | Playhead highlight | Brighten and enlarge the part of the loop being played. | on | app | Track card ring | exists |
 | `view.timingReadout` | Timing readout | After each take, show how far your hits landed from the beat. | on | app | Track card | exists |
@@ -663,7 +671,7 @@ Every entry is an `internal` app setting: the value a new effect of that kind st
 | `explain.mode` | Explanation style | Which blocks to show: All, Quick, Step by step, Visual, Compare, Why it works. Remembered from the panel tabs. | All | app | Explanation panel | exists |
 | `practice.theory.layout` (retired) | Theory panel layout | Folded into `widgets.layouts` under `theory` on load (2026-12-09, REQUESTS #6). Theory is now one page of the shared layout model. | — | app | `src/widgets/pageLayout.ts` `migrateLegacyLayouts` | retired |
 | `practice.theory.solveWhen` | Answer in | Any one answer panel solves the question (others then reveal), or every answer panel must be right. | Any panel | app | Theory exercise | exists |
-| `practice.theory.letterShortcuts` | Letter shortcuts | H/Space hear, S skip, W why, [ ] topic, O options in Theory. | on | app | Theory exercise | exists |
+| `practice.theory.letterShortcuts` | Letter shortcuts | H/Space hear, S skip, W why, [ ] topic, O options in Theory. Per-tool override of `nav.letterShortcuts` (stored null = follow it). | follows `nav.letterShortcuts` (on) | app | Theory exercise | exists |
 | `practice.theory.showAnswerName` | Name the answer by Next | Shows the solved/revealed chord, scale, interval or note name beside Next. | on | app | Theory exercise Next row | exists |
 | `practice.theory.panelDoubleClick` | Double-click a panel | Opens that panel's settings, or toggles half/full width. | Panel settings | app | Theory panels | exists |
 | `practice.theory.keyboard.labels` | Key names | Names on the Theory keyboard keys: off, C only, white keys, all, or Shared. Per-tool override of `keyboard.keyLabels` (stored null = follow it). Overrides it at Off so the keys do not give answers away. | Off | app | Theory › Piano panel | exists |
@@ -765,41 +773,41 @@ Engine-owned (`FollowConfig` in `voiceloop-score/src/follow.rs`, `MicTrackerConf
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `follow.costWrong` | Wrong-note cost | Alignment cost of a played note with the wrong pitch. | 1.0 | session | — (internal) | exists |
-| `follow.costExtra` | Extra-note cost | Alignment cost of a note that is not in the score. | 0.7 | session | — (internal) | exists |
-| `follow.costSkip` | Skipped-note cost | Alignment cost of an expected note left out. | 0.8 | session | — (internal) | exists |
-| `follow.costJump` | Jump cost | Cost of the follower jumping to a different place in the piece. | 3.5 | session | — (internal) | exists |
-| `follow.costRestart` | Restart cost | Cost of jumping back to the start of the selection. | 1.5 | session | — (internal) | exists |
-| `follow.costJumpMeasure` | Measure-start jump cost | Cost of jumping to the first note of a measure. | 2.5 | session | — (internal) | exists |
-| `follow.costOctave` | Octave cost | Cost of an octave error when Any octave is on. | 0.25 | session | — (internal) | exists |
-| `follow.timingWeight` | Timing weight | How much inter-onset timing, scaled to your tempo, helps decide your position. 0 = pitch only. | 0.35 | session | — (internal) | exists |
-| `follow.pauseSeconds` | Pause length | A silence longer than this is a pause: no timing cost and no tempo update across it (s). | 2.0 | session | — (internal) | exists |
-| `follow.minConfidence` | Minimum note confidence | Notes the microphone is less sure of are recorded but do not move the cursor. | 0.35 | session | — (internal) | exists |
-| `follow.jumpMargin` | Jump margin | How much better a distant position must explain the playing before the cursor jumps there. | 1.2 | session | — (internal) | exists |
-| `follow.localAhead` | Free steps ahead | The cursor may move this many notes forward without needing the jump margin. | 3 | session | — (internal) | exists |
-| `follow.jumpStreak` | Notes to confirm a jump | A jump is also accepted after this many right notes in a row support it. | 3 | session | — (internal) | exists |
-| `follow.chordWindowMs` | Chord window | MIDI notes starting within this time form one chord (ms). | 90 | session | — (internal) | exists |
-| `follow.loopEnabled` | Loop | Session flag set from `score.loopSelection` when a range is selected. | off | session | — (internal) | exists |
-| `mic.confirmFrames` | Note start confirmation | Pitched 10 ms frames a sung note needs before it counts as started (about 50 ms). | 5 | session | — (internal) | exists |
-| `mic.minClarity` | Clear-note threshold | Mean clarity at which a sung note gets full confidence. | 0.7 | session | — (internal) | exists |
-| `mic.splitOnOnsets` | Split repeated notes | Split a held pitch into two notes at an attack (re-sung or re-bowed notes). | on | session | — (internal) | exists |
-| `mic.minReattackMs` | Re-attack spacing | An attack this soon after a note's start does not split it (ms). | 120 | session | — (internal) | exists |
-| `mic.polyphonicChords` | Microphone chord scoring | Use onset-gated multi-note analysis for written chords in Automatic/Every tone modes. Off preserves monophonic scoring. | on | session | Sheet music chord scoring | exists |
-| `mic.chordSettleMs` | Chord settle time | Time after a fresh attack before microphone chord evidence may be judged. | 140 ms | session | — (internal) | exists |
-| `mic.chordMaxAgeMs` | Chord decision window | Stop waiting for a usable chord observation this long after its attack. | 450 ms | session | — (internal) | exists |
-| `mic.chordConfirmFrames` | Chord confirmation | Consecutive analysis hops that must agree on the detected pitch classes. | 2 | session | — (internal) | exists |
-| `mic.chordMinSalience` | Chord-tone strength | Minimum relative harmonic strength for a detected tone to participate in score judgment. | 0.30 | session | — (internal) | exists |
-| `mic.chordAttackRatio` | Fresh chord-tone attack | A tone heard before the onset counts as freshly attacked only when its absolute harmonic strength rises by this factor. | 1.15× | session | — (internal) | exists |
-| `mic.chordMinFreshFraction` | Fresh chord coverage | Fraction of target pitch classes that need fresh attack evidence; permits one weak common tone in larger chords but rejects a single note borrowing a resonant tail. | 0.67 | session | — (internal) | exists |
+| `follow.costWrong` | Wrong-note cost | Alignment cost of a played note with the wrong pitch. | 1.0 | session | — (internal) | exists (engine) |
+| `follow.costExtra` | Extra-note cost | Alignment cost of a note that is not in the score. | 0.7 | session | — (internal) | exists (engine) |
+| `follow.costSkip` | Skipped-note cost | Alignment cost of an expected note left out. | 0.8 | session | — (internal) | exists (engine) |
+| `follow.costJump` | Jump cost | Cost of the follower jumping to a different place in the piece. | 3.5 | session | — (internal) | exists (engine) |
+| `follow.costRestart` | Restart cost | Cost of jumping back to the start of the selection. | 1.5 | session | — (internal) | exists (engine) |
+| `follow.costJumpMeasure` | Measure-start jump cost | Cost of jumping to the first note of a measure. | 2.5 | session | — (internal) | exists (engine) |
+| `follow.costOctave` | Octave cost | Cost of an octave error when Any octave is on. | 0.25 | session | — (internal) | exists (engine) |
+| `follow.timingWeight` | Timing weight | How much inter-onset timing, scaled to your tempo, helps decide your position. 0 = pitch only. | 0.35 | session | — (internal) | exists (engine) |
+| `follow.pauseSeconds` | Pause length | A silence longer than this is a pause: no timing cost and no tempo update across it (s). | 2.0 | session | — (internal) | exists (engine) |
+| `follow.minConfidence` | Minimum note confidence | Notes the microphone is less sure of are recorded but do not move the cursor. | 0.35 | session | — (internal) | exists (engine) |
+| `follow.jumpMargin` | Jump margin | How much better a distant position must explain the playing before the cursor jumps there. | 1.2 | session | — (internal) | exists (engine) |
+| `follow.localAhead` | Free steps ahead | The cursor may move this many notes forward without needing the jump margin. | 3 | session | — (internal) | exists (engine) |
+| `follow.jumpStreak` | Notes to confirm a jump | A jump is also accepted after this many right notes in a row support it. | 3 | session | — (internal) | exists (engine) |
+| `follow.chordWindowMs` | Chord window | MIDI notes starting within this time form one chord (ms). | 90 | session | — (internal) | exists (engine) |
+| `follow.loopEnabled` | Loop | Session flag set from `score.loopSelection` when a range is selected. | off | session | — (internal) | exists (engine) |
+| `mic.confirmFrames` | Note start confirmation | Pitched 10 ms frames a sung note needs before it counts as started (about 50 ms). | 5 | session | — (internal) | exists (engine) |
+| `mic.minClarity` | Clear-note threshold | Mean clarity at which a sung note gets full confidence. | 0.7 | session | — (internal) | exists (engine) |
+| `mic.splitOnOnsets` | Split repeated notes | Split a held pitch into two notes at an attack (re-sung or re-bowed notes). | on | session | — (internal) | exists (engine) |
+| `mic.minReattackMs` | Re-attack spacing | An attack this soon after a note's start does not split it (ms). | 120 | session | — (internal) | exists (engine) |
+| `mic.polyphonicChords` | Microphone chord scoring | Use onset-gated multi-note analysis for written chords in Automatic/Every tone modes. Off preserves monophonic scoring. | on | session | Sheet music chord scoring | exists (engine) |
+| `mic.chordSettleMs` | Chord settle time | Time after a fresh attack before microphone chord evidence may be judged. | 140 ms | session | — (internal) | exists (engine) |
+| `mic.chordMaxAgeMs` | Chord decision window | Stop waiting for a usable chord observation this long after its attack. | 450 ms | session | — (internal) | exists (engine) |
+| `mic.chordConfirmFrames` | Chord confirmation | Consecutive analysis hops that must agree on the detected pitch classes. | 2 | session | — (internal) | exists (engine) |
+| `mic.chordMinSalience` | Chord-tone strength | Minimum relative harmonic strength for a detected tone to participate in score judgment. | 0.30 | session | — (internal) | exists (engine) |
+| `mic.chordAttackRatio` | Fresh chord-tone attack | A tone heard before the onset counts as freshly attacked only when its absolute harmonic strength rises by this factor. | 1.15× | session | — (internal) | exists (engine) |
+| `mic.chordMinFreshFraction` | Fresh chord coverage | Fraction of target pitch classes that need fresh attack evidence; permits one weak common tone in larger chords but rejects a single note borrowing a resonant tail. | 0.67 | session | — (internal) | exists (engine) |
 
 Internal constants (not user settings):
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `library.maxScoreBytes` | Largest score file | Score files above this are refused (`MAX_SCORE_BYTES`, `library.rs`). | 64 MB | app | — (internal) | exists |
-| `library.mxlMaxUncompressed` | Largest compressed score | Decompressed `.mxl` content cap against zip bombs (`mxl::MAX_UNCOMPRESSED`). | 64 MB | app | — (internal) | exists |
-| `score.defaultQpm` | Default tempo | Tempo assumed when a score has none (`DEFAULT_QPM`); reported as an import warning. | 100 qpm | app | — (internal) | exists |
-| `score.ticksPerQuarter` | Time resolution | Integer ticks per quarter note in the score model (`TICKS_PER_QUARTER`). Changing it needs a score format migration. | 10080 | app | — (internal) | exists |
+| `library.maxScoreBytes` | Largest score file | Score files above this are refused (`MAX_SCORE_BYTES`, `library.rs`). | 64 MB | app | — (internal) | exists (engine) |
+| `library.mxlMaxUncompressed` | Largest compressed score | Decompressed `.mxl` content cap against zip bombs (`mxl::MAX_UNCOMPRESSED`). | 64 MB | app | — (internal) | exists (engine) |
+| `score.defaultQpm` | Default tempo | Tempo assumed when a score has none (`DEFAULT_QPM`); reported as an import warning. | 100 qpm | app | — (internal) | exists (engine) |
+| `score.ticksPerQuarter` | Time resolution | Integer ticks per quarter note in the score model (`TICKS_PER_QUARTER`). Changing it needs a score format migration. | 10080 | app | — (internal) | exists (engine) |
 
 ## Music acquisition and lead sheets (proposed; see [music-acquisition](../music-acquisition/README.md), [lead-sheets](../lead-sheets/README.md))
 
@@ -884,3 +892,41 @@ Shared keyboard, pitch-input and Play along settings (see [score-library](../sco
 | `score.loopRepeats` | Loop repeats | Passes of a looped selection before following stops; 0 = until stopped. | 0 | app | Play along toolbar (selection row) | exists |
 | `score.zoomMode` | Score size | Fit scales the sheet so a short piece or selection fills the width (REQUESTS #13); Fixed uses `score.zoom`. | Fit | app | Play along › Sheet (`score/render.ts` `fitScale`) | exists |
 | `score.zoomFitMax` | Largest fit size | Upper bound for Fit, as a multiple of normal size. | 1.6 | app | Play along › Sheet | exists |
+
+## Similar names, different settings
+
+Triage of the code graph's "same-meaning settings" groups (`npm run graph`; see
+[DRIFT_AUDIT.md](../quality/DRIFT_AUDIT.md)). Groups whose ids are one shared setting
+plus per-tool overrides (registry `inherits`) are settled automatically. Each row
+here lists ids that look alike but stay separate, and why; the graph stops reporting
+a group once one row covers it. True duplicates are merged with `inherits` instead
+of being listed here.
+
+| Group | Settings | Why they stay separate |
+| --- | --- | --- |
+| Voice range | `voice.rangeLowMidi`, `voice.rangeHighMidi`, `games.rangeLowMidi`, `games.rangeHighMidi` | One voice range. The games' pair is the Custom side of `games.range` (my range / custom), an explicit choice rather than an inherited value. |
+| Reading range | `practice.theory.rangeLowMidi`, `practice.theory.rangeHighMidi`, `reading.rangeLowMidi`, `reading.rangeHighMidi`, `voice.rangeLowMidi`, `voice.rangeHighMidi`, `games.rangeLowMidi`, `games.rangeHighMidi`, `practice.theory.keyboard.lowMidi`, `practice.theory.keyboard.highMidi` | Theory and the reading games both choose which written notes are asked, but their defaults follow their clefs (grand staff 43–77 vs treble 48–84). PENDING: one reading range with per-tool override once the clef enums are unified (see Clef). The voice range is what you can sing, and the Theory keyboard pair is how many keys are drawn. |
+| Mode | `explain.mode`, `looper.trackDefaults.mode`, `theme.mode`, `groove.mode`, `score.mode` | Homonyms: explanation tab, new-track loop mode, light/dark theme, GROOVE activity, score following. |
+| Tempo | `practice.scale.defaultBpm`, `groove.bpm`, `groove.beatLab.bpm`, `groove.pulse.bpm` | The rhythm-game tempos are merged (Beat Lab and Pulse Gap override `groove.bpm`). The scale tempo is a fallback used only when there is no looper tempo. |
+| Note colours | `notation.colorNotes`, `practice.theory.staff.noteColors`, `keyboard.noteColors`, `score.falling.noteColors`, `practice.theory.keyboardNoteColors`, `score.keyboardNoteColors` | Two shared settings by design: staff note heads (`notation.colorNotes`) and keys and falling bars (`keyboard.noteColors`). Each view overrides one of them. |
+| Panel size | `practice.theory.keyboard.size`, `practice.theory.staff.size`, `practice.theory.name.size`, `widgets.sizes` | Each Theory panel is sized on its own; `widgets.sizes` stores dragged widget sizes for every page. |
+| Theory per-topic options | `practice.theory.notes.answers`, `practice.theory.intervals.answers`, `practice.theory.scales.answers`, `practice.theory.notes.prompt`, `practice.theory.intervals.prompt`, `practice.theory.scales.prompt` | Per-topic settings with different value sets (note names, interval names, scale degrees). |
+| Clef | `practice.theory.clef`, `notation.clef`, `reading.clef` | Different option sets: Theory grand/treble/bass, sung-notation automatic clef (with tenor 8vb), reading games treble/bass/both. PENDING: unify Theory and reading games ("grand" = "both"). |
+| Difficulty | `practice.difficulty`, `games.difficulty`, `groove.difficulty` | Chosen separately on purpose (a singer may want easy games and hard practice), and GROOVE difficulty sets phrase density, not pitch tolerance. One `Difficulty` type is DRIFT_AUDIT step 6. |
+| Direction | `practice.theory.intervals.directions`, `practice.theory.scales.direction`, `practice.scale.direction` | Different jobs: which interval directions are asked, how a written scale runs, how a sung scale runs (different defaults and option sets). |
+| Note names | `practice.theory.staff.noteNames`, `practice.theory.notes.names`, `score.falling.noteNames` | `notes.names` is the set of spellings asked. The other two print names on notes in different views: Theory only after answering (default off, so it never gives answers away), falling notes always (default on). |
+| Octave | `keyboard.octave`, `practice.scale.octave`, `pitchCatcher.octaves` | Homonyms: Pocket keyboard position, scale start octave, Pitch Catcher one-octave/across-range. |
+| Accidentals | `practice.theory.accidentals`, `reading.accidentals` | Different shapes (Theory multi-select for chords and keys, reading games one choice). PENDING with Clef and Reading range. |
+| Bars / beats | `looper.trackDefaults.bars`, `groove.beatLab.bars`, `looper.trackDefaults.beats`, `practice.scale.noteBeats` | Homonyms: loop length, repeats per Beat Lab attempt, scale note length. |
+| Choice count | `practice.theory.choiceCount`, `pitchCatcher.choiceCount` | Theory's chord answer buttons (6) vs Pitch Catcher's falling-note choices (2–4, raised by its adaptive challenge). |
+| Contrast | `practice.theory.keyboard.contrast`, `practice.theory.staff.contrast` | Per-panel contrast, like Panel size. |
+| Demo | `groove.beatLab.demo`, `settings.details.demoSource` | Homonyms: play the beat first vs what explainer pictures follow. |
+| Height / width | `settings.details.height`, `score.falling.height`, `explain.width`, `settings.details.width` | Remembered sizes of different panels. |
+| Input source | `reading.inputMode`, `groove.inputMode` | Different input sets (letter keys vs drum pads/key map). One input-source enum is DRIFT_AUDIT step 6 (PENDING). |
+| Kinds | `practice.theory.scales.kinds`, `practice.hub.kinds` | Homonyms: scale types asked vs card kinds on the Practice home. |
+| Key labels | `keyboard.noteLabels`, `practice.theory.keyboard.labels` | `keyboard.noteLabels` is Pocket's (iOS) bool; Theory overrides the desktop `keyboard.keyLabels`. |
+| Freshness | `pitch.staleMs`, `meter.staleMs` | Different signals: pitch frames vs level readings. |
+| Metronome | `groove.beatLab.metronome`, `score.metronome` | Different option sets: Beat Lab on / count-in only / off vs Sheet music on/off at the score tempo. |
+| Overdub start | `looper.trackDefaults.overdubStart`, `transport.overdubStart` | Engine design: the transport value applies to Same-as-song tracks, each own-loop track carries its own (`track.loop.overdubStart`), and the track default seeds new tracks. |
+| View | `notation.view`, `practice.hub.view` | Homonyms: piano roll / staff vs which Practice gallery is shown. |
+| Zoom | `produce.zoom`, `score.zoom` | Different units: pixels per second on the timeline vs sheet-music scale. |

@@ -11,7 +11,7 @@ import { usePreviewToggle } from "../audio/usePreviewToggle";
 import { Button, Segmented } from "../components/ui/controls";
 import { useEnsureInput } from "../components/InputGate";
 import { DigitalKeyboard, keyStatesFrom } from "../instruments-ui/DigitalKeyboard";
-import { getAppSetting, setAppSetting, useAppSetting, useResolvedSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting, useAppSetting, useResolvedSetting, resolveAppSetting } from "../settings/appSettings";
 import { useMicrophoneAnswer, useMidiAnswer } from "./theoryInput";
 import { TheoryStaff } from "./TheoryStaff";
 import { PanelsMenu, TheoryPanel } from "./TheoryPanel";
@@ -371,7 +371,7 @@ export function TheoryExercise<Q>({ adapter, adapterKey, prompt, onPrompt, answe
       }
       return;
     }
-    const letters = getAppSetting("practice.theory.letterShortcuts");
+    const letters = resolveAppSetting("practice.theory.letterShortcuts");
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (letters && (key === "h" || (key === " " && !onControl))) {
       event.preventDefault();
