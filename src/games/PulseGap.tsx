@@ -1,6 +1,5 @@
 // GROOVE · Pulse Gap: one audible count-in bar, then quarter-note taps in silence.
 // It deliberately reuses Beat Lab's scheduler, shared drum adapters and grading.
-
 import { useRef, useState } from "react";
 import { scheduleBeatAttempt } from "../audio/drums";
 import { useEnsureInput } from "../components/InputGate";
@@ -16,11 +15,8 @@ import { attemptPattern, beatTypeById, gradeBeat, type BeatGrade } from "./beatL
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { RhythmPattern } from "./grooveLogic";
 import { useBeatRound } from "./useBeatRound";
-
 // Pulse Gap is graded on the shared score bands (scores.band*, lib/scoreBand.ts), not Beat
 // Lab's letter thresholds, so changing Beat Lab grades never changes Pulse Gap.
-
-
 export function PulseGap() {
   const ensureInput = useEnsureInput();
   const bpm = useAppSetting("groove.pulse.bpm");
@@ -31,7 +27,6 @@ export function PulseGap() {
   const pattern = useRef<RhythmPattern | null>(null);
   // Every hit counts as a pulse tap (kick).
   const { phase, setPhase, hits: hitCount, played, begin, at, clear, stop, busy, padsOff: padDisabled, kickPress: padPress } = useBeatRound(() => "kick");
-
   const finish = () => {
     const target = pattern.current;
     clear();
@@ -51,7 +46,6 @@ export function PulseGap() {
   };
   const finishRef = useRef(finish);
   finishRef.current = finish;
-
   const start = async () => {
     if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
     clear();
@@ -66,44 +60,42 @@ export function PulseGap() {
     at(active.playerStartMs, () => setPhase("play"));
     at(active.playerEndMs + getAppSetting("groove.timingToleranceMs"), () => finishRef.current());
   };
-
   return (
     <>
       <Widget id="game" className="groove-echo pulse-gap">
-      <PageHeader title="GROOVE · Pulse Gap" trailing={best !== null && best > 0 ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
-      <p className="hint">Hear one guide bar, then keep the quarter-note pulse after the click disappears. Any drum or mapped key counts as a tap.</p>
-      <div className={`groove-stage is-${phase === "countIn" ? "remember" : phase}`}>
-        {phase === "ready" && <div className="groove-message"><h3>{bars} silent bar{bars === 1 ? "" : "s"} at {bpm} BPM</h3><Button size="lg" icon="play" onPress={() => void start()}>Start</Button></div>}
-        {busy && (
-          <div className="groove-message" aria-live="polite">
-            {phase === "countIn" && <span className="groove-pulse" aria-hidden="true" />}
-            <h3>{phase === "countIn" ? "Hear the guide" : "Keep the pulse"}</h3>
-            <p>{phase === "countIn" ? "Four clicks, then continue without them." : `${hitCount} taps · trust your internal beat`}</p>
-            <Button variant="ghost" onPress={stop}>Stop</Button>
-          </div>
-        )}
-        {phase === "result" && result && <PulseResult {...result} onAgain={() => void start()} />}
-      </div>
-      <div className="groove-pads" aria-label="Pulse pad">
-        <button type="button" className="groove-pad is-low" disabled={padDisabled} {...padPress}>
-          <span>Tap pulse</span><kbd>{keys.kick.toUpperCase()}</kbd>
-        </button>
-      </div>
+        <PageHeader title="GROOVE · Pulse Gap" trailing={best !== null && best > 0 ? <div className="groove-best num">Best <strong>{best}</strong></div> : undefined} />
+        <p className="hint">Hear one guide bar, then keep the quarter-note pulse after the click disappears. Any drum or mapped key counts as a tap.</p>
+        <div className={`groove-stage is-${phase === "countIn" ? "remember" : phase}`}>
+          {phase === "ready" && <div className="groove-message"><h3>{bars} silent bar{bars === 1 ? "" : "s"} at {bpm} BPM</h3><Button size="lg" icon="play" onPress={() => void start()}>Start</Button></div>}
+          {busy && (
+            <div className="groove-message" aria-live="polite">
+              {phase === "countIn" && <span className="groove-pulse" aria-hidden="true" />}
+              <h3>{phase === "countIn" ? "Hear the guide" : "Keep the pulse"}</h3>
+              <p>{phase === "countIn" ? "Four clicks, then continue without them." : `${hitCount} taps · trust your internal beat`}</p>
+              <Button variant="ghost" onPress={stop}>Stop</Button>
+            </div>
+          )}
+          {phase === "result" && result && <PulseResult {...result} onAgain={() => void start()} />}
+        </div>
+        <div className="groove-pads" aria-label="Pulse pad">
+          <button type="button" className="groove-pad is-low" disabled={padDisabled} {...padPress}>
+            <span>Tap pulse</span><kbd>{keys.kick.toUpperCase()}</kbd>
+          </button>
+        </div>
       </Widget>
       {!busy && (
         <Widget id="options" className="game-options">
           <ToolOptions>
-          <SettingRow id="groove.inputMode" />
-          <SettingRow id="groove.pulse.bpm" />
-          <SettingRow id="groove.pulse.silentBars" />
-          <SettingRow id="groove.latencyOffsetMs" />
-        </ToolOptions>
+            <SettingRow id="groove.inputMode" />
+            <SettingRow id="groove.pulse.bpm" />
+            <SettingRow id="groove.pulse.silentBars" />
+            <SettingRow id="groove.latencyOffsetMs" />
+          </ToolOptions>
         </Widget>
       )}
     </>
   );
 }
-
 function PulseResult({ grade, newBest, onAgain }: { grade: BeatGrade; pattern: RhythmPattern; newBest: boolean; onAgain: () => void }) {
   const drift = grade.meanSignedMs === null ? "No matched taps" : `${Math.abs(Math.round(grade.meanSignedMs))} ms ${grade.meanSignedMs < 0 ? "fast" : "slow"} on average`;
   return (

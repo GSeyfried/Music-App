@@ -80,7 +80,7 @@ export function ScaleWait({ notes, onClose }: { notes: number[]; onClose: () => 
   const skipRef = useRef(skip);
   skipRef.current = skip;
 
-  usePageShortcuts("Scales", [{ keys: [SKIP_KEY.toUpperCase()], label: "Wait mode: skip to the next note" }]);
+  usePageShortcuts("Scales & arpeggios", [{ keys: [SKIP_KEY.toUpperCase()], label: "Wait mode: skip to the next note" }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (pageKeyBlocked(e, { repeat: true })) return;

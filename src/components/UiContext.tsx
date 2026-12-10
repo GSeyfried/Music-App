@@ -8,7 +8,7 @@ import type { SettingsTabId } from "../settings/settingsTabs";
 
 /** "inspector" shows details for the selected track. */
 /** "settings" is the basic sheet; "advancedSettings" the tabbed window. */
-export type Overlay = null | "settings" | "advancedSettings" | "help" | "inspector" | "project";
+export type Overlay = null | "settings" | "advancedSettings" | "help" | "inspector" | "project" | "search";
 
 export interface MenuRequest {
   track: number;

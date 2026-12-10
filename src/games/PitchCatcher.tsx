@@ -12,8 +12,6 @@ import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSett
 import { noteColor } from "../settings/noteColors";
 import { SettingRow, ToolOptions } from "../components/ui/ToolOptions";
 import { makePitchQuestion, nextChoiceCount, type PitchQuestion } from "./pitchCatcherLogic";
-
-
 function newQuestion(): PitchQuestion {
   return makePitchQuestion(
     getAppSetting("voice.rangeLowMidi"),
@@ -24,7 +22,6 @@ function newQuestion(): PitchQuestion {
     getAppSetting("pitchCatcher.octaves") === "range",
   );
 }
-
 export function PitchCatcher() {
   const choiceCount = useAppSetting("pitchCatcher.choiceCount");
   const fallSeconds = useAppSetting("pitchCatcher.fallSeconds");
@@ -36,7 +33,6 @@ export function PitchCatcher() {
   const timer = useRef<number | null>(null);
   // Best = most catches in one sitting (scores.best["catcher"]).
   const [best, recordBest] = useBestScore(SCORE_KEYS.catcher);
-
   const hear = (midi = question?.targetMidi) => {
     if (midi === undefined) return;
     playPreview([{ midi, start: 0, duration: getAppSetting("preview.noteSeconds") }]);
@@ -52,7 +48,6 @@ export function PitchCatcher() {
     if (timer.current !== null) window.clearTimeout(timer.current);
     stopPreview();
   }, []);
-
   const choose = (midi: number) => {
     if (!question || picked !== null) return;
     setPicked(midi);
@@ -75,7 +70,6 @@ export function PitchCatcher() {
       setStreak(0);
     }
   };
-
   // Page keys (listed in the ? sheet and the Esc dashboard); the handler is just below.
   usePageShortcuts("Pitch Catcher", [
     { keys: ["1–4"], label: "Catch the first … fourth falling note" },
@@ -91,74 +85,73 @@ export function PitchCatcher() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-
   return (
     <>
       <Widget id="game" className="pitch-catcher">
-      <PageHeader
-        title="Pitch Catcher"
-        trailing={
-          <div className="pitch-catcher-score num">
-            Score <strong>{score}</strong> · Streak <strong>{streak}</strong> · Best <strong>{best ?? 0}</strong>
-          </div>
-        }
-      />
-      <p className="hint">Hear one pitch, then catch the matching colored note as the choices fall.</p>
-      {!question ? (
-        <div className="pitch-catcher-ready">
-          <div className="pitch-catcher-orb" aria-hidden="true">♪</div>
-          <h3>Ready to listen?</h3>
-          <p>The first round plays as soon as you start. Click a falling note or use keys 1–4.</p>
-          <Button size="lg" icon="play" onPress={next}>Start catching</Button>
-        </div>
-      ) : (
-        <>
-          <div className="pitch-catcher-prompt">
-            <Button variant="ghost" icon="play" shortcut={["R"]} onPress={() => hear()}>Hear pitch again</Button>
-            {picked !== null && (
-              <p className={picked === question.targetMidi ? "is-correct" : "is-wrong"} aria-live="polite">
-                {picked === question.targetMidi ? `Caught it — ${noteLabel(question.targetMidi)}` : `That was ${noteLabel(question.targetMidi)}`}
-              </p>
-            )}
-          </div>
-          <div className={`pitch-catcher-arena${picked === null ? " is-falling" : " is-caught"}`} role="group" aria-label="Pitch choices">
-            <div className="pitch-catcher-sky" aria-hidden="true">Listen, then catch</div>
-            <div className="pitch-catcher-catch-line" aria-hidden="true" />
-            {question.choices.map((midi, index) => {
-              const answered = picked !== null;
-              const tone = answered && midi === question.targetMidi ? " is-answer" : answered && midi === picked ? " is-missed" : "";
-              const style = {
-                "--catcher-color": noteColor(noteColors, midi),
-                "--catcher-left": `${((index + 0.5) / question.choices.length) * 100}%`,
-                "--catcher-delay": `${index * 0.12}s`,
-                "--catcher-fall": `${fallSeconds}s`,
-              } as CSSProperties;
-              return (
-                <button key={midi} type="button" style={style} className={`pitch-catcher-choice${tone}`} disabled={answered} onClick={() => choose(midi)}>
-                  <kbd>{index + 1}</kbd><strong>{noteLabel(midi)}</strong>
-                </button>
-              );
-            })}
-          </div>
-          {picked !== null && (
-            <div className="pitch-catcher-reveal" aria-label="Caught pitch colors">
-              <span><i style={{ background: noteColor(noteColors, picked) }} />Caught {noteLabel(picked)}</span>
-              <span><i style={{ background: noteColor(noteColors, question.targetMidi) }} />Heard {noteLabel(question.targetMidi)}</span>
+        <PageHeader
+          title="Pitch Catcher"
+          trailing={
+            <div className="pitch-catcher-score num">
+              Score <strong>{score}</strong> · Streak <strong>{streak}</strong> · Best <strong>{best ?? 0}</strong>
             </div>
-          )}
-          {picked !== null && <Button size="lg" icon="play" onPress={next}>Next pitch</Button>}
-        </>
-      )}
+          }
+        />
+        <p className="hint">Hear one pitch, then catch the matching colored note as the choices fall.</p>
+        {!question ? (
+          <div className="pitch-catcher-ready">
+            <div className="pitch-catcher-orb" aria-hidden="true">♪</div>
+            <h3>Ready to listen?</h3>
+            <p>The first round plays as soon as you start. Click a falling note or use keys 1–4.</p>
+            <Button size="lg" icon="play" onPress={next}>Start catching</Button>
+          </div>
+        ) : (
+          <>
+            <div className="pitch-catcher-prompt">
+              <Button variant="ghost" icon="play" shortcut={["R"]} onPress={() => hear()}>Hear pitch again</Button>
+              {picked !== null && (
+                <p className={picked === question.targetMidi ? "is-correct" : "is-wrong"} aria-live="polite">
+                  {picked === question.targetMidi ? `Caught it — ${noteLabel(question.targetMidi)}` : `That was ${noteLabel(question.targetMidi)}`}
+                </p>
+              )}
+            </div>
+            <div className={`pitch-catcher-arena${picked === null ? " is-falling" : " is-caught"}`} role="group" aria-label="Pitch choices">
+              <div className="pitch-catcher-sky" aria-hidden="true">Listen, then catch</div>
+              <div className="pitch-catcher-catch-line" aria-hidden="true" />
+              {question.choices.map((midi, index) => {
+                const answered = picked !== null;
+                const tone = answered && midi === question.targetMidi ? " is-answer" : answered && midi === picked ? " is-missed" : "";
+                const style = {
+                  "--catcher-color": noteColor(noteColors, midi),
+                  "--catcher-left": `${((index + 0.5) / question.choices.length) * 100}%`,
+                  "--catcher-delay": `${index * 0.12}s`,
+                  "--catcher-fall": `${fallSeconds}s`,
+                } as CSSProperties;
+                return (
+                  <button key={midi} type="button" style={style} className={`pitch-catcher-choice${tone}`} disabled={answered} onClick={() => choose(midi)}>
+                    <kbd>{index + 1}</kbd><strong>{noteLabel(midi)}</strong>
+                  </button>
+                );
+              })}
+            </div>
+            {picked !== null && (
+              <div className="pitch-catcher-reveal" aria-label="Caught pitch colors">
+                <span><i style={{ background: noteColor(noteColors, picked) }} />Caught {noteLabel(picked)}</span>
+                <span><i style={{ background: noteColor(noteColors, question.targetMidi) }} />Heard {noteLabel(question.targetMidi)}</span>
+              </div>
+            )}
+            {picked !== null && <Button size="lg" icon="play" onPress={next}>Next pitch</Button>}
+          </>
+        )}
       </Widget>
       {(question === null || picked !== null) && (
         <Widget id="options" className="game-options">
           <ToolOptions>
-          <SettingRow id="pitchCatcher.choiceCount" />
-          <SettingRow id="pitchCatcher.autoAdvance" />
-          <SettingRow id="pitchCatcher.fallSeconds" />
-          <SettingRow id="pitchCatcher.octaves" />
-          <SettingRow id="pitchCatcher.notePitchClasses" />
-        </ToolOptions>
+            <SettingRow id="pitchCatcher.choiceCount" />
+            <SettingRow id="pitchCatcher.autoAdvance" />
+            <SettingRow id="pitchCatcher.fallSeconds" />
+            <SettingRow id="pitchCatcher.octaves" />
+            <SettingRow id="pitchCatcher.notePitchClasses" />
+          </ToolOptions>
         </Widget>
       )}
     </>

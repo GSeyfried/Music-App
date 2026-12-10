@@ -57,14 +57,17 @@ describe("page needs", () => {
 });
 
 describe("last activity", () => {
-  it("saves the top Practice page (games included), not hubs or other tabs", () => {
+  it("saves the top Practice page under its selected catalog view, not hubs or other tabs", () => {
     const store = new NavStore();
     const off = persistLastActivity(store);
     store.push("library", { id: "item", title: "Ode" });
     expect(getAppSetting("nav.lastActivity")).toEqual({});
     store.push("practice", { id: "sing", title: "Sing it back", params: { ref: 2 } });
     store.back("practice");
-    expect(getAppSetting("nav.lastActivity").practice).toEqual({ id: "sing", title: "Sing it back", params: { ref: 2 } });
+    expect(getAppSetting("nav.lastActivity")["practice.sing"]).toEqual({ id: "sing", title: "Sing it back", params: { ref: 2 } });
+    setAppSetting("practice.hub.view", "play");
+    store.push("practice", { id: "tuner", title: "Tuner & range" });
+    expect(getAppSetting("nav.lastActivity")["practice.play"]?.id).toBe("tuner");
     off();
   });
 });
@@ -190,7 +193,7 @@ describe("Back keys", () => {
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull(); // hidden at the hub
     act(() => nav.push("practice", { id: "glider", title: "Pitch Glider" }));
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Pitch Glider")).toBeTruthy();
-    expect(getAppSetting("nav.lastActivity").practice?.id).toBe("glider");
+    expect(getAppSetting("nav.lastActivity")["practice.sing"]?.id).toBe("glider");
     setAppSetting("nav.retapTabGoesToHub", false);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(nav.current("practice")?.id).toBe("glider");

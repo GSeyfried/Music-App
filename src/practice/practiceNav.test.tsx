@@ -43,10 +43,10 @@ describe("Practice hub", () => {
   });
 
   it("Continue reopens the last page, and honours nav.showContinueCard", async () => {
-    setAppSetting("nav.lastActivity", { practice: { id: "voice", title: "Voice check" } });
+    setAppSetting("nav.lastActivity", { "practice.sing": { id: "voice", title: "Voice check" } });
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Continue\s*Voice check/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Continue\s*Sing · Voice check/ }));
     expect(await screen.findByRole("region", { name: "Range Finder" })).toBeTruthy();
     expect(crumbs()).toEqual(["Practice", "Voice check"]);
     // Voice check shows with input off, and Find my range starts input itself.

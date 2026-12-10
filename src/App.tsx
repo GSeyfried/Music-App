@@ -32,6 +32,7 @@ import { useActivePage } from "./nav/usePageNeeds";
 import { useAppSetting } from "./settings/appSettings";
 import { ProjectProvider, useProject } from "./project/ProjectContext";
 import { ProjectPanel } from "./project/ProjectPanel";
+import { GlobalSearch } from "./nav/SearchPopover";
 
 // Internal ids stay as they were (saved layouts and settings keep working);
 // only the labels changed (docs/projects/navigation/README.md). The tab text
@@ -174,6 +175,7 @@ function Shell() {
       <SettingsSheet />
       <AdvancedSettings />
       <ShortcutSheet />
+      <GlobalSearch />
       <TrackInspector />
       <ProjectPanel />
       <ExplainPanel />

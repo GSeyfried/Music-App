@@ -1,7 +1,7 @@
-// Stored-data migration for the Practice + Games merge (REQUESTS #20,
-// 2026-12-09). Pure and free of settings imports so appSettings.migrateStored
-// can call it on load. The live NavStore side (old "games" stacks and tab ids)
-// is in ./navStore.ts (migrateNavSnapshot, toNavTab).
+// Stored-data migrations for Practice navigation. The live NavStore side
+// (old "games" stacks and tab ids) is in ./navStore.ts.
+
+import { entryForPage, type PracticeView } from "./catalog";
 
 type SavedPage = { id: string; title: string; params?: Record<string, unknown> };
 
@@ -9,20 +9,24 @@ const isPage = (v: unknown): v is SavedPage =>
   !!v && typeof v === "object" && typeof (v as SavedPage).id === "string" && typeof (v as SavedPage).title === "string";
 
 /**
- * `nav.lastActivity` kept one page per tab ({ practice, games }). Games is
- * Practice now: a saved Games page becomes Practice's when Practice has none;
- * when both exist, Practice's stays (it was the first tab, and the saved data
- * has no times to tell which was later). The "games" key is dropped either way.
+ * `nav.lastActivity` used to keep one Practice page (and, before the tab
+ * merge, one Games page). Continue is now per Sing / Play / Read view. Fold
+ * the one legacy page into the first catalog view that owns its tool. A new
+ * view-specific entry always wins, and old Games is only a fallback.
  */
 export function migrateLastActivity(value: unknown): Record<string, SavedPage> | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const v = value as Record<string, unknown>;
-  if (!("games" in v)) return v as Record<string, SavedPage>;
-  const { games, ...rest } = v;
-  const out = rest as Record<string, SavedPage>;
-  if (!isPage(out.practice) && isPage(games)) out.practice = games;
+  const out = Object.fromEntries(Object.entries(v).filter(([key, page]) => key.startsWith("practice.") && isPage(page))) as Record<string, SavedPage>;
+  const legacy = isPage(v.practice) ? v.practice : isPage(v.games) ? v.games : null;
+  if (legacy) {
+    const view = entryForPage(legacy)?.views[0];
+    if (view && !out[`practice.${view}`]) out[`practice.${view}`] = legacy;
+  }
   return out;
 }
+
+export const lastActivityKey = (view: PracticeView) => `practice.${view}`;
 
 /** Applies the merge's migrations to a parsed settings object (mutates and returns it). */
 export function migrateLegacyNav(stored: Record<string, unknown>): Record<string, unknown> {

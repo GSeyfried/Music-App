@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimedKeys, pageClaimsKey, registerPageShortcuts } from "./pageShortcuts";
+import { claimedKeys, pageClaimsKey, pageShortcutGroups, registerPageShortcuts } from "./pageShortcuts";
 
 describe("page-claimed keys", () => {
   it("expands ranges, maps named keys and skips modifiers", () => {
@@ -22,5 +22,15 @@ describe("page-claimed keys", () => {
     expect(pageClaimsKey({ key: "r", metaKey: true })).toBe(false);
     off();
     expect(pageClaimsKey({ key: "r" })).toBe(false);
+  });
+
+  it("folds nested registrations into their page heading", () => {
+    const offPage = registerPageShortcuts({ title: "Scales & arpeggios", list: [{ keys: ["Enter"], label: "Start" }] });
+    const offWait = registerPageShortcuts({ title: "Scales & arpeggios", list: [{ keys: ["N"], label: "Wait mode: skip" }] });
+    expect(pageShortcutGroups().filter((group) => group.title === "Scales & arpeggios")).toEqual([
+      { title: "Scales & arpeggios", list: [{ keys: ["Enter"], label: "Start" }, { keys: ["N"], label: "Wait mode: skip" }] },
+    ]);
+    offWait();
+    offPage();
   });
 });
