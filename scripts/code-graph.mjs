@@ -660,6 +660,8 @@ const graph = {
     communities: communityInfo.map(({ id, size, areas, top }) => ({ id, size, areas, top })),
     fileCycles, areaCycles, conceptClusters, settingSprawl, settingTwins, unreferencedSettings, outsideModules, newOutside,
     settingsIndex: { missingRows: indexMissing, rowsWithoutRegistryEntry: indexNoRegistry },
+    // Uncapped sizes for before/after comparisons (the lists above are truncated).
+    totals: { duplicates: duplicates.length, repeatedBlocks: blocks.length, fileCycles: fileCycles.length, areaCycles: areaCycles.length, settingTwins: settingTwins.length, indexRowsWithoutRegistry: indexNoRegistry.length },
   },
   diff: prev ? diff : null,
 };
@@ -750,6 +752,8 @@ if (flag("--json")) {
   p(`Concept modules outside designated folders: ${outsideModules.length} (${newOutside.length} new)`);
   p(`Cycles: ${fileCycles.length} file cycles, ${areaCycles.length} mutual area pairs; e.g.`);
   for (const c of fileCycles.slice(-3)) p(`  ${c.map(short).join(" <-> ")}`.slice(0, 150));
+  const t = graph.analysis.totals;
+  p(`Totals: ${t.duplicates} duplicate candidates, ${t.repeatedBlocks} repeated-code groups, ${t.fileCycles} file cycles, ${t.settingTwins} same-meaning settings groups`);
   p("More: --diff | --focus <path|concept> | --check | --top N | --json");
   console.log(out.join("\n"));
 }
