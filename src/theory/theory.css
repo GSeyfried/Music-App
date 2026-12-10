@@ -1,7 +1,7 @@
 .theory-trainer {
   display: grid;
   gap: 18px;
-  max-width: 1060px;
+  max-width: var(--page-max, none);
   margin: 0 auto;
 }
 

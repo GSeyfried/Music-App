@@ -1,5 +1,6 @@
 // Applies the appearance settings to the document:
 //   theme.mode            → data-theme on <html> ("system" leaves it unset)
+//   ui.pageWidth          → --page-max on <html> (none = fill the window)
 //   theme.pitchReactive   → --pitch-tint / --pitch-tint-strength, smoothed
 //   theme.pitchReactiveStrength, notes.colorMap
 // Text colors are never tinted (styles.css only mixes accents and backgrounds).
@@ -10,6 +11,7 @@ import { bumpThemeVersion } from "../lib/theme";
 import { useFrame } from "../lib/useFrame";
 import { getAppSetting, useAppSetting } from "./appSettings";
 import { parseHex, pitchClass } from "./noteColors";
+import { PAGE_WIDTH_PX } from "./registry";
 
 /** Per-frame smoothing toward the current note's color (≈ 0.3 s to settle at 60 fps). */
 export const PITCH_TINT_SMOOTHING = 0.08;
@@ -34,6 +36,14 @@ export function useThemeEffects() {
     mq?.addEventListener?.("change", onChange);
     return () => mq?.removeEventListener?.("change", onChange);
   }, [mode]);
+
+  const pageWidth = useAppSetting("ui.pageWidth");
+  useEffect(() => {
+    const px = PAGE_WIDTH_PX[pageWidth] ?? null;
+    const root = document.documentElement;
+    if (px === null) root.style.removeProperty("--page-max");
+    else root.style.setProperty("--page-max", `${px}px`);
+  }, [pageWidth]);
 
   useEffect(() => {
     const root = document.documentElement;

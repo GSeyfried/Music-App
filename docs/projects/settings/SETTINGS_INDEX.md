@@ -490,6 +490,7 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | ID | Label | Description | Default | Scope | Connected element | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | `theme.mode` | Theme | Light, dark, or follow the system. | System | app | Whole app | exists |
+| `ui.pageWidth` | Page width | Fill window (pages grow with the window, incl. full screen), or cap at 1600 / 1100 px, centred. Applied as `--page-max`. | Fill window | app | Page containers: main, banners, Practice hub, Library, Games, Theory | exists |
 | `theme.pitchReactive` | Pitch-reactive colors | Tint the app's accent colors with the note you're singing. | off | app | App accents/background | exists |
 | `theme.pitchReactiveStrength` | Reactive color strength | How strongly pitch-reactive colors tint the app. | 0.35 | app | App accents | exists |
 | `notes.colorMap` | Note colors | The color for each of the 12 note names. | Hue wheel, C = red (PENDING: tuned palette) | app | Pitch curve, piano roll, staff, loop rings, tuner | exists |

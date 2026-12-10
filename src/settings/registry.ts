@@ -31,6 +31,10 @@ export type SettingTier = "daily" | "advanced" | "preferences" | "internal";
 export type SettingScope = "app" | "project" | "track" | "session";
 
 export type Difficulty = "superEasy" | "easy" | "medium" | "hard" | "custom";
+/** How wide pages may grow: fill the window, or cap at a readable width. */
+export type PageWidth = "fill" | "wide" | "comfortable";
+/** CSS max width per PageWidth (applied as --page-max by useThemeEffects). */
+export const PAGE_WIDTH_PX: Record<PageWidth, number | null> = { fill: null, wide: 1600, comfortable: 1100 };
 export type ThemeMode = "system" | "light" | "dark";
 // Sheet music practice (docs/projects/score-library/README.md)
 export type ScoreMode = "follow" | "wait";
@@ -477,6 +481,7 @@ export interface AppSettings extends EffectParamSettings {
   "noise.fftSize": string;
   "noise.layerIndicator": boolean;
   "theme.mode": ThemeMode;
+  "ui.pageWidth": PageWidth;
   "theme.pitchReactive": boolean;
   "theme.pitchReactiveStrength": number;
   /** 12 CSS colors, C first. */
@@ -962,6 +967,7 @@ export const APP_DEFAULTS: AppSettings = {
   "noise.fftSize": String(DEFAULT_NOISE_CONFIG.fftSize),
   "noise.layerIndicator": true,
   "theme.mode": "system",
+  "ui.pageWidth": "fill",
   "theme.pitchReactive": false,
   "theme.pitchReactiveStrength": 0.35,
   "notes.colorMap": DEFAULT_NOTE_COLORS,
@@ -4281,6 +4287,21 @@ export const SETTINGS: SettingDef[] = [
       { value: "system", label: "System" },
       { value: "light", label: "Light" },
       { value: "dark", label: "Dark" },
+    ],
+  },
+  {
+    id: "ui.pageWidth",
+    source: "app",
+    kind: "choice",
+    label: "Page width",
+    description: "Fill window: pages grow with the window, including full screen. Wide and Comfortable cap the content (1600 px / 1100 px) and centre it.",
+    category: "Appearance",
+    tier: "preferences",
+    scope: "app",
+    options: [
+      { value: "fill", label: "Fill window" },
+      { value: "wide", label: "Wide (1600 px)" },
+      { value: "comfortable", label: "Comfortable (1100 px)" },
     ],
   },
   {

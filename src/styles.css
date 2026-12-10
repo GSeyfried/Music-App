@@ -445,7 +445,7 @@ code {
 main {
   flex: 1;
   width: 100%;
-  max-width: 1600px;
+  max-width: var(--page-max, none);
   margin: 0 auto;
   padding: var(--s-5);
 }
@@ -804,7 +804,7 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  max-width: 1600px;
+  max-width: var(--page-max, none);
   width: 100%;
   margin: 0 auto;
   padding: 0 var(--s-5);
@@ -854,7 +854,7 @@ input[type="range"] {
 .banner {
   margin: var(--s-3) auto 0;
   width: calc(100% - 2 * var(--s-5));
-  max-width: calc(1600px - 2 * var(--s-5));
+  max-width: calc(var(--page-max, 100vw) - 2 * var(--s-5));
 }
 
 .toasts {
