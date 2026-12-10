@@ -121,12 +121,14 @@ export function PracticeHub() {
 
 function HubBody() {
   const nav = useNavStore();
-  const last = useLastActivity("practice");
   const showContinue = useAppSetting("nav.showContinueCard");
   const view = useAppSetting("practice.hub.view");
   const storedKinds = useAppSetting("practice.hub.kinds");
   const searchAllViews = useAppSetting("practice.hub.searchAllViews");
   const groupByKind = useAppSetting("practice.hub.groupByKind");
+  const lastSing = useLastActivity("sing");
+  const lastPlay = useLastActivity("play");
+  const lastRead = useLastActivity("read");
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const meta = useCardMeta();
@@ -169,7 +171,8 @@ function HubBody() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const lastEntry = last ? entryForPage(last) : null;
+  const continues = ([lastSing, lastPlay, lastRead] as const).map((page, index) => ({ view: PRACTICE_VIEWS[index], page }))
+    .filter((item): item is { view: PracticeView; page: NonNullable<typeof item.page> } => item.page !== null);
   const card = (e: CatalogEntry) => (
     <HubCard
       key={e.id}
@@ -189,13 +192,18 @@ function HubBody() {
     <div className="practice-hub">
       <Hub title={PRACTICE_TAB_LABEL}>
         <p className="hub-rule">Sing it, play it, read it: tools, games and live widgets.</p>
-        {showContinue && last && (
-          <HubContinue
-            title={last.title}
-            blurb={last.id === "theory" ? "Opens Theory (questions start fresh)." : lastEntry && lastEntry.title !== last.title ? lastEntry.title : undefined}
-            onOpen={() => nav.navigate("practice", [last])}
-          />
-        )}
+        {showContinue && continues.map(({ view: continueView, page: last }) => {
+          const lastEntry = entryForPage(last);
+          const detail = last.id === "theory" ? "Opens Theory (questions start fresh)." : lastEntry && lastEntry.title !== last.title ? lastEntry.title : undefined;
+          return (
+            <HubContinue
+              key={continueView}
+              title={`${PRACTICE_VIEW_LABELS[continueView]} · ${last.title}`}
+              blurb={detail}
+              onOpen={() => nav.navigate("practice", [last])}
+            />
+          );
+        })}
         <div className="practice-hub-bar">
           <Segmented<HubView>
             label="View"

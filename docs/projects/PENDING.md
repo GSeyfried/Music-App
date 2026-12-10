@@ -383,11 +383,9 @@ and items listed under `## PENDING` headings.
 
 ### [navigation/README.md](navigation/README.md)
 
-- Per-view Continue cards on the Practice home (one Continue for the tab today). ([§](navigation/README.md#still-pending))
-- Global ⌘K search over the Practice catalog (hub search covers Practice only). ([§](navigation/README.md#still-pending))
 - "Use it in › Play" (reference → looper) needs engine support. ([§](navigation/README.md#still-pending))
 - Sing it back for songs and scales (melody → reference conversion). ([§](navigation/README.md#still-pending))
-- Favorites and global ⌘K search. ([§](navigation/README.md#still-pending))
+- Favorites. ([§](navigation/README.md#still-pending))
 - Theory question state does not resume (Continue reopens the page). ([§](navigation/README.md#still-pending))
 - Back pressed while a Sing nav change is loading may restore the old page (rare, untested). ([§](navigation/README.md#still-pending))
 - Fold `TheoryStaff` into `notation/Staff`; merge the three hold detectors; unify Practice/Glider difficulty types. ([§](navigation/README.md#still-pending))

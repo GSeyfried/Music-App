@@ -1,7 +1,6 @@
 // GROOVE · Beat Lab: pick a named beat type, hear it, play it along with the metronome for
 // a few bars, get a grade. Every attempt runs to the end and is graded — mistakes never stop
 // the game, and a grading problem falls back to a message instead of an error.
-
 import { Widget } from "../widgets/WidgetPage";
 import { useMemo, useRef, useState } from "react";
 import { scheduleBeatAttempt } from "../audio/drums";
@@ -19,12 +18,8 @@ import type { DrumLane, RhythmPattern } from "./grooveLogic";
 import { useBeatRound } from "./useBeatRound";
 import { BeatNotation } from "./BeatNotation";
 import { assessRhythm } from "./rhythmAssessment";
-
 const BAND_WORD: Record<ScoreBand, string> = { great: "Great", good: "Good", fair: "Fair", work: "Keep working" };
-
-
 const thresholds = () => ({ a: getAppSetting("groove.beatLab.gradeA"), b: getAppSetting("groove.beatLab.gradeB"), c: getAppSetting("groove.beatLab.gradeC"), d: getAppSetting("groove.beatLab.gradeD") });
-
 export function BeatLab() {
   const ensureInput = useEnsureInput();
   const beatId = useAppSetting("groove.beatLab.beatId");
@@ -36,12 +31,10 @@ export function BeatLab() {
   const best = useBestScores(BEAT_LAB_PREFIX);
   const recommendationMode = useAppSetting("groove.beatLab.recommendationMode");
   const beat = beatTypeById(beatId);
-
   const [result, setResult] = useState<{ grade: BeatGrade | null; pattern: RhythmPattern; beat: BeatType; bpm: number; newBest: boolean } | null>(null);
   const attempt = useRef<{ pattern: RhythmPattern; beat: BeatType; bpm: number; scoreLanes: boolean } | null>(null);
   const { phase, setPhase, hits, played, begin, at, clear, stop, busy, padsOff, kickPress, snarePress } = useBeatRound();
   const keys = BEAT_KEYBOARD_MAPS[useAppSetting("groove.keyboardMap")];
-
   const finish = () => {
     const a = attempt.current;
     clear();
@@ -58,7 +51,6 @@ export function BeatLab() {
   };
   const finishRef = useRef(finish);
   finishRef.current = finish;
-
   const start = async () => {
     if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
     clear();
@@ -76,7 +68,6 @@ export function BeatLab() {
     // Leave the timing window after the last beat for a late final hit.
     at(s.playerEndMs + getAppSetting("groove.timingToleranceMs"), () => finishRef.current());
   };
-
   const chooseBeat = (id: string) => {
     setAppSetting("groove.beatLab.beatId", id);
     setAppSetting("groove.beatLab.bpm", beatTypeById(id).bpm);
@@ -93,82 +84,75 @@ export function BeatLab() {
     setPhase("ready");
   };
   const nudgeTempo = (dir: 1 | -1) => setAppSetting("groove.beatLab.bpm", Math.max(40, Math.min(220, bpm + dir * getAppSetting("groove.beatLab.tempoStep"))));
-
   const gradeLabel = (score: number) => (gradeStyle === "letters" ? letterFor(score, thresholds()) : BAND_WORD[scoreBand(score)]);
   const options = useMemo(
     () => BEAT_TYPES.map((b) => ({ value: b.id, label: `${b.family} · ${b.name}${best[b.id] !== undefined ? ` — best ${gradeLabel(best[b.id])}` : ""}` })),
     [best, gradeStyle],
   );
   const patternVisible = showPattern === "always" || (showPattern === "beforeStart" && !busy);
-
   return (
     <>
       <Widget id="game" className="groove-echo beat-lab">
-      <PageHeader title="GROOVE · Beat Lab" trailing={best[beat.id] !== undefined ? <div className="groove-best num">Best <strong>{gradeLabel(best[beat.id])}</strong></div> : undefined} />
-      <p className="hint">Pick a beat type, hear it, then play it with the metronome. Every attempt is graded — keep playing through mistakes.</p>
-
-      <ToolOptions>
-        <Field label="Beat type" className="tool-options-field">
-          <Select value={beat.id} onChange={chooseBeat} options={options} disabled={busy} />
-        </Field>
-      </ToolOptions>
-
-      <div className="beat-lab-about">
-        <strong>{beat.name}</strong> <span className="hint">· {beat.meter} · suggested {beat.bpm} BPM</span>
-        <p>{beat.tip}</p>
-      </div>
-      {patternVisible ? (
-        <>
-          <BeatNotation pattern={{ id: beat.id, name: beat.name, beats: beat.beatsPerBar, hits: beat.bar }} bpm={bpm} meter={beat.meter} stepsPerBeat={beat.stepsPerBeat} label={`${beat.name} drum score`} />
-          <PatternGrid beat={beat} />
-        </>
-      ) : <p className="hint">Pattern hidden — {showPattern === "never" ? "learn it from the demo" : "play it from memory"}.</p>}
-
-      <div className={`groove-stage is-${phase === "countIn" ? "remember" : phase === "demo" ? "listen" : phase}`}>
-        {phase === "ready" && (
-          <div className="groove-message">
-            <h3>{bars} bar{bars === 1 ? "" : "s"} at {bpm} BPM</h3>
-            <Button size="lg" icon="play" onPress={() => void start()}>Start</Button>
-          </div>
-        )}
-        {busy && (
-          <div className="groove-message" aria-live="polite">
-            <span className="groove-pulse" aria-hidden="true" />
-            <h3>{phase === "demo" ? "Listen" : phase === "countIn" ? "Count-in…" : "Play!"}</h3>
-            <p>{phase === "play" ? `${hits} hits · keep going to the end` : phase === "demo" ? "Hear the beat once." : "Start on the next downbeat."}</p>
-            <Button variant="ghost" onPress={stop}>Stop</Button>
-          </div>
-        )}
-        {phase === "result" && result && <BeatResult result={result} gradeLabel={gradeLabel} onAgain={() => void start()} onSlower={() => nudgeTempo(-1)} onFaster={() => nudgeTempo(1)} onNext={nextBeat} onRecommended={recommendedBeat} bpm={bpm} />}
-      </div>
-
-      <div className="groove-pads" aria-label="Drum pads">
-        <button type="button" className="groove-pad is-low" disabled={padsOff} {...kickPress}>
-          <span>Kick</span><kbd>{keys.kick.toUpperCase()}</kbd>
-        </button>
-        <button type="button" className="groove-pad is-high" disabled={padsOff} {...snarePress}>
-          <span>Snare</span><kbd>{keys.snare.toUpperCase()}</kbd>
-        </button>
-      </div>
-      {inputMode === "microphone" && <p className="hint groove-mic-note">Microphone mode grades timing only (one drum). If grades always say “late”, set Rhythm latency offset.</p>}
+        <PageHeader title="GROOVE · Beat Lab" trailing={best[beat.id] !== undefined ? <div className="groove-best num">Best <strong>{gradeLabel(best[beat.id])}</strong></div> : undefined} />
+        <p className="hint">Pick a beat type, hear it, then play it with the metronome. Every attempt is graded — keep playing through mistakes.</p>
+        <ToolOptions>
+          <Field label="Beat type" className="tool-options-field">
+            <Select value={beat.id} onChange={chooseBeat} options={options} disabled={busy} />
+          </Field>
+        </ToolOptions>
+        <div className="beat-lab-about">
+          <strong>{beat.name}</strong> <span className="hint">· {beat.meter} · suggested {beat.bpm} BPM</span>
+          <p>{beat.tip}</p>
+        </div>
+        {patternVisible ? (
+          <>
+            <BeatNotation pattern={{ id: beat.id, name: beat.name, beats: beat.beatsPerBar, hits: beat.bar }} bpm={bpm} meter={beat.meter} stepsPerBeat={beat.stepsPerBeat} label={`${beat.name} drum score`} />
+            <PatternGrid beat={beat} />
+          </>
+        ) : <p className="hint">Pattern hidden — {showPattern === "never" ? "learn it from the demo" : "play it from memory"}.</p>}
+        <div className={`groove-stage is-${phase === "countIn" ? "remember" : phase === "demo" ? "listen" : phase}`}>
+          {phase === "ready" && (
+            <div className="groove-message">
+              <h3>{bars} bar{bars === 1 ? "" : "s"} at {bpm} BPM</h3>
+              <Button size="lg" icon="play" onPress={() => void start()}>Start</Button>
+            </div>
+          )}
+          {busy && (
+            <div className="groove-message" aria-live="polite">
+              <span className="groove-pulse" aria-hidden="true" />
+              <h3>{phase === "demo" ? "Listen" : phase === "countIn" ? "Count-in…" : "Play!"}</h3>
+              <p>{phase === "play" ? `${hits} hits · keep going to the end` : phase === "demo" ? "Hear the beat once." : "Start on the next downbeat."}</p>
+              <Button variant="ghost" onPress={stop}>Stop</Button>
+            </div>
+          )}
+          {phase === "result" && result && <BeatResult result={result} gradeLabel={gradeLabel} onAgain={() => void start()} onSlower={() => nudgeTempo(-1)} onFaster={() => nudgeTempo(1)} onNext={nextBeat} onRecommended={recommendedBeat} bpm={bpm} />}
+        </div>
+        <div className="groove-pads" aria-label="Drum pads">
+          <button type="button" className="groove-pad is-low" disabled={padsOff} {...kickPress}>
+            <span>Kick</span><kbd>{keys.kick.toUpperCase()}</kbd>
+          </button>
+          <button type="button" className="groove-pad is-high" disabled={padsOff} {...snarePress}>
+            <span>Snare</span><kbd>{keys.snare.toUpperCase()}</kbd>
+          </button>
+        </div>
+        {inputMode === "microphone" && <p className="hint groove-mic-note">Microphone mode grades timing only (one drum). If grades always say “late”, set Rhythm latency offset.</p>}
       </Widget>
       {!busy && (
         <Widget id="options" className="game-options">
           <ToolOptions>
-          <SettingRow id="groove.inputMode" />
-          <SettingRow id="groove.beatLab.bpm" />
-          <SettingRow id="groove.beatLab.bars" />
-          <SettingRow id="groove.beatLab.metronome" />
-          <SettingRow id="groove.beatLab.demo" />
-          <SettingRow id="groove.beatLab.showPattern" />
-          <SettingRow id="groove.latencyOffsetMs" />
-        </ToolOptions>
+            <SettingRow id="groove.inputMode" />
+            <SettingRow id="groove.beatLab.bpm" />
+            <SettingRow id="groove.beatLab.bars" />
+            <SettingRow id="groove.beatLab.metronome" />
+            <SettingRow id="groove.beatLab.demo" />
+            <SettingRow id="groove.beatLab.showPattern" />
+            <SettingRow id="groove.latencyOffsetMs" />
+          </ToolOptions>
         </Widget>
       )}
     </>
   );
 }
-
 /** Static one-bar grid: a column per step, kick and snare rows. No playhead. */
 function PatternGrid({ beat }: { beat: BeatType }) {
   const steps = Math.round(beat.beatsPerBar * beat.stepsPerBeat);
@@ -208,7 +192,6 @@ function PatternGrid({ beat }: { beat: BeatType }) {
     </div>
   );
 }
-
 function BeatResult({
   result,
   gradeLabel,

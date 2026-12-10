@@ -4,7 +4,6 @@
 // unclear voice lets the glider sink. Simulation is pure (./logic.ts); this
 // component feeds it pitch each animation frame and draws on a canvas using
 // the app's theme tokens.
-
 import { Widget } from "../widgets/WidgetPage";
 import { pageKeyBlocked } from "../lib/shortcuts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -55,10 +54,8 @@ import {
 import { HOLD_IDLE, stepHold, type HoldState } from "../session/hold";
 import { DEFAULT_EVAL_PARAMS, StepRun } from "../session/contour";
 import type { ContourReport } from "../models/domain";
-
 /** Trail samples kept behind the glider (one per frame). */
 const TRAIL = 90;
-
 function useGameRange(): MidiRange {
   const source = useAppSetting("games.range");
   const voice = useVoiceRange();
@@ -66,8 +63,6 @@ function useGameRange(): MidiRange {
   const high = useAppSetting("games.rangeHighMidi");
   return source === "myRange" ? voice : normalizeRange(low, high);
 }
-
-
 export function PitchGlider() {
   const client = useEngineClient();
   const live = useLive();
@@ -103,7 +98,6 @@ export function PitchGlider() {
   const pitchRun = useRef<StepRun | null>(null);
   const runMs = useRef(0);
   const [pitchResult, setPitchResult] = useState<ContourReport | null>(null);
-
   useEffect(() => {
     let active = true;
     void client.call("practice_list_references").then((items) => active && setReferences(items)).catch(() => {});
@@ -111,7 +105,6 @@ export function PitchGlider() {
       active = false;
     };
   }, [client]);
-
   useEffect(() => {
     setReferenceDetail(null);
     if (!courseId.startsWith("reference:")) return;
@@ -122,7 +115,6 @@ export function PitchGlider() {
       active = false;
     };
   }, [client, courseId]);
-
   const selectedCourse = useMemo<GliderCourse | null>(() => {
     if (courseId === "free") return null;
     const bundled = BUNDLED_COURSES.find((item) => item.id === courseId);
@@ -134,7 +126,6 @@ export function PitchGlider() {
   }, [baseRange.high, baseRange.low, courseId, referenceDetail]);
   const range = useMemo(() => rangeForCourse(selectedCourse, baseRange), [baseRange, selectedCourse]);
   const cameraMidi = useRef((range.low + range.high) / 2);
-
   useEffect(() => {
     game.current = newGame();
     trail.current = [];
@@ -142,16 +133,13 @@ export function PitchGlider() {
     setPhase("ready");
     stopPreview();
   }, [courseId, selectedCourse?.notes]);
-
   const rangeRef = useRef(range);
   rangeRef.current = range;
-
   const toggleFullscreen = () => {
     if (!stage.current) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     else void stage.current.requestFullscreen();
   };
-
   const toggle = () => {
     const wasOver = game.current.phase === "over" || game.current.phase === "won";
     game.current = togglePlay(game.current);
@@ -167,7 +155,6 @@ export function PitchGlider() {
   };
   const toggleRef = useRef(press);
   toggleRef.current = press;
-
   usePageShortcuts("Pitch Glider", [{ keys: ["Space"], label: "Start, pause or resume the glider" }]);
   // Space starts/pauses the game here instead of the looper's play/stop. The
   // capture-phase listener on window runs before the global shortcut handler.
@@ -190,7 +177,6 @@ export function PitchGlider() {
       window.removeEventListener("keyup", onKeyUp, true);
     };
   }, [overlayOpen]);
-
   useFrame((now) => {
     const el = canvas.current;
     if (!el) return;
@@ -295,7 +281,6 @@ export function PitchGlider() {
     }
     setText(scoreEl.current, String(g.score));
     setText(noteEl.current, midi !== null ? noteLabel(midi) : "–");
-
     if (!theme.current || theme.current.version !== themeVersion()) {
       theme.current = { version: themeVersion(), colors: readCanvasTheme(el) };
     }
@@ -303,7 +288,6 @@ export function PitchGlider() {
     if (!ctx) return;
     draw(ctx, theme.current.colors, g, trail.current, r, viewport, midi, noteColors, cfg.speed, width, height, dpr);
   });
-
   const bestHere = best ?? 0;
   const customRange = normalizeRange(getAppSetting("games.rangeLowMidi"), getAppSetting("games.rangeHighMidi"));
   const setCustom = (end: "low" | "high", v: number) => {
@@ -311,11 +295,9 @@ export function PitchGlider() {
     const n = nudgeRange(cur, end, v - (end === "low" ? cur.low : cur.high));
     setAppSettings({ "games.rangeLowMidi": n.low, "games.rangeHighMidi": n.high });
   };
-
   // A course chosen in the Library that is not one of the quick options above.
   const quick = courseId === "free" || BUNDLED_COURSES.some((c) => c.id === courseId) || references.some((r) => `reference:${r.id}` === courseId);
   const pickedElsewhere = quick ? null : (selectedCourse?.title ?? findLibraryItem(courseId)?.title ?? "Library course");
-
   const coursePreview = usePreviewToggle(() => {
     if (!selectedCourse) return [];
     const effectiveFactor = courseSpeedFactorFor(difficulty, coursePacing, courseSpeedFactor);
@@ -328,83 +310,82 @@ export function PitchGlider() {
     });
     return notes;
   });
-
   return (
     <>
       <Widget id="game" className="pitch-glider">
-      <PageHeader
-        title="Pitch Glider"
-        trailing={
-          <>
-            <div className="glider-hud num" aria-live="off">
-              <span>
-                Note <strong ref={noteEl}>–</strong>
-              </span>
-              <span>
-                Score <strong ref={scoreEl}>0</strong>
-                {selectedCourse && ` / ${selectedCourse.notes.length}`}
-              </span>
-              <span>
-                Best <strong>{bestHere}</strong>
-              </span>
-            </div>
-            {(phase === "playing" || phase === "paused") && (
-              <Button variant="ghost" size="sm" icon={phase === "playing" ? "pause" : "play"} shortcut={["Space"]} onPress={() => void press()}>
-                {phase === "playing" ? "Pause" : "Resume"}
+        <PageHeader
+          title="Pitch Glider"
+          trailing={
+            <>
+              <div className="glider-hud num" aria-live="off">
+                <span>
+                  Note <strong ref={noteEl}>–</strong>
+                </span>
+                <span>
+                  Score <strong ref={scoreEl}>0</strong>
+                  {selectedCourse && ` / ${selectedCourse.notes.length}`}
+                </span>
+                <span>
+                  Best <strong>{bestHere}</strong>
+                </span>
+              </div>
+              {(phase === "playing" || phase === "paused") && (
+                <Button variant="ghost" size="sm" icon={phase === "playing" ? "pause" : "play"} shortcut={["Space"]} onPress={() => void press()}>
+                  {phase === "playing" ? "Pause" : "Resume"}
+                </Button>
+              )}
+            </>
+          }
+        />
+        <div ref={stage} className="glider-stage">
+          <Button variant="ghost" size="sm" onPress={toggleFullscreen}>Fullscreen</Button>
+          <canvas ref={canvas} className="glider-canvas" role="img" aria-label="Pitch Glider play field" />
+          {phase !== "playing" && (
+            <div className="glider-overlay">
+              {phase === "ready" && (
+                <>
+                  <h3>Pitch Glider</h3>
+                  <p>
+                    Sing to fly: higher notes lift the glider, lower notes bring it down, and it sinks when you stop.
+                    Glide through the openings. Range {noteLabel(range.low)}–{noteLabel(range.high)}.
+                  </p>
+                  <p>
+                    Sing <strong style={{ color: noteColor(noteColors, startPitchClass) }}>{NOTE_NAMES[startPitchClass]}</strong> for ¼ second to start hands-free, or press Play.
+                  </p>
+                </>
+              )}
+              {phase === "paused" && <h3>Paused</h3>}
+              {phase === "over" && (
+                <>
+                  <h3>Game over</h3>
+                  <p className="glider-final num">
+                    Score <strong>{lastScore}</strong> · Best <strong>{bestHere}</strong>
+                  </p>
+                  {newBest && <p className="glider-best">New best on {difficulty}!</p>}
+                  {gliderPitchText(pitchResult) && <p className="glider-pitch num">{gliderPitchText(pitchResult)}</p>}
+                  <p>
+                    Sing <strong style={{ color: noteColor(noteColors, startPitchClass) }}>{NOTE_NAMES[startPitchClass]}</strong> for ¼ second to play again, or use the button.
+                  </p>
+                </>
+              )}
+              {phase === "won" && (
+                <>
+                  <h3>Course complete</h3>
+                  <p className="glider-final num"><strong>{selectedCourse?.title}</strong> · {lastScore} notes</p>
+                  {gliderPitchText(pitchResult) && <p className="glider-pitch num">{gliderPitchText(pitchResult)}</p>}
+                  <p>You flew the complete melody. Replay it, speed it up, or choose another course.</p>
+                </>
+              )}
+              <Button variant="solid" size="lg" icon={phase === "over" || phase === "won" ? "restart" : "play"} shortcut={["Space"]} onPress={() => void press()}>
+                {phase === "ready" ? "Start" : phase === "paused" ? "Resume" : "Play again"}
               </Button>
-            )}
-          </>
-        }
-      />
-      <div ref={stage} className="glider-stage">
-        <Button variant="ghost" size="sm" onPress={toggleFullscreen}>Fullscreen</Button>
-        <canvas ref={canvas} className="glider-canvas" role="img" aria-label="Pitch Glider play field" />
-        {phase !== "playing" && (
-          <div className="glider-overlay">
-            {phase === "ready" && (
-              <>
-                <h3>Pitch Glider</h3>
-                <p>
-                  Sing to fly: higher notes lift the glider, lower notes bring it down, and it sinks when you stop.
-                  Glide through the openings. Range {noteLabel(range.low)}–{noteLabel(range.high)}.
-                </p>
-                <p>
-                  Sing <strong style={{ color: noteColor(noteColors, startPitchClass) }}>{NOTE_NAMES[startPitchClass]}</strong> for ¼ second to start hands-free, or press Play.
-                </p>
-              </>
-            )}
-            {phase === "paused" && <h3>Paused</h3>}
-            {phase === "over" && (
-              <>
-                <h3>Game over</h3>
-                <p className="glider-final num">
-                  Score <strong>{lastScore}</strong> · Best <strong>{bestHere}</strong>
-                </p>
-                {newBest && <p className="glider-best">New best on {difficulty}!</p>}
-                {gliderPitchText(pitchResult) && <p className="glider-pitch num">{gliderPitchText(pitchResult)}</p>}
-                <p>
-                  Sing <strong style={{ color: noteColor(noteColors, startPitchClass) }}>{NOTE_NAMES[startPitchClass]}</strong> for ¼ second to play again, or use the button.
-                </p>
-              </>
-            )}
-            {phase === "won" && (
-              <>
-                <h3>Course complete</h3>
-                <p className="glider-final num"><strong>{selectedCourse?.title}</strong> · {lastScore} notes</p>
-                {gliderPitchText(pitchResult) && <p className="glider-pitch num">{gliderPitchText(pitchResult)}</p>}
-                <p>You flew the complete melody. Replay it, speed it up, or choose another course.</p>
-              </>
-            )}
-            <Button variant="solid" size="lg" icon={phase === "over" || phase === "won" ? "restart" : "play"} shortcut={["Space"]} onPress={() => void press()}>
-              {phase === "ready" ? "Start" : phase === "paused" ? "Resume" : "Play again"}
-            </Button>
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
       </Widget>
       <Widget id="options" className="game-options">
         <ToolOptions>
-        <Field label="Course" className="tool-options-field">
+          <Field label="Course" className="tool-options-field">
           <Select value={courseId} onChange={(value) => setAppSetting("games.courseId", value)}>
             <option value="free">Free flight</option>
             <optgroup label="Scales">
@@ -424,30 +405,30 @@ export function PitchGlider() {
               </optgroup>
             )}
           </Select>
-        </Field>
-        <Button
+          </Field>
+          <Button
           variant="ghost"
           size="sm"
           onPress={() => {
             setLibraryBrowseFor("glider");
             nav.navigate("library", []);
           }}
-        >
+          >
           Browse library…
-        </Button>
-        {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
-        {selectedCourse && <SettingRow id="games.coursePacing" />}
-        {selectedCourse && <SettingRow id="games.courseSpeedFactor" />}
-        <SettingRow id="games.difficulty" />
-        <SettingRow id="games.speed" />
-        {!selectedCourse && <SettingRow id="games.freeTargetMode" />}
-        {!selectedCourse && <SettingRow id="games.pipeDistanceSemitones" />}
-        {!selectedCourse && <SettingRow id="games.freeNotePitchClasses" />}
-        <SettingRow id="games.restEveryNotes" />
-        <SettingRow id="games.restBeats" />
-        <SettingRow id="games.viewportSemitones" />
-        <SettingRow id="games.range" />
-        {rangeSource === "custom" && (
+          </Button>
+          {selectedCourse && <Button variant="ghost" size="sm" icon={coursePreview.playing ? "stop" : "play"} onPress={() => coursePreview.toggle()}>{coursePreview.playing ? "Stop" : "Hear course"}</Button>}
+          {selectedCourse && <SettingRow id="games.coursePacing" />}
+          {selectedCourse && <SettingRow id="games.courseSpeedFactor" />}
+          <SettingRow id="games.difficulty" />
+          <SettingRow id="games.speed" />
+          {!selectedCourse && <SettingRow id="games.freeTargetMode" />}
+          {!selectedCourse && <SettingRow id="games.pipeDistanceSemitones" />}
+          {!selectedCourse && <SettingRow id="games.freeNotePitchClasses" />}
+          <SettingRow id="games.restEveryNotes" />
+          <SettingRow id="games.restBeats" />
+          <SettingRow id="games.viewportSemitones" />
+          <SettingRow id="games.range" />
+          {rangeSource === "custom" && (
           <>
             <Stepper
               label="Low note"
@@ -466,13 +447,12 @@ export function PitchGlider() {
               onChange={(v) => setCustom("high", v)}
             />
           </>
-        )}
-      </ToolOptions>
+          )}
+        </ToolOptions>
       </Widget>
     </>
   );
 }
-
 function draw(
   ctx: CanvasRenderingContext2D,
   c: CanvasTheme,
@@ -494,7 +474,6 @@ function draw(
   const viewportSpan = Math.max(0.0001, viewportTop - viewportBottom);
   const Y = (y: number) => H - ((y - viewportBottom) / viewportSpan) * H;
   paintBackground(ctx, { width, height, dpr }, c.bg);
-
   // Semitone lines across the range; C lines stronger and labelled (shared pitchLanes).
   drawPitchLanes(ctx, {
     lo: viewport.low,
@@ -507,7 +486,6 @@ function draw(
     font: "11px system-ui, sans-serif",
   });
   ctx.font = "11px system-ui, sans-serif";
-
   // Drifting star dots give a sense of motion (parallax at half speed).
   ctx.fillStyle = c.gridStrong;
   const step = 0.37;
@@ -519,7 +497,6 @@ function draw(
     ctx.arc(X(i * step - off), Y(y), 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
-
   // Gates: walls of light with a glowing rim around the opening.
   for (const gate of g.gates) {
     const x = X(gate.x);
@@ -599,7 +576,6 @@ function draw(
       ctx.textAlign = "start";
     }
   }
-
   // Trail: recent heights, scrolling left at the game speed (about 60 frames/s).
   if (trail.length > 1) {
     const dx = (speed / 60) * H;
@@ -617,7 +593,6 @@ function draw(
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-
   // The glider: a swept delta wing with a canopy dot.
   const cx = X(CRAFT_X);
   const cy = Y(g.craftY);
@@ -648,7 +623,6 @@ function draw(
   ctx.ellipse(cx + r * 0.35, cy, r * 0.28, ry * 0.28, 0, 0, Math.PI * 2);
   ctx.fill();
 }
-
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   if (h <= 0) return;
   const rr = Math.min(r, w / 2, h / 2);

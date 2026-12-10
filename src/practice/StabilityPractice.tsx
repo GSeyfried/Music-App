@@ -113,7 +113,7 @@ export function StabilityPractice() {
   const skipRef = useRef(skip);
   skipRef.current = skip;
 
-  usePageShortcuts("Steady", [{ keys: [SKIP_KEY.toUpperCase()], label: "Skip to a new target" }]);
+  usePageShortcuts("Tuner & range", [{ keys: [SKIP_KEY.toUpperCase()], label: "Steady: skip to a new target" }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (pageKeyBlocked(e, { repeat: true })) return;

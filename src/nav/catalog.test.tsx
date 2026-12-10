@@ -112,13 +112,14 @@ describe("navigation migration (Games → Practice)", () => {
     expect(store.current()?.id).toBe("glider");
   });
 
-  it("folds a saved Games Continue page into Practice's on load", () => {
+  it("folds old Practice and Games Continue pages into the catalog view", () => {
     const catcher = { id: "catcher", title: "Pitch Catcher" };
     const theory = { id: "theory", title: "Theory" };
-    expect(migrateLastActivity({ games: catcher })).toEqual({ practice: catcher });
-    expect(migrateLastActivity({ games: catcher, practice: theory })).toEqual({ practice: theory });
-    expect(migrateLastActivity({ practice: theory })).toEqual({ practice: theory });
-    expect(migrateStored({ "nav.lastActivity": { games: catcher } })["nav.lastActivity"]).toEqual({ practice: catcher });
+    expect(migrateLastActivity({ games: catcher })).toEqual({ "practice.sing": catcher });
+    expect(migrateLastActivity({ games: catcher, practice: theory })).toEqual({ "practice.read": theory });
+    expect(migrateLastActivity({ practice: theory })).toEqual({ "practice.read": theory });
+    expect(migrateLastActivity({ practice: theory, "practice.read": catcher })).toEqual({ "practice.read": catcher });
+    expect(migrateStored({ "nav.lastActivity": { games: catcher } })["nav.lastActivity"]).toEqual({ "practice.sing": catcher });
   });
 });
 
@@ -133,6 +134,22 @@ const cardTitles = () =>
   [...document.querySelectorAll(".practice-hub .hub-card:not(.hub-continue) .hub-card-title")].map((el) => el.textContent);
 
 describe("Practice hub views, filters and search", () => {
+  it("shows one Continue card per view and resumes each page", () => {
+    setAppSetting("nav.lastActivity", {
+      "practice.sing": { id: "glider", title: "Pitch Glider" },
+      "practice.play": { id: "beats", title: "GROOVE · Beat Lab" },
+      "practice.read": { id: "theory", title: "Theory" },
+    });
+    const nav = renderApp();
+    expect(screen.getAllByRole("button", { name: /Continue/ }).map((button) => button.textContent)).toEqual([
+      expect.stringContaining("Sing · Pitch Glider"),
+      expect.stringContaining("Play · GROOVE · Beat Lab"),
+      expect.stringContaining("Read · Theory"),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /Continue Read · Theory/ }));
+    expect(nav.current("practice")?.id).toBe("theory");
+  });
+
   it("switches Sing / Play / Read / All and remembers the view", () => {
     renderApp();
     const views = screen.getByRole("radiogroup", { name: "View" });

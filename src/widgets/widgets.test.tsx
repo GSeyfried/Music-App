@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useLiveShortcuts } from "../components/Shortcuts";
 import { UiProvider } from "../components/UiContext";
@@ -47,16 +47,20 @@ function Keys() {
 }
 
 const order = (name: string) => Number((screen.getByRole("region", { name }) as HTMLElement).style.order);
+const domOrder = () => [...document.querySelectorAll<HTMLElement>("[data-widget]")].map((element) => element.dataset.widget);
 
 describe("widget pages", () => {
-  it("reorders with the keyboard on the ⠿ handle, and saves only the change", () => {
+  it("reorders the DOM with the keyboard and keeps focus on the moved handle", async () => {
     render(<Page />);
     expect(order("Scale exercise")).toBeLessThan(order("Arpeggio exercise"));
     fireEvent.keyDown(screen.getByRole("button", { name: "Move Scale exercise" }), { key: "ArrowDown" });
     expect(getAppSetting("widgets.layouts").scales?.order?.filter((id) => id === "scale" || id === "arpeggio")).toEqual(["arpeggio", "scale"]);
     expect(order("Scale exercise")).toBeGreaterThan(order("Arpeggio exercise"));
+    expect(domOrder()).toEqual(["arpeggio", "scale"]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Scale exercise" })));
     fireEvent.keyDown(screen.getByRole("button", { name: "Move Scale exercise" }), { key: "ArrowUp" });
     expect(order("Scale exercise")).toBeLessThan(order("Arpeggio exercise"));
+    expect(domOrder()).toEqual(["scale", "arpeggio"]);
   });
 
   it("drags one widget onto another", () => {

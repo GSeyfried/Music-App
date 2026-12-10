@@ -17,19 +17,33 @@ export interface PageShortcutGroup {
 }
 
 let groups: PageShortcutGroup[] = [];
+let visibleGroups: PageShortcutGroup[] = [];
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+const mergeGroups = () => {
+  const merged: PageShortcutGroup[] = [];
+  for (const group of groups) {
+    const existing = merged.find((item) => item.title === group.title);
+    if (existing) existing.list.push(...group.list);
+    else merged.push({ title: group.title, list: [...group.list] });
+  }
+  visibleGroups = merged;
+};
+
 export function registerPageShortcuts(group: PageShortcutGroup): () => void {
   groups = [...groups, group];
+  mergeGroups();
   emit();
   return () => {
     groups = groups.filter((g) => g !== group);
+    mergeGroups();
     emit();
   };
 }
 
-export const pageShortcutGroups = (): readonly PageShortcutGroup[] => groups;
+/** Registrations with the same page heading are one section in the sheet/dashboard. */
+export const pageShortcutGroups = (): readonly PageShortcutGroup[] => visibleGroups;
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -50,7 +64,7 @@ const MODIFIERS = new Set(["Shift", "⌘", "Cmd", "Ctrl", "Alt", "⌥", "Option"
 const NAMED: Record<string, string> = { Space: " ", Enter: "enter", Tab: "tab", Esc: "escape", "⌫": "backspace", "↑": "arrowup", "↓": "arrowdown", "←": "arrowleft", "→": "arrowright" };
 
 /** Keys (lower-cased `KeyboardEvent.key` values) claimed by the registered page groups. */
-export function claimedKeys(list: readonly PageShortcutGroup[] = groups): Set<string> {
+export function claimedKeys(list: readonly PageShortcutGroup[] = pageShortcutGroups()): Set<string> {
   const out = new Set<string>();
   for (const g of list)
     for (const s of g.list)

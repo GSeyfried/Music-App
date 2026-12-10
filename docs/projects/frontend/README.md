@@ -462,7 +462,7 @@ REQUESTS #6: every practice page uses Theory's widget and settings model. Code i
 | `pageLayout.ts` | Pure model: `order`, `hidden`, `widths` (only overrides of the declared width), repair against the declared ids, move / drop / step / hide / width, `compactLayout` (stores only changes), `migrateLegacyLayouts` |
 | `pageWidgets.ts` | Each page's declaration: widgets in default order (label, default width, own settings, `optional`, blurb) and page settings. Keys: `theory`, `sing`, `sing-reference`, `sing-result`, `scales`, `sheet`, `tuner`, `range`, `steady`, the game pages (`glider`, `catcher`, `rapid`, `wave`, `defence`, `groove`, `beats`, `pulse`, `rhythm-assessment`: `game` + `options` widgets) and the widget gallery's `widget-tuner`, `widget-chord`, `widget-pitch` (REQUESTS #20) |
 | `WidgetGalleryPage.tsx` | One live widget alone on a small page (Practice › widget gallery) |
-| `WidgetPage.tsx` | `WidgetsProvider page=…`, `Widget` (card or `variant="bar"` toolbar group), `useWidgetMove` (⠿ drag handle + arrow keys), `PageMenu` |
+| `WidgetPage.tsx` | `WidgetsProvider page=…`, `Widget` (card or `variant="bar"` toolbar group), `useWidgetMove` (⠿ drag handle + arrow keys), DOM-order synchronization, `PageMenu` |
 | `PageSettings.tsx` | `PageSettingsButton` (the page's Options popover) and its body |
 | `PageDashboard.tsx` | The page dashboard: widgets (show/hide, go to, settings, move up/down), page settings, the page's keys, Show all, Reset layout, Back, All keys |
 | `escDashboard.ts` | Esc hook-up: the mounted page registers its opener; `components/Shortcuts.tsx` asks it before going back |
@@ -473,9 +473,9 @@ Stored `practice.theory.layout`, `widgets.hidden` and the width in `widgets.size
 (old `practice:<widget>` keys map to the new pages; `practice:pitch-curve` was shared by two
 widgets and maps to both).
 
-Order uses CSS `order` on the widgets of a page grid (Theory sorts its panels in the DOM), so the
-Tab order follows the source order, not the visual order (`PENDING`: sort in the DOM where a page
-renders all its widgets in one place). Pages: toolbar groups on Play along (Music & view, Follow,
+Order uses CSS `order` on the widgets of a page grid and `WidgetsProvider` moves each sibling set
+into that same DOM order, so keyboard Tab follows the visible layout. Keyboard reordering returns
+focus to the moved widget's handle after the DOM move. Pages: toolbar groups on Play along (Music & view, Follow,
 Tempo & playback, Selection & loop) are bar widgets; Scales Wait mode is its own widget; Steady's
 and Scales' inline options moved into their widget settings; Play along's options disclosure is
 gone (stage settings by view, control keys in Options).

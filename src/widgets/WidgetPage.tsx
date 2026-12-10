@@ -13,7 +13,7 @@
 // page in `widgets.layouts` (./pageLayout.ts), heights in `widgets.sizes`
 // ("<page>:<widget>"). Pages declare their widgets in ./pageWidgets.ts.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import type { AppSettingId } from "../settings/registry";
 import { ContextMenu } from "../components/ui/ContextMenu";
@@ -86,6 +86,7 @@ export function WidgetsProvider({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [registered, setRegistered] = useState<RegisteredWidget[]>([]);
   const [dashboard, setDashboard] = useState<PopoverAnchor | null>(null);
+  const root = useRef<HTMLDivElement>(null);
 
   const register = useCallback((w: RegisteredWidget) => {
     setRegistered((list) => [...list.filter((x) => x.id !== w.id), w]);
@@ -149,9 +150,32 @@ export function WidgetsProvider({
     return () => window.removeEventListener("keydown", onKey);
   }, [expanded]);
 
+  // CSS `order` controls the picture, but keyboard focus follows the DOM.
+  // Move each sibling set of widgets into saved layout order as well. Moving
+  // an existing node preserves its state; keyboard moves refocus the handle
+  // after this layout effect.
+  useLayoutEffect(() => {
+    const nodes = [...(root.current?.querySelectorAll<HTMLElement>("[data-widget]") ?? [])];
+    const parents = new Map<HTMLElement, HTMLElement[]>();
+    for (const node of nodes) {
+      const parent = node.parentElement;
+      if (parent) parents.set(parent, [...(parents.get(parent) ?? []), node]);
+    }
+    for (const [parent, siblings] of parents) {
+      const sorted = [...siblings].sort((a, b) => orderOf(layout, a.dataset.widget ?? "") - orderOf(layout, b.dataset.widget ?? ""));
+      let cursor: ChildNode | null = siblings[0];
+      for (const node of sorted) {
+        if (node === cursor) cursor = cursor.nextSibling;
+        else parent.insertBefore(node, cursor);
+      }
+    }
+  }, [layout]);
+
   return (
     <WidgetsCtx.Provider value={value}>
-      {children}
+      <div ref={root} className="widgets-provider">
+        {children}
+      </div>
       {expanded && (
         <div
           className="widget-backdrop"

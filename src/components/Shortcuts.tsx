@@ -48,6 +48,12 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const chord = resolveShortcut(e);
+      if (chord?.id === "search") {
+        e.preventDefault();
+        ui.setOverlay(ui.overlay === "search" ? null : "search");
+        return;
+      }
       if (isTypingTarget(e.target)) return;
       // Keys the current page registered (usePageShortcuts) belong to the page: the looper
       // keys, D and Space step aside, and nothing here may preventDefault them first.

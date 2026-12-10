@@ -275,6 +275,7 @@ describe("shortcuts", () => {
     expect(resolveShortcut({ key: "Backspace", shiftKey: true })).toEqual({ id: "clearTrack" });
     expect(resolveShortcut({ key: "Backspace" })).toBeNull();
     expect(resolveShortcut({ key: "r", metaKey: true })).toBeNull();
+    expect(resolveShortcut({ key: "k", metaKey: true })).toEqual({ id: "search" });
     expect(resolveShortcut({ key: "r", repeat: true })).toBeNull();
   });
 
