@@ -51,7 +51,7 @@ Practice stack with the same page ids.
 | Piece | Where |
 | --- | --- |
 | Catalog: one row per tool, game or widget (id, views, kind, title, blurb, page, needs, keywords). Hub, search and nav read it; a new tool is one entry | `src/nav/catalog.ts` |
-| Practice home: Sing / Play / Read / All switch, Tools / Games / Widgets filters, search, Continue, kind sections | `src/workspaces/PracticeHub.tsx` |
+| Practice home: Sing / Play / Read / All switch, Tools / Games / Widgets filters, search, one Continue per view, kind sections | `src/workspaces/PracticeHub.tsx` |
 | Game pages (no hub of their own) | `src/games/GamePages.tsx`, rendered by `src/workspaces/PracticeLab.tsx` |
 | Widget gallery pages: Tuner, Live chord, Live pitch curve alone (page `widget`, params `{ widget }`, layout `widget-<id>`) | `src/widgets/WidgetGalleryPage.tsx` |
 | Tab label (rename in one place) | `PRACTICE_TAB_LABEL` in `src/nav/catalog.ts` |
@@ -71,14 +71,15 @@ clears.
 
 **Migration (nothing breaks).**
 
-- `NavTab` no longer has `games`, but every `NavStore` method, `useNavPage`, `useLastActivity`,
+- `NavTab` no longer has `games`, but every `NavStore` method, `useNavPage`,
   `pageNeeds` and `pageOptions` still accept `"games"` (`LegacyNavTab`) and treat it as Practice.
   An old `push(game); selectTab("games")` keeps the pushed page.
 - `migrateNavSnapshot` folds an old Games stack into Practice: the stack of the tab you were on
   wins, else Practice's, else Games'. `NavStore` runs it on `initialTab` / `initialStacks`.
-- `nav.lastActivity.games` folds into `.practice` on load when Practice has none
-  (`src/nav/navMigration.ts`, called from `migrateStored`); Practice's wins when both exist,
-  since the saved data has no times.
+- Old `nav.lastActivity.practice` / `.games` entries fold into `practice.sing`, `.play` or
+  `.read` from the page's catalog entry (`src/nav/navMigration.ts`, called from
+  `migrateStored`). New activity is saved in the selected view when the tool belongs there,
+  otherwise its first catalog view. The home shows one Continue card per populated view.
 - Page ids are unchanged, so deep links (Library "Use it in", setting "where used" links,
   Play along's Reading games link, Rhythm assessment → Beat Lab) keep working; the last two now
   push, so Back returns to the page you came from.
@@ -99,12 +100,16 @@ Resolved 2026-12-09: **page keys win.** A key a page registers with `usePageShor
 reading games' D answers D and Pitch Catcher's R and 1–4 no longer drive the looper. Esc, ? and
 ⌘ chords stay app-wide. Tabs unmount when switched, so a page's keys never leak into Studio.
 
-- Per-view Continue cards (one Continue for the whole tab today).
-- Global ⌘K search over the same catalog (the hub search covers Practice only).
+Resolved 2026-12-09: **navigation follow-ups.** Practice has separate Sing / Play / Read
+Continue cards with catalog-driven migration of the old single entry. ⌘K opens the shared
+Popover over catalog tools and registry settings; exact/title matches rank first, Enter opens
+the first result, tools navigate through `NavStore`, and settings open their existing details
+popover. It is registered in the app shortcut table and therefore appears in the ? sheet.
+Library content search remains on the Library tab rather than duplicating its item loader here.
 
 - "Use it in › Play" (reference → looper) needs engine support.
 - Sing it back for songs and scales (melody → reference conversion).
-- Favorites and global ⌘K search.
+- Favorites.
 - Theory question state does not resume (Continue reopens the page).
 - Back pressed while a Sing nav change is loading may restore the old page
   (rare, untested).
@@ -205,9 +210,9 @@ extended with sections from one catalog (`src/library/`):
 Each item has **Use it in…**: Sing it back / Scales (practice it) · Sheet
 music (follow it) · Pitch Glider (fly it) · Play (send to looper, references
 only, PENDING engine support). Each activity's setup also has **Pick from
-Library**, so content is never stuck in one mode. Favorites and global search
-(⌘K) are PENDING. Global search must cover destinations, tools, Library
-content, recent projects, settings and the local bug/feature inbox; see the
+Library**, so content is never stuck in one mode. Favorites are PENDING. The
+first global search stage (⌘K) covers catalog destinations/tools and registry
+settings. Library content, recent projects and the local bug/feature inbox remain in the broader
 [cross-cutting search contract](../product-backlog/README.md#search).
 
 ## Mechanics
@@ -352,7 +357,7 @@ Functional Ear Trainer (2026-12-07, before building).
 | Confusing overlap between similar modes (Missions/Workouts) | PENDING: entry-point duplication was reduced, but the growing Practice area still needs the [consolidation audit](../product-backlog/README.md#practice-tool-consolidation-audit) |
 | Songs locked to one mode | Handled: "Use it in…" + "Pick from Library" |
 | Separate silos for lessons and exercises | Handled: one catalog |
-| Search harder to reach after redesigns | PENDING: global ⌘K search; Recent in Stage 2, Favorites PENDING |
+| Search harder to reach after redesigns | Handled for tools and settings by global ⌘K; Library has its own search and Recent; Favorites and the broader cross-cutting sources remain PENDING |
 | Navigation becoming a maze as features grow | Handled: depth cap of 3 below the hub, breadcrumb |
 | Losing your place | Handled: resume + Continue card |
 

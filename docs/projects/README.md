@@ -67,8 +67,8 @@ The Library tab itself (browse, Recent, "Use it in…") is owned by
 
 | Project | Owns | Status |
 | --- | --- | --- |
-| [settings](settings/README.md) | Settings registry, settings UI, [settings index](settings/SETTINGS_INDEX.md) | Registry and UI built (basic sheet, tabbed Advanced, per-page options); settings search, shared schema and override model open |
-| [navigation](navigation/README.md) | Tabs, hubs, Back stacks, Library tab, the Practice catalog and Sing / Play / Read galleries, UI cohesion ([COHESION.md](navigation/COHESION.md)) | Built 2026-12-07; Practice + Games merged 2026-12-09; ⌘K search, favorites and "Use it in › Play" open |
+| [settings](settings/README.md) | Settings registry, settings UI, [settings index](settings/SETTINGS_INDEX.md) | Registry and UI built (basic sheet, tabbed Advanced, per-page options, global search); shared schema and override model open |
+| [navigation](navigation/README.md) | Tabs, hubs, Back stacks, Library tab, the Practice catalog and Sing / Play / Read galleries, UI cohesion ([COHESION.md](navigation/COHESION.md)) | Built 2026-12-07; Practice + Games merged and catalog/settings ⌘K search built 2026-12-09; favorites and "Use it in › Play" open |
 | [persistence](persistence/README.md) | Project packages, recovery, WAV/MIDI/REAPER interchange | Built and connected to the UI; real save/recovery and DAW checks open; saved-work deletion contract open |
 | [quality](quality/README.md) | CI, realtime/hardware/persistence reviews, timing test plan, [reference-check process](quality/REFERENCE_AUDIT.md) | Reviews and plans written; the audit of existing tools is planned |
 | [frontend](frontend/README.md) | First UI build rounds, state model, design tokens; [interaction design](frontend/INTERACTION_DESIGN.md) | Mostly historical; INTERACTION_DESIGN.md is still the live interaction guide |
