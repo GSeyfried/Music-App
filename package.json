@@ -8,7 +8,7 @@
     "start:check": "node scripts/start-project-session.mjs --check",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit && node scripts/check-css-vars.mjs",
+    "typecheck": "tsc --noEmit && node scripts/check-css-vars.mjs && node scripts/check-icloud-copies.mjs",
     "lint:css-vars": "node scripts/check-css-vars.mjs",
     "tauri": "tauri",
     "app:dev": "tauri dev",
