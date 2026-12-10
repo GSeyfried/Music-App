@@ -47,6 +47,39 @@ export const GLOSSARY: GlossaryTerm[] = [
   { id: "diatonic", term: "Diatonic", short: "Using only the notes of the current key or scale.", more: ["Diatonic chords in C major: C Dm Em F G Am B°.", "Chromatic notes come from outside the key."], related: ["scale", "roman-numeral"] },
   { id: "roman-numeral", term: "Roman numeral", aliases: ["roman numerals", "numeral"], short: "A chord's position in the key: I, ii, iii, IV, V, vi, vii°.", more: ["Upper case = major, lower case = minor, ° = diminished.", "Numerals let you play the same progression in any key."], related: ["diatonic", "tonic"] },
   { id: "tritone", term: "Tritone", short: "Six half steps: an augmented 4th (F–B) or diminished 5th (B–F).", more: ["Splits the octave in half; very tense, wants to resolve."], related: ["interval", "enharmonic"] },
+  // ---- Added with the Theory wiki (REQUESTS #14, #21). Each one resolves to a wiki article. ----
+  { id: "arpeggio", term: "Arpeggio", aliases: ["arpeggios", "broken chord", "broken chords"], short: "A chord played one note at a time instead of all together.", more: ["Same notes, same chord name: only the timing changes.", "Up, down, or in a pattern; any inversion works."], example: "C major arpeggio: C E G C", related: ["triad", "chord-tone"] },
+  { id: "chord-tone", term: "Chord tone", aliases: ["chord tones"], short: "A note that belongs to the chord sounding right now (its root, 3rd, 5th, 7th…).", more: ["Melodies tend to sit on chord tones on strong beats and move between them on weak beats.", "Every other note of the scale is a non-chord tone at that moment."], related: ["non-chord-tone", "arpeggio"] },
+  { id: "non-chord-tone", term: "Non-chord tone", aliases: ["non-chord tones", "nonchord tone", "nonchord tones", "passing tone", "passing tones", "neighbour tone", "neighbor tone"], short: "A melody note that is not in the current chord, usually on the way between chord tones.", more: ["Passing tones fill the step between two chord tones; neighbour tones step away and come back."], related: ["chord-tone", "suspension"] },
+  { id: "dominant", term: "Dominant", aliases: ["dominant chord"], short: "Degree 5 of a key, and the chord built on it (V or V7): the chord that pulls most strongly home.", more: ["V contains the leading tone, which wants to rise to the tonic.", "V7 adds a tritone between its 3rd and 7th, which makes the pull stronger."], example: "In C major: G (V) or G7 (V7) → C", related: ["tonic", "leading-tone", "cadence"] },
+  { id: "subdominant", term: "Subdominant", short: "Degree 4 of a key and the chord built on it (IV): it moves away from the tonic, often towards the dominant.", more: ["I – IV – V – I is the classic away-and-back shape."], related: ["dominant", "tonic"] },
+  { id: "cadence", term: "Cadence", aliases: ["cadences"], short: "The chords that end a phrase, like punctuation: a full stop, a comma or a surprise.", more: ["Authentic (V → I) sounds finished; half (ends on V) sounds like a question; plagal (IV → I) is the soft “amen”; deceptive (V → vi) swerves."], related: ["dominant", "phrase-form"] },
+  { id: "phrase-form", term: "Phrase", aliases: ["phrases"], short: "A musical sentence: a few bars that end with a cadence.", more: ["Two phrases often pair as a question and an answer."], related: ["cadence", "motif"] },
+  { id: "suspension", term: "Suspension", aliases: ["suspensions"], short: "A note held over from the previous chord that clashes with the new one, then steps down to a chord tone.", more: ["Three parts: prepare (consonant), suspend (dissonant), resolve (step down).", "Sus chords (sus2, sus4) take their name from it, though they often never resolve."], related: ["resolution", "non-chord-tone"] },
+  { id: "consonance", term: "Consonance", aliases: ["consonant", "consonances"], short: "Notes that sound stable and at rest together: unisons, octaves, 5ths, 3rds and 6ths.", more: ["Consonance and dissonance are a scale of tension, not good and bad."], related: ["dissonance", "interval"] },
+  { id: "dissonance", term: "Dissonance", aliases: ["dissonant", "dissonances"], short: "Notes that sound tense together and seem to want to move: 2nds, 7ths and the tritone.", more: ["Dissonance gives music motion; resolving it gives relief."], related: ["consonance", "resolution", "tritone"] },
+  { id: "resolution", term: "Resolution", aliases: ["resolve", "resolves", "resolving", "resolved"], short: "Tension (a dissonance or an unstable chord) moving to something stable.", more: ["The leading tone resolves up to the tonic; the 7th of V7 resolves down a step."], related: ["dissonance", "dominant", "leading-tone"] },
+  { id: "chord-progression", term: "Chord progression", aliases: ["chord progressions", "progression", "progressions"], short: "A series of chords, usually written as Roman numerals so it works in any key.", more: ["I – V – vi – IV and ii – V – I are two of the most used."], related: ["roman-numeral", "diatonic"] },
+  { id: "circle-of-fifths", term: "Circle of fifths", short: "The 12 keys arranged a perfect 5th apart; each step adds one sharp (clockwise) or one flat (anticlockwise).", more: ["Neighbouring keys share six of their seven notes."], related: ["key-signature", "relative-key"] },
+  { id: "character-note", term: "Character note", aliases: ["character notes", "characteristic note", "characteristic notes"], short: "The note that makes a mode or scale sound like itself, compared with plain major or minor.", more: ["Dorian: raised 6th. Lydian: raised 4th. Mixolydian: lowered 7th. Phrygian: lowered 2nd."], related: ["mode", "scale"] },
+  { id: "pentatonic", term: "Pentatonic", aliases: ["pentatonic scale", "pentatonic scales"], short: "A five-note scale; the common ones have no half steps, so any of their notes sound fine together.", more: ["Major pentatonic: 1 2 3 5 6. Minor pentatonic: 1 ♭3 4 5 ♭7 (the same notes from degree 6)."], related: ["scale", "blue-note"] },
+  { id: "blue-note", term: "Blue note", aliases: ["blue notes"], short: "A note bent or added for a bluesy colour, most often the ♭5 (also ♭3 and ♭7 over major chords).", more: ["The blues scale is the minor pentatonic plus ♭5."], related: ["pentatonic"] },
+  { id: "whole-tone-scale", term: "Whole-tone scale", aliases: ["whole tone scale", "whole-tone scales"], short: "Six notes, every step a whole step; it has no half steps, no leading tone and no perfect 5th.", more: ["There are only two different whole-tone scales."], related: ["whole-step", "scale"] },
+  { id: "dynamics", term: "Dynamics", aliases: ["dynamic", "crescendo", "diminuendo", "decrescendo"], short: "How loud or soft the music is, from pp (very soft) to ff (very loud), and how that changes.", more: ["Marks: pp p mp mf f ff. A crescendo (<) grows louder; a diminuendo (>) grows softer."], related: ["articulation"] },
+  { id: "articulation", term: "Articulation", aliases: ["articulations", "staccato", "legato", "tenuto"], short: "How each note starts, lasts and ends: short and detached, smooth and joined, stressed.", more: ["Staccato (dot) = short; legato (slur) = joined; accent (>) = stressed; tenuto (line) = full length."], related: ["dynamics", "ornament"] },
+  { id: "ornament", term: "Ornament", aliases: ["ornaments", "ornamentation"], short: "Quick decorating notes around a main note: trills, mordents, turns, grace notes, appoggiaturas.", more: ["Written as small signs or small notes; how exactly they are played depends on the style and period."], related: ["trill", "mordent", "grace-note", "appoggiatura"] },
+  { id: "trill", term: "Trill", aliases: ["trills"], short: "A rapid alternation between a note and the note above it (tr).", more: ["Common at cadences, where it adds energy before the resolution."], related: ["ornament"] },
+  { id: "mordent", term: "Mordent", aliases: ["mordents"], short: "One quick flick to a neighbour note and back: main – neighbour – main.", more: ["Upper mordent uses the note above; lower mordent (with a line through it) uses the note below."], related: ["ornament", "trill"] },
+  { id: "grace-note", term: "Grace note", aliases: ["grace notes", "acciaccatura", "acciaccaturas"], short: "A tiny note (often with a slash) crushed in just before the main note.", more: ["It takes almost no time; the main note keeps the beat."], related: ["ornament", "appoggiatura"] },
+  { id: "appoggiatura", term: "Appoggiatura", aliases: ["appoggiaturas"], short: "A leaning note on the beat that is not in the chord and resolves by step to a chord tone.", more: ["Unlike a grace note it takes real time, often half the main note's length."], related: ["ornament", "non-chord-tone", "resolution"] },
+  { id: "frequency", term: "Frequency", aliases: ["hz", "hertz"], short: "How many times a second a sound wave repeats, in hertz (Hz); higher frequency = higher pitch.", more: ["A4 is usually tuned to 440 Hz. Each octave up doubles the frequency."], related: ["octave", "cent"] },
+  { id: "cent", term: "Cent", aliases: ["cents"], short: "One hundredth of an equal-tempered half step; 1200 cents make an octave.", more: ["Tuners show how many cents you are sharp (+) or flat (−). A few cents is hard to hear; 50 cents is half way to the next note."], related: ["equal-temperament", "half-step"] },
+  { id: "equal-temperament", term: "Equal temperament", aliases: ["equal-tempered", "twelve-tone equal temperament"], short: "The tuning that splits every octave into 12 equal half steps, so every key sounds the same.", more: ["Each half step multiplies the frequency by the twelfth root of 2 (about 1.0595)."], related: ["cent", "frequency", "enharmonic"] },
+  { id: "tempo", term: "Tempo", aliases: ["tempi", "bpm"], short: "How fast the beat goes, in beats per minute (BPM).", more: ["Italian words give rough tempos: adagio (slow), andante (walking), allegro (fast)."], related: ["meter"] },
+  { id: "meter", term: "Meter", aliases: ["metre"], short: "How beats group into bars, with a repeating pattern of strong and weak beats.", more: ["Duple (strong-weak), triple (strong-weak-weak), quadruple (strong-weak-medium-weak).", "Simple meters split the beat in two; compound meters (6/8) split it in three."], related: ["time-signature", "tempo"] },
+  { id: "time-signature", term: "Time signature", aliases: ["time signatures"], short: "The two numbers at the start of the music: beats per bar (top) and which note value gets the beat (bottom).", more: ["4/4: four quarter-note beats. 3/4: three. 6/8: six eighth notes felt as two beats."], related: ["meter"] },
+  { id: "syncopation", term: "Syncopation", aliases: ["syncopated"], short: "Accents on weak beats or between beats, where you don't expect them.", more: ["It only works against a steady beat: you feel the beat and the off-beat accent together."], related: ["meter"] },
+  { id: "motif", term: "Motif", aliases: ["motifs", "motive", "motives"], short: "A short, recognisable musical idea (a few notes or a rhythm) that a piece repeats and develops.", more: ["Developing a motif: repeat it, move it up or down (sequence), change its rhythm, turn it upside down."], related: ["phrase-form"] },
 ];
 
 const BY_ID = new Map(GLOSSARY.map((t) => [t.id, t]));
@@ -75,15 +108,33 @@ export function linkTerms(text: string, seen: Set<string>): TextPiece[] {
   return out;
 }
 
-/** The explanation-panel document for a term. */
-export function termDoc(id: string): ExplainDoc | null {
+/** Every term id mentioned in `text` (each once, in order); for link indexes such as the wiki's "what links here". */
+export function termIdsIn(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(MATCHER)) {
+    const id = PHRASES.find(([p]) => p === m[0].toLowerCase())?.[1];
+    if (id && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** A term's own blocks: the definition, the extra lines and the example (no related list). */
+export function termBlocks(id: string): ExplainBlock[] {
   const t = BY_ID.get(id);
-  if (!t) return null;
+  if (!t) return [];
   const blocks: ExplainBlock[] = [
     { kind: "text", mode: "quick", text: t.short },
     { kind: "steps", mode: "steps", steps: t.more },
   ];
   if (t.example) blocks.push({ kind: "rule", mode: "quick", text: `Example: ${t.example}` });
+  return blocks;
+}
+
+/** The explanation-panel document for a term. */
+export function termDoc(id: string): ExplainDoc | null {
+  const t = BY_ID.get(id);
+  if (!t) return null;
+  const blocks = termBlocks(id);
   if (t.related?.length) blocks.push({ kind: "text", mode: "deep", text: `Related: ${t.related.map((r) => BY_ID.get(r)?.term ?? r).join(", ")}.` });
   return { id: `term:${id}`, title: t.term, source: "Glossary", blocks };
 }

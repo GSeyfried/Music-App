@@ -469,6 +469,13 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `library.rhythmPreviewBpm` | Beat preview tempo | Fallback tempo when a Library rhythm entry has no tempo. | 90 BPM | app | Library rhythm item preview | exists (preferences) |
 | `library.rhythmPreviewBars` | Beat preview bars | Target preview length; a longer authored pattern still plays once through. | 2 bars | app | Library rhythm item preview | exists (preferences) |
 | `library.highlight` | Featured Library item | Choose a featured item per launch, deterministically per local day, or turn it off. | Per day | app | Library home | exists (preferences) |
+| `library.wikiSection` | Theory wiki in the Library | Library home shows the Theory wiki section (categories, learning path) and wiki articles matching a Library search. | on | app | Library home (`src/library/LibraryTab.tsx`) | exists (preferences) |
+| `wiki.defaultCategory` | Wiki opens on | Category the Theory wiki index shows when opened without an article (all, or one of the seven categories). | All categories | app | Theory wiki index (`src/wiki/WikiPage.tsx`) | exists (preferences) |
+| `wiki.audioExamples` | Wiki sound examples | Shows the listen (play) blocks in wiki articles; off keeps articles silent. | on | app | Theory wiki articles | exists (preferences) |
+| `wiki.termLinkTarget` | Music terms open | Clicking a glossary term outside the wiki opens its article in the side explanation panel, or navigates to the article in the wiki. Inside the wiki, terms always open in place. | In the side panel | app | `src/explain/Term.tsx`, explanation panel | exists (preferences) |
+| `wiki.focusPractice` | Practise links focus the tool | A wiki “Practise this” link also applies the article's focus settings (Theory pools, key) before opening the tool. Off opens the tool with the learner's own settings. | on | app | `src/wiki/practiceLinks.ts` | exists (preferences) |
+| `wiki.letterShortcuts` | Wiki letter shortcuts | Single-key wiki shortcuts: / search, [ ] back/forward, I index, P practise, R related. | on | app | Theory wiki page keys | exists (preferences) |
+| `wiki.pathProgress` | Learning path progress | Internal state: learning-path steps the learner checked off (`<pathId>:<step>`). Not in the registry list (like `library.recent`). | none | app | Theory wiki learning path | internal |
 
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 

@@ -31,8 +31,11 @@ export type ExplainBlock =
   | { kind: "compare"; mode: ExplainMode; yours: { label: string; detail?: string }; correct: { label: string; detail?: string } }
   | { kind: "keyboard"; mode: ExplainMode; marks: KeyMark[]; caption?: string; low?: number; high?: number }
   | { kind: "staff"; mode: ExplainMode; pitches: SpelledPitch[]; simultaneous: boolean; caption?: string; clef?: "treble" | "bass" | "grand" }
-  /** Play buttons: hear the answer, your choice, or both one after the other. */
-  | { kind: "listen"; mode: ExplainMode; clips: { label: string; midis: number[]; simultaneous: boolean; role: "correct" | "yours" | "context" }[]; caption?: string }
+  /**
+   * Play buttons: hear the answer, your choice, or both one after the other. A melodic clip
+   * may give `beats`: each note's length in steps (default 1), for rhythms and ornaments.
+   */
+  | { kind: "listen"; mode: ExplainMode; clips: { label: string; midis: number[]; simultaneous: boolean; role: "correct" | "yours" | "context"; beats?: number[] }[]; caption?: string }
   /** A row of labelled cells with the gaps between them (W/H step patterns, letter counting). */
   | { kind: "strip"; mode: ExplainMode; cells: string[]; gaps?: string[]; caption?: string; highlight?: number[]; marks?: { index: number; role: "correct" | "yours" }[] };
 
@@ -43,6 +46,10 @@ export interface ExplainDoc {
   /** Where it came from, e.g. “Theory · Intervals”. */
   source?: string;
   blocks: ExplainBlock[];
+  /** The Theory wiki article this explanation belongs to (the panel offers “Open in wiki”). */
+  wiki?: string;
+  /** Wiki article ids to read next (shown as links under the explanation). */
+  related?: string[];
 }
 
 /** Plain lines (the original Explanation shape) as quick/deep text blocks: first line quick, the rest step by step. */

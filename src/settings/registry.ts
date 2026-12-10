@@ -95,6 +95,9 @@ export type ReadingInputMode = "letters" | "midi" | "microphone";
 export type ReadingRapidMode = "wait" | "hardcore";
 export type NoteDefenceInputMode = "launcher" | "direct";
 export type LibraryHighlight = "perLaunch" | "perDay" | "off";
+/** Theory wiki (src/wiki/types.ts WIKI_CATEGORIES ids, or all). */
+export type WikiCategorySetting = "all" | "pitch" | "intervals" | "scales" | "harmony" | "rhythm" | "form" | "expression";
+export type WikiTermLinkTarget = "panel" | "wiki";
 // PRODUCE (docs/projects/produce/README.md)
 export type ProduceSnap = "off" | "bar" | "beat" | "1/8" | "1/16";
 export type ProduceRegionColorMode = "lane" | "source" | "neutral";
@@ -272,6 +275,15 @@ export interface AppSettings extends EffectParamSettings {
   "library.rhythmPreviewBpm": number;
   "library.rhythmPreviewBars": number;
   "library.highlight": LibraryHighlight;
+  /** Theory wiki (docs/projects/music-theory/WIKI.md). */
+  "library.wikiSection": boolean;
+  "wiki.defaultCategory": WikiCategorySetting;
+  "wiki.audioExamples": boolean;
+  "wiki.termLinkTarget": WikiTermLinkTarget;
+  "wiki.focusPractice": boolean;
+  "wiki.letterShortcuts": boolean;
+  /** Internal: learning-path steps checked off ("<pathId>:<step>"). */
+  "wiki.pathProgress": string[];
   /** Staff used when a theory exercise can choose its clef. */
   "practice.theory.clef": TheoryClef;
   /** Inclusive MIDI bounds for generated note-reading questions. */
@@ -775,6 +787,13 @@ export const APP_DEFAULTS: AppSettings = {
   "library.rhythmPreviewBpm": 90,
   "library.rhythmPreviewBars": 2,
   "library.highlight": "perDay",
+  "library.wikiSection": true,
+  "wiki.defaultCategory": "all",
+  "wiki.audioExamples": true,
+  "wiki.termLinkTarget": "panel",
+  "wiki.focusPractice": true,
+  "wiki.letterShortcuts": true,
+  "wiki.pathProgress": [],
   "practice.theory.clef": "grand",
   "practice.theory.rangeLowMidi": 43,
   "practice.theory.rangeHighMidi": 77,
@@ -1702,6 +1721,56 @@ export const SETTINGS: SettingDef[] = [
       { value: "perLaunch", label: "Per launch" },
       { value: "off", label: "Off" },
     ],
+  },
+  {
+    id: "library.wikiSection", source: "app", kind: "bool",
+    label: "Theory wiki in the Library",
+    description: "Show the Theory wiki section on the Library home (categories, the learning path) and wiki articles that match a Library search.",
+    category: "Library", tier: "preferences", scope: "app",
+  },
+  {
+    id: "wiki.defaultCategory", source: "app", kind: "choice",
+    label: "Wiki opens on",
+    description: "Which category the Theory wiki index shows when it opens without an article.",
+    category: "Library", tier: "preferences", scope: "app",
+    options: [
+      { value: "all", label: "All categories" },
+      { value: "pitch", label: "Pitch & notes" },
+      { value: "intervals", label: "Intervals" },
+      { value: "scales", label: "Scales & modes" },
+      { value: "harmony", label: "Chords & harmony" },
+      { value: "rhythm", label: "Rhythm & meter" },
+      { value: "form", label: "Form" },
+      { value: "expression", label: "Expression" },
+    ],
+  },
+  {
+    id: "wiki.audioExamples", source: "app", kind: "bool",
+    label: "Wiki sound examples",
+    description: "Show the play buttons (scales, chords, intervals, rhythms) in wiki articles. Off keeps articles silent and shorter.",
+    category: "Library", tier: "preferences", scope: "app",
+  },
+  {
+    id: "wiki.termLinkTarget", source: "app", kind: "choice",
+    label: "Music terms open",
+    description: "Clicking an underlined music term outside the wiki opens its wiki article in the side explanation panel (you stay on the page), or goes to the article in the Theory wiki.",
+    category: "Practice", tier: "preferences", scope: "app",
+    options: [
+      { value: "panel", label: "In the side panel" },
+      { value: "wiki", label: "In the wiki" },
+    ],
+  },
+  {
+    id: "wiki.focusPractice", source: "app", kind: "bool",
+    label: "Practise links focus the tool",
+    description: "A wiki “Practise this” link also narrows the tool to the article (e.g. Theory asks only that interval or that key's chords). Off opens the tool with your own settings.",
+    category: "Library", tier: "preferences", scope: "app",
+  },
+  {
+    id: "wiki.letterShortcuts", source: "app", kind: "bool",
+    label: "Wiki letter shortcuts",
+    description: "Single-key shortcuts in the Theory wiki: / search, [ ] back and forward, I index, P practise this, R related.",
+    category: "Library", tier: "preferences", scope: "app",
   },
   {
     id: "audio.keepAlive", source: "app", kind: "bool",
