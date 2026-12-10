@@ -1,0 +1,30 @@
+/* Theory wiki (src/wiki/WikiPage.tsx). Article blocks reuse the explanation panel's classes. */
+.wiki-toolbar { gap: 4px; flex-wrap: wrap; }
+.wiki-search .score-search { width: 100%; }
+.wiki-article.explain-body { overflow: visible; padding: 0; }
+.wiki-summary { font-size: 1.05rem; }
+.wiki-glossary { margin: 0; display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.wiki-glossary > div { display: grid; grid-template-columns: minmax(7em, auto) 1fr; gap: 8px; }
+.wiki-glossary dt { font-weight: 600; }
+.wiki-glossary dd { margin: 0; color: var(--text-dim); }
+.wiki-origin { margin: 0; font-size: 0.8rem; }
+.wiki-index { display: grid; gap: 12px; }
+.wiki-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.wiki-index-section .hint { margin: 0 0 6px; }
+.wiki-list .library-item-meta { white-space: normal; }
+.wiki-categories { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.wiki-categories .library-item { width: 100%; text-align: left; }
+.wiki-categories .library-item[data-current] { border-color: var(--accent); }
+.wiki-links { display: grid; gap: 12px; }
+.wiki-links section { display: grid; gap: 4px; }
+.wiki-practice { display: flex; flex-wrap: wrap; gap: 6px; }
+.wiki-link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.wiki-link-list small { color: var(--text-dim); }
+.wiki-path ol { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
+.wiki-path li[data-done] > .wiki-path-row::after { content: "✓"; color: var(--good); font-weight: 600; }
+.wiki-path li[data-current] { font-weight: 600; }
+.wiki-path-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wiki-path-check { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wiki-path summary { cursor: pointer; color: var(--text-dim); font-size: 0.9rem; }
+.library-wiki { display: grid; gap: 8px; }
+.library-wiki-cats { display: flex; flex-wrap: wrap; gap: 4px; }

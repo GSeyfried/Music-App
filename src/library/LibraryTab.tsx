@@ -35,6 +35,9 @@ import { pushRecent, recentItems, useRecent } from "./recent";
 import type { CourseNote, LibraryItem, LibraryUse } from "./types";
 import { rhythmPlaybackPlan } from "./rhythmTiming";
 import { highlightPracticeUse, localDateKey, pickLibraryHighlight } from "./highlight";
+import { WikiPage } from "../wiki/WikiPage";
+import { LibraryWikiSection } from "../wiki/LibraryWikiSection";
+import { WIKI_PAGE_ID } from "../wiki/registry";
 import "../score/score.css";
 import "../score/library.css";
 import "./library.css";
@@ -67,6 +70,8 @@ const LIBRARY_LAUNCH_SEED = `${Date.now()}:${Math.random()}`;
 export function LibraryTab() {
   const { page } = useNavPage("library");
   const itemId = page?.id === "item" && typeof page.params?.itemId === "string" ? page.params.itemId : null;
+  // Library › Theory wiki (also opened from Practice › Read; src/wiki/WikiPage.tsx).
+  if (page?.id === WIKI_PAGE_ID) return <div className="library-tab"><WikiPage params={page.params} /></div>;
   return (
     <ScoreProvider>
       <PracticeProvider>
@@ -95,6 +100,7 @@ function LibraryHome() {
   const all = useCatalog();
   const recentIds = useRecent();
   const highlightMode = useAppSetting("library.highlight");
+  const wikiSection = useAppSetting("library.wikiSection");
   const [dayKey, setDayKey] = useState(() => localDateKey(new Date()));
   const { pick, importing } = useImportScores();
   const [chordRoot, setChordRoot] = useState<ChordRoot>("C");
@@ -175,6 +181,7 @@ function LibraryHome() {
           onChange={(e) => void scoreStore.search(e.currentTarget.value)}
         />
       </div>
+      {wikiSection && !browseFor && <LibraryWikiSection query={query} />}
       {nothing && <EmptyState title="No matches" body="Try a title, composer, tag, scale or part name." />}
       {!query && recent.length > 0 && (
         <LibrarySection title="Recent">

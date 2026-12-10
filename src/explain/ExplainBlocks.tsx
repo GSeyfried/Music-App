@@ -18,8 +18,12 @@ const KEY_STATE: Record<string, KeyState> = { correct: "target", yours: "wrong",
  * Called during a render (not as a component), so term links are computed in order, once per
  * document: `seen` holds the term ids already linked (and the ones the document is about).
  */
+export function renderLinkedText(text: string, seen: Set<string>, links: boolean) {
+  return links ? linkTerms(text, seen).map((p, i) => (typeof p === "string" ? p : <Term key={i} id={p.termId}>{p.text}</Term>)) : text;
+}
+
 export function renderExplainBlock(block: ExplainBlock, seen: Set<string>, links: boolean) {
-  const linked = (text: string) => (links ? linkTerms(text, seen).map((p, i) => (typeof p === "string" ? p : <Term key={i} id={p.termId}>{p.text}</Term>)) : text);
+  const linked = (text: string) => renderLinkedText(text, seen, links);
   switch (block.kind) {
     case "text":
       return <p className="explain-text">{linked(block.text)}</p>;

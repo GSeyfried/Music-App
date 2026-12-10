@@ -107,6 +107,8 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     // Browser and item pages only preview through the instrument; nothing listens.
     hub: NONE,
     item: NONE,
+    // The Theory wiki: reading only; its sound examples are previews.
+    wiki: NONE,
   },
 };
 

@@ -178,6 +178,17 @@ export const PAGE_WIDGETS = {
     widgets: [{ id: "steady", label: "Steady practice", settings: STEADY_SETTINGS, blurb: "Hold random targets in tune" }, ...LIVE_UNDER],
     settings: ["tuning.referenceA4", "pitch.minClarity", "pitch.matchToleranceCents", "nav.practiceLiveWidgets"],
   },
+  // The Theory wiki (Library › Theory wiki; Practice › Read › Theory wiki; REQUESTS #14).
+  wiki: {
+    title: "Theory wiki",
+    widgets: [
+      { id: "article", label: "Article", wide: true, settings: ["wiki.audioExamples", "explain.termLinks"], blurb: "The article, or the index" },
+      { id: "links", label: "Links & practice", settings: ["wiki.focusPractice"], blurb: "Practise this, related, what links here" },
+      { id: "browse", label: "Categories", settings: ["wiki.defaultCategory"], blurb: "Browse by category" },
+      { id: "path", label: "Learning path", blurb: "Learn → practise → check" },
+    ],
+    settings: ["wiki.defaultCategory", "wiki.audioExamples", "wiki.focusPractice", "wiki.termLinkTarget", "wiki.letterShortcuts", "library.wikiSection"],
+  },
   // The widget gallery (REQUESTS #20): one live widget on its own small page.
   "widget-tuner": standalone("tuner"),
   "widget-chord": standalone("chord"),

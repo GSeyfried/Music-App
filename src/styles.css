@@ -2969,6 +2969,8 @@ main[data-density="large"] {
 .term-link { all: unset; cursor: help; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; border-radius: 3px; }
 .term-link:hover { color: var(--accent-text, var(--accent)); }
 .term-link:focus-visible { box-shadow: var(--focus); }
+.explain-related { display: grid; gap: 4px; }
+.explain-related ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
 
 /* ---- Setting details and explainers (src/settings/details, src/settings/explainers) ---- */
 /* The row adds no box: the control lays out as before; events still reach the row. */
