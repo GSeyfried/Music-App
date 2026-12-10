@@ -99,7 +99,7 @@ describe("shell", () => {
     const client = createEngine(new MockEngine({ realtime: false }));
     const { unmount } = render(<App client={client} />);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Theory(?! wiki)/ }));
     const store = practiceStoreFor(client);
     expect(store).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
@@ -125,7 +125,7 @@ describe("shell", () => {
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual(["practice"]));
     fireEvent.click(screen.getByRole("button", { name: "Back to Practice" }));
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual([]));
-    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Theory(?! wiki)/ }));
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual([]));
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
     await waitFor(async () => expect((await client.status()).input?.reasons).toEqual([]));

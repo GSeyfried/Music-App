@@ -32,7 +32,7 @@ describe("Practice hub", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(await screen.findByText("Sing it, play it, read it: tools, games and live widgets.")).toBeTruthy();
     const titles = ["Sing it back", "Scales & arpeggios", "Play along", "Theory", "Tuner & range"];
-    for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}`) })).toBeTruthy();
+    for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}(?! wiki)`) })).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Practice" })).toBeNull(); // no activity switch
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull(); // nothing opened yet
     fireEvent.click(screen.getByRole("button", { name: /^Tuner & range/ }));
@@ -74,7 +74,7 @@ describe("Practice hub", () => {
   it("Theory opens without the microphone; Listen to me with the mic starts it", async () => {
     const { mock, client } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Theory/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Theory(?! wiki)/ }));
     expect(await screen.findByRole("region", { name: "Theory trainer" })).toBeTruthy();
     expect(screen.queryByText(/Assess · Theory/)).toBeNull();
     expect(screen.queryByRole("status", { name: "Audio input is off" })).toBeNull();
