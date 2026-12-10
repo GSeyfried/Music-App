@@ -474,12 +474,17 @@
   gap: var(--s-4);
   container-type: inline-size;
 }
-.practice.dashboard > .pl {
+.practice.dashboard > .pl,
+.practice.dashboard > .widgets-provider > .pl {
   display: contents;
 }
-/* Banners, messages and controls that are not widgets take a full row. */
-.practice.dashboard > :not(.widget),
-.practice.dashboard > .pl > :not(.widget) {
+/* Banners, messages and controls that are not widgets take a full row. Pages that
+   lay themselves out (Theory, Tuner & range) put the display:contents
+   .widgets-provider inside the grid, so look through it too. */
+.practice.dashboard > :not(.widget):not(.widgets-provider),
+.practice.dashboard > .pl > :not(.widget),
+.practice.dashboard > .widgets-provider > :not(.widget):not(.pl),
+.practice.dashboard > .widgets-provider > .pl > :not(.widget) {
   grid-column: 1 / -1;
 }
 @container (min-width: 820px) {
