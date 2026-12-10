@@ -3,7 +3,8 @@
 // On-screen pads stay in each game's UI (they need usePress on their own buttons).
 
 import { pageKeyBlocked } from "../lib/shortcuts";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { useEnsureInput } from "../components/InputGate";
 import { useLive } from "../engine/EngineContext";
 import { useFrame } from "../lib/useFrame";
 import { getAppSetting, useAppSetting } from "../settings/appSettings";
@@ -11,6 +12,16 @@ import { usePageShortcuts } from "../lib/pageShortcuts";
 import { acceptsAcousticHit, drumLaneForMidi, type DrumLane } from "./grooveLogic";
 import { BEAT_KEYBOARD_MAPS, drumLaneForKey } from "./beatEngine";
 import { isNoteStart, useMidiEvents } from "../instruments-ui/heldNotes";
+
+/**
+ * Start-of-round check for the GROOVE games: acoustic drums (`groove.inputMode`
+ * microphone) need input running, so this starts it (no input gating) and
+ * resolves false when it could not. Other input modes resolve true at once.
+ */
+export function useEnsureDrumInput(): () => Promise<boolean> {
+  const ensureInput = useEnsureInput();
+  return useCallback(async () => getAppSetting("groove.inputMode") !== "microphone" || (await ensureInput()), [ensureInput]);
+}
 
 /** `listening()` is read every frame/key so callers can gate on refs without re-rendering. */
 export function useDrumInput(listening: () => boolean, onHit: (lane: DrumLane, atMs: number) => void) {

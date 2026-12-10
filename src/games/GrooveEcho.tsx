@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Widget } from "../widgets/WidgetPage";
 import { playBeatPattern, playDrumHit, scheduleEchoRound, type EchoSchedule } from "../audio/drums";
 import { Button, usePress } from "../components/ui/controls";
-import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
@@ -29,7 +28,7 @@ import {
   timingOnlyPattern,
   type BeatCourse,
 } from "./beatEngine";
-import { useDrumInput } from "./useDrumInput";
+import { useDrumInput, useEnsureDrumInput } from "./useDrumInput";
 import { BeatNotation } from "./BeatNotation";
 type EchoPhase = "ready" | "listen" | "remember" | "play" | "result";
 const GROOVE_HEADLINE: Record<ScoreBand, string> = {
@@ -48,7 +47,7 @@ interface Round {
   mode: GrooveMode;
 }
 export function GrooveEcho() {
-  const ensureInput = useEnsureInput();
+  const ensureInput = useEnsureDrumInput();
   const mode = useAppSetting("groove.mode");
   const difficulty = useAppSetting("groove.difficulty");
   const [bestEcho] = useBestScore(SCORE_KEYS.grooveEcho(difficulty));
@@ -197,7 +196,7 @@ export function GrooveEcho() {
   };
   // Acoustic drums need the microphone: the Start button starts input first.
   const start = async () => {
-    if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
+    if (!(await ensureInput())) return;
     (modeRef.current === "freePlay" ? startFree : startEcho)();
   };
   const best = bestEcho ?? 0;

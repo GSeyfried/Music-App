@@ -2,7 +2,6 @@
 // It deliberately reuses Beat Lab's scheduler, shared drum adapters and grading.
 import { useRef, useState } from "react";
 import { scheduleBeatAttempt } from "../audio/drums";
-import { useEnsureInput } from "../components/InputGate";
 import { Button } from "../components/ui/controls";
 import { Widget } from "../widgets/WidgetPage";
 import { PageHeader } from "../components/ui/primitives";
@@ -15,10 +14,11 @@ import { attemptPattern, beatTypeById, gradeBeat, type BeatGrade } from "./beatL
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { RhythmPattern } from "./grooveLogic";
 import { useBeatRound } from "./useBeatRound";
+import { useEnsureDrumInput } from "./useDrumInput";
 // Pulse Gap is graded on the shared score bands (scores.band*, lib/scoreBand.ts), not Beat
 // Lab's letter thresholds, so changing Beat Lab grades never changes Pulse Gap.
 export function PulseGap() {
-  const ensureInput = useEnsureInput();
+  const ensureInput = useEnsureDrumInput();
   const bpm = useAppSetting("groove.pulse.bpm");
   const bars = useAppSetting("groove.pulse.silentBars");
   const [best] = useBestScore(SCORE_KEYS.pulseGap);
@@ -47,7 +47,7 @@ export function PulseGap() {
   const finishRef = useRef(finish);
   finishRef.current = finish;
   const start = async () => {
-    if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
+    if (!(await ensureInput())) return;
     clear();
     const tempo = getAppSetting("groove.pulse.bpm");
     const silentBars = Math.max(1, getAppSetting("groove.pulse.silentBars"));

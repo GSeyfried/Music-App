@@ -5,7 +5,6 @@ import { Widget } from "../widgets/WidgetPage";
 import { useMemo, useRef, useState } from "react";
 import { scheduleBeatAttempt } from "../audio/drums";
 import { Button } from "../components/ui/controls";
-import { useEnsureInput } from "../components/InputGate";
 import { Field, PageHeader, Select } from "../components/ui/primitives";
 import { scoreBand, type ScoreBand } from "../lib/scoreBand";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
@@ -16,12 +15,13 @@ import { BEAT_TYPES, attemptPattern, beatTypeById, gradeBeat, hitTone, letterFor
 import { BEAT_KEYBOARD_MAPS } from "./beatEngine";
 import type { DrumLane, RhythmPattern } from "./grooveLogic";
 import { useBeatRound } from "./useBeatRound";
+import { useEnsureDrumInput } from "./useDrumInput";
 import { BeatNotation } from "./BeatNotation";
 import { assessRhythm } from "./rhythmAssessment";
 const BAND_WORD: Record<ScoreBand, string> = { great: "Great", good: "Good", fair: "Fair", work: "Keep working" };
 const thresholds = () => ({ a: getAppSetting("groove.beatLab.gradeA"), b: getAppSetting("groove.beatLab.gradeB"), c: getAppSetting("groove.beatLab.gradeC"), d: getAppSetting("groove.beatLab.gradeD") });
 export function BeatLab() {
-  const ensureInput = useEnsureInput();
+  const ensureInput = useEnsureDrumInput();
   const beatId = useAppSetting("groove.beatLab.beatId");
   const bpm = useAppSetting("groove.beatLab.bpm");
   const bars = useAppSetting("groove.beatLab.bars");
@@ -52,7 +52,7 @@ export function BeatLab() {
   const finishRef = useRef(finish);
   finishRef.current = finish;
   const start = async () => {
-    if (getAppSetting("groove.inputMode") === "microphone" && !(await ensureInput())) return;
+    if (!(await ensureInput())) return;
     clear();
     const chosen = beatTypeById(getAppSetting("groove.beatLab.beatId"));
     const tempo = getAppSetting("groove.beatLab.bpm");
