@@ -594,9 +594,41 @@ for (const id of [...settingIds].filter((x) => !x.startsWith("effects.") && !x.s
   if (!twinGroups.has(k)) twinGroups.set(k, []);
   twinGroups.get(k).push(id);
 }
-const settingTwins = [...twinGroups].map(([key, ids]) => ({ key, ids, namespaces: [...new Set(ids.map((x) => x.split(".").slice(0, -1).join(".")))] }))
+const allTwins = [...twinGroups].map(([key, ids]) => ({ key, ids, namespaces: [...new Set(ids.map((x) => x.split(".").slice(0, -1).join(".")))] }))
   .filter((g) => g.namespaces.length >= 2)
   .sort((a, b) => b.ids.length - a.ids.length || a.key.localeCompare(b.key));
+// A group is settled when its ids are one shared setting plus per-tool overrides (registry
+// `inherits`), or when SETTINGS_INDEX.md's "Similar names, different settings" table lists
+// them in one row with the reason they stay separate. Only the rest are reported.
+const inheritsOf = new Map();
+{
+  let cur = null;
+  for (const m of registryText.matchAll(/\bid:\s*"([^"]+)"|\binherits:\s*"([^"]+)"/g)) {
+    if (m[1]) cur = m[1];
+    else if (cur) inheritsOf.set(cur, m[2]);
+  }
+}
+const rootOf = (id) => { let k = id; for (let n = 0; n < 10 && inheritsOf.has(k); n++) k = inheritsOf.get(k); return k; };
+const INDEX_PATH = path.join(ROOT, "docs/projects/settings/SETTINGS_INDEX.md");
+const indexText = fs.existsSync(INDEX_PATH) ? fs.readFileSync(INDEX_PATH, "utf8") : "";
+const distinctRows = [];
+{
+  const sec = indexText.split(/^## /m).find((x) => x.startsWith("Similar names, different settings")) ?? "";
+  for (const line of sec.split("\n")) if (line.startsWith("|")) {
+    const ids = [...line.matchAll(/`([a-zA-Z]\w*(?:\.[\w-]+)+)`/g)].map((m) => rootOf(m[1]));
+    // A row whose reason says PENDING is a planned merge: the group stays reported.
+    if (ids.length > 1) distinctRows.push({ ids: new Set(ids), pending: /PENDING/.test(line) });
+  }
+}
+let twinsInherited = 0, twinsTriaged = 0;
+const settingTwins = allTwins.filter((g) => {
+  const roots = [...new Set(g.ids.map(rootOf))];
+  if (roots.length < 2) { twinsInherited++; return false; }
+  const row = distinctRows.find((r) => roots.every((x) => r.ids.has(x)));
+  if (row && !row.pending) { twinsTriaged++; return false; }
+  if (row) g.pending = true;
+  return true;
+});
 
 // Allowlist: designated shared homes per concept, known outside modules, external setting consumers.
 const allow = readJson(ALLOWLIST, { concepts: {}, known: [], externalSettings: [] });
@@ -615,7 +647,7 @@ const newOutside = outsideModules.filter((x) => !knownSet.has(x));
 // SETTINGS_INDEX.md
 let indexMissing = [], indexNoRegistry = [];
 try {
-  const idx = fs.readFileSync(path.join(ROOT, "docs/projects/settings/SETTINGS_INDEX.md"), "utf8");
+  const idx = indexText;
   const defs = new Set([...registryText.matchAll(/\bid:\s*"([^"]+)"/g)].map((m) => m[1]));
   indexMissing = [...defs].filter((id) => !idx.includes(`\`${id}\``)).sort();
   for (const line of idx.split("\n")) {
@@ -661,7 +693,7 @@ const graph = {
     fileCycles, areaCycles, conceptClusters, settingSprawl, settingTwins, unreferencedSettings, outsideModules, newOutside,
     settingsIndex: { missingRows: indexMissing, rowsWithoutRegistryEntry: indexNoRegistry },
     // Uncapped sizes for before/after comparisons (the lists above are truncated).
-    totals: { duplicates: duplicates.length, repeatedBlocks: blocks.length, fileCycles: fileCycles.length, areaCycles: areaCycles.length, settingTwins: settingTwins.length, indexRowsWithoutRegistry: indexNoRegistry.length },
+    totals: { duplicates: duplicates.length, repeatedBlocks: blocks.length, fileCycles: fileCycles.length, areaCycles: areaCycles.length, settingTwins: settingTwins.length, settingTwinsAll: allTwins.length, settingTwinsInherited: twinsInherited, settingTwinsTriaged: twinsTriaged, indexRowsWithoutRegistry: indexNoRegistry.length },
   },
   diff: prev ? diff : null,
 };
@@ -748,12 +780,12 @@ if (flag("--json")) {
   const fe = conceptClusters.map((c) => ({ ...c, fa: c.areas.filter((x) => x.startsWith("src")) })).filter((c) => c.fa.length > 1).sort((a, b) => b.fa.length - a.fa.length);
   p(`Frontend concepts across areas (areas): ${fe.slice(0, 10).map((c) => `${c.concept} ${c.fa.length}`).join(", ")}`);
   p(`Settings: ${settingSprawl.length} ids read from 2+ areas (${settingSprawl.slice(0, 3).map((s) => `${s.id} x${s.areas.length}`).join(", ")}); ${unreferencedSettings.length} unread${unreferencedSettings.length ? ` (${unreferencedSettings.slice(0, 3).join(", ")})` : ""}; index: ${indexMissing.length} missing rows, ${indexNoRegistry.length} rows not in registry`);
-  p(`Same-meaning settings in 2+ namespaces: ${settingTwins.length} groups; ${settingTwins.slice(0, 6).map((g) => `${g.key} x${g.ids.length}`).join(", ")}`);
+  p(`Same-meaning settings in 2+ namespaces: ${settingTwins.length} open of ${allTwins.length} groups (${twinsInherited} shared via inherits, ${twinsTriaged} triaged distinct in SETTINGS_INDEX)${settingTwins.length ? "; " : ""}${settingTwins.slice(0, 6).map((g) => `${g.key} x${g.ids.length}${g.pending ? " (PENDING)" : ""}`).join(", ")}`);
   p(`Concept modules outside designated folders: ${outsideModules.length} (${newOutside.length} new)`);
   p(`Cycles: ${fileCycles.length} file cycles, ${areaCycles.length} mutual area pairs; e.g.`);
   for (const c of fileCycles.slice(-3)) p(`  ${c.map(short).join(" <-> ")}`.slice(0, 150));
   const t = graph.analysis.totals;
-  p(`Totals: ${t.duplicates} duplicate candidates, ${t.repeatedBlocks} repeated-code groups, ${t.fileCycles} file cycles, ${t.settingTwins} same-meaning settings groups`);
+  p(`Totals: ${t.duplicates} duplicate candidates, ${t.repeatedBlocks} repeated-code groups, ${t.fileCycles} file cycles, ${t.settingTwins} open same-meaning settings groups (of ${t.settingTwinsAll})`);
   p("More: --diff | --focus <path|concept> | --check | --top N | --json");
   console.log(out.join("\n"));
 }
