@@ -123,7 +123,7 @@
 
 /* Key and scale panel */
 .learn-key p { margin: 4px 0; }
-.learn-key summary { cursor: pointer; font-size: 12px; color: var(--muted, inherit); }
+.learn-key summary { cursor: pointer; font-size: 12px; color: var(--text-muted, inherit); }
 .learn-scale { display: flex; flex-wrap: wrap; gap: 6px; }
 .learn-scale span { display: inline-flex; flex-direction: column; align-items: center; min-width: 26px; padding: 2px 4px; border-radius: 6px; background: color-mix(in srgb, currentColor 8%, transparent); }
 .learn-scale span[data-tonic] { outline: 2px solid color-mix(in srgb, currentColor 45%, transparent); }

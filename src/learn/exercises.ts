@@ -135,6 +135,41 @@ export function generateArpeggioExercise(spec: ArpeggioExerciseSpec): LearnSong 
   return finishSong(`${root.symbol} arpeggios`, qpm, drafts, markers);
 }
 
+// ---- Every key / every type ----------------------------------------------------------
+
+/** Circle-of-fifths order of tonic pitch classes, starting from C. */
+export const CIRCLE_OF_FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5] as const;
+
+/** The circle of fifths starting at `tonic`. */
+export const circleFrom = (tonic: number) => {
+  const i = CIRCLE_OF_FIFTHS.indexOf((((tonic % 12) + 12) % 12) as (typeof CIRCLE_OF_FIFTHS)[number]);
+  return [...CIRCLE_OF_FIFTHS.slice(i), ...CIRCLE_OF_FIFTHS.slice(0, i)];
+};
+
+/**
+ * Play several generated exercises one after another, each starting on a new
+ * measure and marked as its own section (`name`), so one key or type can be looped.
+ */
+export function concatExercises(parts: readonly { name: string; song: LearnSong }[], title: string): LearnSong {
+  let offset = 0;
+  let measureBase = 0;
+  const notes: SongNote[] = [];
+  const measures: SongMeasure[] = [];
+  const markers: LearnSong["markers"] = [];
+  const chords: SongChord[] = [];
+  for (const { name, song } of parts) {
+    markers.push({ measure: measureBase, name });
+    for (const m of song.measures) measures.push({ ...m, order: measureBase + m.order, measure: measureBase + m.measure, label: String(measureBase + m.order + 1), start: m.start + offset, end: m.end + offset, beats: m.beats.map((b) => b + offset) });
+    for (const n of song.notes) notes.push({ ...n, start: n.start + offset, end: n.end + offset, measure: n.measure + measureBase });
+    for (const c of song.chords ?? []) chords.push({ ...c, time: c.time + offset, end: c.end + offset });
+    offset += song.duration;
+    measureBase += song.measures.length;
+  }
+  notes.sort((a, b) => a.start - b.start || a.midi - b.midi).forEach((n, i) => (n.index = i));
+  const pitches = notes.map((n) => n.midi);
+  return { title, notes, measures, pedals: [], markers, duration: offset, qpm: parts[0]?.song.qpm ?? 60, low: pitches.length ? Math.min(...pitches) : null, high: pitches.length ? Math.max(...pitches) : null, ...(chords.length ? { chords } : {}) };
+}
+
 // ---- Custom progressions ------------------------------------------------------------------
 
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];

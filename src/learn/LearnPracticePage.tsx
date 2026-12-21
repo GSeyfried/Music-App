@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { chordRef, type ChordRoot } from "../library/chords";
 import { useEngineClient } from "../engine/EngineContext";
-import { TONIC_NAMES, SCALE_KINDS, SCALE_LABELS } from "../practice/scales";
+import { TONIC_NAMES, SCALE_KINDS, SCALE_LABELS, scaleName } from "../practice/scales";
+import { renderChord } from "../library/chords";
 import type { ScaleKind } from "../practice/types";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { songChords, type SetChord } from "../theory/chordSources";
 import type { WorkSummary } from "../score/types";
-import { EXERCISE_CHORD_ROOTS, generateArpeggioExercise, generateProgressionExercise, generateScaleExercise, parseProgression, type ExerciseDirection, type ExerciseHands, type ExerciseNoteValue, type LeftHandPattern, type ProgressionId } from "./exercises";
+import { circleFrom, concatExercises, EXERCISE_CHORD_ROOTS, generateArpeggioExercise, generateProgressionExercise, generateScaleExercise, parseProgression, type ExerciseDirection, type ExerciseHands, type ExerciseNoteValue, type LeftHandPattern, type ProgressionId } from "./exercises";
 import { LearnSurface, useLearn, useLearnController } from "./LearnPage";
 import type { LearnStore } from "./learnStore";
 
@@ -31,6 +32,8 @@ export function LearnPracticePage() {
   const qpm = useAppSetting("learn.exercise.qpm");
   const custom = useAppSetting("learn.exercise.customProgression");
   const progressionHands = useAppSetting("learn.exercise.progressionHands");
+  const everyKey = useAppSetting("learn.exercise.everyKey");
+  const everyType = useAppSetting("learn.exercise.everyType");
   const [workId, setWorkId] = useState("");
   const [songSet, setSongSet] = useState<readonly SetChord[] | null>(null);
   const [songError, setSongError] = useState<string | null>(null);
@@ -67,8 +70,22 @@ export function LearnPracticePage() {
   }, [client, type, workId]);
 
   const generated = useMemo(() => {
-    if (type === "scale") return generateScaleExercise({ tonic, kind: scaleKind, octaves, direction, hands, noteValue, qpm });
-    if (type === "arpeggio") return generateArpeggioExercise({ chord: chordRef(chordRoot, chordQuality), inversions: inversions === "all" ? "all" : Number(inversions), octaves, hands, noteValue, qpm });
+    if (type === "scale") {
+      const keys = everyKey ? circleFrom(tonic) : [tonic];
+      const kinds = everyType ? SCALE_KINDS : [scaleKind];
+      const parts = keys.flatMap((t) => kinds.map((kind) => ({ name: scaleName(t, kind), song: generateScaleExercise({ tonic: t, kind, octaves, direction, hands, noteValue, qpm }) })));
+      return parts.length === 1 ? parts[0].song : concatExercises(parts, everyKey && everyType ? "Every scale in every key" : everyKey ? `${SCALE_LABELS[scaleKind]} scales in every key` : `Every scale on ${TONIC_NAMES[tonic]}`);
+    }
+    if (type === "arpeggio") {
+      const rootPc = EXERCISE_CHORD_ROOTS.findIndex((r) => renderChord(chordRef(r, "major"))?.midis[0] === renderChord(chordRef(chordRoot, "major"))?.midis[0]);
+      const roots = everyKey ? circleFrom(Math.max(0, rootPc)).map((pc) => EXERCISE_CHORD_ROOTS[pc]) : [chordRoot];
+      const qualities = everyType ? (["major", "minor", "dominant-7"] as const) : [chordQuality];
+      const parts = roots.flatMap((root) => qualities.map((q) => {
+        const song = generateArpeggioExercise({ chord: chordRef(root, q), inversions: inversions === "all" ? "all" : Number(inversions), octaves, hands, noteValue, qpm });
+        return { name: renderChord(chordRef(root, q))?.symbol ?? root, song };
+      }));
+      return parts.length === 1 ? parts[0].song : concatExercises(parts, everyKey && everyType ? "Every arpeggio in every key" : everyKey ? "Arpeggios in every key" : `Every chord on ${labelRoot(chordRoot)}`);
+    }
     if (type === "progression") {
       // A custom progression with nothing readable yet: no song (the header shows why).
       if (progression === "custom" && !parseProgression(custom, tonic).chords.length) return null;
@@ -76,15 +93,15 @@ export function LearnPracticePage() {
     }
     if (type === "song" && songSet?.length) return generateProgressionExercise({ tonic, progression, leftHand, qpm }, songSet);
     return null;
-  }, [type, tonic, scaleKind, octaves, direction, hands, noteValue, qpm, chordRoot, chordQuality, inversions, progression, custom, leftHand, songSet]);
+  }, [type, tonic, scaleKind, octaves, direction, hands, noteValue, qpm, chordRoot, chordQuality, inversions, progression, custom, leftHand, songSet, everyKey, everyType]);
 
   useEffect(() => {
     if (!generated) return;
-    const identity = type === "song" ? { type, workId, leftHand } : type === "scale" ? { type, tonic, scaleKind, octaves, direction, hands, noteValue } : type === "arpeggio" ? { type, chordRoot, chordQuality, inversions, octaves, hands, noteValue } : { type, tonic, progression, leftHand, ...(progression === "custom" ? { custom } : {}) };
+    const identity = type === "song" ? { type, workId, leftHand } : type === "scale" ? { type, tonic, scaleKind, octaves, direction, hands, noteValue, everyKey, everyType } : type === "arpeggio" ? { type, chordRoot, chordQuality, inversions, octaves, hands, noteValue, everyKey, everyType } : { type, tonic, progression, leftHand, ...(progression === "custom" ? { custom } : {}) };
     const id = `exercise:${JSON.stringify(identity)}`;
     store.openGenerated(id, generated.title, generated);
     store.setHands(type === "progression" || type === "song" ? progressionHands : hands);
-  }, [store, generated, type, workId, leftHand, tonic, scaleKind, octaves, direction, hands, noteValue, chordRoot, chordQuality, inversions, progression, custom, progressionHands]);
+  }, [store, generated, type, workId, leftHand, tonic, scaleKind, octaves, direction, hands, noteValue, chordRoot, chordQuality, inversions, progression, custom, progressionHands, everyKey, everyType]);
 
   return (
     <div className="learn-practice-page">
@@ -130,6 +147,9 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
   const custom = useAppSetting("learn.exercise.customProgression");
   const leftHand = useAppSetting("learn.exercise.leftHand");
   const qpm = useAppSetting("learn.exercise.qpm");
+  const everyKey = useAppSetting("learn.exercise.everyKey");
+  const everyType = useAppSetting("learn.exercise.everyType");
+  const cycles = type === "scale" || type === "arpeggio";
   const tempo = useLearn(store, (s) => s.tempo);
   const playing = useLearn(store, (s) => s.hands);
   const chords = type === "progression" || type === "song";
@@ -137,9 +157,9 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
   // Scales / arpeggios: the hands the exercise is written for.
   const hands = chords ? playing : exHands;
   const parsed = type === "progression" && progression === "custom" ? parseProgression(custom, tonic) : null;
-  const keyLabel = parsed?.minor || (type === "progression" && progression === "i-VI-III-VII") ? `${TONIC_NAMES[tonic]} minor` : `${TONIC_NAMES[tonic]} major`;
+  const keyLabel = cycles && everyKey ? "Every key" : parsed?.minor || (type === "progression" && progression === "i-VI-III-VII") ? `${TONIC_NAMES[tonic]} minor` : `${TONIC_NAMES[tonic]} major`;
   const what =
-    type === "scale" ? SCALE_LABELS[scaleKind] : type === "arpeggio" ? `${labelRoot(chordRoot)} ${chordQuality.replace("-7", " 7th")}` : type === "song" ? works.find((w) => w.id === workId)?.title ?? "a song" : PROGRESSIONS.find((p) => p.value === progression)?.label.replace("…", "");
+    type === "scale" ? (everyType ? "Every scale" : SCALE_LABELS[scaleKind]) : type === "arpeggio" ? `${everyKey ? "Every root" : labelRoot(chordRoot)} · ${everyType ? "every chord" : chordQuality.replace("-7", " 7th")}` : type === "song" ? works.find((w) => w.id === workId)?.title ?? "a song" : PROGRESSIONS.find((p) => p.value === progression)?.label.replace("…", "");
   const summary = [EXERCISES.find((e) => e.value === type)?.label, type === "arpeggio" || type === "song" ? null : keyLabel, what, HAND_LABEL[hands], `${Math.round((qpm * tempo) / 100)} bpm`].filter(Boolean).join(" · ");
   return (
     <header className="learn-exercise-header" aria-label="What you are practising">
@@ -173,7 +193,8 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
           <>
             <label>
               Root
-              <select aria-label="Chord root" value={chordRoot} onChange={(e) => setAppSetting("learn.exercise.chordRoot", e.target.value)}>
+              <select aria-label="Chord root" value={everyKey ? "every" : chordRoot} onChange={(e) => (e.target.value === "every" ? setAppSetting("learn.exercise.everyKey", true) : (setAppSetting("learn.exercise.everyKey", false), setAppSetting("learn.exercise.chordRoot", e.target.value)))}>
+                <option value="every">Every root (circle of fifths)</option>
                 {EXERCISE_CHORD_ROOTS.map((root) => (
                   <option key={root} value={root}>
                     {labelRoot(root)}
@@ -183,7 +204,8 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
             </label>
             <label>
               Chord
-              <select aria-label="Chord quality" value={chordQuality} onChange={(e) => setAppSetting("learn.exercise.chordQuality", e.target.value as typeof chordQuality)}>
+              <select aria-label="Chord quality" value={everyType ? "every" : chordQuality} onChange={(e) => (e.target.value === "every" ? setAppSetting("learn.exercise.everyType", true) : (setAppSetting("learn.exercise.everyType", false), setAppSetting("learn.exercise.chordQuality", e.target.value as typeof chordQuality)))}>
+                <option value="every">Every chord (major, minor, 7th)</option>
                 <option value="major">Major</option>
                 <option value="minor">Minor</option>
                 <option value="dominant-7">Dominant 7</option>
@@ -204,7 +226,8 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
           <>
             <label>
               Key
-              <select aria-label="Key" value={tonic} onChange={(e) => setAppSetting("learn.exercise.tonic", Number(e.target.value))}>
+              <select aria-label="Key" value={type === "scale" && everyKey ? "every" : tonic} onChange={(e) => (e.target.value === "every" ? setAppSetting("learn.exercise.everyKey", true) : (setAppSetting("learn.exercise.everyKey", false), setAppSetting("learn.exercise.tonic", Number(e.target.value))))}>
+                {type === "scale" && <option value="every">Every key (circle of fifths)</option>}
                 {TONIC_NAMES.map((name, pc) => (
                   <option key={name} value={pc}>
                     {name}
@@ -216,7 +239,8 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
               <>
                 <label>
                   Scale
-                  <select aria-label="Scale kind" value={scaleKind} onChange={(e) => setAppSetting("learn.exercise.scaleKind", e.target.value as ScaleKind)}>
+                  <select aria-label="Scale kind" value={everyType ? "every" : scaleKind} onChange={(e) => (e.target.value === "every" ? setAppSetting("learn.exercise.everyType", true) : (setAppSetting("learn.exercise.everyType", false), setAppSetting("learn.exercise.scaleKind", e.target.value as ScaleKind)))}>
+                    <option value="every">Every scale</option>
                     {SCALE_KINDS.map((kind) => (
                       <option key={kind} value={kind}>
                         {SCALE_LABELS[kind]}

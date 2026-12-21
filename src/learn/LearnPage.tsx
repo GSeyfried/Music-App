@@ -1055,6 +1055,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.otherHandBars",
             "learn.nextAction",
             "learn.countInEveryLoop",
+            "learn.openSelection",
             "learn.play.changeGraceMs",
             "learn.play.changeDrill",
             "learn.spaceKey",

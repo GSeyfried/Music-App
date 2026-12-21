@@ -1,0 +1,156 @@
+.fundamentals-page {
+  min-width: 0;
+}
+
+.fundamentals-config {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.fundamentals-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.fundamentals-summary strong {
+  font-size: 1.05rem;
+}
+
+.fundamentals-summary p {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.fundamentals-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.fundamentals-fields label,
+.fundamentals-advanced label,
+.fundamentals-hints label {
+  display: grid;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.fundamentals-fields select,
+.fundamentals-fields input,
+.fundamentals-advanced select,
+.fundamentals-advanced input {
+  min-height: 30px;
+}
+
+.fundamentals-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fundamentals-advanced,
+.fundamentals-learn {
+  border-top: 1px solid var(--border);
+  padding-top: 7px;
+}
+
+.fundamentals-advanced > summary,
+.fundamentals-learn > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.fundamentals-advanced-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  padding-top: 8px;
+}
+
+.fundamentals-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.fundamentals-hints label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+}
+
+.fundamentals-learn-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 18px;
+  padding-top: 8px;
+  font-size: 0.88rem;
+}
+
+.fundamentals-learn-body section {
+  min-width: 0;
+}
+
+.fundamentals-learn-body h3 {
+  margin: 0 0 3px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.fundamentals-learn-body p {
+  margin: 0;
+}
+
+.fundamentals-seed {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .fundamentals-config {
+    margin-inline: 8px;
+  }
+}
+
+.fundamentals-checks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 2px 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.fundamentals-checks legend {
+  padding: 0 4px;
+  color: var(--text-muted);
+}
+
+.fundamentals-checks label,
+.fundamentals-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fundamentals-mastery {
+  font-weight: 600;
+}

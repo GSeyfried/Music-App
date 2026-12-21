@@ -76,6 +76,17 @@ export type BeatLabMetronome = "on" | "countIn" | "off";
 export type BeatLabShowPattern = "always" | "beforeStart" | "never";
 export type BeatLabGradeStyle = "letters" | "bands";
 export type RhythmRecommendationMode = "nextUngraded" | "weakest";
+export type FundamentalsStage = "learn" | "drill" | "test" | "integrate";
+export type FundamentalsDifficulty = "beginner" | "developing" | "intermediate" | "advanced";
+export type FundamentalsHands = "right" | "left" | "both";
+export type FundamentalsDirection = "up" | "down" | "both";
+export type FundamentalsSubdivision = "whole" | "half" | "quarter" | "eighth" | "triplet" | "sixteenth" | "swing";
+export type FundamentalsOrdering = "sequential" | "random";
+export type FundamentalsAccompaniment = "none" | "roots" | "chords" | "broken" | "arpeggio";
+export type FundamentalsTexture = "block" | "quarters" | "broken" | "arpeggio" | "lhRootsRhChords" | "lhChordsRhMelody";
+export type FundamentalsVoicing = "root" | "prescribed" | "closest";
+export type FundamentalsJudging = "exercise" | "exact";
+export type FundamentalsComplexity = "simple" | "moderate" | "complex";
 export type TheoryKeyMode = "major" | "minor";
 export type TheoryMinorKeyChords = "natural" | "harmonic";
 export type TheoryChordSetOrder = "inOrder" | "shuffle";
@@ -723,6 +734,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.loopLine": boolean;
   "learn.nextAction": "section" | "shift";
   "learn.countInEveryLoop": boolean;
+  "learn.openSelection": "all" | "remembered" | "firstSection";
   "learn.play.changeGraceMs": number;
   "learn.play.changeDrill": boolean;
   "learn.play.changeDrillStepMs": number;
@@ -770,6 +782,10 @@ export interface AppSettings extends EffectParamSettings {
   "learn.exercise.type": "scale" | "arpeggio" | "progression" | "song";
   "learn.exercise.tonic": number;
   "learn.exercise.scaleKind": ScaleKind;
+  /** Scales / arpeggios: play every key (circle of fifths) one after another. */
+  "learn.exercise.everyKey": boolean;
+  /** Scales: every scale type; arpeggios: every chord type. */
+  "learn.exercise.everyType": boolean;
   "learn.exercise.octaves": "1" | "2";
   "learn.exercise.hands": "right" | "left" | "both";
   "learn.exercise.noteValue": "quarter" | "eighth" | "sixteenth";
@@ -784,6 +800,37 @@ export interface AppSettings extends EffectParamSettings {
   "learn.exercise.qpm": number;
   /** Internal: LearnPrefs keyed by generated exercise id. */
   "learn.exerciseProgress": Record<string, unknown>;
+  "learn.fundamentals.module": string;
+  "learn.fundamentals.exercise": string;
+  "learn.fundamentals.stage": FundamentalsStage | "all";
+  "learn.fundamentals.tonic": number;
+  "learn.fundamentals.scaleKind": ScaleKind;
+  "learn.fundamentals.difficulty": FundamentalsDifficulty;
+  "learn.fundamentals.hands": FundamentalsHands;
+  "learn.fundamentals.qpm": number;
+  "learn.fundamentals.seed": number;
+  "learn.fundamentals.advanced": boolean;
+  "learn.fundamentals.octaveRange": "1" | "2" | "3";
+  "learn.fundamentals.direction": FundamentalsDirection;
+  "learn.fundamentals.chordQualities": string;
+  "learn.fundamentals.scaleDegrees": string;
+  "learn.fundamentals.inversions": string;
+  "learn.fundamentals.subdivision": FundamentalsSubdivision;
+  "learn.fundamentals.measures": number;
+  "learn.fundamentals.ordering": FundamentalsOrdering;
+  "learn.fundamentals.accompaniment": FundamentalsAccompaniment;
+  "learn.fundamentals.melodyComplexity": FundamentalsComplexity;
+  "learn.fundamentals.texture": FundamentalsTexture;
+  "learn.fundamentals.voicing": FundamentalsVoicing;
+  "learn.fundamentals.holdCommonTones": boolean;
+  "learn.fundamentals.judging": FundamentalsJudging;
+  "learn.fundamentals.noteNames": boolean;
+  "learn.fundamentals.fingerings": boolean;
+  "learn.fundamentals.conceptLabels": boolean;
+  /** Internal: saved normalized configurations. */
+  "learn.fundamentals.favorites": Array<Record<string, unknown>>;
+  /** Internal: history and conceptual/key execution mastery. */
+  "learn.fundamentals.progress": Record<string, unknown>;
   "ui.settingsShortcut": "full" | "sheet";
   /** Internal: MIDI input names the user closed by hand (auto-open skips them). */
   "hardware.midiClosedPorts": string[];
@@ -1260,6 +1307,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.loopLine": true,
   "learn.nextAction": "section",
   "learn.countInEveryLoop": false,
+  "learn.openSelection": "all",
   "learn.play.changeGraceMs": 150,
   "learn.play.changeDrill": false,
   "learn.play.changeDrillStepMs": 25,
@@ -1306,6 +1354,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.exercise.type": "scale",
   "learn.exercise.tonic": 0,
   "learn.exercise.scaleKind": "major",
+  "learn.exercise.everyKey": false,
+  "learn.exercise.everyType": false,
   "learn.exercise.octaves": "1",
   "learn.exercise.hands": "right",
   "learn.exercise.noteValue": "quarter",
@@ -1319,6 +1369,35 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.exercise.leftHand": "root",
   "learn.exercise.qpm": 60,
   "learn.exerciseProgress": {},
+  "learn.fundamentals.module": "02-scales",
+  "learn.fundamentals.exercise": "scales.one-octave-ascending-and-descending",
+  "learn.fundamentals.stage": "all",
+  "learn.fundamentals.tonic": 0,
+  "learn.fundamentals.scaleKind": "major",
+  "learn.fundamentals.difficulty": "beginner",
+  "learn.fundamentals.hands": "right",
+  "learn.fundamentals.qpm": 60,
+  "learn.fundamentals.seed": 1,
+  "learn.fundamentals.advanced": false,
+  "learn.fundamentals.octaveRange": "1",
+  "learn.fundamentals.direction": "both",
+  "learn.fundamentals.chordQualities": "major,minor",
+  "learn.fundamentals.scaleDegrees": "1,2,3,4,5,6,7",
+  "learn.fundamentals.inversions": "0,1,2",
+  "learn.fundamentals.subdivision": "quarter",
+  "learn.fundamentals.measures": 8,
+  "learn.fundamentals.ordering": "sequential",
+  "learn.fundamentals.accompaniment": "none",
+  "learn.fundamentals.melodyComplexity": "simple",
+  "learn.fundamentals.texture": "block",
+  "learn.fundamentals.voicing": "closest",
+  "learn.fundamentals.holdCommonTones": false,
+  "learn.fundamentals.judging": "exercise",
+  "learn.fundamentals.noteNames": true,
+  "learn.fundamentals.fingerings": false,
+  "learn.fundamentals.conceptLabels": true,
+  "learn.fundamentals.favorites": [],
+  "learn.fundamentals.progress": {},
   "ui.settingsShortcut": "full",
   "hardware.midiClosedPorts": [],
   "score.falling.lookaheadSeconds": 4,
@@ -5492,6 +5571,10 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
+    id: "learn.openSelection", source: "app", kind: "choice", label: "Selection when a song opens", description: "What is selected when a song or practice exercise opens: the whole piece, the selection you left it with, or its first section.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "all", label: "Whole piece" }, { value: "remembered", label: "Last selection" }, { value: "firstSection", label: "First section" }],
+  },
+  {
     id: "learn.countInEveryLoop",
     source: "app",
     kind: "bool",
@@ -5905,6 +5988,12 @@ export const SETTINGS: SettingDef[] = [
     id: "learn.exercise.tonic", source: "app", kind: "number", min: 0, max: 11, step: 1, label: "Exercise key", description: "Pitch class of the generated scale or progression (0 = C, 11 = B).", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
+    id: "learn.exercise.everyKey", source: "app", kind: "bool", label: "Every key", description: "Scales and arpeggios: play the exercise in all twelve keys around the circle of fifths, one section per key.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.exercise.everyType", source: "app", kind: "bool", label: "Every scale / chord type", description: "Scales: play every scale type on the key one after another. Arpeggios: major, minor and dominant 7th in turn. One section each.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
     id: "learn.exercise.scaleKind", source: "app", kind: "choice", label: "Exercise scale", description: "Scale or mode generated for keyboard practice.", category: "Falling notes", tier: "daily", scope: "app",
     options: [
       ["major", "Major"], ["naturalMinor", "Natural minor"], ["harmonicMinor", "Harmonic minor"], ["melodicMinor", "Melodic minor"],
@@ -5965,6 +6054,89 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     id: "learn.exercise.qpm", source: "app", kind: "number", min: 30, max: 180, step: 5, label: "Exercise tempo", description: "Quarter-note tempo of generated practice material before the learning page's tempo percentage is applied.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.stage", source: "app", kind: "choice", label: "Fundamentals stage", description: "Learn introduces the idea; Drill repeats it; Test removes predictability; Integrate combines it with earlier skills.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "all", label: "All stages" }, { value: "learn", label: "Learn" }, { value: "drill", label: "Drill" }, { value: "test", label: "Test" }, { value: "integrate", label: "Integrate" }],
+  },
+  {
+    id: "learn.fundamentals.tonic", source: "app", kind: "number", min: 0, max: 11, step: 1, label: "Fundamentals tonic", description: "Pitch class of the generated Fundamentals exercise (0 = C, 11 = B).", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.scaleKind", source: "app", kind: "choice", label: "Fundamentals scale", description: "Scale system used by the selected Fundamentals exercise.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [
+      ["major", "Major"], ["naturalMinor", "Natural minor"], ["harmonicMinor", "Harmonic minor"], ["melodicMinor", "Melodic minor"],
+      ["dorian", "Dorian"], ["phrygian", "Phrygian"], ["lydian", "Lydian"], ["mixolydian", "Mixolydian"], ["locrian", "Locrian"],
+      ["majorPentatonic", "Major pentatonic"], ["minorPentatonic", "Minor pentatonic"], ["blues", "Blues"], ["chromatic", "Chromatic"],
+    ].map(([value, label]) => ({ value, label })),
+  },
+  {
+    id: "learn.fundamentals.difficulty", source: "app", kind: "choice", label: "Fundamentals difficulty", description: "Controls register, phrase complexity and variation without locking any exercise.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "beginner", label: "Beginner" }, { value: "developing", label: "Developing" }, { value: "intermediate", label: "Intermediate" }, { value: "advanced", label: "Advanced" }],
+  },
+  {
+    id: "learn.fundamentals.hands", source: "app", kind: "choice", label: "Fundamentals hands", description: "Generate a right-hand, left-hand or two-hand version when the exercise supports it.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "right", label: "Right" }, { value: "left", label: "Left" }, { value: "both", label: "Both" }],
+  },
+  {
+    id: "learn.fundamentals.qpm", source: "app", kind: "number", min: 30, max: 200, step: 5, label: "Fundamentals tempo", description: "Base quarter-note tempo before the player tempo percentage is applied.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.seed", source: "app", kind: "number", min: 1, max: 2147483647, step: 1, editable: true, label: "Fundamentals variation seed", description: "Replay keeps this seed; Regenerate chooses a new one so the same configuration can produce a new deterministic variation.", category: "Falling notes", tier: "internal", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.advanced", source: "app", kind: "bool", label: "Show Fundamentals advanced controls", description: "Shows only the advanced options supported by the selected exercise.", category: "Falling notes", tier: "internal", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.octaveRange", source: "app", kind: "choice", label: "Fundamentals octave range", description: "Number of octaves available to applicable generated exercises.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "1", label: "1 octave" }, { value: "2", label: "2 octaves" }, { value: "3", label: "3 octaves" }],
+  },
+  {
+    id: "learn.fundamentals.direction", source: "app", kind: "choice", label: "Fundamentals direction", description: "Generate ascending, descending or both directions when supported.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "up", label: "Ascending" }, { value: "down", label: "Descending" }, { value: "both", label: "Both" }],
+  },
+  {
+    id: "learn.fundamentals.subdivision", source: "app", kind: "choice", label: "Fundamentals subdivision", description: "Rhythmic subdivision used independently from the pitch pattern when supported.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "whole", label: "Whole" }, { value: "half", label: "Half" }, { value: "quarter", label: "Quarter" }, { value: "eighth", label: "Eighth" }, { value: "triplet", label: "Triplet" }, { value: "sixteenth", label: "Sixteenth" }, { value: "swing", label: "Swing eighths" }],
+  },
+  {
+    id: "learn.fundamentals.measures", source: "app", kind: "number", min: 4, max: 16, step: 1, label: "Fundamentals measures", description: "Length of generated exercises; presets default between four and sixteen measures.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.ordering", source: "app", kind: "choice", label: "Fundamentals ordering", description: "Use the concept's teaching order or a deterministic seeded shuffle.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "sequential", label: "Sequential" }, { value: "random", label: "Randomized" }],
+  },
+  {
+    id: "learn.fundamentals.accompaniment", source: "app", kind: "choice", label: "Fundamentals accompaniment", description: "Generated supporting part, routed through the existing player and Other hand behavior.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "none", label: "None" }, { value: "roots", label: "Bass roots" }, { value: "chords", label: "Block chords" }, { value: "broken", label: "Broken chords" }, { value: "arpeggio", label: "Arpeggio" }],
+  },
+  {
+    id: "learn.fundamentals.texture", source: "app", kind: "choice", label: "Fundamentals texture", description: "How progression exercises are played: whole-note chords, repeated quarters, broken chords, arpeggios, LH roots with RH chords, or LH chords with a RH melody.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "block", label: "Whole-note chords" }, { value: "quarters", label: "Quarter-note chords" }, { value: "broken", label: "Broken chords" }, { value: "arpeggio", label: "Arpeggios" }, { value: "lhRootsRhChords", label: "LH roots, RH chords" }, { value: "lhChordsRhMelody", label: "LH chords, RH melody" }],
+  },
+  {
+    id: "learn.fundamentals.voicing", source: "app", kind: "choice", label: "Fundamentals voicing", description: "Root position, the inversions a progression prescribes (v6, iv6 …), or the closest voicing to the previous chord.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "root", label: "Root position" }, { value: "prescribed", label: "Prescribed inversions" }, { value: "closest", label: "Closest voicing" }],
+  },
+  {
+    id: "learn.fundamentals.holdCommonTones", source: "app", kind: "bool", label: "Hold common tones", description: "In chord progressions, a note shared by two chords in a row is held instead of played again.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.judging", source: "app", kind: "choice", label: "Fundamentals judging", description: "Judge each exercise its own way (any octave for chord tones, any key for rhythm, extra notes free in improvisation) or always require the exact keys.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "exercise", label: "Per exercise" }, { value: "exact", label: "Exact keys" }],
+  },
+  {
+    id: "learn.fundamentals.melodyComplexity", source: "app", kind: "choice", label: "Fundamentals melody complexity", description: "Controls motif development, leaps and chromatic approaches in applicable exercises.", category: "Falling notes", tier: "advanced", scope: "app",
+    options: [{ value: "simple", label: "Simple" }, { value: "moderate", label: "Moderate" }, { value: "complex", label: "Complex" }],
+  },
+  {
+    id: "learn.fundamentals.noteNames", source: "app", kind: "bool", label: "Fundamentals note names", description: "Show generated key-aware note-name hints independently of the practice mode.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.fingerings", source: "app", kind: "bool", label: "Fundamentals fingerings", description: "Show conventional fingering next to note names where it is verified: one-octave major scales in all twelve keys. Other scales and patterns are not fingered yet.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.conceptLabels", source: "app", kind: "bool", label: "Fundamentals concept labels", description: "Show the current chord, Roman numeral, scale degree or interval when the exercise supplies it.", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
     id: "ui.settingsShortcut",

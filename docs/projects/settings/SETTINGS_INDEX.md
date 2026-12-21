@@ -971,6 +971,7 @@ of being listed here.
 | `learn.loopLineGrabPx` | Loop end line double-click reach | Double-click within this of the loop end line adds the next measure; farther away toggles full screen. | 48 px | app | Falling notes stage (`src/learn/LearnPage.tsx`) | exists |
 | `learn.chordLabels` | Chord labels on the falling notes | Chord charts: the chord's name and number (Am · vi) fall with it, right of its top note. | Name and number | app | `ChordLabel` in `FallingNotes.tsx`; `LearnSong.chords` from `generateProgressionExercise` | exists |
 | `learn.spaceKey` | Space plays and pauses | Play along pages: Space = play / pause, Shift+Space = restart the selection, ahead of the looper's Space. | On | app | `useLearnController` in `src/learn/LearnPage.tsx` | exists |
+| `learn.openSelection` | Selection when a song opens | Whole piece, last selection, or first section when a song or exercise opens. | Whole piece | app | `applySong` in `src/learn/learnStore.ts` | exists |
 | `learn.countInEveryLoop` | Count in before every loop | Off: count-in only when you start; loops keep going. On: before every repeat. | Off | app | `startPass` in `src/learn/learnStore.ts` | exists |
 | `learn.play.changeGraceMs` | Play along: chord change allowance | Extra late time after a hand move (new chord / position, or a leap of a 5th+); inside it counts as on time and is recorded as chord-change speed. | 150 ms | app | `PlayJudge` / `changeNotes` in `src/learn/judge.ts`; side panel "Chord changes" | exists |
 | `learn.play.changeDrill` | Chord change drill | Each good Play along pass shrinks the allowance by a step. | Off | app | "Change drill" button (Play along), `finishPass` | exists |
@@ -1010,6 +1011,8 @@ of being listed here.
 | `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |
 | `learn.exercise.type` | Practice exercise | Generated scale, arpeggio, common progression or a Library song's chords. | Scale | app | Play along: Practice | exists |
 | `learn.exercise.tonic` | Exercise key | Pitch class for generated scales and progressions (0 = C). | C | app | Play along: Practice | exists |
+| `learn.exercise.everyKey` | Every key | Scales/arpeggios in all 12 keys round the circle of fifths, one section per key (Key menu › Every key). | Off | app | Play along: Practice | exists |
+| `learn.exercise.everyType` | Every scale / chord type | Every scale type (scales) or major, minor, dominant 7th (arpeggios), one section each. | Off | app | Play along: Practice | exists |
 | `learn.exercise.scaleKind` | Exercise scale | Scale or mode generated from the shared scale catalog. | Major | app | Play along: Practice | exists |
 | `learn.exercise.octaves` | Exercise octaves | Range of generated scales and arpeggios. | 1 octave | app | Play along: Practice | exists |
 | `learn.exercise.hands` | Exercise hands | Right, left one octave lower, or both in parallel octaves. | Right | app | Play along: Practice | exists |
@@ -1024,6 +1027,36 @@ of being listed here.
 | `learn.exercise.leftHand` | Progression left hand | Held bass root or root–fifth–octave broken pattern. | Bass root | app | Play along: Practice | exists |
 | `learn.exercise.qpm` | Exercise tempo | Base quarter-note tempo before the learning page's tempo percentage. | 60 bpm | app | Play along: Practice | exists |
 | `learn.exerciseProgress` | Generated exercise progress | Internal `LearnPrefs` registry keyed by generated exercise identity. | empty | app | `src/learn/learnStore.ts` | internal |
+| `learn.fundamentals.module` | Fundamentals module | Module selected on Play Along: Fundamentals (filters the exercise list). | 02 · Scales | app | Fundamentals header | internal (page control) |
+| `learn.fundamentals.exercise` | Fundamentals exercise | Stable exercise definition id; choosing one applies its defaults (never the tonic). | One octave ascending and descending | app | Fundamentals header | internal (page control) |
+| `learn.fundamentals.stage` | Fundamentals stage | Filter the exercise list by Learn, Drill, Test or Integrate; nothing is locked. | All stages | app | Fundamentals header | exists |
+| `learn.fundamentals.tonic` | Fundamentals tonic | Pitch class used to resolve generated relative material. | C | app | Fundamentals header | exists |
+| `learn.fundamentals.scaleKind` | Fundamentals scale | Shared scale-catalog kind used by applicable exercises. | Major | app | Fundamentals header | exists |
+| `learn.fundamentals.difficulty` | Fundamentals difficulty | Register, phrase complexity and variation tier. | Beginner | app | Fundamentals header | exists |
+| `learn.fundamentals.hands` | Fundamentals hands | Right, left or both when supported. | Right | app | Fundamentals header | exists |
+| `learn.fundamentals.qpm` | Fundamentals tempo | Base quarter-note tempo before the player percentage. | 60 bpm | app | Fundamentals header | exists |
+| `learn.fundamentals.seed` | Fundamentals variation seed | Deterministic seed: Replay preserves it and Regenerate changes it. | 1 | app | Fundamentals generator | internal |
+| `learn.fundamentals.advanced` | Fundamentals advanced controls | Whether the relevant-only advanced configuration panel is expanded. | off | app | Fundamentals header | internal |
+| `learn.fundamentals.octaveRange` | Fundamentals octave range | One to three octaves for definitions that support range selection. | 1 octave | app | Fundamentals advanced | exists |
+| `learn.fundamentals.direction` | Fundamentals direction | Ascending, descending or both. | Both | app | Fundamentals advanced | exists |
+| `learn.fundamentals.chordQualities` | Fundamentals chord qualities | Comma-separated stable chord-catalog ids allowed by the exercise. | major, minor | app | Fundamentals advanced | internal (page control) |
+| `learn.fundamentals.scaleDegrees` | Fundamentals scale degrees | Comma-separated scale degrees allowed by the exercise. | 1–7 | app | Fundamentals advanced | internal (page control) |
+| `learn.fundamentals.inversions` | Fundamentals inversions | Comma-separated zero-based chord positions allowed by the exercise. | root, first, second | app | Fundamentals advanced | internal (page control) |
+| `learn.fundamentals.subdivision` | Fundamentals subdivision | Reusable rhythmic subdivision, independent of pitch order. | Quarter notes | app | Fundamentals advanced | exists |
+| `learn.fundamentals.measures` | Fundamentals measures | Generated exercise length. | 8 measures | app | Fundamentals advanced | exists |
+| `learn.fundamentals.ordering` | Fundamentals ordering | Teaching order or deterministic seeded shuffle. | Sequential | app | Fundamentals advanced | exists |
+| `learn.fundamentals.accompaniment` | Fundamentals accompaniment | Supporting LH part under single-line exercises (intervals, scales, melodies): none, roots, chords, broken chords or arpeggio. | None | app | Fundamentals advanced | exists |
+| `learn.fundamentals.melodyComplexity` | Fundamentals melody complexity | Motif, leap and chromatic-approach complexity. | Simple | app | Fundamentals advanced | exists |
+| `learn.fundamentals.texture` | Fundamentals texture | Progression texture: whole-note chords, quarter chords, broken, arpeggio, LH roots + RH chords, LH chords + RH melody. | Whole-note chords | app | Fundamentals advanced | exists |
+| `learn.fundamentals.voicing` | Fundamentals voicing | Root position, prescribed inversions or closest voicing. | Closest | app | Fundamentals advanced | exists |
+| `learn.fundamentals.holdCommonTones` | Hold common tones | A note shared by consecutive chords is held instead of re-struck. | off | app | Fundamentals advanced | exists |
+| `learn.fundamentals.judging` | Fundamentals judging | Per-exercise judging (pitch class, rhythm only, free play) or always exact keys. | Per exercise | app | Fundamentals advanced, `learnStore.openGenerated` | exists |
+| `NOTE_GATE`, `GENERATED_RANGE`, `HAND_SPAN`, `FLUENT_ACCURACY` | Fundamentals generator constants | Sounding fraction of a generated note (0.92), generated range C2–C8, one-hand span 14 semitones, fluency threshold 90 %. | see code | app | `src/learn/fundamentals/` | exists (constants) |
+| `learn.fundamentals.noteNames` | Fundamentals note names | Key-aware note-name hints, independent of practice mode. | on | app | Fundamentals hints | exists |
+| `learn.fundamentals.fingerings` | Fundamentals fingerings | Conventional fingering next to note names where verified: one-octave major scales in all 12 keys (`fingering.ts`). | off | app | Fundamentals hints | exists |
+| `learn.fundamentals.conceptLabels` | Fundamentals concept labels | Current chord, Roman numeral, degree or interval labels. | on | app | Fundamentals hints | exists |
+| `learn.fundamentals.favorites` | Fundamentals favorites | Internal saved normalized configurations and seeds. | empty | app | Fundamentals persistence | internal |
+| `learn.fundamentals.progress` | Fundamentals progress | Internal history plus separate conceptual/key execution mastery. | empty | app | Fundamentals persistence | internal |
 | `hardware.midiAutoOpen` | Open MIDI inputs automatically | Open every MIDI keyboard as soon as it is connected; a port closed by hand stays closed. | On | app | `src/engine/EngineContext.tsx`, Settings › MIDI input | exists |
 | `hardware.midiClosedPorts` | MIDI inputs closed by hand | Internal: names auto-open skips. Not in the registry list. | none | app | `src/engine/EngineContext.tsx` | internal |
 | `ui.settingsShortcut` | D opens | What the D key opens: the full settings window or the quick sheet. | Full settings | app | `src/components/Shortcuts.tsx` | exists |

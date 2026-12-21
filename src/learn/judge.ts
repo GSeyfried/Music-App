@@ -38,6 +38,23 @@ export interface JudgeOptions {
    * recorded as chord-change speed instead.
    */
   changeGraceMs?: number;
+  /**
+   * How a key matches an expected note: the exact key (default), the same pitch
+   * class in any octave (chord-tone / flexible-voicing exercises), or any key
+   * (rhythm-only exercises).
+   */
+  match?: JudgeMatch;
+  /** Free play: keys that match nothing are not counted as wrong. */
+  free?: boolean;
+}
+
+export type JudgeMatch = "exact" | "pitchClass" | "any";
+
+/** Does played key `midi` satisfy expected note `expected` under `match`? */
+export function keyMatches(match: JudgeMatch | undefined, expected: number, midi: number): boolean {
+  if (match === "any") return true;
+  if (match === "pitchClass") return (((expected - midi) % 12) + 12) % 12 === 0;
+  return expected === midi;
 }
 
 export const JUDGE_DEFAULTS: JudgeOptions = { earlyMs: 400, requireHeld: true, strict: true, windowMs: 180, perfectMs: 75 };
@@ -76,6 +93,8 @@ export class WaitJudge {
   private held = new Set<number>();
   /** midi → song time the last correctly played note of that key ends (held past it = fine until then). */
   private hitEnds = new Map<number, number>();
+  /** Played key → the expected key it satisfied (differs under pitch-class / any matching). */
+  private alias = new Map<number, number>();
 
   constructor(
     readonly steps: readonly WaitStep[],
@@ -106,7 +125,8 @@ export class WaitJudge {
     const step = this.current;
     if (!step) return { kind: "wrong", midi, expected: [] };
     if (!this.armed(pos, rate)) return { kind: "early", midi };
-    const note = step.notes.find((n) => n.midi === midi);
+    const note = step.notes.find((n) => n.midi === midi && !this.struck.has(n.midi)) ?? step.notes.find((n) => !this.struck.has(n.midi) && keyMatches(this.opts.match, n.midi, midi)) ?? step.notes.find((n) => n.midi === midi);
+    if (!note && this.opts.free) return { kind: "early", midi };
     if (!note) {
       this.wrongHere++;
       this.wrongTotal++;
@@ -121,7 +141,8 @@ export class WaitJudge {
       }
       return { kind: "wrong", midi, expected };
     }
-    this.struck.add(midi);
+    this.struck.add(note.midi);
+    this.alias.set(midi, note.midi);
     const complete = this.tryComplete();
     return { kind: "hit", note, complete };
   }
@@ -130,10 +151,11 @@ export class WaitJudge {
   private tryComplete(): boolean {
     const step = this.current;
     if (!step) return false;
-    const all = step.notes.every((n) => this.struck.has(n.midi) && (!this.opts.requireHeld || this.held.has(n.midi)));
+    const heldExpected = new Set([...this.held].map((k) => this.alias.get(k) ?? k));
+    const all = step.notes.every((n) => this.struck.has(n.midi) && (!this.opts.requireHeld || heldExpected.has(n.midi)));
     if (!all) return false;
-    if (this.opts.strict) {
-      const ok = (k: number) => step.notes.some((n) => n.midi === k) || (this.hitEnds.get(k) ?? -Infinity) > step.time - 1e-6;
+    if (this.opts.strict && !this.opts.free) {
+      const ok = (k: number) => step.notes.some((n) => n.midi === (this.alias.get(k) ?? k)) || (this.hitEnds.get(this.alias.get(k) ?? k) ?? -Infinity) > step.time - 1e-6;
       if (![...this.held].every(ok)) return false;
     }
     for (const n of step.notes) this.hitEnds.set(n.midi, n.end);
@@ -150,6 +172,7 @@ export class WaitJudge {
   /** A key went up; releasing a wrong key can complete the step (strict). Returns true when it did. */
   noteOff(midi: number): boolean {
     this.held.delete(midi);
+    if (!this.struck.has(this.alias.get(midi) ?? midi)) this.alias.delete(midi);
     return this.struck.size > 0 && this.tryComplete();
   }
 
@@ -242,10 +265,13 @@ export class PlayJudge {
       const d = Math.abs(n.start - pos);
       // Late side: the window plus the chord-change allowance for notes after a hand move.
       if (n.start - pos > w || pos - n.start > w + this.graceSong(i, rate)) continue;
-      if (this.status[i] === NoteStatus.Pending && n.midi === midi && d < bestDist) {
+      const matches = keyMatches(this.opts.match, n.midi, midi);
+      // An exact key wins over an octave / any-key match at the same distance.
+      const dd = d + (n.midi === midi ? 0 : 1e-6);
+      if (this.status[i] === NoteStatus.Pending && matches && dd < bestDist) {
         best = i;
-        bestDist = d;
-      } else if (n.midi !== midi && d < nearDist) {
+        bestDist = dd;
+      } else if (!matches && d < nearDist) {
         near = i;
         nearDist = d;
       }
@@ -264,6 +290,7 @@ export class PlayJudge {
       return { kind: "hit", hit: { note: n, offsetMs, grade, at: pos } };
     }
     const extra: ExtraKey = { midi, at: pos, near: near >= 0 ? this.notes[near] : undefined };
+    if (this.opts.free) return { kind: "extra", midi };
     this.extras.push(extra);
     return near >= 0 ? { kind: "wrong", midi, near: this.notes[near] } : { kind: "extra", midi };
   }

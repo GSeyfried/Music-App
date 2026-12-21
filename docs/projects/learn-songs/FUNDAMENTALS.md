@@ -1,0 +1,257 @@
+# Play Along: Fundamentals
+
+**Status (2026-12-20): built.** 206 exercise presets across 19 modules, all
+generated in every key (tested across all 12 tonics), opened on the shared
+falling-notes player. Physical-keyboard checks are listed under PENDING.
+
+Play Along: Fundamentals is a generated-practice companion to Play Along:
+Practice. It uses the same MIDI input, `LearnSong` timeline, transport,
+falling notes, keyboard, output, looping, sections, judging, diagnosis and
+progress machinery. Its only new engine is a pure, deterministic content
+generator. It must not add a second playback or scheduling path.
+
+## Product contract
+
+- A new **Play Along: Fundamentals** card appears beside Play Along: Practice.
+- A registry of 19 modules exposes Learn, Drill, Test and Integrate exercises.
+  Stages recommend an order but never lock an exercise.
+- Module, exercise, tonic, scale, variation, hands, tempo and Regenerate are
+  compact primary controls. Only relevant advanced controls are shown.
+- Replay preserves the current seed. Regenerate changes the seed. Identical
+  normalized configuration plus seed must produce identical `LearnSong` data.
+- Each exercise provides a collapsible Learn panel from existing VoiceLoop
+  knowledge sources plus a generated example in the selected key.
+- The current chord symbol/Roman numeral, interval or scale degree is carried
+  on generated events where applicable. Note names and other hints are
+  independent toggles.
+- Defaults are C major, 4/4, 60 bpm and a playable C2–C7 range.
+
+## Reuse boundaries
+
+```text
+data/chords.json ─ generate ─▶ generatedChordCatalog ─▶ renderChord ─┐
+spelling + scales + chordSources + wiki/lessons ─────────────────────┤
+                                                                    ▼
+Fundamentals registry ─▶ seeded pure generator ─▶ LearnSong + metadata
+                                                        │
+                                                        ▼
+LearnStore.openGenerated ─▶ existing LearnSurface / transport / judges
+                             / output / falling notes / DigitalKeyboard
+```
+
+Authoritative dependencies:
+
+- Chord formulas, names, families and aliases: `data/chords.json`, consumed
+  through `src/library/generatedChordCatalog.ts` and `src/library/chords.ts`.
+- Chord references and inversions: `ChordRef` plus `renderChord`. Chord root,
+  bass note and key tonic stay distinct.
+- Key-aware theoretical spelling and intervals: `src/music/spelling.ts`.
+- Scales: `src/practice/scales.ts` and `src/library/scales.ts`.
+- Diatonic triads/sevenths and Roman numerals:
+  `src/theory/chordSources.ts`; additional stacked-scale-degree material may
+  use `src/wiki/scaleChords.ts`.
+- Existing explanations: `src/theory/lessons.ts` and structured content under
+  `src/wiki/content/`. Fundamentals selects/adapts these sources and adds the
+  live key example; it does not copy them into exercise definitions.
+- Player boundary: `LearnSong`, `LearnStore.openGenerated` and `LearnSurface`.
+
+The private formula table in `src/learn/harmony.ts` is legacy live-analysis
+code and is not a source for new exercises. No new chord or scale formula
+table belongs in Fundamentals.
+
+## Generator architecture
+
+Pure modules under `src/learn/fundamentals/` (no React):
+
+| File | Responsibility |
+| --- | --- |
+| `types.ts` | Config, one spec type per generator family, definitions, generated output |
+| `theory.ts` | Keys and spelled scales (over `SCALE_INTERVALS` + `music/spelling`), diatonic chords by stacking scale degrees, chord quality lookup in the shared catalog, Roman-numeral parser (figures 6/64/65/43/42, ♭/♯, secondary `V7/x`), interval names |
+| `voicing.ts` | Placed inversions, closest voicing (common tones held, minimal motion, optional top-voice direction), split / shell / rootless / no-fifth two-hand voicings within a ninth per hand |
+| `rhythm.ts` | Named measure-aware rhythm cells (pulses, swing, dotted, rests, offbeats, ties/syncopation, & of 1 and 3, comping) |
+| `parts.ts` | Composable parts: progression realization in every texture, melody over a harmony, motif/question-answer phrases, walking bass, chromatic passing and approach notes |
+| `generators.ts` | One generator per spec kind (interval, scale, chords, arpeggio, progression, diatonic, melody, dyad, independence, rhythm, tendency, creative) |
+| `builders.ts` | `SongBuilder`: beats → `LearnSong`, concept labels on the chord track, held common tones, one key per hand per instant |
+| `registry.ts` | The curriculum: every preset is a spec, with stage, defaults, relevant options and validation derived from it |
+| `learnContent.ts` | Learn panel: concept, construction, practice advice, an example from the generated exercise, tension notes |
+| `fingering.ts` | Conventional one-octave major-scale fingerings, all 12 keys |
+| `progress.ts` | History, concept mastery, per-key execution, best consistent tempo, difficult transitions |
+
+Chord formulas, names and spelling come only from `data/chords.json` via
+`renderChord`; scales from `SCALE_INTERVALS`; spelling from
+`music/spelling.ts`. Fundamentals adds no formula tables.
+
+The page (`src/learn/FundamentalsPage.tsx`) maps settings to a config,
+generates on every change (like Play along: Practice), and opens the result
+with `LearnStore.openGenerated`, so the transport, loops, sections, Wait /
+Play along, tempo ladder, diagnosis, output and stuck-note handling are the
+existing ones. Regenerate changes only the seed; the same config and seed
+always produce the same song.
+
+## Curriculum registry
+
+The registry covers these modules and preset families from the product brief:
+
+1. Intervals: semitone through octave; melodic/harmonic, directed, diatonic,
+   mixed and root-recall variants.
+2. Scales: one/two octaves, directions, separate/parallel/contrary hands,
+   thirds/sixths, sequences, comparisons and pentatonic/blues patterns.
+3. Triad construction: major, minor, diminished, augmented, suspended,
+   quality mutation and symbol-driven construction.
+4. Diatonic harmony: key triads, primary/minor families, leading-tone chord,
+   order recall and major/minor comparisons.
+5. Inversions: triad and seventh positions, cycles, random/consistent
+   positions and closest transitions.
+6. Arpeggios and broken chords: requested degree patterns, multiple octaves,
+   inversions, hands and progression/melody combinations.
+7. Chord progressions: all requested major/minor templates, prescribed or
+   closest voicings and block/broken/arpeggiated/split-hand textures.
+8. Voice leading: common tones, minimum motion, bass/top-line direction,
+   leading tones and seventh guide tones.
+9. Melodic reading: constrained steps/leaps, motifs, question/answer,
+   chromatic approaches and chord-tone targeting.
+10. Harmonic intervals and dyads: parallel/mixed dyads, harmonized melody and
+    held/moving voice combinations.
+11. Two-hand independence: the 14 progressive bass/chord/melody/rhythm
+    combinations, with either part available for accompaniment.
+12. Rhythm and groove: reusable 4/4 rhythm cells from whole notes through
+    ties, syncopation, triplets and swing; other meters remain extensible.
+13. Minor tonality: relative/parallel comparisons, natural/harmonic systems,
+    raised seventh, dominant-to-tonic and minor applications.
+14. Seventh chords: catalog-backed qualities, transformations, diatonic sets,
+    inversions, shells, arpeggios and melody combinations.
+15. Ninth chords: add9/ninth comparisons, transformations, practical split,
+    compact and rootless voicings with a supplied bass.
+16. Jazz harmony: major/minor ii–V–I, turnarounds, vamps, guide tones,
+    comping, walking bass and extensions.
+17. Tension and resolution: tendency tones, tritone/dominant/diminished
+    resolution and cadence families with note-level explanations.
+18. Secondary dominants: V/V, V/vi, V/ii, V/IV and applied-dominant chains.
+19. Creative integration: constrained improvisation, motifs, approaches,
+    call/response and accompaniment loops.
+
+Preset definitions compose shared generators. They must not contain manually
+authored MIDI note arrays except when an interval/rhythm formula itself is the
+concept being taught.
+
+## Configuration and settings
+
+The page persists its current normalized configuration, seed, favorites and
+progress through the global settings registry. Behavior and UI defaults each
+have one registry owner and a row in `SETTINGS_INDEX.md`. Supported options
+come from the selected definition, so irrelevant controls are absent rather
+than disabled.
+
+Advanced options include octave range, direction, chord qualities, degrees,
+inversions, subdivision, length, ordering, accompaniment and melody
+complexity. Hints are independent (`note names`, `fingerings`, and concept
+labels). Fingering stays unavailable until a verified key-specific dataset is
+added; no C-major fingering is projected onto every key.
+
+The generated identity includes definition, semantically relevant config and
+seed. Visual hints do not reset musical progress. Opening or regenerating an
+exercise is explicit so a React render cannot stop playback accidentally.
+
+## Validation and progress
+
+Validation strategies are:
+
+- exact pitch and timing;
+- ordered pitch sequence;
+- chord pitch classes;
+- chord pitch classes plus required bass;
+- flexible chord voicing;
+- rhythm only;
+- free improvisation.
+
+Judging uses the existing `WaitJudge` / `PlayJudge` with two new options
+(`judge.ts`): `match` (`exact`, `pitchClass` for chord-tone and
+flexible-voicing exercises, `any` for rhythm-only) and `free` (extra keys
+are not counted, for improvisation). Exact, ordered and required-bass
+strategies use exact matching; the prescribed bass is part of the written
+notes. `learn.fundamentals.judging` can force exact keys everywhere. Chord
+spread uses the existing Wait-mode behaviour (any order, any spread) and the
+Play-along window and chord-change allowance. Held common tones are written
+as one held note (`learn.fundamentals.holdCommonTones`), so no fresh attack
+is required.
+
+Persistence separates:
+
+- player preferences/passes by generated identity (existing
+  `learn.exerciseProgress` convention);
+- current configuration and favorites;
+- conceptual mastery (`introduced`, `developing`, `fluent`, `integrated`);
+- execution by tonic, hand, tempo and variation;
+- recent accuracy, best consistent tempo and difficult transitions.
+
+This schema reserves inputs for a future adaptive-session selector but the
+first build does not silently choose a curriculum for the user.
+
+## Delivery sequence
+
+1. **Foundation:** types, seeded RNG, builder, rhythm and voicing primitives;
+   adapters to chord/theory/knowledge sources; all-tonic tests.
+2. **Registry and core curriculum:** all 19 modules registered with functional
+   presets; generators compose shared pitch/rhythm/voicing plans.
+3. **Page:** card/routing, compact relevant controls, advanced panel, explicit
+   Generate/Regenerate, Learn panel and shared `LearnSurface`.
+4. **Validation/persistence:** strategy metadata, supported judge extensions,
+   stable identities, favorites/history/mastery and transition metrics.
+5. **Hardening:** regression tests for Play Along: Practice, representative
+   composites, stop/seek/loop output silence, all standard repository checks
+   and native launch. Physical MIDI remains a named limitation if unavailable.
+
+## Verification matrix
+
+- Same configuration and seed deep-equal; new seed changes variable material.
+- Every preset generates finite, sorted events, valid measures, nonzero
+  durations and MIDI pitches inside its declared range.
+- Representative exercises from every module produce 4–16 measures by
+  default and open through `LearnStore.openGenerated`.
+- Chord exercises use catalog IDs and `renderChord`; tests cover every chord
+  quality requested by the brief, inversions, slash bass, ninth voicings and
+  all 12 tonics.
+- Scale/interval spelling checks include sharp, flat and minor keys.
+- Voice leading tests common-tone preservation, minimum motion and independent
+  bass/top voices.
+- Rhythm tests ties, rests, subdivisions, triplets and syncopation at measure
+  boundaries.
+- Composite tests cover both hands, accompaniment and collision/range rules.
+- Navigation/UI tests prove the card opens, irrelevant options stay hidden,
+  Learn content changes with the exercise/key, and Regenerate changes only
+  the seed.
+- Existing Learn Songs and Play Along: Practice suites remain green.
+
+## Reference check
+
+Research on 2026-12-20 compared public product material, support pages and
+user discussions. Commercial products were studied for behavior only; no code,
+lesson text, exercise data or media was copied.
+
+| Tool | Relevant behavior | Recurring problem | VoiceLoop response |
+| --- | --- | --- | --- |
+| [Sight Reading Factory](https://www.sightreadingfactory.com/focus/customization) | Procedural exercises with range, rhythm and difficulty controls; retry or generate new material | Players report generated music can sound artificial or unidiomatic | Deterministic Replay/Regenerate; constrained motifs, contours, harmony, cadences and voice leading. Style-specific phrase grammars remain PENDING |
+| [Piano Marvel](https://pianomarvel.com/en/feature/practice-mode) | Broad technique curriculum, short sections, hands separately, flexible Practice and fixed-time Play modes | Duration/ties, strict timing, hint fragmentation and abrupt fingering/difficulty gaps | Reuse Wait/Play, loops and hints independently; separate pitch/timing/duration; verified key-specific fingering only (PENDING) |
+| [Melodics](https://support.melodics.com/en/articles/6777027-practice-mode) | Falling notes, staged lessons, slow/loop/wait practice and automatic tempo changes | Latency-sensitive timing, unclear thresholds, rigid catalog and score chasing | Reuse calibrated player settings, expose seeded variations, keep metrics separate, and make Integrate/free play non-punitive |
+| [musictheory.net exercises](https://www.musictheory.net/exercises) | Identification/construction drills with fine-grained customizers and repeatable configurations | Primarily abstract drills rather than performed musical phrases | Stable config/seed identity plus Learn/Drill/Test/Integrate performance stages; share/export remains PENDING |
+
+Handled in the design: Replay versus Regenerate, relevant-only controls,
+musically constrained generation, held common tones, explicit validation
+strategies, independent hints, concept/key mastery separation and reuse of one
+player. PENDING: verified fingering data, style phrase grammars, favorite
+configuration export, adaptive sessions, physical-device latency tuning and
+empirical chord-spread thresholds.
+
+## PENDING
+
+- Fingering covers one-octave major scales only. Minor, pentatonic,
+  multi-octave and pattern fingerings need a verified source.
+- Meters other than 4/4: rhythm cells and the builder take beats per measure,
+  but no preset uses 3/4 or 6/8 yet.
+- Add style-specific phrase grammars after the core generated phrases have
+  been assessed musically.
+- Define favorite export/share semantics without weakening local-first use.
+- Build the adaptive session selector only after enough local progress data
+  exists to evaluate its choices.
+- Validate on a physical MIDI keyboard: timing, chord spread, common-tone holds, per-hand accompaniment and
+  stuck-note behavior on a physical MIDI keyboard.

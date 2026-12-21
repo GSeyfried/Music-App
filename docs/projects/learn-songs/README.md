@@ -15,6 +15,16 @@ The companion card **Play along: Practice** (`learn-practice`) uses this same
 stage, transport, judging, sections, loops, tempo ladder, diagnosis and MIDI
 output for generated keyboard exercises.
 
+Scales and arpeggios on Play along: Practice can run through **every key**
+(circle of fifths) and **every scale / chord type**, one section per key or
+type (`learn.exercise.everyKey`, `learn.exercise.everyType`). Songs and
+exercises open with the whole piece selected (`learn.openSelection`).
+
+The broader generated curriculum is designed and tracked in
+[Play Along: Fundamentals](FUNDAMENTALS.md). It promotes the existing exercise
+seam into a seeded registry while reusing the chord catalog, theory knowledge
+and this same player rather than creating another playback engine.
+
 **Status (2026-12-20):** built and tested automatically (Rust and vitest).
 The native app was relaunched with the two acquired songs in the library.
 Some checks need the physical keyboard and are listed under

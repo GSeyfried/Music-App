@@ -20,6 +20,7 @@ import { useNavPage } from "../nav/NavContext";
 import { SheetMusic } from "../score/SheetMusic";
 import { LearnPage } from "../learn/LearnPage";
 import { LearnPracticePage } from "../learn/LearnPracticePage";
+import { FundamentalsPage } from "../learn/FundamentalsPage";
 import { useAppSetting } from "../settings/appSettings";
 import { TheoryTrainer } from "../theory/TheoryTrainer";
 import { WidgetsProvider } from "../components/ui/Widgets";
@@ -36,7 +37,7 @@ import { WidgetGalleryPage } from "../widgets/WidgetGalleryPage";
 import "../practice/practice.css";
 
 /** Practice tool page ids (besides the Sing it back chain, the games and widget pages). */
-const TOOL_PAGES = new Set(["scales", "sheet", "learn", "learn-practice", "theory", "voice", "tuner"]);
+const TOOL_PAGES = new Set(["scales", "sheet", "learn", "learn-practice", "learn-fundamentals", "theory", "voice", "tuner"]);
 
 /** Pages that wrap themselves in a WidgetsProvider. */
 const SELF_LAID_OUT = new Set(["theory", "tuner", "voice", "widget"]);
@@ -57,6 +58,8 @@ function PracticePage({ id, params }: { id: string; params?: Record<string, unkn
       return <LearnPage />;
     case "learn-practice":
       return <LearnPracticePage />;
+    case "learn-fundamentals":
+      return <FundamentalsPage />;
     case "theory":
       return <TheoryTrainer />;
     case "voice":

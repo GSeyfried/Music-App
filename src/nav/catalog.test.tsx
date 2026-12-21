@@ -44,7 +44,7 @@ describe("catalog integrity", () => {
   it("maps today's pages into Sing / Play / Read as agreed", () => {
     const inView = (v: string) => CATALOG.filter((e) => e.views.includes(v as never)).map((e) => e.id);
     expect(inView("sing")).toEqual(expect.arrayContaining(["sing", "scales", "tuner", "steady", "voice", "glider", "catcher"]));
-    expect(inView("play")).toEqual(expect.arrayContaining(["learn", "learn-practice", "sheet", "groove", "beats", "pulse", "rhythm-assessment"]));
+    expect(inView("play")).toEqual(expect.arrayContaining(["learn", "learn-practice", "learn-fundamentals", "sheet", "groove", "beats", "pulse", "rhythm-assessment"]));
     expect(inView("read")).toEqual(expect.arrayContaining(["theory", "rapid", "wave", "defence", "library"]));
     expect(catalogTitle("library")).toBe("Library");
   });

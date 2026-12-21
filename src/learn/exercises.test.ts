@@ -102,3 +102,17 @@ describe("custom progressions", () => {
     expect(song.title).toBe("I–IV–V in G");
   });
 });
+
+describe("every key / every type", () => {
+  it("joins exercises one section per key, in circle-of-fifths order", async () => {
+    const { circleFrom, concatExercises } = await import("./exercises");
+    expect(circleFrom(5)).toEqual([5, 0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10]);
+    const parts = circleFrom(0).slice(0, 3).map((t) => ({ name: `k${t}`, song: generateScaleExercise({ tonic: t, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" }) }));
+    const song = concatExercises(parts, "All");
+    expect(song.markers.map((m) => m.name)).toEqual(["k0", "k7", "k2"]);
+    expect(song.measures.length).toBe(parts.reduce((s, p) => s + p.song.measures.length, 0));
+    expect(song.notes.every((n, i) => i === 0 || n.start >= song.notes[i - 1].start)).toBe(true);
+    expect(song.notes.every((n) => n.end <= song.duration + 1e-9)).toBe(true);
+    expect(song.notes.find((n) => n.start >= song.measures[parts[0].song.measures.length].start)?.label).toBe("G");
+  });
+});

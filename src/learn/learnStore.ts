@@ -25,7 +25,7 @@ import type { DigitalKeyState } from "../instruments-ui/DigitalKeyboard";
 import type { BarStyle, KeyMark } from "../instruments-ui/FallingNotes";
 import { getAppSetting, setAppSetting } from "../settings/appSettings";
 import type { WorkSummary, Work } from "../score/types";
-import { handsFilter, JUDGE_DEFAULTS, NoteStatus, PlayJudge, WaitJudge, waitSteps, waitSummary, type JudgeOptions, type PassSummary } from "./judge";
+import { handsFilter, JUDGE_DEFAULTS, type JudgeMatch, NoteStatus, PlayJudge, WaitJudge, waitSteps, waitSummary, type JudgeOptions, type PassSummary } from "./judge";
 import { harmonyOf, noteRoles, type Harmony, type NoteRole } from "./harmony";
 import { diagnose, type Diagnosis, type ExtraNote, type NoteAttempt } from "./diagnosis";
 import { SongOutput, type PlayNote, type Targets } from "./output";
@@ -140,6 +140,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private work: Work | null = null;
   /** Generated items persist in app settings rather than mutating a Library work. */
   private generatedId: string | null = null;
+  /** How keys are matched for the open item (generated exercises can relax it). */
+  private judging: { match: JudgeMatch; free: boolean } = { match: "exact", free: false };
   private rawSong: LearnSong | null = null;
   private practiced: SongNote[] = [];
   /** song note index → index in `practiced`, −1 when not practised in this pass. */
@@ -246,6 +248,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       if (song.notes.length === 0) throw new Error("The score has no notes to play.");
       this.work = work;
       this.generatedId = null;
+      this.judging = { match: "exact", free: false };
       this.rawSong = song;
       const prefs = readPrefs(work.practice);
       setAppSetting("learn.lastWorkId", workId);
@@ -259,8 +262,9 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   }
 
   /** Open a virtual exercise without any Library calls. */
-  openGenerated(id: string, title: string, song: LearnSong): void {
+  openGenerated(id: string, title: string, song: LearnSong, judging: { match: JudgeMatch; free: boolean } = { match: "exact", free: false }): void {
     this.stop();
+    this.judging = judging;
     this.flushSave();
     this.work = null;
     this.generatedId = id;
@@ -309,8 +313,11 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     // Sections the app made (never edited) follow the current split setting; edited ones are kept.
     const sections = prefs.sections && !prefs.sections.every((s) => /^(auto|mk|motif)-/.test(s.id)) ? prefs.sections : startingSections(song);
     const lastM = song.measures.length - 1;
-    const keep = !fresh && this.snapshot.song ? this.snapshot.selection : prefs.selection;
-    const selection = keep && keep.first <= lastM ? { first: keep.first, last: Math.min(keep.last, lastM) } : sections[0] ? { first: sections[0].first, last: sections[0].last } : { first: 0, last: lastM };
+    // Reapplying the same song (keyboard size…) keeps the selection; opening one follows learn.openSelection.
+    const opening = getAppSetting("learn.openSelection");
+    const keep = !fresh && this.snapshot.song ? this.snapshot.selection : opening === "remembered" ? prefs.selection : null;
+    const whole = { first: 0, last: lastM };
+    const selection = keep && keep.first <= lastM ? { first: keep.first, last: Math.min(keep.last, lastM) } : opening === "firstSection" && sections[0] ? { first: sections[0].first, last: sections[0].last } : whole;
     this.set({ song, range, rangeNote, sections, selection });
     this.restAt(selectionTimes(song, selection).start);
   }
@@ -563,6 +570,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       changeGraceMs: getAppSetting("learn.play.changeGraceMs"),
       windowMs: getAppSetting("learn.play.windowMs"),
       perfectMs: getAppSetting("learn.play.perfectMs"),
+      match: this.judging.match,
+      free: this.judging.free,
     };
   }
 
@@ -863,7 +872,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       if (r.kind === "hit") {
         this.recentHits.set(note, now);
         this.set({ live: { ...live, hits: live.hits + 1, streak: live.streak + 1 } });
-      } else this.wrongKey(note, pos);
+      } else if (!this.judging.free) this.wrongKey(note, pos);
     }
     this.updateKeys(true);
   }
