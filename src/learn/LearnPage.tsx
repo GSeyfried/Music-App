@@ -21,6 +21,7 @@ import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSett
 import { pitchLabel } from "../score/text";
 import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
 import { keyInfo } from "./harmony";
+import type { Diagnosis } from "./diagnosis";
 import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast } from "./sections";
 import "./learn.css";
 
@@ -115,7 +116,7 @@ export function LearnSurface({ store, header }: { store: LearnStore; header: Rea
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
-        <Stage store={store} onToggleFull={() => setFull(!full)} />
+        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} />
         {sidebar && !full && <Sidebar store={store} />}
       </div>
       <Controls store={store} full={full} onExitFull={() => setFull(false)} />
@@ -416,7 +417,7 @@ function SectionBar({ store }: { store: LearnStore }) {
 
 // ---- the stage ---------------------------------------------------------------------------
 
-function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () => void }) {
+function Stage({ store, onToggleFull, full }: { store: LearnStore; onToggleFull: () => void; full: boolean }) {
   const dblFull = useAppSetting("learn.doubleClickFullscreen");
   const song = useLearn(store, (s) => s.song);
   const range = useLearn(store, (s) => s.range);
@@ -425,6 +426,7 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
   const tempo = useLearn(store, (s) => s.tempo);
   const waiting = useLearn(store, (s) => s.waiting);
   const countingIn = useLearn(store, (s) => s.countingIn);
+  const countBeat = useLearn(store, (s) => s.countBeat);
   const stage = useRef<HTMLDivElement>(null);
   const lookahead = useAppSetting("learn.lookaheadSeconds");
   const followsTempo = useAppSetting("learn.flowFollowsTempo");
@@ -511,6 +513,12 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
         )}
         {waiting && <div className="learn-flag">Waiting for you…</div>}
         {countingIn && <div className="learn-flag">Count-in…</div>}
+        {countingIn && countBeat !== null && (
+          <div className="learn-count" aria-live="assertive" key={countBeat}>
+            {countBeat}
+          </div>
+        )}
+        {full && <FullscreenHelp store={store} />}
       </div>
       <DigitalKeyboard className="learn-keys" low={range[0]} high={range[1]} states={keyStates} keyColors={keyColors} labels="c" label="Keyboard: lit keys are the next notes (left/right hand colours)" />
     </div>
@@ -630,6 +638,85 @@ function KeyPanel({ store }: { store: LearnStore }) {
   );
 }
 
+/** Findings, the suggestion and "Do that": the side panel and the full-screen help box share it. */
+function Feedback({ store, diagnosis, max = 3, onApplied }: { store: LearnStore; diagnosis: Diagnosis; max?: number; onApplied?: () => void }) {
+  const s = diagnosis.suggestion;
+  return (
+    <>
+      <ul>
+        {diagnosis.findings.slice(0, max).map((f, i) => (
+          <li key={i} data-kind={f.kind}>
+            {f.message}
+          </li>
+        ))}
+      </ul>
+      <p className="learn-suggest">{s.message}</p>
+      {(s.rate || s.focus || s.hand) && (
+        <Button
+          size="sm"
+          variant="outline"
+          onPress={() => {
+            store.applySuggestion();
+            onApplied?.();
+          }}
+        >
+          Do that
+        </Button>
+      )}
+    </>
+  );
+}
+
+/**
+ * Full screen hides the side panel, so after a pass that went wrong a small
+ * "Help" pill appears on the stage; it opens the feedback in a larger box
+ * (learn.fullscreenHelp; learn.helpPauses pauses while it is open).
+ */
+function FullscreenHelp({ store }: { store: LearnStore }) {
+  const diagnosis = useLearn(store, (s) => s.diagnosis);
+  const target = useAppSetting("learn.ladder.target");
+  const enabled = useAppSetting("learn.fullscreenHelp");
+  const pauses = useAppSetting("learn.helpPauses");
+  const [dismissed, setDismissed] = useState<Diagnosis | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!enabled || !diagnosis || diagnosis === dismissed) return null;
+  const failed = diagnosis.findings.length > 0 || diagnosis.noteAccuracy < target;
+  if (!failed) return null;
+  const close = () => {
+    setOpen(false);
+    setDismissed(diagnosis);
+  };
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="learn-help-pill"
+        title="What went wrong, and what to try next"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (pauses && store.getSnapshot().playing) store.togglePlay();
+          setOpen(true);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        Help
+      </button>
+    );
+  }
+  return (
+    <div className="learn-help-box" role="dialog" aria-label="Feedback" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <div className="learn-help-head">
+        <h3>Feedback</h3>
+        <Button size="sm" variant="ghost" icon="close" title="Close" onPress={close} />
+      </div>
+      <p className="hint">{diagnosis.summary}</p>
+      <div className="learn-diagnosis">
+        <Feedback store={store} diagnosis={diagnosis} max={5} onApplied={close} />
+      </div>
+    </div>
+  );
+}
+
 function Sidebar({ store }: { store: LearnStore }) {
   const last = useLearn(store, (s) => s.lastPass);
   const diagnosis = useLearn(store, (s) => s.diagnosis);
@@ -678,19 +765,7 @@ function Sidebar({ store }: { store: LearnStore }) {
       {diagnosis && (
         <section className="learn-diagnosis">
           <h3>Feedback</h3>
-          <ul>
-            {diagnosis.findings.slice(0, 3).map((f, i) => (
-              <li key={i} data-kind={f.kind}>
-                {f.message}
-              </li>
-            ))}
-          </ul>
-          <p className="learn-suggest">{diagnosis.suggestion.message}</p>
-          {(diagnosis.suggestion.rate || diagnosis.suggestion.focus || diagnosis.suggestion.hand) && (
-            <Button size="sm" variant="outline" onPress={() => store.applySuggestion()}>
-              Do that
-            </Button>
-          )}
+          <Feedback store={store} diagnosis={diagnosis} />
         </section>
       )}
       {theory && <KeyPanel store={store} />}
@@ -724,6 +799,9 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.keyboard",
             "learn.outOfRange",
             "learn.otherHandBars",
+            "learn.clickOutput",
+            "learn.fullscreenHelp",
+            "learn.helpPauses",
             "learn.output",
             "learn.ladder.enabled",
             "learn.ladder.target",

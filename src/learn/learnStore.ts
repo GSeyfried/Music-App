@@ -43,7 +43,7 @@ import {
   type Section,
   type Selection,
 } from "./sections";
-import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote, backTarget } from "./song";
+import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote, backTarget, type SongMeasure } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate, type TransportState } from "./transport";
 
 export type LearnMode = "listen" | "wait" | "play";
@@ -73,6 +73,8 @@ export interface LearnSnapshot {
   /** Wait mode: the clock is stopped for the player. */
   waiting: boolean;
   countingIn: boolean;
+  /** Count-in beat just clicked (1, 2, 3, 4), shown big on the stage. */
+  countBeat: number | null;
   pass: number;
   live: { hits: number; wrong: number; missed: number; streak: number };
   lastPass: (PassSummary & { tempo: number; nextTempo: number }) | null;
@@ -111,6 +113,20 @@ export function startingSections(song: LearnSong): Section[] {
 /** Wrong keys this close to a "back on mistake" jump do not jump again (one smudged chord = one jump). */
 export const BACK_DEBOUNCE_MS = 400;
 
+/**
+ * One full bar to count in before measure `first`: that measure, or the next
+ * one when the first is a short pickup. Offsets are seconds from the bar's start.
+ */
+export function countInBar(song: LearnSong, first: number): { seconds: number; offsets: number[] } | null {
+  const m0 = song.measures[first];
+  if (!m0) return null;
+  const m1 = song.measures[first + 1];
+  const len = (m: SongMeasure) => m.end - m.start;
+  const bar = m1 && len(m0) < len(m1) - 1e-6 ? m1 : m0;
+  const offsets = (bar.beats.length ? bar.beats : [bar.start]).map((b) => b - bar.start);
+  return { seconds: len(bar), offsets };
+}
+
 export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private lastBackMs = -Infinity;
   /** After a jump back, until the next step is played right: wrong keys neither jump nor count. */
@@ -134,7 +150,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private recentHits = new Map<number, number>(); // midi → ms
   private recentWrong = new Map<number, number>();
   private markList: KeyMark[] = [];
-  private clickTimes: { time: number; accent: boolean }[] = [];
+  private clickTimes: { time: number; accent: boolean; count?: number }[] = [];
   private nextClick = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private restUntil = 0;
@@ -165,6 +181,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       playing: false,
       waiting: false,
       countingIn: false,
+      countBeat: null,
       pass: 0,
       live: { hits: 0, wrong: 0, missed: 0, streak: 0 },
       lastPass: null,
@@ -435,7 +452,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     this.waitJ = null;
     this.playJ = null;
     this.restUntil = 0;
-    if (this.snapshot.playing || this.snapshot.waiting || this.snapshot.countingIn) this.set({ playing: false, waiting: false, countingIn: false });
+    if (this.snapshot.playing || this.snapshot.waiting || this.snapshot.countingIn) this.set({ playing: false, waiting: false, countingIn: false, countBeat: null });
   }
 
   private pauseAll(): void {
@@ -525,12 +542,12 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     this.passExtras = [];
     this.markList = [];
     this.passTempo = tempo;
-    // Count-in: one measure of clicks before the selection (Listen and Play along).
-    const m0 = song.measures[selection.first];
-    const countIn = getAppSetting("learn.countIn") && mode !== "wait" && m0 ? m0.end - m0.start : 0;
+    // Count-in: one full bar of clicks before the selection (Listen and Play along).
+    const bar = countInBar(song, selection.first);
+    const countIn = getAppSetting("learn.countIn") && mode !== "wait" && bar ? bar.seconds : 0;
     const pos0 = start - countIn;
     this.clickTimes = [];
-    if (countIn > 0 && m0) m0.beats.forEach((b, i) => this.clickTimes.push({ time: b - countIn, accent: i === 0 }));
+    if (countIn > 0 && bar) bar.offsets.forEach((o, i) => this.clickTimes.push({ time: pos0 + o, accent: i === 0, count: i + 1 }));
     if (getAppSetting("learn.metronome")) {
       for (let m = selection.first; m <= selection.last; m++) song.measures[m]?.beats.forEach((b, i) => this.clickTimes.push({ time: b, accent: i === 0 }));
     }
@@ -546,6 +563,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       playing: true,
       waiting: false,
       countingIn: countIn > 0,
+      countBeat: null,
       pass: first ? 0 : this.snapshot.pass + 1,
       live: { hits: 0, wrong: 0, missed: 0, streak: 0 },
       ...(first ? { lastPass: null } : {}),
@@ -582,7 +600,9 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       });
     }
     const pedals = song.pedals.filter((p) => p.time >= pos && p.time < stopAt).map((p) => ({ time: (p.time - pos) / rate, down: p.down }));
-    void this.output.segment(notes, pedals, true, this.targets(), now);
+    const clicks = this.clickTimes.filter((c) => c.time >= pos - 1e-6 && c.time < stopAt).map((c) => ({ start: (c.time - pos) / rate, accent: c.accent }));
+    const to = { ...this.targets(), keyboardClicks: getAppSetting("learn.clickOutput") !== "computer" && !!this.snapshot.midiOut?.port };
+    void this.output.segment(notes, pedals, true, to, now, clicks);
   }
 
   private finishPass(): void {
@@ -718,11 +738,13 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       if (waiting !== this.snapshot.waiting) this.set({ waiting });
       pos = positionAt(this.tr, now);
     }
-    if (this.snapshot.countingIn && pos >= start) this.set({ countingIn: false });
-    // Clicks (count-in, metronome).
+    if (this.snapshot.countingIn && pos >= start) this.set({ countingIn: false, countBeat: null });
+    // Clicks (count-in, metronome): on the computer unless they go to the keyboard only.
+    const computerClicks = getAppSetting("learn.clickOutput") !== "keyboard" || !this.snapshot.midiOut?.port;
     while (this.nextClick < this.clickTimes.length && this.clickTimes[this.nextClick].time <= pos) {
       const c = this.clickTimes[this.nextClick++];
-      if (pos - c.time < 0.12 * rate) playClickTrack([{ at: 0, kind: c.accent ? "accent" : "beat" }]);
+      if (computerClicks && pos - c.time < 0.12 * rate) playClickTrack([{ at: 0, kind: c.accent ? "accent" : "beat" }]);
+      if (c.count && this.snapshot.countingIn) this.set({ countBeat: c.count });
     }
     if (this.playJ) {
       const missed = this.playJ.advance(pos, rate);

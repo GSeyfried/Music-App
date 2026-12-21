@@ -721,6 +721,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.metronome": boolean;
   "learn.loop": boolean;
   "learn.loopLine": boolean;
+  "learn.clickOutput": "both" | "computer" | "keyboard";
   "learn.groupLines": "0" | "2" | "4" | "8";
   "learn.keyDetails": boolean;
   "learn.color.loopEnd": string;
@@ -749,6 +750,8 @@ export interface AppSettings extends EffectParamSettings {
   "learn.theory": boolean;
   "learn.sidebar": boolean;
   "learn.doubleClickFullscreen": boolean;
+  "learn.fullscreenHelp": boolean;
+  "learn.helpPauses": boolean;
   "learn.otherHandBars": "hide" | "dim";
   "learn.fullscreenWindow": boolean;
   /** Internal: the song last opened in Play along: Falling notes. */
@@ -1242,6 +1245,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.metronome": false,
   "learn.loop": true,
   "learn.loopLine": true,
+  "learn.clickOutput": "both",
   "learn.groupLines": "4",
   "learn.keyDetails": false,
   "learn.color.loopEnd": "#f5a524",
@@ -1270,6 +1274,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.theory": false,
   "learn.sidebar": true,
   "learn.doubleClickFullscreen": true,
+  "learn.fullscreenHelp": true,
+  "learn.helpPauses": true,
   "learn.otherHandBars": "hide",
   "learn.fullscreenWindow": true,
   "learn.lastWorkId": "",
@@ -5386,6 +5392,21 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
+    id: "learn.clickOutput",
+    source: "app",
+    kind: "choice",
+    label: "Count-in and click sound on",
+    description: "Where the count-in and metronome clicks sound: the computer, your keyboard (General MIDI woodblocks on channel 10, when its output is open), or both.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "both", label: "Computer and keyboard" },
+      { value: "computer", label: "Computer" },
+      { value: "keyboard", label: "Keyboard" },
+    ],
+  },
+  {
     id: "learn.loopLine",
     source: "app",
     kind: "bool",
@@ -5677,6 +5698,26 @@ export const SETTINGS: SettingDef[] = [
       { value: "hide", label: "Hide" },
       { value: "dim", label: "Show dimmed" },
     ],
+  },
+  {
+    id: "learn.fullscreenHelp",
+    source: "app",
+    kind: "bool",
+    label: "Help pill in full screen",
+    description: "In full screen (no side panel), a small Help pill appears after a pass with mistakes; it opens the feedback and suggestion (e.g. try again slower, with Do that).",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.helpPauses",
+    source: "app",
+    kind: "bool",
+    label: "Opening Help pauses",
+    description: "Opening the full-screen Help box pauses the music (a looping pass) so you can read it.",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
   },
   {
     id: "learn.doubleClickFullscreen",

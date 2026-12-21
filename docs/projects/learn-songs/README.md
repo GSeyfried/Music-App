@@ -118,8 +118,13 @@ While Loop is on, a bold "Loop end" line falls with the notes
 - Measures strip: click or drag to select, shift-click to extend (or, on a selected measure, to unselect it and the rest). Section
   starts and trouble measures (most misses and wrong keys) are marked.
 - Add next: extends the selection through the next section (chaining).
-- Loop (`learn.loop`, `learn.loopRepeats`, `learn.restSeconds`), count-in (one
-  measure), metronome.
+- Loop (`learn.loop`, `learn.loopRepeats`, `learn.restSeconds`), metronome.
+- Count-in (Listen and Play along): one full bar (the next measure's when the
+  selection starts on a pickup), with the beat number big on the stage. The
+  clicks sound on the computer and/or the keyboard (`learn.clickOutput`; GM
+  woodblocks on channel 10, in the same schedule as the notes). Wait for me
+  has no count-in yet (it starts on your first note; PENDING: count in on
+  Start, and an every-pass / first-pass-only setting for loops).
 - Tempo ladder: after `learn.ladder.reps` passes in a row at or above
   `learn.ladder.target` %, the tempo rises by `learn.ladder.step` % (to 100).
   A good pass at 100 % is mastery. `learn.autoAdvance` then moves to the next
@@ -127,6 +132,15 @@ While Loop is on, a bold "Loop end" line falls with the notes
 - Saved per song in `Work.practice.learn`: sections, selection, mode, hands,
   tempo, progress per (selection, hands) and recent passes. The last song
   reopens (`learn.lastWorkId`).
+
+## Full-screen help
+
+Full screen hides the side panel, so after a pass with mistakes (findings,
+or accuracy below the ladder target) a small **Help** pill appears at the
+top right of the stage (`learn.fullscreenHelp`). It opens a box with the
+summary, up to five findings and the suggestion with **Do that**; opening it
+pauses (`learn.helpPauses`); closing or Do that dismisses it until the next
+pass.
 
 ## Key and scale panel
 

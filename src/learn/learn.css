@@ -121,3 +121,29 @@
 .learn-roles { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; }
 .learn-roles li[data-outside] { opacity: 0.75; font-style: italic; }
 .learn-on-mistake { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9em; }
+
+/* Full screen: a small Help pill after a pass that went wrong, opening the feedback. */
+.learn-help-pill {
+  position: absolute; top: 10px; right: 10px; z-index: 5;
+  border: 1px solid color-mix(in srgb, #f59e0b 60%, var(--border)); border-radius: 999px;
+  background: color-mix(in srgb, #f59e0b 22%, var(--surface)); color: inherit;
+  padding: 4px 12px; font-size: 0.85em; font-weight: 600; cursor: pointer;
+}
+.learn-help-box {
+  position: absolute; top: 12px; right: 12px; z-index: 6;
+  width: min(420px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); font-size: 0.95em;
+}
+.learn-help-head { display: flex; align-items: center; justify-content: space-between; }
+.learn-help-head h3 { margin: 0; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
+.learn-help-box .learn-diagnosis ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* Count-in: the beat number, big, in the middle of the stage. */
+.learn-count {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font-size: min(28vh, 220px); font-weight: 800; font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--accent) 80%, transparent);
+  animation: learn-count-pop 0.45s ease-out;
+}
+@keyframes learn-count-pop { from { transform: scale(1.25); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }

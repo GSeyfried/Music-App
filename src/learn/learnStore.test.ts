@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineClient } from "../engine/client";
 import { getAppSetting, resetAppSettings, setAppSetting } from "../settings/appSettings";
 import { generateScaleExercise } from "./exercises";
-import { LearnStore } from "./learnStore";
+import { LearnStore, countInBar } from "./learnStore";
 
 beforeEach(() => resetAppSettings());
 
@@ -148,6 +148,35 @@ describe("LearnStore keep going", () => {
     key(song.notes[1].midi + 1, false);
     expect(judge().index).toBe(2);
     expect(store.getSnapshot().live.wrong).toBe(1);
+    store.dispose();
+  });
+});
+
+describe("count-in", () => {
+  const bar = (i: number, start: number, beats: number) => ({ order: i, measure: i, label: String(i + 1), start, end: start + beats, beats: Array.from({ length: beats }, (_, b) => start + b), time: { beats: 4, beatType: 4 }, keyFifths: 0, keyMinor: false });
+  it("is a full bar, even when the selection starts on a pickup", () => {
+    const song = { title: "t", notes: [], measures: [bar(0, 0, 1), bar(1, 1, 4), bar(2, 5, 4)], pedals: [], markers: [], duration: 9, qpm: 60, low: 60, high: 72 };
+    expect(countInBar(song, 0)).toEqual({ seconds: 4, offsets: [0, 1, 2, 3] });
+    expect(countInBar(song, 1)).toEqual({ seconds: 4, offsets: [0, 1, 2, 3] });
+  });
+  it("Play along counts 1-4 on the stage before the selection", () => {
+    const client = { kind: "mock", call: vi.fn(), subscribe: vi.fn() } as unknown as EngineClient;
+    let t = 1000;
+    const store = new LearnStore(client, () => t);
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
+    store.openGenerated("exercise:count", "Count test", song);
+    store.setMode("play");
+    setAppSetting("learn.countIn", true);
+    store.togglePlay();
+    expect(store.getSnapshot().countingIn).toBe(true);
+    const seen: number[] = [];
+    for (let k = 0; k < 400; k++) {
+      t += 15;
+      store.tick();
+      const b = store.getSnapshot().countBeat;
+      if (b !== null && seen[seen.length - 1] !== b) seen.push(b);
+    }
+    expect(seen.slice(0, 4)).toEqual([1, 2, 3, 4]);
     store.dispose();
   });
 });
