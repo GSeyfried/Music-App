@@ -1013,6 +1013,7 @@ of being listed here.
 | `learn.coach.slowerStep` | Coach: slow-down step | Tempo points the coach takes off (twice this for a rough pass). | 15 % | app | `coachRules.ts` (Fundamentals pass coach) | exists |
 | `learn.coach.fasterStep` | Coach: speed-up step | Tempo points the coach adds after a great pass. | 10 % | app | `coachRules.ts` (Fundamentals pass coach) | exists |
 | `learn.coach.feedback` | Feedback after each pass | The feedback card outside guided lessons: grade, reasons, next actions. | On | app | `FeedbackCard` in `src/learn/GuidedLessons.tsx` | exists |
+| `learn.coach.hideSeconds` | Feedback hides after (s) | Playing hides the feedback; while looping it hides after this many seconds (0 = stays). | 5 s | app | `FundamentalsPage` coach | exists |
 | `learn.coach.auto` | Coach adjusts automatically | Apply the suggested tempo / mode change before the next pass; the card says what changed. | On | app | `PassCoach` in `src/learn/GuidedLessons.tsx` | exists |
 | `learn.noteLabelMaxPx` | Note name size on falling notes | Largest note-name size on bars (shrinks to fit); fingers in a badge above. | 18 px | app | `drawNoteLabel` in `src/instruments-ui/FallingNotes.tsx` | exists |
 | `learn.fullscreenHeader` | Header in full screen | Thin top line in full screen: page items (title, key, hands, view, next), chord now · numeral → next, chord you hold, measure, mode, tempo. | On | app | `FullscreenHeader` in `src/learn/LearnPage.tsx` | exists |

@@ -260,6 +260,22 @@ export function FundamentalsPage() {
 
   // Note what you actually play, for Resume.
   const playing = useLearn(store, (snap) => snap.playing);
+  // Starting to play clears the last pass's feedback (the lesson card folds to its pill).
+  useEffect(() => {
+    if (!playing) return;
+    setVerdict(null);
+    setCoachResult(null);
+  }, [playing]);
+  // Looping keeps playing between passes: the feedback then fades after a few seconds.
+  const hideAfter = useAppSetting("learn.coach.hideSeconds");
+  useEffect(() => {
+    if (!playing || (!verdict && !coachResult) || hideAfter <= 0) return;
+    const t = window.setTimeout(() => {
+      setVerdict(null);
+      setCoachResult(null);
+    }, hideAfter * 1000);
+    return () => window.clearTimeout(t);
+  }, [playing, verdict, coachResult, hideAfter]);
   useEffect(() => {
     if (!playing || !generated) return;
     const p = readProgress(getAppSetting("learn.fundamentals.progress"));
@@ -702,6 +718,7 @@ export function FundamentalsPage() {
               at={guidedAt}
               done={s.guidedDone}
               result={coachResult}
+              playing={playing}
               verdict={verdict}
               applied={applied}
               onAction={(a) => runAction(a)}

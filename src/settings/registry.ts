@@ -783,6 +783,8 @@ export interface AppSettings extends EffectParamSettings {
   "learn.coach.fasterStep": number;
   /** Apply the coach's tempo / mode suggestion automatically before the next pass. */
   "learn.coach.auto": boolean;
+  /** While looping, the feedback card hides after this many seconds (0 = stays). */
+  "learn.coach.hideSeconds": number;
   /** Show the feedback card after passes outside guided lessons. */
   "learn.coach.feedback": boolean;
   "learn.fullscreenHeader": boolean;
@@ -1386,6 +1388,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.coach.slowerStep": 15,
   "learn.coach.fasterStep": 10,
   "learn.coach.auto": true,
+  "learn.coach.hideSeconds": 5,
   "learn.coach.feedback": true,
   "learn.fullscreenHeader": true,
   "learn.noteLabelMaxPx": 18,
@@ -6021,6 +6024,9 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     id: "learn.coach.feedback", source: "app", kind: "bool", label: "Feedback after each pass", description: "Outside guided lessons too, Fundamentals shows how the pass went (great / good / getting there / rough), why (wrong keys, late chord changes, timing) and what to do next.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.coach.hideSeconds", source: "app", kind: "number", min: 0, max: 30, step: 1, label: "Feedback hides after (s)", description: "Starting to play hides the feedback card. While looping (no stop between passes) it hides after this many seconds; 0 keeps it until you start again.", category: "Falling notes", tier: "advanced", scope: "app",
   },
   {
     id: "learn.coach.auto", source: "app", kind: "bool", label: "Coach adjusts automatically", description: "After each pass in Fundamentals, apply the coach's suggestion (slower, faster, Play, Wait for me) before the next one; the card says what changed. Off: the suggestions are buttons only.", category: "Falling notes", tier: "daily", scope: "app",

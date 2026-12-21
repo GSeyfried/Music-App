@@ -71,6 +71,7 @@ export function GuidedCoach({
   applied,
   onAction,
   hasNext,
+  playing = false,
   onAgain,
   onNext,
   onLeave,
@@ -82,6 +83,7 @@ export function GuidedCoach({
   applied?: string | null;
   onAction?: (a: CoachAction) => void;
   hasNext: boolean;
+  playing?: boolean;
   onAgain: () => void;
   onNext: () => void;
   onLeave: () => void;
@@ -91,6 +93,10 @@ export function GuidedCoach({
   const [open, setOpen] = useState(true);
   // A new step or a new result opens the card again.
   useEffect(() => setOpen(true), [at.training, at.step, result]);
+  // Out of the way while you play; it comes back with the result.
+  useEffect(() => {
+    if (playing) setOpen(false);
+  }, [playing]);
   if (!training || !step) return null;
   if (!open) {
     return (
