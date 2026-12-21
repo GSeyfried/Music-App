@@ -71,3 +71,33 @@
   .learn { height: auto; padding: 8px 16px; }
   .learn-fall { min-height: 320px; }
 }
+.learn-practice-page {
+  min-width: 0;
+}
+
+.learn-exercise-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.learn-exercise-picker label {
+  display: grid;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.learn-exercise-picker select,
+.learn-exercise-picker input {
+  min-height: 30px;
+}
+
+.learn-exercise-title {
+  min-width: 150px;
+}

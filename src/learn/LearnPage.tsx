@@ -4,7 +4,7 @@
 // The controller is learnStore.ts; drawing reuses FallingNotes and the one
 // DigitalKeyboard (aligned key for key). Docs: docs/projects/learn-songs/.
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEngineClient, useEngineState } from "../engine/EngineContext";
 import { useNavPage } from "../nav/NavContext";
 import { Button, Segmented } from "../components/ui/controls";
@@ -16,7 +16,7 @@ import { pageKeyBlocked } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
 import { nativeAvailable, engine, setWindowFullscreen } from "../engine/bridge";
 import type { MidiOutPort } from "../engine/protocol";
-import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { pitchLabel } from "../score/text";
 import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
 import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, splitSection, troubleMeasures, type HandsChoice } from "./sections";
@@ -35,11 +35,11 @@ const HANDS: { value: HandsChoice; label: string }[] = [
 
 const stores = new WeakMap<object, LearnStore>();
 
-function useLearn<T>(store: LearnStore, pick: (s: LearnSnapshot) => T): T {
+export function useLearn<T>(store: LearnStore, pick: (s: LearnSnapshot) => T): T {
   return useSyncExternalStore(store.subscribe, () => pick(store.getSnapshot()));
 }
 
-export function LearnPage() {
+export function useLearnController(shortcutName: string) {
   const client = useEngineClient();
   const store = useMemo(() => {
     let s = stores.get(client);
@@ -47,12 +47,6 @@ export function LearnPage() {
     return s;
   }, [client]);
   useEffect(() => store.start(), [store]);
-  // Opened from the Library ("Use it in › Play along: Falling notes"): load that song.
-  const { page } = useNavPage("practice");
-  const wanted = typeof page?.params?.workId === "string" ? page.params.workId : null;
-  useEffect(() => {
-    if (wanted && store.getSnapshot().workId !== wanted) void store.open(wanted);
-  }, [store, wanted]);
   const right = useAppSetting("score.falling.rightHandColor");
   const left = useAppSetting("score.falling.leftHandColor");
   store.colors = { ...store.colors, right, left };
@@ -80,17 +74,38 @@ export function LearnPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [store]);
-  usePageShortcuts("Falling notes", [
+  usePageShortcuts(shortcutName, [
     { keys: ["K"], label: playing ? "Pause" : "Play" },
     { keys: ["J"], label: "Restart the selection" },
     { keys: ["["], label: "Previous section" },
     { keys: ["]"], label: "Next section" },
   ]);
+  return store;
+}
+
+export function LearnPage() {
+  const store = useLearnController("Falling notes");
+  // Opened from the Library ("Use it in › Play along: Falling notes"): load that song.
+  const { page } = useNavPage("practice");
+  const wanted = typeof page?.params?.workId === "string" ? page.params.workId : null;
+  useEffect(() => {
+    const current = store.getSnapshot().workId;
+    if (wanted && current !== wanted) void store.open(wanted);
+    else if (!wanted && current?.startsWith("exercise:")) {
+      const last = getAppSetting("learn.lastWorkId");
+      if (last) void store.open(last);
+      else store.clearGenerated();
+    }
+  }, [store, wanted]);
+  return <LearnSurface store={store} header={<LibraryPicker store={store} />} />;
+}
+
+export function LearnSurface({ store, header }: { store: LearnStore; header: ReactNode }) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
   return (
     <div className="learn" data-sidebar={sidebar} data-full={full || undefined}>
-      {!full && <Toolbar store={store} onFullscreen={() => setFull(true)} />}
+      {!full && <Toolbar store={store} leading={header} onFullscreen={() => setFull(true)} />}
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
@@ -132,10 +147,23 @@ function useFullscreen(): [boolean, (on: boolean) => void] {
 
 // ---- toolbar -----------------------------------------------------------------------------
 
-function Toolbar({ store, onFullscreen }: { store: LearnStore; onFullscreen: () => void }) {
+function LibraryPicker({ store }: { store: LearnStore }) {
   const works = useLearn(store, (s) => s.works);
   const workId = useLearn(store, (s) => s.workId);
   const loading = useLearn(store, (s) => s.loading);
+  return <>
+    <label className="learn-song">
+      <span className="sr-only">Song</span>
+      <select value={workId ?? ""} onChange={(e) => e.target.value && void store.open(e.target.value)} disabled={loading} aria-label="Song">
+        <option value="">{works.length ? "Choose a song…" : "No songs in the Library yet"}</option>
+        {works.map((w) => <option key={w.id} value={w.id}>{w.title}{w.composer ? ` — ${w.composer}` : ""}</option>)}
+      </select>
+    </label>
+    <Button size="sm" variant="ghost" icon="refresh" title="Reload the song list" onPress={() => void store.loadWorks()} />
+  </>;
+}
+
+function Toolbar({ store, leading, onFullscreen }: { store: LearnStore; leading: ReactNode; onFullscreen: () => void }) {
   const mode = useLearn(store, (s) => s.mode);
   const hands = useLearn(store, (s) => s.hands);
   const tempo = useLearn(store, (s) => s.tempo);
@@ -143,19 +171,7 @@ function Toolbar({ store, onFullscreen }: { store: LearnStore; onFullscreen: () 
   const midiIn = midiPorts.filter((p) => p.open).map((p) => p.name);
   return (
     <div className="learn-toolbar">
-      <label className="learn-song">
-        <span className="sr-only">Song</span>
-        <select value={workId ?? ""} onChange={(e) => e.target.value && void store.open(e.target.value)} disabled={loading} aria-label="Song">
-          <option value="">{works.length ? "Choose a song…" : "No songs in the Library yet"}</option>
-          {works.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.title}
-              {w.composer ? ` — ${w.composer}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button size="sm" variant="ghost" icon="refresh" title="Reload the song list" onPress={() => void store.loadWorks()} />
+      {leading}
       <Segmented label="Mode" value={mode} options={MODES} onChange={(m) => store.setMode(m)} />
       <Segmented label="Hands" value={hands} options={HANDS} onChange={(h) => store.setHands(h)} />
       <div className="learn-tempo" role="group" aria-label="Tempo">
@@ -359,7 +375,7 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
         midi: n.midi,
         start: n.start,
         duration: Math.max(0.02, n.end - n.start),
-        label: names ? pitchLabel(n.midi, { keyFifths: song?.measures[n.measure]?.keyFifths, octave: false }) : undefined,
+        label: names ? n.label ?? pitchLabel(n.midi, { keyFifths: song?.measures[n.measure]?.keyFifths, octave: false }) : undefined,
         color: byHand ? (n.hand === "left" ? left : right) : undefined,
         outlined: !!n.shifted,
       })),
@@ -564,6 +580,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.theory",
             "learn.guideVelocity",
             "learn.playbackVelocity",
+            "learn.wait.autoStart",
             "learn.wait.strict",
             "learn.wait.requireHeld",
             "learn.wait.earlyMs",

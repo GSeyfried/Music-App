@@ -11,6 +11,10 @@ Practice catalog card: **Play along: Falling notes** (`learn`). The older
 score page is now **Play along: Sheet music** (`sheet`). Library › Use it in
 offers both.
 
+The companion card **Play along: Practice** (`learn-practice`) uses this same
+stage, transport, judging, sections, loops, tempo ladder, diagnosis and MIDI
+output for generated keyboard exercises.
+
 **Status (2026-12-20):** built and tested automatically (Rust and vitest).
 The native app was relaunched with the two acquired songs in the library.
 Some checks need the physical keyboard and are listed under
@@ -135,7 +139,32 @@ they were not fetched. Paid options are listed in each folder's `SOURCE.md`.
   (keep), seeding (both catalog layouts).
 - TS: `src/learn/learn.test.ts` (timeline, repeats, range fit, transport,
   wait and play judging, sections, ladder, harmony, bar/key alignment) and
-  `diagnosis.test.ts`.
+  `diagnosis.test.ts`; `exercises.test.ts` covers pitches, spelling, hands,
+  chord-chart sections, timing and the 61-key range.
+
+## Exercises
+
+**Play along: Practice** generates `LearnSong` timelines directly, then opens
+them through `LearnStore.openGenerated`. It never creates a second keyboard,
+falling-notes canvas, session loop or judging path.
+
+- Scales cover every tonic and existing scale kind, one or two octaves,
+  ascending/descending, right, left or parallel hands, and quarter/eighth/
+  sixteenth notes. The scale spelling comes from `music/spelling`.
+- Arpeggios use the chord catalog's voicings in root position or every
+  inversion, one or two octaves, with the same hand and rhythm choices.
+- Chord charts provide I–V–vi–IV, ii–V–I, I–vi–IV–V, 12-bar blues and
+  i–VI–III–VII in every key. Each chord is one measure and its symbol is the
+  section chip; the left hand can hold the root or play a broken pattern.
+- A song's chords reads the open Library score through `songChords`, preferring
+  MusicXML harmony symbols and using its written-note fallback when needed.
+
+Generated exercise preferences and progress are stored in the app setting
+`learn.exerciseProgress`, keyed by a stable exercise specification; the
+Library remains unchanged. The generators fit C2–C7 by default.
+
+PENDING: standard fingering hints and thumb-crossing diagnostics from the
+research exercise model are not part of this generated `LearnSong` format yet.
 
 ## Hardware checks (need the keyboard)
 
@@ -148,8 +177,6 @@ they were not fetched. Paid options are listed in each folder's `SOURCE.md`.
 
 ## PENDING
 
-- Exercises (scales, chords, arpeggios) as generated songs in this view, using
-  the chord library (requested 2026-12-20; next).
 - Port `song.ts`/`judge.ts` to Rust for Pocket (D-026).
 - A soft "follow my tempo" mode (research P0 #4) on top of the clock.
 - Hand colours and sections in Play along: Sheet music; MusicXML rehearsal
@@ -168,7 +195,7 @@ checked hands-on.
 | Synthesia | Falling notes, wait mode, hands, loops, MIDI out to the keyboard | Wait mode can accept held keys; MIDI-out echo doubles notes (unverified) | Fresh attack required: handled. Echo guard: handled |
 | flowkey | Loop a section, hands separately, slow mode | Microphone detection unreliable; MIDI more precise | MIDI-first: handled |
 | Simply Piano | Graded timing, step-by-step sections | Strict timing frustrates beginners; held notes marked wrong (unverified) | Real-ms windows (settings); held too long is not wrong: handled |
-| Piano Marvel | Tempo ladders, assessment | — | Tempo ladder: handled; exercises: PENDING |
+| Piano Marvel | Tempo ladders, assessment and scale drills | — | Tempo ladder and generated scales/arpeggios/chord charts: handled; fingering hints: PENDING |
 
 Recurring problems checked: stuck notes on stop/seek/loop (handled:
 `silence`), doubled repeated notes (handled: re-attack), keys drifting from

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { chordRef } from "../library/chords";
+import { generateArpeggioExercise, generateProgressionExercise, generateScaleExercise } from "./exercises";
+
+const inRange = (midis: number[]) => midis.every((midi) => midi >= 48 && midi <= 108);
+
+describe("falling-notes exercise generators", () => {
+  it("builds a spelled two-octave scale for parallel hands with Up and Down sections", () => {
+    const song = generateScaleExercise({ tonic: 6, kind: "major", octaves: 2, direction: "upDown", hands: "both", noteValue: "eighth" });
+    expect(song.title).toContain("F♯ major");
+    expect(song.markers.map((marker) => marker.name)).toEqual(["Up", "Down"]);
+    expect(new Set(song.notes.map((note) => note.hand))).toEqual(new Set(["left", "right"]));
+    expect(song.notes.find((note) => note.midi % 12 === 6)?.label).toBe("F♯");
+    expect(inRange(song.notes.map((note) => note.midi))).toBe(true);
+  });
+
+  it("keeps note timing and measures consistent", () => {
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "sixteenth", qpm: 60 });
+    expect(song.notes.slice(0, 3).map((note) => note.start)).toEqual([0, 0.25, 0.5]);
+    for (const note of song.notes) {
+      expect(note.start).toBeGreaterThanOrEqual(song.measures[note.measure].start);
+      expect(note.start).toBeLessThan(song.measures[note.measure].end);
+      expect(note.end).toBeLessThanOrEqual(song.duration);
+    }
+  });
+
+  it("creates every inversion of a chord arpeggio for either hand", () => {
+    const song = generateArpeggioExercise({ chord: chordRef("Bb", "dominant-7"), inversions: "all", octaves: 1, hands: "left", noteValue: "eighth" });
+    expect(song.markers).toHaveLength(4);
+    expect(song.markers[0].name).toContain("B♭7 · Root");
+    expect(song.notes.every((note) => note.hand === "left")).toBe(true);
+    expect(inRange(song.notes.map((note) => note.midi))).toBe(true);
+  });
+
+  it("uses chord symbols as progression section names and adds broken left-hand notes", () => {
+    const song = generateProgressionExercise({ tonic: 2, progression: "I-V-vi-IV", leftHand: "broken" });
+    expect(song.markers.map((marker) => marker.name)).toEqual(["D", "A", "Bm", "G"]);
+    expect(song.measures).toHaveLength(4);
+    for (let measure = 0; measure < 4; measure += 1) {
+      expect(song.notes.filter((note) => note.measure === measure && note.hand === "left")).toHaveLength(4);
+      expect(song.notes.filter((note) => note.measure === measure && note.hand === "right").length).toBeGreaterThanOrEqual(3);
+    }
+    expect(inRange(song.notes.map((note) => note.midi))).toBe(true);
+  });
+
+  it("accepts song harmony as an ordered chord chart", () => {
+    const song = generateProgressionExercise(
+      { tonic: 0, progression: "I-V-vi-IV", leftHand: "root" },
+      [
+        { ref: chordRef("Eb", "major"), label: "m. 1" },
+        { ref: chordRef("Bb", "major"), label: "m. 2" },
+      ],
+    );
+    expect(song.title).toBe("Song chord chart");
+    expect(song.markers.map((marker) => marker.name)).toEqual(["E♭", "B♭"]);
+  });
+});

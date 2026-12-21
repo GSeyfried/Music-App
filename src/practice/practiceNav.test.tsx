@@ -31,7 +31,7 @@ describe("Practice hub", () => {
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     expect(await screen.findByText("Sing it, play it, read it: tools, games and live widgets.")).toBeTruthy();
-    const titles = ["Sing it back", "Scales & arpeggios", "Play along: Sheet music", "Play along: Falling notes", "Theory", "Tuner & range"];
+    const titles = ["Sing it back", "Scales & arpeggios", "Play along: Sheet music", "Play along: Falling notes", "Play along: Practice", "Theory", "Tuner & range"];
     for (const t of titles) expect(screen.getByRole("button", { name: new RegExp(`^${t}(?! wiki)`) })).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Practice" })).toBeNull(); // no activity switch
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull(); // nothing opened yet
@@ -69,6 +69,16 @@ describe("Practice hub", () => {
     // Picking from the Library changes key and scale.
     fireEvent.change(within(card).getByRole("combobox", { name: "Pick from Library" }), { target: { value: "scale:2:dorian" } });
     expect(within(card).getByRole("button", { name: "Add D dorian scale" })).toBeTruthy();
+  });
+
+  it("opens Play along: Practice on the shared falling-notes stage", async () => {
+    const { nav } = renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along: Practice/ }));
+    expect(nav.current("practice")?.id).toBe("learn-practice");
+    expect(await screen.findByRole("region", { name: "Exercise picker" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Falling notes: each bar/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
   });
 
   it("Theory opens without the microphone; Listen to me with the mic starts it", async () => {

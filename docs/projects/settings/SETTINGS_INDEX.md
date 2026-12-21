@@ -971,6 +971,7 @@ of being listed here.
 | `learn.ladder.step` | Tempo step | Percent added to the tempo at each step (up to 100%). | 5 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.wait.earlyMs` | Wait: accept keys early (ms) | In Wait for me, a note can be played this long before its bar reaches the line. | 400 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.wait.requireHeld` | Wait: hold chords together | In Wait for me, every note of a chord must be down together before the music moves on (rolling is fine). Off: each note only has to be struck once. | On |
+| `learn.wait.autoStart` | Wait: start when I play | In Wait for me, playing the first note of the selection starts it; playing the awaited note resumes a paused pass. Other keys do nothing. | On | app | Play along: Falling notes (`src/learn/learnStore.ts`) | exists |
 | `learn.wait.strict` | Wait: only when all right | The music moves on only when exactly the right keys are down; a held wrong key stops it until released. Keys still sounding from earlier notes are fine. | On | app | Play along: Falling notes (`src/learn/judge.ts`) | exists | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.play.windowMs` | Play along: timing window (ms) | How far (real milliseconds) from its time a key can be and still count for a note. | 180 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.play.perfectMs` | Play along: on-time window (ms) | Hits within this are on time; others are early or late. | 75 | app | Play along: Falling notes (`src/learn/`) | exists |
@@ -980,6 +981,20 @@ of being listed here.
 | `learn.doubleClickFullscreen` | Double-click for full screen | Double-click the falling notes to practise full screen; double-click again or Esc to leave. | On | app | Play along: Falling notes stage (`src/learn/LearnPage.tsx`) | exists |
 | `learn.fullscreenWindow` | Full screen fills the display | Full-screen practice also puts the window into macOS full screen; off = the app window only. | On | app | `src/learn/LearnPage.tsx`, `setWindowFullscreen` (bridge) | exists |
 | `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |
+| `learn.exercise.type` | Practice exercise | Generated scale, arpeggio, common progression or a Library song's chords. | Scale | app | Play along: Practice | exists |
+| `learn.exercise.tonic` | Exercise key | Pitch class for generated scales and progressions (0 = C). | C | app | Play along: Practice | exists |
+| `learn.exercise.scaleKind` | Exercise scale | Scale or mode generated from the shared scale catalog. | Major | app | Play along: Practice | exists |
+| `learn.exercise.octaves` | Exercise octaves | Range of generated scales and arpeggios. | 1 octave | app | Play along: Practice | exists |
+| `learn.exercise.hands` | Exercise hands | Right, left one octave lower, or both in parallel octaves. | Right | app | Play along: Practice | exists |
+| `learn.exercise.noteValue` | Exercise note value | Rhythm used by generated scale and arpeggio notes. | Quarter notes | app | Play along: Practice | exists |
+| `learn.exercise.direction` | Scale direction | Ascending, descending, or both. | Up and down | app | Play along: Practice | exists |
+| `learn.exercise.chordRoot` | Arpeggio root | Written root of the chord-library arpeggio. | C | app | Play along: Practice | exists |
+| `learn.exercise.chordQuality` | Arpeggio chord | Major, minor or dominant-seventh voicing from the chord library. | Major | app | Play along: Practice | exists |
+| `learn.exercise.inversions` | Arpeggio inversions | All valid positions or one selected inversion. | All inversions | app | Play along: Practice | exists |
+| `learn.exercise.progression` | Chord progression | Common chord chart generated in the selected key. | I–V–vi–IV | app | Play along: Practice | exists |
+| `learn.exercise.leftHand` | Progression left hand | Held bass root or root–fifth–octave broken pattern. | Bass root | app | Play along: Practice | exists |
+| `learn.exercise.qpm` | Exercise tempo | Base quarter-note tempo before the learning page's tempo percentage. | 60 bpm | app | Play along: Practice | exists |
+| `learn.exerciseProgress` | Generated exercise progress | Internal `LearnPrefs` registry keyed by generated exercise identity. | empty | app | `src/learn/learnStore.ts` | internal |
 | `hardware.midiAutoOpen` | Open MIDI inputs automatically | Open every MIDI keyboard as soon as it is connected; a port closed by hand stays closed. | On | app | `src/engine/EngineContext.tsx`, Settings › MIDI input | exists |
 | `hardware.midiClosedPorts` | MIDI inputs closed by hand | Internal: names auto-open skips. Not in the registry list. | none | app | `src/engine/EngineContext.tsx` | internal |
 | `ui.settingsShortcut` | D opens | What the D key opens: the full settings window or the quick sheet. | Full settings | app | `src/components/Shortcuts.tsx` | exists |

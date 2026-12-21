@@ -29,6 +29,8 @@ export interface SongNote {
   measure: number;
   /** Notated length in quarter notes (tied pieces summed). */
   beats: number;
+  /** Key-aware written name supplied by generated exercises. */
+  label?: string;
   /** Moved by octaves to fit the keyboard (see fitToKeyboard). */
   shifted?: number;
 }
