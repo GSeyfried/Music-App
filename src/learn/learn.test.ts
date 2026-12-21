@@ -4,7 +4,7 @@ import { beatBefore, buildSong, fitToKeyboard, measureAt, soundingAt, type Learn
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate } from "./transport";
 import { NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
 import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection, trimOrExtend, unchainLast } from "./sections";
-import { harmonyOf } from "./harmony";
+import { harmonyOf, keyInfo, noteRoles } from "./harmony";
 import { keyAxis, barRect } from "../instruments-ui/FallingNotes";
 import { keyRect } from "../instruments-ui/keyboardGeometry";
 
@@ -266,5 +266,27 @@ describe("selection editing", () => {
     expect(beatBefore(song, (b[2] + b[3]) / 2, 1)).toBeCloseTo(b[1]);
     expect(beatBefore(song, song.measures[0].beats[0], 3)).toBeCloseTo(song.measures[0].beats[0]);
     expect(beatBefore(song, b[0], 1)).toBeCloseTo(song.measures[0].beats[song.measures[0].beats.length - 1]);
+  });
+});
+
+describe("key and scale", () => {
+  it("G♭ major (Flying): tonic, spelled scale with C♭, signature, relative minor", () => {
+    const k = keyInfo(-6, false);
+    expect(k.name).toBe("G♭ major");
+    expect(k.scale).toEqual(["G♭", "A♭", "B♭", "C♭", "D♭", "E♭", "F"]);
+    expect(k.signature).toBe("6 flats: B♭ E♭ A♭ D♭ G♭ C♭");
+    expect(k.relative).toBe("E♭ minor");
+    expect(k.enharmonics).toEqual(["C♭ = B"]);
+    expect(k.pattern).toBe("whole – whole – half – whole – whole – whole – half");
+  });
+  it("A minor and C major; note roles with degrees", () => {
+    expect(keyInfo(0, true)).toMatchObject({ name: "A minor", relative: "C major", signature: "no sharps or flats", enharmonics: [] });
+    const roles = noteRoles([66, 71, 70, 71], -6, false);
+    expect(roles.map((r) => [r.name, r.degree, r.role])).toEqual([
+      ["G♭4", 1, "tonic (home)"],
+      ["B♭4", 3, "mediant"],
+      ["C♭5", 4, "subdominant"],
+    ]);
+    expect(noteRoles([61], 0, false)[0]).toMatchObject({ degree: null, role: "outside the key" });
   });
 });

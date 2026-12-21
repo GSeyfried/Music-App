@@ -124,6 +124,16 @@ While Loop is on, a bold "Loop end" line falls with the notes
   tempo, progress per (selection, hands) and recent passes. The last song
   reopens (`learn.lastWorkId`).
 
+## Key and scale panel
+
+With the theory overlay on, the side panel shows **Key: G♭ major** (from the
+measure's key signature and mode at the playhead), the tonic in plain words,
+and the relative key. Expanded (`learn.keyDetails`): the spelled scale with
+degrees, the whole/half-step pattern, the key signature, why a note is named
+as it is (each letter once, so C♭ = B in G♭ major), and each sounding note
+with its degree and role (tonic, dominant…, or outside the key). Flying is in
+G♭ major (six flats), so B is correctly written C♭.
+
 ## Keyboard range
 
 The default is the CT-S1's 61 keys (`learn.keyboard`). When a song reaches

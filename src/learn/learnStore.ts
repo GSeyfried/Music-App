@@ -26,7 +26,7 @@ import type { BarStyle, KeyMark } from "../instruments-ui/FallingNotes";
 import { getAppSetting, setAppSetting } from "../settings/appSettings";
 import type { WorkSummary, Work } from "../score/types";
 import { handsFilter, JUDGE_DEFAULTS, NoteStatus, PlayJudge, WaitJudge, waitSteps, waitSummary, type JudgeOptions, type PassSummary } from "./judge";
-import { harmonyOf, type Harmony } from "./harmony";
+import { harmonyOf, noteRoles, type Harmony, type NoteRole } from "./harmony";
 import { diagnose, type Diagnosis, type ExtraNote, type NoteAttempt } from "./diagnosis";
 import { SongOutput, type PlayNote, type Targets } from "./output";
 import {
@@ -81,6 +81,9 @@ export interface LearnSnapshot {
   keyStates: ReadonlyMap<number, DigitalKeyState>;
   keyColors: ReadonlyMap<number, string>;
   harmony: Harmony | null;
+  /** Key at the playhead (key signature + mode) and the notes sounding there, named in that key. */
+  keyNow: { fifths: number; minor: boolean } | null;
+  roles: NoteRole[];
   /** Measure order under the playhead. */
   measure: number;
   midiOut: MidiOutStatus | null;
@@ -167,6 +170,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       keyStates: EMPTY_MAP,
       keyColors: EMPTY_MAP,
       harmony: null,
+      keyNow: null,
+      roles: [],
       measure: 0,
       midiOut: null,
       prefs: emptyPrefs(),
@@ -872,11 +877,18 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     }
     if (getAppSetting("learn.theory")) {
       const sounding = soundingAt(song, Math.max(pos, 0)).map((n) => n.midi);
-      const hsig = sounding.join(",");
+      const m = song.measures[measureAt(song, pos)];
+      const fifths = m?.keyFifths ?? 0;
+      const minor = m?.keyMinor ?? false;
+      const hsig = `${sounding.join(",")}|${fifths}${minor}`;
       if (hsig !== this.lastHarmonySig) {
         this.lastHarmonySig = hsig;
-        const m = song.measures[measureAt(song, pos)];
-        this.set({ harmony: harmonyOf(sounding, m?.keyFifths ?? 0, m?.keyMinor ?? false) });
+        const key = this.snapshot.keyNow;
+        this.set({
+          harmony: harmonyOf(sounding, fifths, minor),
+          roles: noteRoles(sounding, fifths, minor),
+          keyNow: key && key.fifths === fifths && key.minor === minor ? key : { fifths, minor },
+        });
       }
     }
   }

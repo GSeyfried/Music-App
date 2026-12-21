@@ -20,6 +20,7 @@ import type { MidiOutPort } from "../engine/protocol";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { pitchLabel } from "../score/text";
 import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
+import { keyInfo } from "./harmony";
 import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast } from "./sections";
 import "./learn.css";
 
@@ -569,6 +570,49 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
 
 // ---- sidebar -------------------------------------------------------------------------------
 
+/** The key and scale, in plain words; expanded: the whole scale, why the names, and every sounding note's role. */
+function KeyPanel({ store }: { store: LearnStore }) {
+  const keyNow = useLearn(store, (s) => s.keyNow);
+  const roles = useLearn(store, (s) => s.roles);
+  const open = useAppSetting("learn.keyDetails");
+  if (!keyNow) return null;
+  const k = keyInfo(keyNow.fifths, keyNow.minor);
+  return (
+    <section className="learn-key">
+      <h3>Key: {k.name}</h3>
+      <p>
+        Home note (tonic) <b>{k.tonic}</b>: phrases tend to come to rest there. {k.minor ? "Minor: darker, built on a lowered 3rd." : "Major: bright, built on a major 3rd."} Same notes as {k.relative}.
+      </p>
+      <details open={open} onToggle={(e) => setAppSetting("learn.keyDetails", (e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>Scale and note names</summary>
+        <p className="learn-scale">
+          {k.scale.map((n, i) => (
+            <span key={n} data-tonic={i === 0 || undefined}>
+              <b>{n}</b>
+              <small>{i + 1}</small>
+            </span>
+          ))}
+        </p>
+        <p className="hint">
+          Steps: {k.pattern}. Key signature: {k.signature}. Every letter A–G is used once, so a note is named for its place in the scale
+          {k.enharmonics.length ? ` (that is why ${k.enharmonics.join(", ")} here)` : ""}.
+        </p>
+        {roles.length > 0 ? (
+          <ul className="learn-roles">
+            {roles.map((r) => (
+              <li key={r.midi} data-outside={r.degree === null || undefined}>
+                <b>{r.name}</b> {r.degree ? `· ${r.degree} · ${r.role}` : `· ${r.role}`}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="hint">Notes sounding at the playhead appear here with their place in the scale.</p>
+        )}
+      </details>
+    </section>
+  );
+}
+
 function Sidebar({ store }: { store: LearnStore }) {
   const last = useLearn(store, (s) => s.lastPass);
   const diagnosis = useLearn(store, (s) => s.diagnosis);
@@ -632,6 +676,7 @@ function Sidebar({ store }: { store: LearnStore }) {
           )}
         </section>
       )}
+      {theory && <KeyPanel store={store} />}
       {theory && (
         <section>
           <h3>Harmony (inferred)</h3>

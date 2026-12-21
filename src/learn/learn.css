@@ -101,3 +101,13 @@
 .learn-exercise-title {
   min-width: 150px;
 }
+
+/* Key and scale panel */
+.learn-key p { margin: 4px 0; }
+.learn-key summary { cursor: pointer; font-size: 12px; color: var(--muted, inherit); }
+.learn-scale { display: flex; flex-wrap: wrap; gap: 6px; }
+.learn-scale span { display: inline-flex; flex-direction: column; align-items: center; min-width: 26px; padding: 2px 4px; border-radius: 6px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.learn-scale span[data-tonic] { outline: 2px solid color-mix(in srgb, currentColor 45%, transparent); }
+.learn-scale small { opacity: 0.6; font-size: 10px; }
+.learn-roles { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; }
+.learn-roles li[data-outside] { opacity: 0.75; font-style: italic; }

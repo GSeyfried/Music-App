@@ -6,7 +6,7 @@
 // Example: G B♭ D with G in the bass in B♭ major → "G minor", root position,
 // "Root – minor 3rd – perfect 5th (3 + 4 semitones)", vi.
 
-import { formatName, spellAbove, spellMidi, type SpelledPitch } from "../music/spelling";
+import { formatName, formatPitch, midiOf, spellAbove, spellMidi, type Letter, type SpelledPitch } from "../music/spelling";
 
 interface Quality {
   id: string;
@@ -118,4 +118,95 @@ function describe(rootPc: number, q: Quality, bass: number, keyFifths: number, k
   const numeral = degree >= 0 ? (q.minorCase ? ROMAN[degree].toLowerCase() : ROMAN[degree]) + q.suffix : null;
   const rootName = formatName(root);
   return { name: `${rootName} ${q.name}`, root: rootName, quality: q.name, inversion, tones, structure, steps, roman: numeral, interval: null };
+}
+
+// ---- Key and scale -----------------------------------------------------------------------
+
+const MAJOR_TONIC_BY_FIFTHS: Record<number, [Letter, number]> = {
+  [-7]: ["C", -1], [-6]: ["G", -1], [-5]: ["D", -1], [-4]: ["A", -1], [-3]: ["E", -1], [-2]: ["B", -1], [-1]: ["F", 0],
+  0: ["C", 0], 1: ["G", 0], 2: ["D", 0], 3: ["A", 0], 4: ["E", 0], 5: ["B", 0], 6: ["F", 1], 7: ["C", 1],
+};
+const DEGREE_NAMES = ["tonic", "supertonic", "mediant", "subdominant", "dominant", "submediant", "leading tone"];
+const SHARP_ORDER: Letter[] = ["F", "C", "G", "D", "A", "E", "B"];
+
+export interface KeyInfo {
+  /** "G♭ major" */
+  name: string;
+  tonic: string;
+  minor: boolean;
+  /** Spelled scale from the tonic: ["G♭", "A♭", …]. */
+  scale: string[];
+  /** "whole – whole – half – …" */
+  pattern: string;
+  /** "6 flats: B♭ E♭ A♭ D♭ G♭ C♭" or "no sharps or flats" */
+  signature: string;
+  /** "E♭ minor" */
+  relative: string;
+  /** Notes in the key whose names differ from the usual black/white-key name (C♭ = B). */
+  enharmonics: string[];
+}
+
+export interface NoteRole {
+  midi: number;
+  /** Spelled in the key: "C♭4" */
+  name: string;
+  /** 1–7 in the key, or null when the note is outside it. */
+  degree: number | null;
+  /** "tonic (home)", "dominant", "outside the key" */
+  role: string;
+}
+
+/** The key from a key signature (fifths, −7…7) and mode. */
+export function keyInfo(fifths: number, minor: boolean): KeyInfo {
+  const f = Math.max(-7, Math.min(7, Math.round(fifths)));
+  const [mLetter, mAlter] = MAJOR_TONIC_BY_FIFTHS[f];
+  const majorTonic: SpelledPitch = { letter: mLetter, alter: mAlter, octave: 4 };
+  const minorTonic = spellAbove(majorTonic, 5, 9);
+  const tonic = minor ? minorTonic : majorTonic;
+  const steps = minor ? MINOR_STEPS : MAJOR_STEPS;
+  const scalePitches = steps.map((s, i) => spellAbove(tonic, i, s));
+  const scale = scalePitches.map(formatName);
+  const gaps = [...steps.slice(1), 12].map((s, i) => s - steps[i]);
+  const pattern = gaps.map((g) => (g === 2 ? "whole" : g === 1 ? "half" : "step and a half")).join(" – ");
+  const order = f >= 0 ? SHARP_ORDER : [...SHARP_ORDER].reverse();
+  const accs = order.slice(0, Math.abs(f)).map((l) => `${l}${f >= 0 ? "♯" : "♭"}`);
+  const signature = f === 0 ? "no sharps or flats" : `${Math.abs(f)} ${f > 0 ? "sharp" : "flat"}${Math.abs(f) > 1 ? "s" : ""}: ${accs.join(" ")}`;
+  const relTonic = minor ? majorTonic : minorTonic;
+  const common = (p: SpelledPitch) => formatName(spellMidi(midiOf(p), { keyFifths: 0 }));
+  // Sharps/flats that land on a white key (C♭ = B, E♯ = F…): the ones that surprise.
+  const enharmonics = scalePitches.filter((p) => p.alter !== 0 && !/[♯♭𝄪𝄫]/.test(common(p))).map((p) => `${formatName(p)} = ${common(p)}`);
+  return {
+    name: `${formatName(tonic)} ${minor ? "minor" : "major"}`,
+    tonic: formatName(tonic),
+    minor,
+    scale,
+    pattern,
+    signature,
+    relative: `${formatName(relTonic)} ${minor ? "major" : "minor"}`,
+    enharmonics,
+  };
+}
+
+/** Each note named in the key, with its scale degree (or "outside the key"). Lowest first, no repeats. */
+export function noteRoles(midis: readonly number[], fifths: number, minor: boolean): NoteRole[] {
+  const k = keyInfo(fifths, minor);
+  const tonicPc = pc(midiOf({ ...parseName(k.tonic), octave: 4 }));
+  const steps = minor ? MINOR_STEPS : MAJOR_STEPS;
+  return [...new Set(midis)]
+    .sort((a, b) => a - b)
+    .map((midi) => {
+      const rel = pc(midi - tonicPc);
+      const i = steps.indexOf(rel);
+      const name = formatPitch(spellMidi(midi, { keyFifths: fifths }));
+      if (i < 0) return { midi, name, degree: null, role: "outside the key" };
+      const role = i === 0 ? "tonic (home)" : i === 6 && minor ? "subtonic" : DEGREE_NAMES[i];
+      return { midi, name, degree: i + 1, role };
+    });
+}
+
+function parseName(name: string): { letter: Letter; alter: number } {
+  const letter = name[0] as Letter;
+  const rest = name.slice(1);
+  const alter = [...rest].reduce((a, c) => a + (c === "♯" ? 1 : c === "♭" ? -1 : c === "𝄪" ? 2 : c === "𝄫" ? -2 : 0), 0);
+  return { letter, alter };
 }

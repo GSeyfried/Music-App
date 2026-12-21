@@ -721,6 +721,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.metronome": boolean;
   "learn.loop": boolean;
   "learn.loopLine": boolean;
+  "learn.keyDetails": boolean;
   "learn.color.loopEnd": string;
   "learn.loopRepeats": number;
   "learn.restSeconds": number;
@@ -1239,6 +1240,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.metronome": false,
   "learn.loop": true,
   "learn.loopLine": true,
+  "learn.keyDetails": false,
   "learn.color.loopEnd": "#f5a524",
   "learn.loopRepeats": 0,
   "learn.restSeconds": 0,
@@ -5351,6 +5353,16 @@ export const SETTINGS: SettingDef[] = [
     description: "After a pass at 100% tempo at the target accuracy, select the next section.",
     category: "Falling notes",
     tier: "preferences",
+    scope: "app",
+  },
+  {
+    id: "learn.keyDetails",
+    source: "app",
+    kind: "bool",
+    label: "Key panel expanded",
+    description: "Show the whole scale, why notes are named as they are, and every sounding note's place in the scale under Key in the falling-notes side panel.",
+    category: "Falling notes",
+    tier: "advanced",
     scope: "app",
   },
   {
