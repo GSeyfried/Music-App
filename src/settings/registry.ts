@@ -25,6 +25,7 @@ import type { ContourAlignment, GlideCurve, GlideLengthMode, GlidePlacement } fr
 import { CLOSE_CENTS, CONFIDENT_CLARITY, IN_TUNE_CENTS, STALE_MS } from "../lib/tuner";
 import { DEFAULT_NOISE_CONFIG, type NoiseClickBleed, type NoiseLearnMode } from "../noise/types";
 import { EFFECT_DEFS, MAX_EFFECTS_PER_TRACK, effectParamSettingId, effectTableDefaults, type EffectKind, type EffectPreset } from "../effects/types";
+import type { ScaleKind } from "../practice/types";
 
 /** day-to-day controls are shown in place; the rest live in the advanced pop-up or Preferences. */
 export type SettingTier = "daily" | "advanced" | "preferences" | "internal";
@@ -736,6 +737,21 @@ export interface AppSettings extends EffectParamSettings {
   "learn.sidebar": boolean;
   /** Internal: the song last opened in Play along: Falling notes. */
   "learn.lastWorkId": string;
+  "learn.exercise.type": "scale" | "arpeggio" | "progression" | "song";
+  "learn.exercise.tonic": number;
+  "learn.exercise.scaleKind": ScaleKind;
+  "learn.exercise.octaves": "1" | "2";
+  "learn.exercise.hands": "right" | "left" | "both";
+  "learn.exercise.noteValue": "quarter" | "eighth" | "sixteenth";
+  "learn.exercise.direction": "up" | "down" | "upDown";
+  "learn.exercise.chordRoot": string;
+  "learn.exercise.chordQuality": "major" | "minor" | "dominant-7";
+  "learn.exercise.inversions": "all" | "0" | "1" | "2" | "3";
+  "learn.exercise.progression": "I-V-vi-IV" | "ii-V-I" | "I-vi-IV-V" | "12-bar-blues" | "i-VI-III-VII";
+  "learn.exercise.leftHand": "root" | "broken";
+  "learn.exercise.qpm": number;
+  /** Internal: LearnPrefs keyed by generated exercise id. */
+  "learn.exerciseProgress": Record<string, unknown>;
   "ui.settingsShortcut": "full" | "sheet";
   /** Internal: MIDI input names the user closed by hand (auto-open skips them). */
   "hardware.midiClosedPorts": string[];
@@ -1225,6 +1241,20 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.theory": false,
   "learn.sidebar": true,
   "learn.lastWorkId": "",
+  "learn.exercise.type": "scale",
+  "learn.exercise.tonic": 0,
+  "learn.exercise.scaleKind": "major",
+  "learn.exercise.octaves": "1",
+  "learn.exercise.hands": "right",
+  "learn.exercise.noteValue": "quarter",
+  "learn.exercise.direction": "upDown",
+  "learn.exercise.chordRoot": "C",
+  "learn.exercise.chordQuality": "major",
+  "learn.exercise.inversions": "all",
+  "learn.exercise.progression": "I-V-vi-IV",
+  "learn.exercise.leftHand": "root",
+  "learn.exercise.qpm": 60,
+  "learn.exerciseProgress": {},
   "ui.settingsShortcut": "full",
   "hardware.midiClosedPorts": [],
   "score.falling.lookaheadSeconds": 4,
@@ -5439,6 +5469,60 @@ export const SETTINGS: SettingDef[] = [
     category: "Falling notes",
     tier: "preferences",
     scope: "app",
+  },
+  {
+    id: "learn.exercise.type", source: "app", kind: "choice", label: "Practice exercise", description: "The generated material shown on Play along: Practice.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "scale", label: "Scale" }, { value: "arpeggio", label: "Arpeggio" }, { value: "progression", label: "Chord progression" }, { value: "song", label: "A song's chords" }],
+  },
+  {
+    id: "learn.exercise.tonic", source: "app", kind: "number", min: 0, max: 11, step: 1, label: "Exercise key", description: "Pitch class of the generated scale or progression (0 = C, 11 = B).", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.exercise.scaleKind", source: "app", kind: "choice", label: "Exercise scale", description: "Scale or mode generated for keyboard practice.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [
+      ["major", "Major"], ["naturalMinor", "Natural minor"], ["harmonicMinor", "Harmonic minor"], ["melodicMinor", "Melodic minor"],
+      ["dorian", "Dorian"], ["phrygian", "Phrygian"], ["lydian", "Lydian"], ["mixolydian", "Mixolydian"], ["locrian", "Locrian"],
+      ["majorPentatonic", "Major pentatonic"], ["minorPentatonic", "Minor pentatonic"], ["blues", "Blues"], ["chromatic", "Chromatic"],
+    ].map(([value, label]) => ({ value, label })),
+  },
+  {
+    id: "learn.exercise.octaves", source: "app", kind: "choice", label: "Exercise octaves", description: "One or two octaves for generated scales and arpeggios.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "1", label: "1 octave" }, { value: "2", label: "2 octaves" }],
+  },
+  {
+    id: "learn.exercise.hands", source: "app", kind: "choice", label: "Exercise hands", description: "Generate the right hand, left hand one octave lower, or parallel octaves in both hands.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "right", label: "Right" }, { value: "left", label: "Left" }, { value: "both", label: "Both" }],
+  },
+  {
+    id: "learn.exercise.noteValue", source: "app", kind: "choice", label: "Exercise note value", description: "Rhythmic value used by generated scale and arpeggio notes.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "quarter", label: "Quarter notes" }, { value: "eighth", label: "Eighth notes" }, { value: "sixteenth", label: "Sixteenth notes" }],
+  },
+  {
+    id: "learn.exercise.direction", source: "app", kind: "choice", label: "Scale direction", description: "Generate a scale ascending, descending, or in both directions.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "up", label: "Up" }, { value: "down", label: "Down" }, { value: "upDown", label: "Up and down" }],
+  },
+  {
+    id: "learn.exercise.chordRoot", source: "app", kind: "choice", label: "Arpeggio root", description: "Written root of the generated chord arpeggio.", category: "Falling notes", tier: "daily", scope: "app",
+    options: ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"].map((value) => ({ value, label: value.replace("b", "♭").replace("#", "♯") })),
+  },
+  {
+    id: "learn.exercise.chordQuality", source: "app", kind: "choice", label: "Arpeggio chord", description: "Chord quality used for the generated arpeggio.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "major", label: "Major" }, { value: "minor", label: "Minor" }, { value: "dominant-7", label: "Dominant 7" }],
+  },
+  {
+    id: "learn.exercise.inversions", source: "app", kind: "choice", label: "Arpeggio inversions", description: "Practise every valid inversion or one selected position.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "all", label: "All inversions" }, { value: "0", label: "Root position" }, { value: "1", label: "1st inversion" }, { value: "2", label: "2nd inversion" }, { value: "3", label: "3rd inversion" }],
+  },
+  {
+    id: "learn.exercise.progression", source: "app", kind: "choice", label: "Chord progression", description: "Common progression generated as one chord per measure.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "I-V-vi-IV", label: "I–V–vi–IV" }, { value: "ii-V-I", label: "ii–V–I" }, { value: "I-vi-IV-V", label: "I–vi–IV–V" }, { value: "12-bar-blues", label: "12-bar blues" }, { value: "i-VI-III-VII", label: "i–VI–III–VII" }],
+  },
+  {
+    id: "learn.exercise.leftHand", source: "app", kind: "choice", label: "Progression left hand", description: "Play a held bass root or a root–fifth–octave broken-chord pattern.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "root", label: "Bass root" }, { value: "broken", label: "Broken chord" }],
+  },
+  {
+    id: "learn.exercise.qpm", source: "app", kind: "number", min: 30, max: 180, step: 5, label: "Exercise tempo", description: "Quarter-note tempo of generated practice material before the learning page's tempo percentage is applied.", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
     id: "ui.settingsShortcut",

@@ -100,6 +100,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private tr: TransportState = initialTransport();
   private output = new SongOutput();
   private work: Work | null = null;
+  /** Generated items persist in app settings rather than mutating a Library work. */
+  private generatedId: string | null = null;
   private rawSong: LearnSong | null = null;
   private practiced: SongNote[] = [];
   /** song note index → index in `practiced`, −1 when not practised in this pass. */
@@ -202,6 +204,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       const song = buildSong(score, seq.occurrences, part.id);
       if (song.notes.length === 0) throw new Error("The score has no notes to play.");
       this.work = work;
+      this.generatedId = null;
       this.rawSong = song;
       const prefs = readPrefs(work.practice);
       setAppSetting("learn.lastWorkId", workId);
@@ -212,6 +215,29 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     } finally {
       this.set({ loading: false });
     }
+  }
+
+  /** Open a virtual exercise without any Library calls. */
+  openGenerated(id: string, title: string, song: LearnSong): void {
+    this.stop();
+    this.flushSave();
+    this.work = null;
+    this.generatedId = id;
+    this.rawSong = song;
+    const registry = getAppSetting("learn.exerciseProgress") as Record<string, LearnPrefs>;
+    const prefs = registry[id] ? readPrefs({ learn: registry[id] }) : emptyPrefs();
+    this.set({ loading: false, error: null, workId: id, title: title || song.title, prefs, mode: prefs.mode, hands: prefs.hands, tempo: prefs.tempo, lastPass: null, diagnosis: null, pass: 0 });
+    this.applySong(song, true);
+  }
+
+  /** Leave a generated item when returning to the Library-song page. */
+  clearGenerated(): void {
+    if (!this.generatedId) return;
+    this.stop();
+    this.flushSave();
+    this.generatedId = null;
+    this.rawSong = null;
+    this.set({ workId: null, title: "", song: null, sections: [], selection: { first: 0, last: 0 }, prefs: emptyPrefs(), rangeNote: null, lastPass: null, diagnosis: null });
   }
 
   private applySong(raw: LearnSong, fresh: boolean): void {
@@ -798,6 +824,12 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private flushSave(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    const generatedId = this.generatedId;
+    if (generatedId && generatedId === this.snapshot.workId) {
+      const registry = getAppSetting("learn.exerciseProgress") as Record<string, LearnPrefs>;
+      setAppSetting("learn.exerciseProgress", { ...registry, [generatedId]: this.snapshot.prefs });
+      return;
+    }
     const work = this.work;
     if (!work || work.id !== this.snapshot.workId) return;
     const practice = { ...((work.practice as Record<string, unknown> | null) ?? {}), learn: this.snapshot.prefs };

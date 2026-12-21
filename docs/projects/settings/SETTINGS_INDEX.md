@@ -976,6 +976,20 @@ of being listed here.
 | `learn.theory` | Show harmony | Show the chord at the playhead (root, quality, inversion, intervals, Roman numeral) in the side panel. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.sidebar` | Side panel | Show progress, harmony and settings beside the falling notes. | On | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |
+| `learn.exercise.type` | Practice exercise | Generated scale, arpeggio, common progression or a Library song's chords. | Scale | app | Play along: Practice | exists |
+| `learn.exercise.tonic` | Exercise key | Pitch class for generated scales and progressions (0 = C). | C | app | Play along: Practice | exists |
+| `learn.exercise.scaleKind` | Exercise scale | Scale or mode generated from the shared scale catalog. | Major | app | Play along: Practice | exists |
+| `learn.exercise.octaves` | Exercise octaves | Range of generated scales and arpeggios. | 1 octave | app | Play along: Practice | exists |
+| `learn.exercise.hands` | Exercise hands | Right, left one octave lower, or both in parallel octaves. | Right | app | Play along: Practice | exists |
+| `learn.exercise.noteValue` | Exercise note value | Rhythm used by generated scale and arpeggio notes. | Quarter notes | app | Play along: Practice | exists |
+| `learn.exercise.direction` | Scale direction | Ascending, descending, or both. | Up and down | app | Play along: Practice | exists |
+| `learn.exercise.chordRoot` | Arpeggio root | Written root of the chord-library arpeggio. | C | app | Play along: Practice | exists |
+| `learn.exercise.chordQuality` | Arpeggio chord | Major, minor or dominant-seventh voicing from the chord library. | Major | app | Play along: Practice | exists |
+| `learn.exercise.inversions` | Arpeggio inversions | All valid positions or one selected inversion. | All inversions | app | Play along: Practice | exists |
+| `learn.exercise.progression` | Chord progression | Common chord chart generated in the selected key. | I–V–vi–IV | app | Play along: Practice | exists |
+| `learn.exercise.leftHand` | Progression left hand | Held bass root or root–fifth–octave broken pattern. | Bass root | app | Play along: Practice | exists |
+| `learn.exercise.qpm` | Exercise tempo | Base quarter-note tempo before the learning page's tempo percentage. | 60 bpm | app | Play along: Practice | exists |
+| `learn.exerciseProgress` | Generated exercise progress | Internal `LearnPrefs` registry keyed by generated exercise identity. | empty | app | `src/learn/learnStore.ts` | internal |
 | `hardware.midiAutoOpen` | Open MIDI inputs automatically | Open every MIDI keyboard as soon as it is connected; a port closed by hand stays closed. | On | app | `src/engine/EngineContext.tsx`, Settings › MIDI input | exists |
 | `hardware.midiClosedPorts` | MIDI inputs closed by hand | Internal: names auto-open skips. Not in the registry list. | none | app | `src/engine/EngineContext.tsx` | internal |
 | `ui.settingsShortcut` | D opens | What the D key opens: the full settings window or the quick sheet. | Full settings | app | `src/components/Shortcuts.tsx` | exists |
