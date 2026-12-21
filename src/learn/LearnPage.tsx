@@ -532,6 +532,8 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
   const accompany = useAppSetting("learn.accompany");
   const backOn = useAppSetting("learn.wait.backOnMistake");
   const backBeats = useAppSetting("learn.wait.backBeats");
+  const backTo = useAppSetting("learn.wait.backTo");
+  const backLabel = backTo === "start" ? "Back to start" : backTo === "measure" ? "Back to measure" : `Back ${backBeats}`;
   return (
     <div className="learn-controls">
       <Button size="lg" icon={playing ? "pause" : "play"} disabled={!song} onPress={() => store.togglePlay()} title="Play / pause (K)">
@@ -556,11 +558,18 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
           size="sm"
           variant={backOn ? "solid" : "outline"}
           pressed={backOn}
-          title={`Wait for me: each wrong key sends the music back ${backBeats} beat${backBeats === 1 ? "" : "s"} (set the number in options)`}
+          title="Wait for me: a wrong key sends the music back (choose how far next to this button)"
           onPress={() => setAppSetting("learn.wait.backOnMistake", !backOn)}
         >
-          Back {backBeats} on mistake
+          {backLabel} on mistake
         </Button>
+      )}
+      {mode === "wait" && backOn && (
+        <select className="learn-back-to" aria-label="How far back on a mistake" value={backTo} onChange={(e) => setAppSetting("learn.wait.backTo", e.target.value as "beats" | "measure" | "start")}>
+          <option value="beats">{backBeats} beat{backBeats === 1 ? "" : "s"}</option>
+          <option value="measure">Start of the measure</option>
+          <option value="start">Start of the selection</option>
+        </select>
       )}
       {full && (
         <Button size="sm" variant="ghost" title="Leave full screen (Esc)" onPress={onExitFull}>
@@ -741,6 +750,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.loopLine",
             "learn.groupLines",
             "learn.color.loopEnd",
+            "learn.wait.backTo",
             "learn.wait.backBeats",
             "learn.wait.strict",
             "learn.wait.requireHeld",

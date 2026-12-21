@@ -43,7 +43,7 @@ import {
   type Section,
   type Selection,
 } from "./sections";
-import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote, beatBefore } from "./song";
+import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote, backTarget } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate, type TransportState } from "./transport";
 
 export type LearnMode = "listen" | "wait" | "play";
@@ -817,7 +817,11 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     if (now - this.lastBackMs < BACK_DEBOUNCE_MS) return;
     this.lastBackMs = now;
     const { start } = selectionTimes(song, this.snapshot.selection);
-    const target = Math.max(start, beatBefore(song, j.current.time, getAppSetting("learn.wait.backBeats")));
+    const to = getAppSetting("learn.wait.backTo");
+    const target = backTarget(song, j.current.time, start, to, getAppSetting("learn.wait.backBeats"));
+    // Resets (measure / start): already on the first note there, so stay instead of going further back.
+    const firstThere = j.steps.find((s) => s.time >= target - 1e-6);
+    if (to !== "beats" && firstThere === j.current) return;
     j.reset(target);
     const step = j.current;
     this.output.stop();

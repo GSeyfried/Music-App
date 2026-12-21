@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MeasureOccurrence, Score, ScoreEvent } from "../score/types";
-import { beatBefore, buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
+import { backTarget, beatBefore, buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate } from "./transport";
 import { NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
 import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection, trimOrExtend, unchainLast } from "./sections";
@@ -288,5 +288,19 @@ describe("key and scale", () => {
       ["C♭5", 4, "subdominant"],
     ]);
     expect(noteRoles([61], 0, false)[0]).toMatchObject({ degree: null, role: "outside the key" });
+  });
+});
+
+describe("back on mistake targets", () => {
+  it("beats, start of the measure, start of the selection; never before the selection", () => {
+    const { score: sc, occ } = score();
+    const song = buildSong(sc, occ);
+    const m1 = song.measures[1];
+    const t = m1.beats[2];
+    expect(backTarget(song, t, 0, "beats", 1)).toBeCloseTo(m1.beats[1]);
+    expect(backTarget(song, t, 0, "measure", 1)).toBeCloseTo(m1.start);
+    expect(backTarget(song, m1.start, 0, "measure", 1)).toBeCloseTo(m1.start);
+    expect(backTarget(song, t, 0, "start", 1)).toBe(0);
+    expect(backTarget(song, t, m1.beats[2], "beats", 4)).toBeCloseTo(m1.beats[2]);
   });
 });

@@ -16,7 +16,7 @@
 .learn[data-full] .learn-keys { --learn-keys-max-h: 30vh; }
 .learn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .learn-toolbar .segmented { display: flex; align-items: center; gap: 6px; }
-.learn-song select, .learn-out select, .learn-banner select {
+.learn-song select, .learn-out select, .learn-banner select, .learn-back-to {
   background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 320px;
 }
 .learn-tempo { display: flex; align-items: center; gap: 4px; }

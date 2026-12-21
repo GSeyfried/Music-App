@@ -83,7 +83,9 @@ hand. `learn.guideVelocity` optionally plays your own hand quietly as a guide.
 - **Back N on mistake** (Wait for me, button; `learn.wait.backOnMistake`,
   `learn.wait.backBeats` default 1): a wrong key sends the music back N beats
   from the beat of the awaited note (never before the selection), so you
-  replay the run-up. Wrong keys within 400 ms of a jump count once. Play along
+  replay the run-up. `learn.wait.backTo` can instead reset to the start of
+  the measure or of the selection; a reset never goes further back when you
+  are already on its first note. Wrong keys within 400 ms of a jump count once. Play along
   mode does not jump back (PENDING if wanted).
 
 ## Sections and progress

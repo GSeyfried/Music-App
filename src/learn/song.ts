@@ -356,3 +356,15 @@ export function beatBefore(song: LearnSong, t: number, beats: number): number {
   while (k + 1 < grid.length && grid[k + 1] <= t + 1e-6) k++;
   return grid[Math.max(0, k - Math.max(0, Math.round(beats)))];
 }
+
+export type BackTo = "beats" | "measure" | "start";
+
+/**
+ * Where "back on mistake" goes from the awaited note at `t`: `beats` beats
+ * back (beatBefore), the start of its measure, or the start of the selection
+ * (`selStart`). Never before the selection.
+ */
+export function backTarget(song: LearnSong, t: number, selStart: number, to: BackTo, beats: number): number {
+  const target = to === "start" ? selStart : to === "measure" ? (song.measures[measureAt(song, t + 1e-6)]?.start ?? selStart) : beatBefore(song, t, beats);
+  return Math.max(selStart, target);
+}

@@ -83,3 +83,34 @@ describe("LearnStore back on mistake", () => {
     store.dispose();
   });
 });
+
+describe("LearnStore reset on mistake", () => {
+  it("back to start: jumps to the first note, and a mistake there does not jump again", () => {
+    const client = { kind: "mock", call: vi.fn(), subscribe: vi.fn() } as unknown as EngineClient;
+    let t = 1000;
+    const store = new LearnStore(client, () => t);
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
+    store.openGenerated("exercise:reset", "Reset test", song);
+    store.setMode("wait");
+    setAppSetting("learn.wait.backOnMistake", true);
+    setAppSetting("learn.wait.backTo", "start");
+    const key = (note: number, on = true) => store.midi({ kind: on ? "noteOn" : "noteOff", note, velocity: on ? 90 : 0, channel: 0, portId: "p", hostTimeNs: 0, outputFrame: null, transportFrame: null, inputFrame: null } as never);
+    for (const n of song.notes.slice(0, 3)) {
+      t += 2000;
+      store.tick();
+      key(n.midi);
+      key(n.midi, false);
+    }
+    t += 2000;
+    store.tick();
+    const judge = () => (store as unknown as { waitJ: { current: { time: number }; index: number } }).waitJ;
+    key(1);
+    key(1, false);
+    expect(judge().index).toBe(0);
+    t += 1000;
+    key(2);
+    key(2, false);
+    expect(judge().index).toBe(0);
+    store.dispose();
+  });
+});

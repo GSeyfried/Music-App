@@ -743,6 +743,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.wait.autoStart": boolean;
   "learn.wait.backOnMistake": boolean;
   "learn.wait.backBeats": number;
+  "learn.wait.backTo": "beats" | "measure" | "start";
   "learn.play.windowMs": number;
   "learn.play.perfectMs": number;
   "learn.theory": boolean;
@@ -1263,6 +1264,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.wait.autoStart": true,
   "learn.wait.backOnMistake": false,
   "learn.wait.backBeats": 1,
+  "learn.wait.backTo": "beats",
   "learn.play.windowMs": 180,
   "learn.play.perfectMs": 75,
   "learn.theory": false,
@@ -5562,6 +5564,21 @@ export const SETTINGS: SettingDef[] = [
     category: "Falling notes",
     tier: "daily",
     scope: "app",
+  },
+  {
+    id: "learn.wait.backTo",
+    source: "app",
+    kind: "choice",
+    label: "Back on mistake goes to",
+    description: "How far a wrong key sends Wait for me back: a few beats (Beats back on mistake), the start of the measure, or the start of the selection (the song's start when nothing smaller is selected). The resets never go further back when you are already on their first note.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "beats", label: "A few beats" },
+      { value: "measure", label: "Start of the measure" },
+      { value: "start", label: "Start of the selection" },
+    ],
   },
   {
     id: "learn.wait.backBeats",
