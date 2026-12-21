@@ -773,6 +773,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.theory": boolean;
   "learn.sidebar": boolean;
   "learn.doubleClickFullscreen": boolean;
+  "learn.fullscreenLearnOpen": boolean;
   "learn.fullscreenHelp": boolean;
   "learn.helpPauses": boolean;
   "learn.otherHandBars": "hide" | "dim";
@@ -824,6 +825,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.voicing": FundamentalsVoicing;
   "learn.fundamentals.holdCommonTones": boolean;
   "learn.fundamentals.judging": FundamentalsJudging;
+  "learn.fundamentals.view": "modules" | "practice";
   "learn.fundamentals.noteNames": boolean;
   "learn.fundamentals.fingerings": boolean;
   "learn.fundamentals.conceptLabels": boolean;
@@ -1346,6 +1348,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.theory": false,
   "learn.sidebar": true,
   "learn.doubleClickFullscreen": true,
+  "learn.fullscreenLearnOpen": false,
   "learn.fullscreenHelp": true,
   "learn.helpPauses": true,
   "learn.otherHandBars": "hide",
@@ -1393,6 +1396,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.voicing": "closest",
   "learn.fundamentals.holdCommonTones": false,
   "learn.fundamentals.judging": "exercise",
+  "learn.fundamentals.view": "modules",
   "learn.fundamentals.noteNames": true,
   "learn.fundamentals.fingerings": false,
   "learn.fundamentals.conceptLabels": true,
@@ -5939,6 +5943,9 @@ export const SETTINGS: SettingDef[] = [
       { value: "hide", label: "Hide" },
       { value: "dim", label: "Show dimmed" },
     ],
+  },
+  {
+    id: "learn.fullscreenLearnOpen", source: "app", kind: "bool", label: "Learn panel open in full screen", description: "Generated exercises show a Learn pill in full screen; on keeps its panel (the exercise, the key, what to practise and the chord you are playing) open.", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
     id: "learn.fullscreenHelp",

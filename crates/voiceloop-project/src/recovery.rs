@@ -63,13 +63,28 @@ pub fn find(recovery_dir: &Path) -> Result<Option<RecoveryInfo>> {
     let marker = recovery_dir.join(MARKER_FILE);
     let bytes = match fs::read(&marker) {
         Ok(b) => b,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // A crash during the first autosave can leave the package behind
+            // before its marker is committed. It is not recoverable or shown
+            // to the user, so do not let it live in app data forever.
+            discard(recovery_dir)?;
+            return Ok(None);
+        }
         Err(e) => return Err(ProjectError::io("read", &marker, e)),
     };
-    let Ok(info) = serde_json::from_slice::<RecoveryInfo>(&bytes) else { return Ok(None) };
+    let Ok(info) = serde_json::from_slice::<RecoveryInfo>(&bytes) else {
+        discard(recovery_dir)?;
+        return Ok(None);
+    };
     match package::open_package(&recovery_dir.join(SESSION_DIR)) {
         Ok(_) => Ok(Some(info)),
-        Err(_) => Ok(None),
+        // Do not delete a recovery written by a newer app, or data that is
+        // merely inaccessible because of a transient filesystem error.
+        Err(e @ (ProjectError::UnsupportedVersion { .. } | ProjectError::Io { .. })) => Err(e),
+        Err(_) => {
+            discard(recovery_dir)?;
+            Ok(None)
+        }
     }
 }
 
@@ -89,6 +104,21 @@ pub fn discard(recovery_dir: &Path) -> Result<()> {
     let pkg = recovery_dir.join(SESSION_DIR);
     if pkg.exists() {
         fs::remove_dir_all(&pkg).map_err(|e| ProjectError::io("remove", &pkg, e))?;
+    }
+    // Atomic writes normally remove their own siblings. A process kill can
+    // strand one; only names carrying our private temp marker are touched.
+    if let Ok(entries) = fs::read_dir(recovery_dir) {
+        for entry in entries.flatten() {
+            if !entry.file_name().to_string_lossy().contains(util::TEMP_MARKER) {
+                continue;
+            }
+            let path = entry.path();
+            if path.is_dir() {
+                let _ = fs::remove_dir_all(path);
+            } else {
+                let _ = fs::remove_file(path);
+            }
+        }
     }
     Ok(())
 }
@@ -138,5 +168,30 @@ mod tests {
         fs::write(package_dir(&rec).join(package::PROJECT_FILE), b"{").unwrap();
         fs::remove_file(package_dir(&rec).join(package::PREVIOUS_FILE)).ok();
         assert_eq!(find(&rec).unwrap(), None);
+        assert!(!rec.join(MARKER_FILE).exists());
+        assert!(!package_dir(&rec).exists());
+    }
+
+    #[test]
+    fn startup_removes_unmarked_and_interrupted_recovery_artifacts() {
+        let rec = crate::test_dir("recovery-orphan");
+        fs::create_dir_all(package_dir(&rec)).unwrap();
+        fs::write(package_dir(&rec).join("orphan"), b"audio").unwrap();
+        fs::write(rec.join("recovery.json.tmp-dead-process"), b"partial").unwrap();
+
+        assert_eq!(find(&rec).unwrap(), None);
+        assert!(!package_dir(&rec).exists());
+        assert!(!rec.join("recovery.json.tmp-dead-process").exists());
+    }
+
+    #[test]
+    fn startup_removes_a_malformed_marker_and_its_package() {
+        let rec = crate::test_dir("recovery-marker-bad");
+        fs::create_dir_all(package_dir(&rec)).unwrap();
+        fs::write(rec.join(MARKER_FILE), b"{").unwrap();
+
+        assert_eq!(find(&rec).unwrap(), None);
+        assert!(!rec.join(MARKER_FILE).exists());
+        assert!(!package_dir(&rec).exists());
     }
 }

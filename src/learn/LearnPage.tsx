@@ -137,7 +137,11 @@ export function LearnPage() {
 }
 
 /** `ownsHands`: the page header has its own Hands control, so the toolbar's is hidden. */
-export function LearnSurface({ store, header, ownsHands = false }: { store: LearnStore; header: ReactNode; ownsHands?: boolean }) {
+/**
+ * `fullscreenInfo`: a collapsible "Learn" panel shown on the stage in full screen (what the
+ * exercise is and what to do), alongside what you are playing right now.
+ */
+export function LearnSurface({ store, header, ownsHands = false, fullscreenInfo }: { store: LearnStore; header: ReactNode; ownsHands?: boolean; fullscreenInfo?: ReactNode }) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
   const surface = (
@@ -146,7 +150,7 @@ export function LearnSurface({ store, header, ownsHands = false }: { store: Lear
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
-        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} />
+        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} />
         {sidebar && !full && <Sidebar store={store} />}
       </div>
       <Controls store={store} full={full} onExitFull={() => setFull(false)} />
@@ -447,7 +451,7 @@ function SectionBar({ store }: { store: LearnStore }) {
 
 // ---- the stage ---------------------------------------------------------------------------
 
-function Stage({ store, onToggleFull, full }: { store: LearnStore; onToggleFull: () => void; full: boolean }) {
+function Stage({ store, onToggleFull, full, info }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode }) {
   const dblFull = useAppSetting("learn.doubleClickFullscreen");
   const song = useLearn(store, (s) => s.song);
   const range = useLearn(store, (s) => s.range);
@@ -617,6 +621,7 @@ function Stage({ store, onToggleFull, full }: { store: LearnStore; onToggleFull:
           </div>
         )}
         {full && <FullscreenHelp store={store} />}
+        {full && info && <FullscreenLearn store={store}>{info}</FullscreenLearn>}
       </div>
       <DigitalKeyboard className="learn-keys" low={range[0]} high={range[1]} states={keyStates} keyColors={keyColors} labels="c" label="Keyboard: lit keys are the next notes (left/right hand colours)" />
     </div>
@@ -964,6 +969,39 @@ function FullscreenHelp({ store }: { store: LearnStore }) {
   );
 }
 
+/**
+ * Full screen: a "Learn" pill (top left) that opens the exercise's explanation and,
+ * live, the chord you are holding. Open/closed is remembered (learn.fullscreenLearnOpen).
+ */
+function FullscreenLearn({ store, children }: { store: LearnStore; children: ReactNode }) {
+  const open = useAppSetting("learn.fullscreenLearnOpen");
+  const harmony = useLearn(store, (s) => s.harmony);
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  if (!open) {
+    return (
+      <button type="button" className="learn-info-pill" title="What this exercise is and what you are playing" onClick={(e) => { stop(e); setAppSetting("learn.fullscreenLearnOpen", true); }} onDoubleClick={stop}>
+        Learn
+      </button>
+    );
+  }
+  return (
+    <div className="learn-info-box" role="region" aria-label="Learn" onClick={stop} onDoubleClick={stop}>
+      <div className="learn-help-head">
+        <h3>Learn</h3>
+        <Button size="sm" variant="ghost" icon="close" title="Collapse" onPress={() => setAppSetting("learn.fullscreenLearnOpen", false)} />
+      </div>
+      <p className="learn-info-now">
+        {harmony ? (
+          <>You are playing <b>{harmony.name}</b>{harmony.roman ? ` · ${harmony.roman}` : ""} <span className="hint">({harmony.inversion}; {harmony.tones.join("–")}; {harmony.steps})</span></>
+        ) : (
+          <span className="hint">Play a chord to see its name here.</span>
+        )}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 function Sidebar({ store }: { store: LearnStore }) {
   const changeGrace = useAppSetting("learn.play.changeGraceMs");
   const song = useLearn(store, (s) => s.song);
@@ -1065,6 +1103,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.loopLineGrabPx",
             "learn.clickOutput",
             "learn.fullscreenHelp",
+            "learn.fullscreenLearnOpen",
             "learn.helpPauses",
             "learn.output",
             "learn.ladder.enabled",

@@ -1004,6 +1004,7 @@ of being listed here.
 | `learn.theory` | Show harmony | Show the chord at the playhead (root, quality, inversion, intervals, Roman numeral) in the side panel. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.sidebar` | Side panel | Show progress, harmony and settings beside the falling notes. | On | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.otherHandBars` | Other hand while practising one | Practising one hand: hide the other hand's bars and key lights (still heard with Other hand on), or show them dimmed. | Hide | app | Play along: Falling notes stage and keyboard | exists |
+| `learn.fullscreenLearnOpen` | Learn panel open in full screen | Full-screen Learn pill/panel for generated exercises: exercise, key, what to practise, live chord you are playing. Remembers open/closed. | Off (collapsed) | app | `FullscreenLearn` in `src/learn/LearnPage.tsx` | exists |
 | `learn.fullscreenHelp` | Help pill in full screen | After a pass with mistakes, a Help pill on the stage opens the feedback and suggestion (Do that) without leaving full screen. | On | app | `FullscreenHelp` in `src/learn/LearnPage.tsx` | exists |
 | `learn.helpPauses` | Opening Help pauses | Opening the full-screen Help box pauses the music. | On | app | `FullscreenHelp` in `src/learn/LearnPage.tsx` | exists |
 | `learn.doubleClickFullscreen` | Double-click for full screen | Double-click the falling notes to practise full screen; double-click again or Esc to leave. | On | app | Play along: Falling notes stage (`src/learn/LearnPage.tsx`) | exists |
@@ -1050,6 +1051,7 @@ of being listed here.
 | `learn.fundamentals.texture` | Fundamentals texture | Progression texture: whole-note chords, quarter chords, broken, arpeggio, LH roots + RH chords, LH chords + RH melody. | Whole-note chords | app | Fundamentals advanced | exists |
 | `learn.fundamentals.voicing` | Fundamentals voicing | Root position, prescribed inversions or closest voicing. | Closest | app | Fundamentals advanced | exists |
 | `learn.fundamentals.holdCommonTones` | Hold common tones | A note shared by consecutive chords is held instead of re-struck. | off | app | Fundamentals advanced | exists |
+| `learn.fundamentals.view` | Fundamentals view | Modules (course page of tutorial sets with progress and Resume) or Practice (the player). | Modules | app | Fundamentals page | internal (page control) |
 | `learn.fundamentals.judging` | Fundamentals judging | Per-exercise judging (pitch class, rhythm only, free play) or always exact keys. | Per exercise | app | Fundamentals advanced, `learnStore.openGenerated` | exists |
 | `NOTE_GATE`, `GENERATED_RANGE`, `HAND_SPAN`, `FLUENT_ACCURACY` | Fundamentals generator constants | Sounding fraction of a generated note (0.92), generated range C2–C8, one-hand span 14 semitones, fluency threshold 90 %. | see code | app | `src/learn/fundamentals/` | exists (constants) |
 | `learn.fundamentals.noteNames` | Fundamentals note names | Key-aware note-name hints, independent of practice mode. | on | app | Fundamentals hints | exists |

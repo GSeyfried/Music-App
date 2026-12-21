@@ -1,6 +1,9 @@
+import { concatExercises } from "../exercises";
 import { generateFromDefinition } from "./generators";
+import { SeededRandom } from "./random";
+import { keyName, makeKey } from "./theory";
 import { FUNDAMENTALS_REGISTRY, getFundamentalsDefinition } from "./registry";
-import type { FundamentalsConfig, FundamentalsValidation, GeneratedFundamental } from "./types";
+import type { FundamentalsConfig, FundamentalsDefinition, FundamentalsValidation, GeneratedFundamental, MixSpec } from "./types";
 import type { JudgeMatch } from "../judge";
 
 export * from "./types";
@@ -8,6 +11,7 @@ export * from "./random";
 export * from "./registry";
 export * from "./theory";
 export * from "./progress";
+export * from "./course";
 export { learnContent, tensionText } from "./learnContent";
 
 export const DEFAULT_FUNDAMENTALS_CONFIG: FundamentalsConfig = {
@@ -55,7 +59,49 @@ export function normalizeFundamentalsConfig(input: Partial<FundamentalsConfig>):
 
 export function generateFundamental(input: Partial<FundamentalsConfig>): GeneratedFundamental {
   const config = normalizeFundamentalsConfig(input);
-  return generateFromDefinition(getFundamentalsDefinition(config.exerciseId)!, config);
+  const definition = getFundamentalsDefinition(config.exerciseId)!;
+  if (definition.spec.kind === "mix") return generateMix(definition, definition.spec, config);
+  return generateFromDefinition(definition, config);
+}
+
+/** Exercises a test draws from. */
+export function mixPool(definition: FundamentalsDefinition, spec: MixSpec): FundamentalsDefinition[] {
+  return FUNDAMENTALS_REGISTRY.filter(
+    (d) => d.spec.kind !== "mix" && (spec.scope === "ids" ? !!spec.ids?.includes(d.id) : spec.scope === "all" || (spec.scope === "module" ? d.module === definition.module : d.module <= definition.module)),
+  );
+}
+
+/**
+ * A test: a seeded choice of exercises, each in a random key, short, with note names
+ * removed, joined one section per exercise on the shared player.
+ */
+function generateMix(definition: FundamentalsDefinition, spec: MixSpec, config: FundamentalsConfig): GeneratedFundamental {
+  const rng = new SeededRandom(config.seed ^ 0x5eed);
+  const picks = rng.shuffle(mixPool(definition, spec)).slice(0, spec.parts);
+  const parts = picks.map((d) => {
+    const tonic = rng.int(12);
+    const single = !d.twoHand && config.hands === "both" ? "right" : config.hands;
+    const g = generateFromDefinition(d, normalizeFundamentalsConfig({ ...config, ...d.defaults, exerciseId: d.id, tonic, hands: d.twoHand ? config.hands : single, measures: 4, seed: rng.int(2 ** 31) + 1 }));
+    const song = { ...g.song, notes: g.song.notes.map(({ label: _label, ...n }) => n) };
+    return { g, name: `${d.title} · ${g.keyName}`, song };
+  });
+  const song = { ...concatExercises(parts, definition.title), title: definition.title };
+  return {
+    definition,
+    config,
+    seed: config.seed,
+    song,
+    validation: "exact",
+    learn: {
+      concept: definition.theory,
+      construction: "Each section is one exercise from the curriculum in a key chosen at random. Note names are hidden; the chord and interval labels stay unless you turn them off.",
+      practice: "Play it through once in Wait for me, then in Play along. Loop any section that trips you up.",
+      example: parts.map((p, i) => `${i + 1}. ${p.name}`).join(" | "),
+    },
+    keyName: parts.length ? [...new Set(parts.map((p) => p.g.keyName))].length > 1 ? "mixed keys" : parts[0].g.keyName : keyName(makeKey(config.tonic, config.scaleKind)),
+    conceptLabels: parts.flatMap((p) => p.g.conceptLabels),
+    transitions: parts.flatMap((p) => p.g.transitions),
+  };
 }
 
 /** How the shared judges check a validation strategy. */

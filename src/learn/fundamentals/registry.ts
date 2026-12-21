@@ -2,6 +2,7 @@
 // is a spec for a shared generator (generators.ts), not a note list. IDs are
 // stable: progress, favourites and the last selection key on them.
 
+import { COURSE, unitReviewId, unitTestId } from "./course";
 import type {
   Difficulty,
   ExerciseSpec,
@@ -385,6 +386,7 @@ function optionsFor(spec: ExerciseSpec): FundamentalsOption[] {
     case "rhythm": return ["scale"];
     case "tendency": return ["scale"];
     case "creative": return ["texture", "melodyComplexity"];
+    case "mix": return [];
   }
 }
 
@@ -392,6 +394,7 @@ function validationFor(spec: ExerciseSpec): FundamentalsValidation {
   switch (spec.kind) {
     case "rhythm": return "rhythmOnly";
     case "creative": return "freeImprovisation";
+    case "mix": return "exact";
     case "interval":
     case "scale":
     case "melody":
@@ -405,7 +408,14 @@ function validationFor(spec: ExerciseSpec): FundamentalsValidation {
 
 const DIFFICULTY: Record<FundamentalsStage, Difficulty> = { learn: 1, drill: 2, test: 3, integrate: 4 };
 
-export const FUNDAMENTALS_REGISTRY: readonly FundamentalsDefinition[] = MODULES.flatMap((m) =>
+/** Every module ends with three tests built from its exercises (and earlier ones). */
+const TESTS: Preset[] = [
+  { title: "Test: this module", spec: { kind: "mix", scope: "module", parts: 4 }, stage: "test", about: "Four exercises from this module in random keys, without note names." },
+  { title: "Test: this and every earlier module", spec: { kind: "mix", scope: "upTo", parts: 5 }, stage: "test", about: "Five exercises from this module and everything before it, in random keys." },
+  { title: "Random mix", spec: { kind: "mix", scope: "all", parts: 5 }, stage: "test", about: "Five exercises from anywhere in the curriculum. Press Regenerate for a new mix." },
+];
+
+export const FUNDAMENTALS_REGISTRY: readonly FundamentalsDefinition[] = MODULES.map((m) => ({ ...m, presets: [...m.presets, ...TESTS] })).flatMap((m) =>
   m.presets.map((p, index): FundamentalsDefinition => {
     const stage = p.stage ?? "drill";
     const id = `${m.slug}.${slugify(p.title)}`;
@@ -429,7 +439,22 @@ export const FUNDAMENTALS_REGISTRY: readonly FundamentalsDefinition[] = MODULES.
   }),
 );
 
-const BY_ID = new Map(FUNDAMENTALS_REGISTRY.map((d) => [d.id, d]));
+/** Course unit tests (this unit) and reviews (every unit so far): module 0, not listed in a module. */
+export const COURSE_TESTS: readonly FundamentalsDefinition[] = COURSE.flatMap((unit, u) => {
+  const own = unit.lessons.map((l) => l.id);
+  const sofar = COURSE.slice(0, u + 1).flatMap((x) => x.lessons.map((l) => l.id));
+  const make = (id: string, title: string, ids: string[], parts: number, about: string): FundamentalsDefinition => ({
+    id, module: 0, category: "Course", title, description: about, objective: `Play “${title}” accurately in unfamiliar keys.`,
+    theory: `${unit.title}: ${unit.goal} ${about}`, stage: "test", difficulty: 3, prerequisites: own.slice(-1), defaults: {}, options: [],
+    validation: "exact", spec: { kind: "mix", scope: "ids", ids: [...new Set(ids)], parts }, twoHand: false,
+  });
+  return [
+    make(unitTestId(unit.slug), `${unit.title}: unit test`, own, 4, "Four lessons from this unit in random keys, without note names."),
+    ...(u > 0 ? [make(unitReviewId(unit.slug), `${unit.title}: review of units 1–${u + 1}`, sofar, 5, "Five lessons from this and every earlier unit.")] : []),
+  ];
+});
+
+const BY_ID = new Map([...FUNDAMENTALS_REGISTRY, ...COURSE_TESTS].map((d) => [d.id, d]));
 
 export function getFundamentalsDefinition(id: string): FundamentalsDefinition | undefined {
   return BY_ID.get(id);

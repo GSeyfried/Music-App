@@ -273,6 +273,14 @@ stopped is held and loaded when the looper starts. Autosave runs on a timer
 (`setRecovery`) into the host-supplied folder and is postponed, silently,
 while a take is recording.
 
+Recovery is deliberately bounded to one rotating package, not one package per
+app session. A successful project save, clean close, or explicit **Discard
+recovery** removes that package. On startup, an unmarked package, malformed
+marker, unreadable package, and interrupted-write temp artifacts are also
+removed automatically, so recovery data that cannot be offered to the user
+does not accumulate. A package from a newer app version and transient
+filesystem errors are preserved and reported instead of being deleted.
+
 ## Dependencies and licences
 
 | Crate | Used by | Licence | Notes |

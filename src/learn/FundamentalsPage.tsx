@@ -18,11 +18,15 @@ import {
   normalizeFundamentalsConfig,
   readProgress,
   recordFundamentalsPass,
+  touchRecent,
+  type CourseLesson,
+  type RecentEntry,
   executionKey,
   type FundamentalsConfig,
   type FundamentalsDefinition,
   type FundamentalsOption,
 } from "./fundamentals";
+import { FundamentalsCourse, stepAfter } from "./FundamentalsCourse";
 import { LearnSurface, useLearn, useLearnController } from "./LearnPage";
 import type { LearnSong } from "./song";
 import "./fundamentals.css";
@@ -93,6 +97,7 @@ export function FundamentalsPage() {
     favorites: useAppSetting("learn.fundamentals.favorites"),
     progress: useAppSetting("learn.fundamentals.progress"),
     advanced: useAppSetting("learn.fundamentals.advanced"),
+    view: useAppSetting("learn.fundamentals.view"),
   };
   const mod = FUNDAMENTALS_MODULES.find((m) => m.id === s.module) ?? FUNDAMENTALS_MODULES[0];
   const inModule = FUNDAMENTALS_REGISTRY.filter((d) => d.module === mod.module);
@@ -161,6 +166,15 @@ export function FundamentalsPage() {
     setAppSetting("learn.fundamentals.progress", next as unknown as Record<string, unknown>);
   }, [lastPass, generated]);
 
+  // Note what you actually play, for Resume.
+  const playing = useLearn(store, (snap) => snap.playing);
+  useEffect(() => {
+    if (!playing || !generated) return;
+    const p = readProgress(getAppSetting("learn.fundamentals.progress"));
+    if (p.recent[0]?.exerciseId === generated.definition.id && p.recent[0]?.tonic === generated.config.tonic && p.recent[0]?.seed === generated.seed) return;
+    setAppSetting("learn.fundamentals.progress", touchRecent(p, { exerciseId: generated.definition.id, tonic: generated.config.tonic, scaleKind: generated.config.scaleKind, hands: generated.config.hands, seed: generated.seed, at: Date.now() }) as unknown as Record<string, unknown>);
+  }, [playing, generated]);
+
   const progress = readProgress(s.progress);
   const concept = progress.concepts[definition.id];
   const exec = generated ? progress.execution[executionKey({ exerciseId: definition.id, tonic: config.tonic, scaleKind: config.scaleKind, hands: config.hands })] : undefined;
@@ -174,6 +188,24 @@ export function FundamentalsPage() {
     const first = FUNDAMENTALS_REGISTRY.find((d) => d.module === FUNDAMENTALS_MODULES.find((m) => m.id === id)?.module);
     if (first) chooseExercise(first);
   };
+  /** Open a course lesson or library exercise on the player (with the lesson's suggested key). */
+  const openLesson = (lesson: CourseLesson) => {
+    const d = getFundamentalsDefinition(lesson.id);
+    if (!d) return;
+    const m = FUNDAMENTALS_MODULES.find((x) => x.module === d.module);
+    if (m) setAppSetting("learn.fundamentals.module", m.id);
+    chooseExercise(d);
+    if (lesson.tonic !== undefined) setAppSetting("learn.fundamentals.tonic", lesson.tonic);
+    if (lesson.scaleKind) setAppSetting("learn.fundamentals.scaleKind", lesson.scaleKind);
+    if (lesson.hands) setAppSetting("learn.fundamentals.hands", lesson.hands);
+    setAppSetting("learn.fundamentals.view", "practice");
+  };
+  const resume = (r: RecentEntry) => {
+    openLesson({ id: r.exerciseId, tonic: r.tonic, scaleKind: r.scaleKind as ScaleKind, hands: r.hands as FundamentalsConfig["hands"] });
+    setAppSetting("learn.fundamentals.seed", r.seed);
+  };
+  const nextLesson = stepAfter(definition.id);
+
   const saveFavorite = () => {
     const serialized = JSON.stringify(config);
     if (s.favorites.some((f) => JSON.stringify(f) === serialized)) return;
@@ -203,8 +235,25 @@ export function FundamentalsPage() {
   const tempo = useLearn(store, (snap) => snap.tempo);
   const summary = [generated?.keyName, STAGE_LABEL[definition.stage], { right: "Right hand", left: "Left hand", both: "Both hands" }[s.hands], `${Math.round((s.qpm * tempo) / 100)} bpm`].filter(Boolean).join(" · ");
 
+  const viewSwitch = (
+    <div className="fundamentals-views" role="tablist" aria-label="Fundamentals view">
+      <button type="button" role="tab" aria-selected={s.view === "modules"} onClick={() => setAppSetting("learn.fundamentals.view", "modules")}>Modules</button>
+      <button type="button" role="tab" aria-selected={s.view === "practice"} onClick={() => setAppSetting("learn.fundamentals.view", "practice")}>Practice</button>
+    </div>
+  );
+
+  if (s.view === "modules") {
+    return (
+      <div className="learn-practice-page fundamentals-page">
+        {viewSwitch}
+        <FundamentalsCourse progress={progress} currentId={definition.id} onOpen={openLesson} onResume={resume} />
+      </div>
+    );
+  }
+
   return (
     <div className="learn-practice-page fundamentals-page">
+      {viewSwitch}
       <header className="learn-exercise-header fundamentals-config" aria-label="Fundamentals exercise configuration">
         <p className="learn-exercise-summary">
           <strong>{definition.title}</strong> · {summary}
@@ -265,6 +314,11 @@ export function FundamentalsPage() {
             <Button size="sm" variant="outline" onPress={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation of the same exercise (the current one replays until you press this)">
               Regenerate
             </Button>
+            {nextLesson && (
+              <Button size="sm" variant="solid" onPress={() => openLesson(nextLesson)} title="The next step of the course">
+                Next lesson: {getFundamentalsDefinition(nextLesson.id)?.title}
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onPress={saveFavorite}>Save favorite</Button>
             {s.favorites.length > 0 && (
               <select aria-label="Favorites" value="" onChange={(e) => loadFavorite(Number(e.target.value))}>
@@ -375,7 +429,26 @@ export function FundamentalsPage() {
         )}
         {result.error && <div className="learn-banner is-error" role="alert">{result.error}</div>}
       </header>
-      <LearnSurface store={store} ownsHands header={<strong className="learn-exercise-title">{definition.title}</strong>} />
+      <LearnSurface
+        store={store}
+        ownsHands
+        header={<strong className="learn-exercise-title">{definition.title}</strong>}
+        fullscreenInfo={
+          generated && (
+            <>
+              <h4>{definition.title} · {generated.keyName}</h4>
+              <p>{generated.learn.concept}</p>
+              <h4>How it is built</h4>
+              <p>{generated.learn.construction}</p>
+              <h4>What to practise</h4>
+              <p>{generated.learn.practice}</p>
+              <h4>In this key</h4>
+              <p>{generated.learn.example}</p>
+              {generated.learn.tension && <p>{generated.learn.tension}</p>}
+            </>
+          )
+        }
+      />
     </div>
   );
 }

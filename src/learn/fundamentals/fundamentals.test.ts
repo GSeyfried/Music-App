@@ -43,7 +43,7 @@ describe("registry", () => {
         const where = `${d.id} @ ${tonic}`;
         expect(song.notes.length, where).toBeGreaterThan(0);
         expect(song.measures.length, where).toBeGreaterThanOrEqual(2);
-        expect(song.measures.length, where).toBeLessThanOrEqual(24);
+        expect(song.measures.length, where).toBeLessThanOrEqual(d.spec.kind === "mix" ? 80 : 24);
         for (let i = 1; i < song.notes.length; i++) expect(song.notes[i].start, where).toBeGreaterThanOrEqual(song.notes[i - 1].start);
         for (const n of song.notes) {
           expect(n.end, where).toBeGreaterThan(n.start);
@@ -238,5 +238,42 @@ describe("Play along: Practice song chords", () => {
     const set = ["C", "Am", "F", "G7"].map((s, i) => ({ ref: { root: s[0], definitionId: ["major", "minor", "major", "dominant-7"][i], inversion: 0 }, label: `m. ${i + 1}` }));
     const song = generateProgressionExercise({ tonic: 0, progression: "I-V-vi-IV", leftHand: "root" }, set);
     expect(song.chords!.map((c) => c.name)).toEqual(["C", "Am", "F", "G7"]);
+  });
+});
+
+describe("course and tests", () => {
+  it("every course lesson exists; every unit has a test and (after the first) a review that generate", async () => {
+    const { COURSE, COURSE_TESTS, unitTestId } = await import(".");
+    for (const unit of COURSE) {
+      for (const l of unit.lessons) expect(getFundamentalsDefinition(l.id), l.id).toBeTruthy();
+      expect(getFundamentalsDefinition(unitTestId(unit.slug))).toBeTruthy();
+    }
+    for (const t of COURSE_TESTS) {
+      const g = gen(t.id, { seed: 3 });
+      expect(g.song.markers.length, t.id).toBe(t.spec.kind === "mix" ? t.spec.parts : 0);
+      expect(g.song.notes.every((n) => !n.label), t.id).toBe(true); // note names hidden in tests
+    }
+  });
+
+  it("every module ends with three tests that draw from the right pool", async () => {
+    const { mixPool } = await import(".");
+    for (const m of FUNDAMENTALS_MODULES) {
+      const list = FUNDAMENTALS_REGISTRY.filter((d) => d.module === m.module);
+      const tests = list.slice(-3);
+      expect(tests.every((d) => d.spec.kind === "mix")).toBe(true);
+      const [own, upTo, all] = tests.map((d) => mixPool(d, d.spec as never));
+      expect(own.every((d) => d.module === m.module)).toBe(true);
+      expect(upTo.every((d) => d.module <= m.module)).toBe(true);
+      expect(all.length).toBeGreaterThan(upTo.length - 1);
+      const g = gen(tests[0].id, { seed: 5 });
+      expect(g.song.markers.length).toBe(4);
+    }
+  });
+
+  it("Resume list keeps one entry per exercise, newest first", async () => {
+    const { touchRecent, emptyProgress } = await import(".");
+    let p = emptyProgress();
+    for (const id of ["a", "b", "a"]) p = touchRecent(p, { exerciseId: id, tonic: 0, scaleKind: "major", hands: "right", seed: 1, at: 1 });
+    expect(p.recent.map((r) => r.exerciseId)).toEqual(["a", "b"]);
   });
 });

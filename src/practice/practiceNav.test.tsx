@@ -31,6 +31,12 @@ describe("Practice hub", () => {
     renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Play along: Fundamentals/ }));
+    // Opens on the course: Continue goes to the first lesson and switches to the player.
+    expect(await screen.findByText("Unit 1 · First steps", { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Continue:/ }));
+    await waitFor(() => expect(getAppSetting("learn.fundamentals.view")).toBe("practice"));
+    expect(getAppSetting("learn.fundamentals.exercise")).toBe("rhythm.whole-and-half-notes");
+    expect(screen.getByRole("button", { name: /^Next lesson: Quarter notes/ })).toBeTruthy();
     const module = (await screen.findByRole("combobox", { name: "Module" })) as HTMLSelectElement;
     expect(screen.getByRole("combobox", { name: "Exercise" })).toBeTruthy();
     expect(screen.getByText(/^Learn:/)).toBeTruthy();

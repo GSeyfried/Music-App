@@ -287,6 +287,14 @@ charts: both, right (chords) or left (bass) (`learn.exercise.progressionHands`).
   leaves no stuck note and lifts the pedal.
 - [ ] Echo: with output to the keyboard, playback never shows as your keys.
 - [ ] Timing: Play along grades feel fair at 50 % and 100 %.
+- [ ] **Timing check (Fundamentals, needed):** on the real keyboard, confirm
+  that the Play-along window (`learn.play.windowMs`), perfect window and
+  chord-change allowance feel fair for generated exercises, including
+  chords (spread between fingers), swing / triplet / syncopated rhythms,
+  held common tones (no re-attack needed), pitch-class matching for chord
+  exercises, and free play in Creative Integration. Tune the defaults from
+  what you find, and check that Stop / loop / changing exercise leaves no
+  stuck notes.
 
 ## PENDING
 

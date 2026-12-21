@@ -154,3 +154,26 @@
 .fundamentals-mastery {
   font-weight: 600;
 }
+
+.fundamentals-views { display: inline-flex; gap: 2px; margin: 0 16px 8px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
+.fundamentals-views button { padding: 4px 14px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.fundamentals-views button[aria-selected="true"] { background: var(--surface); font-weight: 600; }
+
+.fundamentals-course { display: grid; gap: 14px; margin: 0 16px 24px; }
+.fundamentals-course-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.fundamentals-bar { width: 220px; height: 6px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
+.fundamentals-bar span { display: block; height: 100%; background: currentColor; opacity: 0.6; }
+.fundamentals-units { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fundamentals-unit { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.fundamentals-unit h3, .fundamentals-library h3 { margin: 0 0 2px; font-size: 1rem; }
+.fundamentals-unit > p { margin: 0 0 6px; }
+.fundamentals-lessons { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.fundamentals-lesson button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fundamentals-lesson button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.fundamentals-lesson.is-done .fundamentals-lesson-title { opacity: 0.7; }
+.fundamentals-lesson.is-next button { background: color-mix(in srgb, currentColor 10%, transparent); font-weight: 600; }
+.fundamentals-lesson[data-current] button { outline: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+.fundamentals-lesson.is-test .fundamentals-lesson-title { font-style: italic; }
+.fundamentals-lesson-mark { text-align: center; }
+.fundamentals-library { display: grid; gap: 4px; }
+.fundamentals-module summary { cursor: pointer; padding: 4px 0; }

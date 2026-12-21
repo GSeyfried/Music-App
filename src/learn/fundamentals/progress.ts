@@ -36,17 +36,35 @@ export interface FundamentalsProgress {
   execution: Record<string, ExecutionStats>;
   /** "G7→C": times seen in a pass below the fluency threshold. */
   transitions: Record<string, number>;
+  /** Exercises recently played (newest first), for Resume. */
+  recent: RecentEntry[];
+}
+
+export interface RecentEntry {
+  exerciseId: string;
+  tonic: number;
+  scaleKind: string;
+  hands: string;
+  seed: number;
+  at: number;
+}
+
+export const RECENT_ENTRIES = 20;
+
+/** Note that an exercise was played (newest first; one entry per exercise). */
+export function touchRecent(progress: FundamentalsProgress, entry: RecentEntry): FundamentalsProgress {
+  return { ...progress, recent: [entry, ...progress.recent.filter((r) => r.exerciseId !== entry.exerciseId)].slice(0, RECENT_ENTRIES) };
 }
 
 export const FLUENT_ACCURACY = 90;
 export const HISTORY_LIMIT = 200;
 export const RECENT_LIMIT = 10;
 
-export const emptyProgress = (): FundamentalsProgress => ({ history: [], concepts: {}, execution: {}, transitions: {} });
+export const emptyProgress = (): FundamentalsProgress => ({ history: [], concepts: {}, execution: {}, transitions: {}, recent: [] });
 
 export function readProgress(raw: unknown): FundamentalsProgress {
   const r = (raw ?? {}) as Partial<FundamentalsProgress>;
-  return { history: r.history ?? [], concepts: r.concepts ?? {}, execution: r.execution ?? {}, transitions: r.transitions ?? {} };
+  return { history: r.history ?? [], concepts: r.concepts ?? {}, execution: r.execution ?? {}, transitions: r.transitions ?? {}, recent: r.recent ?? [] };
 }
 
 export const executionKey = (p: Pick<PassRecord, "exerciseId" | "tonic" | "scaleKind" | "hands">) => `${p.exerciseId}|${p.tonic}|${p.scaleKind}|${p.hands}`;
@@ -86,6 +104,7 @@ export function recordFundamentalsPass(progress: FundamentalsProgress, pass: Pas
   const tr = { ...progress.transitions };
   if (!good) for (const t of transitions) tr[t] = (tr[t] ?? 0) + 1;
   return {
+    ...progress,
     history: [...progress.history, pass].slice(-HISTORY_LIMIT),
     concepts: { ...progress.concepts, [pass.exerciseId]: { mastery, passes: concept.passes + 1, keys: [...new Set([...concept.keys, pass.tonic])].sort((a, b) => a - b), lastAt: pass.at } },
     execution,

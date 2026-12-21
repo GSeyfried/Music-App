@@ -59,6 +59,29 @@ The private formula table in `src/learn/harmony.ts` is legacy live-analysis
 code and is not a source for new exercises. No new chord or scale formula
 table belongs in Fundamentals.
 
+## Course, Modules view and tests
+
+The page opens on **Modules** (`learn.fundamentals.view`): a guided piano
+course (`course.ts`), units in teaching order (First steps → Scales and
+thirds → Chords in a key → Inversions → Two hands → Arpeggios → Minor keys
+→ Sevenths → Tension → Ninths and jazz → Make music). Each unit is a short
+sequence of lessons drawn from the modules, with a suggested key and hands,
+then a **unit test** and (from unit 2) a **review** of every unit so far.
+A lesson is ticked after one pass at 90 % or better; **Continue** opens the
+first unticked step, **Resume** the exercise played last (same key and
+seed), and the view scrolls to the next step. Below the course, **All
+modules** lists every exercise by topic. Nothing is locked.
+
+Every module also ends with three tests: *this module*, *this and every
+earlier module*, and *random mix*. Tests (`MixSpec`) pick a seeded set of
+exercises, each in a random key and shortened to four measures, hide note
+names, and join them one section per exercise (`concatExercises`), so a
+section that trips you up can be looped. Regenerate gives a new test.
+
+On the player, **Next lesson** follows the course, and in full screen a
+collapsible **Learn** pill (`learn.fullscreenLearnOpen`) shows the
+exercise's explanation and, live, the chord you are holding.
+
 ## Generator architecture
 
 Pure modules under `src/learn/fundamentals/` (no React):
@@ -75,7 +98,8 @@ Pure modules under `src/learn/fundamentals/` (no React):
 | `registry.ts` | The curriculum: every preset is a spec, with stage, defaults, relevant options and validation derived from it |
 | `learnContent.ts` | Learn panel: concept, construction, practice advice, an example from the generated exercise, tension notes |
 | `fingering.ts` | Conventional one-octave major-scale fingerings, all 12 keys |
-| `progress.ts` | History, concept mastery, per-key execution, best consistent tempo, difficult transitions |
+| `progress.ts` | History, concept mastery, per-key execution, best consistent tempo, difficult transitions, recent exercises (Resume) |
+| `course.ts` | The guided course: units, lessons with suggested keys, unit tests and reviews |
 
 Chord formulas, names and spelling come only from `data/chords.json` via
 `renderChord`; scales from `SCALE_INTERVALS`; spelling from
@@ -253,5 +277,8 @@ empirical chord-spread thresholds.
 - Define favorite export/share semantics without weakening local-first use.
 - Build the adaptive session selector only after enough local progress data
   exists to evaluate its choices.
+- **Timing check needed** (see the learn-songs README › Hardware checks).
+- Course tests use exact-key judging for every part; a part that would
+  normally accept any octave (chord exercises) is stricter inside a test.
 - Validate on a physical MIDI keyboard: timing, chord spread, common-tone holds, per-hand accompaniment and
   stuck-note behavior on a physical MIDI keyboard.

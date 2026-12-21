@@ -260,7 +260,22 @@ export type ExerciseSpec =
   | IndependenceSpec
   | RhythmSpec
   | TendencySpec
-  | CreativeSpec;
+  | CreativeSpec
+  | MixSpec;
+
+/**
+ * A test made of other exercises: a seeded selection, each in a random key and
+ * without note names, joined one section per exercise.
+ */
+export interface MixSpec {
+  kind: "mix";
+  /** "module" = this module; "upTo" = this and every earlier module; "all" = anything. */
+  scope: "module" | "upTo" | "all" | "ids";
+  /** With scope "ids": the exercises to draw from (course units). */
+  ids?: string[];
+  /** Exercises per test. */
+  parts: number;
+}
 
 export type FundamentalsGeneratorKind = ExerciseSpec["kind"];
 
