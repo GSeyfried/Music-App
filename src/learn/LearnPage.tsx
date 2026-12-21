@@ -5,7 +5,7 @@
 // DigitalKeyboard (aligned key for key). Docs: docs/projects/learn-songs/.
 
 import { createPortal } from "react-dom";
-import { ContextMenu } from "../components/ui/ContextMenu";
+import { ContextMenu, type MenuItem } from "../components/ui/ContextMenu";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEngineClient, useEngineState } from "../engine/EngineContext";
 import { useNavPage } from "../nav/NavContext";
@@ -489,9 +489,65 @@ function Stage({ store, onToggleFull, full }: { store: LearnStore; onToggleFull:
   }, [song, lines, loopOn, loopLine, loopColor, selection, mode, groupLines]);
   // Seconds of song visible: a constant fall speed in real time unless it should follow the tempo.
   const visible = followsTempo ? lookahead : lookahead * (tempo / 100);
+  const fall = useRef<HTMLDivElement>(null);
+  const scrollSkip = useAppSetting("learn.scrollSkip");
+  const arrows = useAppSetting("learn.fullscreenArrows");
+  const lineGrab = useAppSetting("learn.loopLineGrabPx");
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  // Scroll on the notes skips through the selection (down = ahead), pausing; it stays paused.
+  useEffect(() => {
+    const el = fall.current;
+    if (!el || !scrollSkip) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!store.getSnapshot().song) return;
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * el.clientHeight : e.deltaY;
+      store.skipBy((px / Math.max(1, el.clientHeight)) * visible);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [store, scrollSkip, visible, song]);
+  // Full screen: Up / Down arrows skip a measure ahead / back.
+  useEffect(() => {
+    if (!full || !arrows) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (pageKeyBlocked(e) || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      store.skipMeasure(e.key === "ArrowUp" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [store, full, arrows]);
+  // Double-click near the loop end line adds the next measure; elsewhere it toggles full screen.
+  const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const s = store.getSnapshot();
+    const el = fall.current;
+    if (s.song && el && loopOn && loopLine && mode !== "listen") {
+      const r = el.getBoundingClientRect();
+      const end = selectionTimes(s.song, s.selection).end;
+      const y = r.height - (end - store.position()) * (r.height / Math.max(0.25, visible));
+      if (Math.abs(e.clientY - r.top - y) <= lineGrab) {
+        store.setSelection(extendBy(s.selection, 1, s.song.measures.length));
+        return;
+      }
+    }
+    if (dblFull) onToggleFull();
+  };
   return (
     <div className="learn-stage" ref={stage} data-waiting={waiting || undefined}>
-      <div className="learn-fall" onDoubleClick={dblFull ? onToggleFull : undefined} title={dblFull ? "Double-click for full screen" : undefined}>
+      <div
+        className="learn-fall"
+        ref={fall}
+        onDoubleClick={onDoubleClick}
+        onContextMenu={(e) => {
+          if (!full) return;
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+        title={[dblFull ? "Double-click for full screen" : "", loopOn && loopLine ? "double-click the loop end line to add a measure" : "", scrollSkip ? "scroll to skip" : "", full ? "right-click for more" : ""].filter(Boolean).join("; ")}
+      >
+        {menu && <FullscreenMenu store={store} at={menu} onClose={() => setMenu(null)} onExitFull={onToggleFull} />}
         {song ? (
           <FallingNotes
             notes={notes}
@@ -637,6 +693,76 @@ function KeyPanel({ store }: { store: LearnStore }) {
         )}
       </details>
     </section>
+  );
+}
+
+/** Full screen: right-click on the notes for the controls the full-screen bar does not show. */
+function FullscreenMenu({ store, at, onClose, onExitFull }: { store: LearnStore; at: { x: number; y: number }; onClose: () => void; onExitFull: () => void }) {
+  const s = store.getSnapshot();
+  const song = s.song;
+  const n = song?.measures.length ?? 0;
+  const len = s.selection.last - s.selection.first + 1;
+  const flag = (id: "learn.loop" | "learn.countIn" | "learn.metronome" | "learn.accompany") => getAppSetting(id);
+  const onMistake = getAppSetting("learn.wait.onMistake");
+  const items: MenuItem[] = [
+    ...MODES.map((m, i) => ({ id: `mode:${m.value}`, label: m.label, enabled: true, checked: s.mode === m.value, heading: i === 0 ? "Mode" : undefined })),
+    ...HANDS.map((h, i) => ({ id: `hands:${h.value}`, label: h.label, enabled: true, checked: s.hands === h.value, heading: i === 0 ? "Hands" : undefined, separatorBefore: i === 0 })),
+    { id: "tempo:-5", label: `Slower (now ${s.tempo}%)`, enabled: s.tempo > 10, heading: "Tempo", separatorBefore: true },
+    { id: "tempo:+5", label: "Faster", enabled: s.tempo < 150 },
+    { id: "tempo:100", label: "Back to 100%", enabled: s.tempo !== 100 },
+    { id: "restart", label: "Restart the selection", enabled: !!song, heading: "Selection", separatorBefore: true, shortcut: ["J"] },
+    { id: "prev", label: "Previous section", enabled: !!song, shortcut: ["["] },
+    { id: "next", label: "Next section", enabled: !!song, shortcut: ["]"] },
+    { id: "shift", label: `Forward ${len} measure${len === 1 ? "" : "s"}`, enabled: !!shiftForward(s.selection, n) },
+    { id: "chain", label: "Add the next section", enabled: !!song },
+    { id: "unchain", label: "Remove the last section", enabled: !!unchainLast(s.sections, s.selection) },
+    { id: "loop", label: "Loop", enabled: true, checked: flag("learn.loop"), heading: "Practice", separatorBefore: true },
+    { id: "countIn", label: "Count-in", enabled: true, checked: flag("learn.countIn") },
+    { id: "metronome", label: "Click", enabled: true, checked: flag("learn.metronome") },
+    { id: "accompany", label: "Play the other hand", enabled: true, checked: flag("learn.accompany") },
+    ...(s.mode === "wait"
+      ? (["wait", "back", "keep"] as const).map((v, i) => ({
+          id: `mistake:${v}`,
+          label: v === "wait" ? "Wait for the right key" : v === "back" ? "Go back" : "Keep going",
+          enabled: true,
+          checked: onMistake === v,
+          heading: i === 0 ? "On a mistake" : undefined,
+          separatorBefore: i === 0,
+        }))
+      : []),
+    { id: "exit", label: "Exit full screen", enabled: true, separatorBefore: true, shortcut: ["Esc"] },
+  ];
+  const toggle = (id: "learn.loop" | "learn.countIn" | "learn.metronome" | "learn.accompany") => setAppSetting(id, !getAppSetting(id));
+  return (
+    <ContextMenu
+      label="Practice controls"
+      x={at.x}
+      y={at.y}
+      items={items}
+      onSelect={(id) => {
+        const [k, v] = id.split(":");
+        if (k === "mode") store.setMode(v as LearnMode);
+        else if (k === "hands") store.setHands(v as HandsChoice);
+        else if (k === "tempo") store.setTempo(v === "100" ? 100 : s.tempo + Number(v));
+        else if (k === "restart") store.restart();
+        else if (k === "prev") store.stepSection(-1);
+        else if (k === "next") store.stepSection(1);
+        else if (k === "shift") {
+          const next = shiftForward(s.selection, n);
+          if (next) store.setSelection(next);
+        } else if (k === "chain") store.chainNext();
+        else if (k === "unchain") {
+          const next = unchainLast(s.sections, s.selection);
+          if (next) store.setSelection(next);
+        } else if (k === "loop") toggle("learn.loop");
+        else if (k === "countIn") toggle("learn.countIn");
+        else if (k === "metronome") toggle("learn.metronome");
+        else if (k === "accompany") toggle("learn.accompany");
+        else if (k === "mistake") setAppSetting("learn.wait.onMistake", v as "wait" | "back" | "keep");
+        else if (k === "exit") onExitFull();
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -867,6 +993,9 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.outOfRange",
             "learn.otherHandBars",
             "learn.nextAction",
+            "learn.scrollSkip",
+            "learn.fullscreenArrows",
+            "learn.loopLineGrabPx",
             "learn.clickOutput",
             "learn.fullscreenHelp",
             "learn.helpPauses",

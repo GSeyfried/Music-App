@@ -180,3 +180,37 @@ describe("count-in", () => {
     store.dispose();
   });
 });
+
+describe("skipping", () => {
+  it("scroll/arrows pause and stay paused; Play starts from there; the partial pass is not recorded", () => {
+    const client = { kind: "mock", call: vi.fn(), subscribe: vi.fn() } as unknown as EngineClient;
+    let t = 1000;
+    const store = new LearnStore(client, () => t);
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
+    store.openGenerated("exercise:skip", "Skip test", song);
+    setAppSetting("learn.loop", false);
+    store.setMode("listen");
+    store.togglePlay();
+    t += 500;
+    store.tick();
+    store.skipMeasure(1);
+    expect(store.getSnapshot().playing).toBe(false);
+    const m1 = song.measures[1].start;
+    expect(store.position()).toBeCloseTo(m1);
+    store.skipBy(-100); // clamped to the selection
+    expect(store.position()).toBeCloseTo(song.measures[0].start);
+    store.skipTo(m1);
+    store.setMode("play");
+    store.skipTo(m1);
+    store.togglePlay();
+    expect(store.getSnapshot().playing).toBe(true);
+    expect(store.position()).toBeGreaterThanOrEqual(m1 - 4.01); // count-in may run first
+    for (let k = 0; k < 2000 && store.getSnapshot().playing; k++) {
+      t += 50;
+      store.tick();
+    }
+    const key = `${store.getSnapshot().selection.first}-${store.getSnapshot().selection.last}:${store.getSnapshot().hands}`;
+    expect(store.getSnapshot().prefs.progress[key]).toBeUndefined();
+    store.dispose();
+  });
+});

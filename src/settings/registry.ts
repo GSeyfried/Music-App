@@ -722,6 +722,9 @@ export interface AppSettings extends EffectParamSettings {
   "learn.loop": boolean;
   "learn.loopLine": boolean;
   "learn.nextAction": "section" | "shift";
+  "learn.scrollSkip": boolean;
+  "learn.fullscreenArrows": boolean;
+  "learn.loopLineGrabPx": number;
   "learn.clickOutput": "both" | "computer" | "keyboard";
   "learn.groupLines": "0" | "2" | "4" | "8";
   "learn.keyDetails": boolean;
@@ -1247,6 +1250,9 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.loop": true,
   "learn.loopLine": true,
   "learn.nextAction": "section",
+  "learn.scrollSkip": true,
+  "learn.fullscreenArrows": true,
+  "learn.loopLineGrabPx": 48,
   "learn.clickOutput": "both",
   "learn.groupLines": "4",
   "learn.keyDetails": false,
@@ -5407,6 +5413,39 @@ export const SETTINGS: SettingDef[] = [
       { value: "computer", label: "Computer" },
       { value: "keyboard", label: "Keyboard" },
     ],
+  },
+  {
+    id: "learn.scrollSkip",
+    source: "app",
+    kind: "bool",
+    label: "Scroll to skip",
+    description: "Scrolling on the falling notes skips through the selection (down = ahead) in every mode. It pauses and stays paused; Play (or your first note in Wait for me) goes on from there. A pass started after skipping does not count toward progress.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.fullscreenArrows",
+    source: "app",
+    kind: "bool",
+    label: "Arrow keys skip in full screen",
+    description: "In full screen, Up skips a measure ahead and Down a measure back (pausing, like scrolling).",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.loopLineGrabPx",
+    source: "app",
+    kind: "number",
+    min: 8,
+    max: 160,
+    step: 4,
+    label: "Loop end line double-click reach (px)",
+    description: "Double-clicking within this distance of the loop end line adds the next measure (farther away, double-click toggles full screen).",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
   },
   {
     id: "learn.nextAction",

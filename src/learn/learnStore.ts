@@ -131,6 +131,10 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private lastBackMs = -Infinity;
   /** After a jump back, until the next step is played right: wrong keys neither jump nor count. */
   private reorienting = false;
+  /** The playhead was skipped while stopped: Play starts a pass from there. */
+  private skipped = false;
+  /** This pass started after the selection's start (skipped to): not recorded as progress. */
+  private partialPass = false;
   private tr: TransportState = initialTransport();
   private output = new SongOutput();
   private work: Work | null = null;
@@ -385,6 +389,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     const s = { first: Math.max(0, Math.min(sel.first, sel.last, last)), last: Math.min(last, Math.max(sel.first, sel.last)) };
     const playing = this.snapshot.playing;
     this.stop();
+    this.skipped = false;
     this.set({ selection: s, lastPass: null });
     this.savePrefs({ selection: s });
     this.restAt(selectionTimes(song, s).start);
@@ -426,6 +431,12 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     // Resume where paused when inside the selection; else start a pass.
     const pos = this.position();
     const { start, end } = selectionTimes(this.snapshot.song, this.snapshot.selection);
+    // After skipping (scroll / arrows): a new pass from that point.
+    if (this.skipped) {
+      this.skipped = false;
+      this.startPass(true, pos >= start - 1e-6 && pos < end ? pos : null);
+      return;
+    }
     if (this.waitJ || this.playJ) {
       if (pos >= start - 1e-6 && pos < end) {
         this.tr = play(setRate(this.tr, this.snapshot.tempo / 100, this.now()), this.now());
@@ -437,8 +448,39 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     this.startPass(true);
   }
 
+  /**
+   * Skip within the selection (scroll on the notes, Up/Down in full screen):
+   * pauses and stays paused; Play then starts a pass from there.
+   */
+  skipTo(pos: number): void {
+    const song = this.snapshot.song;
+    if (!song) return;
+    const { start, end } = selectionTimes(song, this.snapshot.selection);
+    const target = Math.max(start, Math.min(end - 0.01, pos));
+    this.stop();
+    this.skipped = true;
+    this.restAt(target);
+  }
+
+  skipBy(seconds: number): void {
+    this.skipTo(this.position() + seconds);
+  }
+
+  /** One measure forward (+1) or back (−1) from the playhead's measure. */
+  skipMeasure(dir: 1 | -1): void {
+    const song = this.snapshot.song;
+    if (!song) return;
+    const pos = this.position();
+    const m = measureAt(song, pos + 1e-6);
+    const here = song.measures[m];
+    // Back from inside a measure goes to its start first.
+    const target = dir < 0 && here && pos > here.start + 0.05 ? here.start : song.measures[Math.max(0, Math.min(song.measures.length - 1, m + dir))]?.start;
+    if (target !== undefined) this.skipTo(target);
+  }
+
   /** Back to the start of the selection (keeps playing if playing). */
   restart(): void {
+    this.skipped = false;
     const playing = this.snapshot.playing;
     this.stop();
     if (playing) this.startPass(true);
@@ -523,11 +565,15 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     };
   }
 
-  private startPass(first: boolean): void {
+  private startPass(first: boolean, from: number | null = null): void {
     const song = this.snapshot.song;
     if (!song) return;
     const { mode, hands, selection, tempo } = this.snapshot;
-    const { start, end } = selectionTimes(song, selection);
+    const sel = selectionTimes(song, selection);
+    // A pass from a skipped-to point plays the rest of the selection; it does not count toward progress.
+    const start = from !== null && from > sel.start + 1e-6 && from < sel.end ? from : sel.start;
+    this.partialPass = start > sel.start + 1e-6;
+    const end = sel.end;
     const rate = tempo / 100;
     const inSel = (n: SongNote) => n.start >= start - 1e-6 && n.start < end - 1e-6;
     const mine = handsFilter(hands);
@@ -549,7 +595,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     this.clickTimes = [];
     if (countIn > 0 && bar) bar.offsets.forEach((o, i) => this.clickTimes.push({ time: pos0 + o, accent: i === 0, count: i + 1 }));
     if (getAppSetting("learn.metronome")) {
-      for (let m = selection.first; m <= selection.last; m++) song.measures[m]?.beats.forEach((b, i) => this.clickTimes.push({ time: b, accent: i === 0 }));
+      for (let m = selection.first; m <= selection.last; m++) song.measures[m]?.beats.forEach((b, i) => b >= start - 1e-6 && this.clickTimes.push({ time: b, accent: i === 0 }));
     }
     this.clickTimes.sort((a, b) => a.time - b.time);
     this.nextClick = 0;
@@ -616,7 +662,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       summary = this.playJ.summary();
     } else if (this.waitJ) summary = waitSummary(this.waitJ, this.waitJ.steps.length);
     let nextTempo = this.snapshot.tempo;
-    if (summary && mode !== "listen") {
+    if (summary && mode !== "listen" && !this.partialPass) {
       const key = progressKey(selection, hands);
       const prefs = this.snapshot.prefs;
       const r = recordPass(
@@ -825,13 +871,16 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       if (this.waitJ.current?.notes.some((n) => n.midi === note)) this.togglePlay();
       return;
     }
-    this.startPass(true);
+    const from = this.skipped ? this.position() : null;
+    this.startPass(true, from);
     const step = this.waitJ?.current;
     if (!step || !step.notes.some((n) => n.midi === note)) {
       this.stop();
-      this.restAt(selectionTimes(song, this.snapshot.selection).start);
+      this.skipped = from !== null;
+      this.restAt(from ?? selectionTimes(song, this.snapshot.selection).start);
       return;
     }
+    this.skipped = false;
     // Go straight to the first step (skip leading rests) so this key counts.
     const now = this.now();
     this.tr = setHold(seek(this.tr, step.time, now), step.time, now);

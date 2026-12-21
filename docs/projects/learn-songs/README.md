@@ -141,6 +141,19 @@ forward by the selection's length, `learn.nextAction`; right-click for
 either). The full-screen layer sits at z-index 150, under popovers (200), so
 right-click menus open on top.
 
+## Skipping and the full-screen menu
+
+- **Scroll** on the falling notes (any mode, `learn.scrollSkip`) skips through
+  the selection, down = ahead. It pauses and stays paused; Play, or your first
+  note in Wait for me, starts a pass from there (count-in included). Such a
+  partial pass is not recorded as progress or on the tempo ladder.
+- **Up / Down** in full screen skip a measure ahead / back
+  (`learn.fullscreenArrows`).
+- **Double-click near the loop end line** (within `learn.loopLineGrabPx`)
+  adds the next measure; elsewhere double-click toggles full screen.
+- **Right-click** the notes in full screen: mode, hands, tempo, selection
+  steps, Loop / Count-in / Click / Other hand, On a mistake, Exit.
+
 ## Full-screen help
 
 Full screen hides the side panel, so after a pass with mistakes (findings,
