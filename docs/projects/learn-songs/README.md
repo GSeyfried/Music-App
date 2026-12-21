@@ -133,6 +133,14 @@ While Loop is on, a bold "Loop end" line falls with the notes
   tempo, progress per (selection, hands) and recent passes. The last song
   reopens (`learn.lastWorkId`).
 
+## Full-screen steps
+
+Full screen has no section bar, so the controls gain **+1 measure** (adds the
+next measure; right-click: add 2, 4 or 8) and **Next** (next section, or
+forward by the selection's length, `learn.nextAction`; right-click for
+either). The full-screen layer sits at z-index 150, under popovers (200), so
+right-click menus open on top.
+
 ## Full-screen help
 
 Full screen hides the side panel, so after a pass with mistakes (findings,

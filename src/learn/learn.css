@@ -12,7 +12,8 @@
 }
 .learn:fullscreen { height: 100vh; padding: 12px 20px; }
 /* Full-screen practice: cover the app window; only the stage, keyboard and controls. */
-.learn[data-full] { position: fixed; inset: 0; z-index: 1000; height: 100vh; padding: 10px 16px; grid-template-rows: 1fr auto; }
+/* Below popovers (200) so right-click menus open on top; above the app chrome (< 100). */
+.learn[data-full] { position: fixed; inset: 0; z-index: 150; height: 100vh; padding: 10px 16px; grid-template-rows: 1fr auto; }
 .learn[data-full] .learn-keys { --learn-keys-max-h: 30vh; }
 .learn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .learn-toolbar .segmented { display: flex; align-items: center; gap: 6px; }

@@ -5,7 +5,8 @@
 // DigitalKeyboard (aligned key for key). Docs: docs/projects/learn-songs/.
 
 import { createPortal } from "react-dom";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ContextMenu } from "../components/ui/ContextMenu";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEngineClient, useEngineState } from "../engine/EngineContext";
 import { useNavPage } from "../nav/NavContext";
 import { Button, Segmented } from "../components/ui/controls";
@@ -22,7 +23,7 @@ import { pitchLabel } from "../score/text";
 import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
 import { keyInfo } from "./harmony";
 import type { Diagnosis } from "./diagnosis";
-import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast } from "./sections";
+import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast, extendBy, shiftForward } from "./sections";
 import "./learn.css";
 
 const MODES: { value: LearnMode; label: string }[] = [
@@ -577,6 +578,7 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
           <option value="start">Start of the selection</option>
         </select>
       )}
+      {full && <FullscreenSteps store={store} />}
       {full && (
         <Button size="sm" variant="ghost" title="Leave full screen (Esc)" onPress={onExitFull}>
           Exit full screen
@@ -635,6 +637,71 @@ function KeyPanel({ store }: { store: LearnStore }) {
         )}
       </details>
     </section>
+  );
+}
+
+/**
+ * Full screen has no section bar, so two small steps: "+1" adds the next
+ * measure (right-click: 2, 4 or 8), "Next" moves on (left-click per
+ * learn.nextAction; right-click: next section or forward by the selection's
+ * length).
+ */
+function FullscreenSteps({ store }: { store: LearnStore }) {
+  const song = useLearn(store, (s) => s.song);
+  const sel = useLearn(store, (s) => s.selection);
+  const nextAction = useAppSetting("learn.nextAction");
+  const [menu, setMenu] = useState<{ kind: "add" | "next"; x: number; y: number } | null>(null);
+  if (!song) return null;
+  const n = song.measures.length;
+  const len = sel.last - sel.first + 1;
+  const add = (count: number) => store.setSelection(extendBy(sel, count, n));
+  const forward = () => {
+    const next = shiftForward(sel, n);
+    if (next) store.setSelection(next);
+  };
+  const next = (how: "section" | "shift") => (how === "shift" ? forward() : store.stepSection(1));
+  const open = (kind: "add" | "next") => (e: ReactMouseEvent) => {
+    e.preventDefault();
+    setMenu({ kind, x: e.clientX, y: e.clientY });
+  };
+  const atEnd = sel.last >= n - 1;
+  return (
+    <>
+      <Button size="sm" variant="outline" disabled={atEnd} title="Add the next measure (right-click: add 2, 4 or 8)" onPress={() => add(1)} onContextMenu={open("add")}>
+        +1 measure
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        icon="forward"
+        disabled={atEnd && nextAction === "shift"}
+        title={nextAction === "shift" ? `Move forward ${len} measure${len === 1 ? "" : "s"} (right-click for more)` : "Next section (right-click for more)"}
+        onPress={() => next(nextAction)}
+        onContextMenu={open("next")}
+      >
+        Next
+      </Button>
+      {menu && (
+        <ContextMenu
+          label={menu.kind === "add" ? "Add measures" : "Move on"}
+          x={menu.x}
+          y={menu.y}
+          items={
+            menu.kind === "add"
+              ? [2, 4, 8].map((c) => ({ id: String(c), label: `Add ${c} measures`, enabled: !atEnd }))
+              : [
+                  { id: "section", label: "Next section", enabled: true, checked: nextAction === "section" },
+                  { id: "shift", label: `Forward ${len} measure${len === 1 ? "" : "s"} (same size)`, enabled: !atEnd, checked: nextAction === "shift" },
+                ]
+          }
+          onSelect={(id) => {
+            if (menu.kind === "add") add(Number(id));
+            else next(id as "section" | "shift");
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -799,6 +866,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.keyboard",
             "learn.outOfRange",
             "learn.otherHandBars",
+            "learn.nextAction",
             "learn.clickOutput",
             "learn.fullscreenHelp",
             "learn.helpPauses",

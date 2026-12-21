@@ -721,6 +721,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.metronome": boolean;
   "learn.loop": boolean;
   "learn.loopLine": boolean;
+  "learn.nextAction": "section" | "shift";
   "learn.clickOutput": "both" | "computer" | "keyboard";
   "learn.groupLines": "0" | "2" | "4" | "8";
   "learn.keyDetails": boolean;
@@ -1245,6 +1246,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.metronome": false,
   "learn.loop": true,
   "learn.loopLine": true,
+  "learn.nextAction": "section",
   "learn.clickOutput": "both",
   "learn.groupLines": "4",
   "learn.keyDetails": false,
@@ -5404,6 +5406,20 @@ export const SETTINGS: SettingDef[] = [
       { value: "both", label: "Computer and keyboard" },
       { value: "computer", label: "Computer" },
       { value: "keyboard", label: "Keyboard" },
+    ],
+  },
+  {
+    id: "learn.nextAction",
+    source: "app",
+    kind: "choice",
+    label: "Full-screen Next goes to",
+    description: "What the full-screen Next button does: the next section, or forward by as many measures as are selected now (right-click it for either).",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "section", label: "Next section" },
+      { value: "shift", label: "Forward by the selection's length" },
     ],
   },
   {

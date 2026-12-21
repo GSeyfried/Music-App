@@ -3,7 +3,7 @@ import type { MeasureOccurrence, Score, ScoreEvent } from "../score/types";
 import { backTarget, beatBefore, buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate } from "./transport";
 import { NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
-import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection, trimOrExtend, unchainLast } from "./sections";
+import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection, trimOrExtend, unchainLast, extendBy, shiftForward } from "./sections";
 import { harmonyOf, keyInfo, noteRoles } from "./harmony";
 import { keyAxis, barRect } from "../instruments-ui/FallingNotes";
 import { keyRect } from "../instruments-ui/keyboardGeometry";
@@ -302,5 +302,15 @@ describe("back on mistake targets", () => {
     expect(backTarget(song, m1.start, 0, "measure", 1)).toBeCloseTo(m1.start);
     expect(backTarget(song, t, 0, "start", 1)).toBe(0);
     expect(backTarget(song, t, m1.beats[2], "beats", 4)).toBeCloseTo(m1.beats[2]);
+  });
+});
+
+describe("full-screen steps", () => {
+  it("+N measures stops at the end; forward moves by the selection's length", () => {
+    expect(extendBy({ first: 2, last: 3 }, 1, 10)).toEqual({ first: 2, last: 4 });
+    expect(extendBy({ first: 2, last: 3 }, 8, 10)).toEqual({ first: 2, last: 9 });
+    expect(shiftForward({ first: 0, last: 3 }, 10)).toEqual({ first: 4, last: 7 });
+    expect(shiftForward({ first: 4, last: 7 }, 10)).toEqual({ first: 8, last: 9 });
+    expect(shiftForward({ first: 8, last: 9 }, 10)).toBeNull();
   });
 });

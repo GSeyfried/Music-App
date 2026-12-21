@@ -152,6 +152,19 @@ export function trimOrExtend(sel: Selection, m: number): Selection {
   return { first: sel.first, last: Math.max(sel.first, m - 1) };
 }
 
+/** Add `count` measures after the selection (to the end of the song). */
+export function extendBy(sel: Selection, count: number, measures: number): Selection {
+  return { first: sel.first, last: Math.max(sel.first, Math.min(measures - 1, sel.last + Math.max(1, count))) };
+}
+
+/** Move the selection forward by its own length (the last part may be shorter); null at the end. */
+export function shiftForward(sel: Selection, measures: number): Selection | null {
+  const len = sel.last - sel.first + 1;
+  const first = sel.first + len;
+  if (first > measures - 1) return null;
+  return { first, last: Math.min(measures - 1, sel.last + len) };
+}
+
 /** Song seconds of a selection. */
 export function selectionTimes(song: LearnSong, sel: Selection): { start: number; end: number } {
   const first = song.measures[Math.max(0, Math.min(sel.first, song.measures.length - 1))];
