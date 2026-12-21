@@ -232,7 +232,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
         while (range[0] > 21 && [1, 3, 6, 8, 10].includes(range[0] % 12)) range[0]--;
         rangeNote = `${fit.outside} notes are outside your keyboard; the drawn keyboard is wider than your instrument.`;
       } else {
-        const moved = fit.octaves ? `moved the song ${Math.abs(fit.octaves)} octave${Math.abs(fit.octaves) > 1 ? "s" : ""} ${fit.octaves > 0 ? "up" : "down"}` : "";
+        const moved = fit.octaves ? `moved a hand ${Math.abs(fit.octaves)} octave${Math.abs(fit.octaves) > 1 ? "s" : ""} ${fit.octaves > 0 ? "up" : "down"}` : "";
         const folded = fit.folded ? `${moved ? " and " : ""}folded ${fit.folded} note${fit.folded > 1 ? "s" : ""} by an octave (dashed)` : "";
         rangeNote = `${fit.outside} notes are outside your ${size === "auto" ? "keyboard" : `${size}-key keyboard`}: ${moved}${folded}.`;
       }
@@ -451,6 +451,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       ...JUDGE_DEFAULTS,
       earlyMs: getAppSetting("learn.wait.earlyMs"),
       requireHeld: getAppSetting("learn.wait.requireHeld"),
+      strict: getAppSetting("learn.wait.strict"),
       windowMs: getAppSetting("learn.play.windowMs"),
       perfectMs: getAppSetting("learn.play.perfectMs"),
     };
@@ -488,6 +489,9 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     this.nextClick = 0;
     this.output.stop();
     this.tr = play(seek(setRate(this.tr, rate, this.now()), pos0, this.now()), this.now());
+    // Wait mode: hold at the first step before anything is sent, so nothing plays ahead.
+    const firstStep = this.waitJ?.current;
+    if (firstStep) this.tr = setHold(this.tr, firstStep.time, this.now());
     this.passStartMs = this.now();
     this.set({
       playing: true,
@@ -697,7 +701,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     if (down && this.output.isEcho(note, now)) return;
     if (!down) {
       this.held.delete(note);
-      this.waitJ?.noteOff(note);
+      if (this.snapshot.playing && this.waitJ?.noteOff(note)) this.tick();
       this.playJ?.noteOff(note, this.position());
       this.updateKeys(true);
       return;
@@ -755,8 +759,9 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     const targets: SongNote[] = this.waitJ?.current
       ? this.waitJ.current.notes.filter((n) => !this.waitJ!.satisfied.has(n.midi))
       : soundingAt(song, pos + soon).filter((n) => n.start >= pos - 0.05 && n.start <= pos + soon && (mode === "listen" || mine(n.hand)));
+    const hideOther = mode !== "listen" && getAppSetting("learn.otherHandBars") === "hide";
     for (const n of soundingAt(song, pos)) {
-      if (mode === "listen" || !mine(n.hand)) {
+      if (mode === "listen" || (!mine(n.hand) && !hideOther)) {
         states.set(n.midi, "playback");
         colors.set(n.midi, n.hand === "left" ? this.colors.left : this.colors.right);
       }

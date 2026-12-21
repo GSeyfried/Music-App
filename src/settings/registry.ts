@@ -730,11 +730,13 @@ export interface AppSettings extends EffectParamSettings {
   "learn.ladder.step": number;
   "learn.wait.earlyMs": number;
   "learn.wait.requireHeld": boolean;
+  "learn.wait.strict": boolean;
   "learn.play.windowMs": number;
   "learn.play.perfectMs": number;
   "learn.theory": boolean;
   "learn.sidebar": boolean;
   "learn.doubleClickFullscreen": boolean;
+  "learn.otherHandBars": "hide" | "dim";
   "learn.fullscreenWindow": boolean;
   /** Internal: the song last opened in Play along: Falling notes. */
   "learn.lastWorkId": string;
@@ -1206,7 +1208,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.midiOutChannel": 1,
   "learn.echoWindowMs": 40,
   "learn.playbackVelocity": 100,
-  "learn.accompany": true,
+  "learn.accompany": false,
   "learn.guideVelocity": 0,
   "learn.countIn": true,
   "learn.metronome": false,
@@ -1221,12 +1223,14 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.ladder.reps": 3,
   "learn.ladder.step": 5,
   "learn.wait.earlyMs": 400,
-  "learn.wait.requireHeld": false,
-  "learn.play.windowMs": 220,
-  "learn.play.perfectMs": 70,
+  "learn.wait.requireHeld": true,
+  "learn.wait.strict": true,
+  "learn.play.windowMs": 180,
+  "learn.play.perfectMs": 75,
   "learn.theory": false,
   "learn.sidebar": true,
   "learn.doubleClickFullscreen": true,
+  "learn.otherHandBars": "hide",
   "learn.fullscreenWindow": true,
   "learn.lastWorkId": "",
   "ui.settingsShortcut": "full",
@@ -5217,7 +5221,7 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "bool",
     label: "Play the other hand",
-    description: "While you practise one hand, the app plays the other. It never counts as your playing.",
+    description: "While you practise one hand, the app plays the other (on your keyboard or the computer). Off by default: nothing plays unless you choose Listen. It never counts as your playing.",
     category: "Falling notes",
     tier: "daily",
     scope: "app",
@@ -5393,9 +5397,19 @@ export const SETTINGS: SettingDef[] = [
     source: "app",
     kind: "bool",
     label: "Wait: hold chords together",
-    description: "In Wait for me, every note of a chord must still be held when the last one is played. Off: play them in any order, even rolled.",
+    description: "In Wait for me, every note of a chord must be down together before the music moves on (you may still roll it). Off: each note only has to be struck once.",
     category: "Falling notes",
     tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "learn.wait.strict",
+    source: "app",
+    kind: "bool",
+    label: "Wait: only when all right",
+    description: "In Wait for me, the music moves on only when exactly the right keys are down: a wrong key held at the same time stops it until you let go. Keys still sounding from earlier notes are fine.",
+    category: "Falling notes",
+    tier: "daily",
     scope: "app",
   },
   {
@@ -5443,6 +5457,20 @@ export const SETTINGS: SettingDef[] = [
     category: "Falling notes",
     tier: "preferences",
     scope: "app",
+  },
+  {
+    id: "learn.otherHandBars",
+    source: "app",
+    kind: "choice",
+    label: "Other hand while practising one",
+    description: "Practising one hand: hide the other hand's falling notes and key lights (you still hear it if Other hand is on), or show them dimmed.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "hide", label: "Hide" },
+      { value: "dim", label: "Show dimmed" },
+    ],
   },
   {
     id: "learn.doubleClickFullscreen",

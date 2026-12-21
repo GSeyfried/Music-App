@@ -343,9 +343,19 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
   const byHand = useAppSetting("score.falling.handColors");
   const right = useAppSetting("score.falling.rightHandColor");
   const left = useAppSetting("score.falling.leftHandColor");
+  const mode = useLearn(store, (s) => s.mode);
+  const hands = useLearn(store, (s) => s.hands);
+  const otherHand = useAppSetting("learn.otherHandBars");
+  // Practising one hand: the other hand's bars are hidden (or dimmed, learn.otherHandBars).
+  const shownIdx = useMemo(() => {
+    const all = song?.notes ?? [];
+    if (mode === "listen" || hands === "both" || otherHand !== "hide") return null;
+    return all.filter((n) => n.hand === hands).map((n) => n.index);
+  }, [song, mode, hands, otherHand]);
+  const barStyle = useMemo(() => (shownIdx ? (i: number) => store.barStyle(shownIdx[i]) : store.barStyle), [shownIdx, store]);
   const notes = useMemo<FallingNote[]>(
     () =>
-      (song?.notes ?? []).map((n) => ({
+      (shownIdx ? shownIdx.map((i) => song!.notes[i]) : song?.notes ?? []).map((n) => ({
         midi: n.midi,
         start: n.start,
         duration: Math.max(0.02, n.end - n.start),
@@ -353,7 +363,7 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
         color: byHand ? (n.hand === "left" ? left : right) : undefined,
         outlined: !!n.shifted,
       })),
-    [song, names, byHand, right, left],
+    [song, shownIdx, names, byHand, right, left],
   );
   const grid = useMemo<GridLine[]>(() => {
     if (!song || !lines) return [];
@@ -378,7 +388,7 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
             now={() => store.position()}
             lookahead={visible}
             grid={grid}
-            barStyle={store.barStyle}
+            barStyle={barStyle}
             pressed={() => store.pressedKeys()}
             marks={() => store.marks()}
             strikeWidth={3}
@@ -538,6 +548,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.flowFollowsTempo",
             "learn.keyboard",
             "learn.outOfRange",
+            "learn.otherHandBars",
             "learn.output",
             "learn.ladder.enabled",
             "learn.ladder.target",
@@ -553,6 +564,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.theory",
             "learn.guideVelocity",
             "learn.playbackVelocity",
+            "learn.wait.strict",
             "learn.wait.requireHeld",
             "learn.wait.earlyMs",
             "learn.play.windowMs",

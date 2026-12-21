@@ -95,6 +95,17 @@ describe("song timeline", () => {
     expect(fold.song.notes.find((n) => n.shifted)).toBeTruthy();
     expect(fitToKeyboard(song, 36, 96, "shift").outside).toBe(0);
   });
+
+  it("keeps the right hand where written when only a few bass notes are low (Interstellar)", () => {
+    const notes: SongNote[] = [
+      ...[64, 67, 71, 76, 88].map((m, i) => note(i, m, i)), // right hand E4…E6
+      ...[28, 40, 45, 52, 47, 43].map((m, i) => note(10 + i, m, i, i + 0.5, "left")), // E1 below C2, rest in range
+    ];
+    const fit = fitToKeyboard({ ...buildSong(score().score, score().occ), notes }, 36, 96, "shift");
+    expect(fit.song.notes.filter((n) => n.hand === "right").map((n) => n.midi)).toEqual([64, 67, 71, 76, 88]);
+    expect(fit.song.notes.filter((n) => n.hand === "left").map((n) => n.midi)).toEqual([40, 40, 45, 52, 47, 43]);
+    expect([fit.octaves, fit.folded]).toEqual([0, 1]);
+  });
 });
 
 describe("transport", () => {
@@ -117,28 +128,50 @@ describe("transport", () => {
 const note = (index: number, midi: number, start: number, end = start + 0.5, hand: "left" | "right" = "right"): SongNote => ({ index, midi, start, end, hand, velocity: 80, measure: Math.floor(start / 4), beats: end - start });
 
 describe("wait for me", () => {
-  it("chords in any order, repeated notes need a fresh attack, wrong keys do not block", () => {
+  it("strict (default): moves on only when exactly the chord is down; a held wrong key blocks until released", () => {
     const notes = [note(0, 60, 1), note(1, 64, 1), note(2, 67, 1), note(3, 60, 2)];
     const j = new WaitJudge(waitSteps(notes));
     expect(j.steps.length).toBe(2);
     expect(j.noteOn(64, 0, 1).kind).toBe("early"); // 1 s early with a 0.4 s window
+    j.noteOff(64);
     expect(j.noteOn(67, 1, 1)).toMatchObject({ kind: "hit", complete: false });
-    expect(j.noteOn(61, 1, 1).kind).toBe("wrong");
+    expect(j.noteOn(61, 1, 1).kind).toBe("wrong"); // still held
     j.noteOn(60, 1, 1);
-    expect(j.noteOn(64, 1, 1)).toMatchObject({ kind: "hit", complete: true });
-    // 60 is still held from the chord: the next step needs it struck again.
+    expect(j.noteOn(64, 1, 1)).toMatchObject({ kind: "hit", complete: false }); // 61 is down too
+    expect(j.noteOff(61)).toBe(true); // letting go of the wrong key completes it
+    // 60 is still held from the chord: the next step needs it struck again, with the old chord released.
     expect(j.current?.time).toBe(2);
     expect(j.satisfied.has(60)).toBe(false);
+    j.noteOff(60);
+    j.noteOff(64);
+    j.noteOff(67);
     expect(j.noteOn(60, 2, 1)).toMatchObject({ complete: true });
     expect(j.done).toBe(true);
     expect([j.wrongTotal, j.clean]).toEqual([1, 1]);
+  });
+
+  it("a held note that is still sounding (a long bass note) does not block the next step", () => {
+    const notes = [note(0, 48, 1, 5, "left"), note(1, 72, 1), note(2, 74, 2)];
+    const j = new WaitJudge(waitSteps(notes));
+    j.noteOn(48, 1, 1);
+    expect(j.noteOn(72, 1, 1)).toMatchObject({ complete: true });
+    j.noteOff(72);
+    expect(j.noteOn(74, 2, 1)).toMatchObject({ complete: true }); // 48 still down, still sounding
+  });
+
+  it("lenient: notes struck once in any order, wrong keys never block", () => {
+    const j = new WaitJudge(waitSteps([note(0, 60, 1), note(1, 64, 1)]), { earlyMs: 400, requireHeld: false, strict: false, windowMs: 180, perfectMs: 75 });
+    j.noteOn(60, 1, 1);
+    j.noteOff(60);
+    j.noteOn(61, 1, 1);
+    expect(j.noteOn(64, 1, 1)).toMatchObject({ complete: true });
   });
 });
 
 describe("play along judging", () => {
   it("hits within a real-time window, grades timing, marks misses and wrong keys; held long is not wrong", () => {
     const notes = [note(0, 60, 1), note(1, 62, 2), note(2, 64, 3)];
-    const j = new PlayJudge(notes, { earlyMs: 400, requireHeld: false, windowMs: 200, perfectMs: 50 });
+    const j = new PlayJudge(notes, { earlyMs: 400, requireHeld: false, strict: false, windowMs: 200, perfectMs: 50 });
     // At 50% tempo, 0.05 song s late = 100 ms real: a "late" hit.
     const r = j.noteOn(60, 1.05, 0.5);
     expect(r.kind === "hit" && r.hit.grade).toBe("late");

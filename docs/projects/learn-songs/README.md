@@ -99,8 +99,11 @@ hand. `learn.guideVelocity` optionally plays your own hand quietly as a guide.
 The default is the CT-S1's 61 keys (`learn.keyboard`). When a song reaches
 outside, a banner says how many notes are outside and what was done
 (`learn.outOfRange`):
-- **Shift** (default): the whole song moves by the octave count that leaves
-  the fewest notes outside, and any leftovers are folded by octaves.
+- **Shift** (default, per hand): a hand moves by octaves only when most of
+  its notes are outside; otherwise only its outside notes fold by an octave.
+  The hands keep their written places. (The first version moved the whole
+  song, which put Interstellar's right hand an octave high and folded it onto
+  the left hand; fixed 2026-12-20.)
 - **Fold:** only the outside notes are folded.
 - **Show:** the drawn keyboard is widened instead.
 
@@ -117,7 +120,7 @@ are for personal use only. They are git-ignored in `music/learn-songs/`
 | Song | Notes | Range | Fits 61 keys |
 | --- | --- | --- | --- |
 | Tom Odell, "Flying" | 1,457, 100 measures, 134 BPM | C♯3–D♯6 | Yes |
-| Hans Zimmer, "First Step" (Interstellar) | 1,205, 88 measures, 100 BPM | E1–E6 | No: 89 left-hand notes below C2 are shifted or folded |
+| Hans Zimmer, "First Step" (Interstellar) | 1,205, 88 measures, 100 BPM | E1–E6 | No: 89 left-hand notes below C2 fold up an octave; the right hand stays as written |
 
 The Patreon arrangements the user linked are paid (the pages return 403), so
 they were not fetched. Paid options are listed in each folder's `SOURCE.md`.

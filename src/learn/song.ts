@@ -247,36 +247,51 @@ export interface RangeFit {
   outside: number;
 }
 
+/** A hand moves as a whole only when more than this share of its notes is outside. */
+export const HAND_SHIFT_SHARE = 0.5;
+
 /**
- * Fit a song onto a keyboard [lo, hi]. "shift" moves the whole song by the
- * octave count that leaves the fewest notes outside (0 when it already fits),
- * then folds the rest by octaves; "fold" only folds the outside notes; "show"
- * changes nothing (the caller widens the keyboard). Folded notes keep
- * `shifted` = semitones moved, for display.
+ * Fit a song onto a keyboard [lo, hi], hand by hand so the hands keep their
+ * written places and never pile onto each other.
+ *
+ * "shift": a hand moves by octaves only when most of its notes
+ * (> HAND_SHIFT_SHARE) are outside, by the smallest move that fits it best;
+ * otherwise only its outside notes fold by octaves (a few low bass notes go
+ * up one octave; the rest stays where written). "fold": only outside notes
+ * fold. "show": nothing changes (the caller widens the keyboard). Moved notes
+ * keep `shifted` = semitones, drawn dashed. `octaves` reports the right
+ * hand's move (or the left's when only it moved).
  */
 export function fitToKeyboard(song: LearnSong, lo: number, hi: number, mode: OutOfRangeMode): RangeFit {
-  const outsideOf = (shift: number) => song.notes.filter((n) => n.midi + shift < lo || n.midi + shift > hi).length;
-  const outside = outsideOf(0);
+  const out = (m: number) => m < lo || m > hi;
+  const outside = song.notes.filter((n) => out(n.midi)).length;
   if (mode === "show" || outside === 0) return { song, octaves: 0, folded: 0, outside };
-  let octaves = 0;
+  const shiftOf: Record<Hand, number> = { left: 0, right: 0 };
   if (mode === "shift") {
-    let best = outside;
-    for (const o of [-1, 1, -2, 2, -3, 3]) {
-      const c = outsideOf(o * 12);
-      if (c < best) {
-        best = c;
-        octaves = o;
+    for (const hand of ["left", "right"] as const) {
+      const mine = song.notes.filter((n) => n.hand === hand);
+      const outsideHere = mine.filter((n) => out(n.midi)).length;
+      if (mine.length === 0 || outsideHere <= mine.length * HAND_SHIFT_SHARE) continue;
+      let best = outsideHere;
+      for (const o of [1, -1, 2, -2, 3, -3]) {
+        const c = mine.filter((n) => out(n.midi + o * 12)).length;
+        if (c < best) {
+          best = c;
+          shiftOf[hand] = o;
+        }
       }
     }
   }
   let folded = 0;
   const notes = song.notes.map((n) => {
-    let m = n.midi + octaves * 12;
+    const base = n.midi + shiftOf[n.hand] * 12;
+    let m = base;
     while (m < lo) m += 12;
     while (m > hi) m -= 12;
-    if (m !== n.midi + octaves * 12) folded++;
+    if (m !== base) folded++;
     return m === n.midi ? n : { ...n, midi: m, shifted: m - n.midi };
   });
+  const octaves = shiftOf.right || shiftOf.left;
   const pitches = notes.map((n) => n.midi);
   return {
     song: { ...song, notes, low: pitches.length ? Math.min(...pitches) : null, high: pitches.length ? Math.max(...pitches) : null },

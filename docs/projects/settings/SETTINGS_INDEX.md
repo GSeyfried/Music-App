@@ -955,7 +955,7 @@ of being listed here.
 | `learn.midiOutChannel` | MIDI output channel | Channel notes are sent on. Channel 1 plays the keyboard's main sound on most instruments. | 1 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.echoWindowMs` | Ignore echoed notes (ms) | A key matching a note the app sent to your keyboard within this many milliseconds is treated as the keyboard echoing it back, never as your playing. 0 = off. | 40 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.playbackVelocity` | Playback loudness | Velocity of played-back notes as a percent of the song's own. | 100 | app | Play along: Falling notes (`src/learn/`) | exists |
-| `learn.accompany` | Play the other hand | While you practise one hand, the app plays the other. It never counts as your playing. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.accompany` | Play the other hand | While you practise one hand, the app plays the other. Off by default: nothing plays unless you choose Listen. Never counts as your playing. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.guideVelocity` | Play my hand quietly (guide) | Also play the hand you are practising at this percent loudness, as a guide. 0 = off. | 0 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.countIn` | Count-in | One measure of clicks before each pass in Listen and Play along. | On | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.metronome` | Metronome | Click on every beat while the song plays. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
@@ -970,11 +970,13 @@ of being listed here.
 | `learn.ladder.reps` | Good passes per step | Good passes in a row before the tempo rises. | 3 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.ladder.step` | Tempo step | Percent added to the tempo at each step (up to 100%). | 5 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.wait.earlyMs` | Wait: accept keys early (ms) | In Wait for me, a note can be played this long before its bar reaches the line. | 400 | app | Play along: Falling notes (`src/learn/`) | exists |
-| `learn.wait.requireHeld` | Wait: hold chords together | In Wait for me, every note of a chord must still be held when the last one is played. Off: play them in any order, even rolled. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
-| `learn.play.windowMs` | Play along: timing window (ms) | How far (real milliseconds) from its time a key can be and still count for a note. | 220 | app | Play along: Falling notes (`src/learn/`) | exists |
-| `learn.play.perfectMs` | Play along: on-time window (ms) | Hits within this are on time; others are early or late. | 70 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.wait.requireHeld` | Wait: hold chords together | In Wait for me, every note of a chord must be down together before the music moves on (rolling is fine). Off: each note only has to be struck once. | On |
+| `learn.wait.strict` | Wait: only when all right | The music moves on only when exactly the right keys are down; a held wrong key stops it until released. Keys still sounding from earlier notes are fine. | On | app | Play along: Falling notes (`src/learn/judge.ts`) | exists | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.play.windowMs` | Play along: timing window (ms) | How far (real milliseconds) from its time a key can be and still count for a note. | 180 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.play.perfectMs` | Play along: on-time window (ms) | Hits within this are on time; others are early or late. | 75 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.theory` | Show harmony | Show the chord at the playhead (root, quality, inversion, intervals, Roman numeral) in the side panel. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.sidebar` | Side panel | Show progress, harmony and settings beside the falling notes. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.otherHandBars` | Other hand while practising one | Practising one hand: hide the other hand's bars and key lights (still heard with Other hand on), or show them dimmed. | Hide | app | Play along: Falling notes stage and keyboard | exists |
 | `learn.doubleClickFullscreen` | Double-click for full screen | Double-click the falling notes to practise full screen; double-click again or Esc to leave. | On | app | Play along: Falling notes stage (`src/learn/LearnPage.tsx`) | exists |
 | `learn.fullscreenWindow` | Full screen fills the display | Full-screen practice also puts the window into macOS full screen; off = the app window only. | On | app | `src/learn/LearnPage.tsx`, `setWindowFullscreen` (bridge) | exists |
 | `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |

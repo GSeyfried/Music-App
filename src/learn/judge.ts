@@ -24,13 +24,15 @@ export interface JudgeOptions {
   earlyMs: number;
   /** Wait: chord notes must still be down when the last one arrives. */
   requireHeld: boolean;
+  /** Wait: no wrong key may be held when the step completes (keys still sounding from earlier steps are fine). */
+  strict: boolean;
   /** Play: a key this close (real ms) to an expected note of its pitch hits it. */
   windowMs: number;
   /** Play: hits within this are "perfect", within windowMs "early"/"late". */
   perfectMs: number;
 }
 
-export const JUDGE_DEFAULTS: JudgeOptions = { earlyMs: 400, requireHeld: false, windowMs: 220, perfectMs: 70 };
+export const JUDGE_DEFAULTS: JudgeOptions = { earlyMs: 400, requireHeld: true, strict: true, windowMs: 180, perfectMs: 75 };
 
 export interface WaitStep {
   time: number;
@@ -63,6 +65,8 @@ export class WaitJudge {
   clean = 0;
   private struck = new Set<number>();
   private held = new Set<number>();
+  /** midi → song time the last correctly played note of that key ends (held past it = fine until then). */
+  private hitEnds = new Map<number, number>();
 
   constructor(
     readonly steps: readonly WaitStep[],
@@ -100,13 +104,29 @@ export class WaitJudge {
       return { kind: "wrong", midi, expected: step.notes.map((n) => n.midi) };
     }
     this.struck.add(midi);
-    const complete = step.notes.every((n) => this.struck.has(n.midi) && (!this.opts.requireHeld || this.held.has(n.midi)));
-    if (complete) this.advance();
+    const complete = this.tryComplete();
     return { kind: "hit", note, complete };
   }
 
-  noteOff(midi: number): void {
+  /** Is the current step fully and only played right now? Advances when it is. */
+  private tryComplete(): boolean {
+    const step = this.current;
+    if (!step) return false;
+    const all = step.notes.every((n) => this.struck.has(n.midi) && (!this.opts.requireHeld || this.held.has(n.midi)));
+    if (!all) return false;
+    if (this.opts.strict) {
+      const ok = (k: number) => step.notes.some((n) => n.midi === k) || (this.hitEnds.get(k) ?? -Infinity) > step.time - 1e-6;
+      if (![...this.held].every(ok)) return false;
+    }
+    for (const n of step.notes) this.hitEnds.set(n.midi, n.end);
+    this.advance();
+    return true;
+  }
+
+  /** A key went up; releasing a wrong key can complete the step (strict). Returns true when it did. */
+  noteOff(midi: number): boolean {
     this.held.delete(midi);
+    return this.struck.size > 0 && this.tryComplete();
   }
 
   /** Move to the next step (also used to skip). */
