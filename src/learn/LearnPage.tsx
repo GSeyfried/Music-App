@@ -601,6 +601,8 @@ function Stage({ store, onToggleFull, full, info, nav, view, coach }: { store: L
     if (!el || !scrollSkip) return;
     const onWheel = (e: WheelEvent) => {
       if (!store.getSnapshot().song) return;
+      // Wheels over a modal, card or the sheet music scroll that, not the song.
+      if ((e.target as Element | null)?.closest?.('[role="dialog"], .learn-nav-modal, .learn-coach-slot, .learn-info-box, .learn-chord-info, .learn-score-pane')) return;
       e.preventDefault();
       const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * el.clientHeight : e.deltaY;
       store.skipBy((px / Math.max(1, el.clientHeight)) * visible);

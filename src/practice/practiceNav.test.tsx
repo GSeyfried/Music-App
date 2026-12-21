@@ -50,8 +50,10 @@ describe("Practice hub", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Play along: Fundamentals/ }));
     // Opens on the course: Continue goes to the first lesson and switches to the player.
-    expect(await screen.findByText("Unit 1 · First steps", { exact: false })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Continue:/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Practice sets…" }));
+    const sets = await screen.findByRole("dialog", { name: "Practice sets" });
+    expect(within(sets).getByText("Unit 1 · First steps", { exact: false })).toBeTruthy();
+    fireEvent.click(within(sets).getByRole("button", { name: /^Continue:/ }));
     await waitFor(() => expect(getAppSetting("learn.fundamentals.view")).toBe("practice"));
     expect(getAppSetting("learn.fundamentals.exercise")).toBe("rhythm.whole-and-half-notes");
     expect(screen.getByRole("button", { name: /^Next lesson: Quarter notes/ })).toBeTruthy();
@@ -63,14 +65,20 @@ describe("Practice hub", () => {
     expect(getAppSetting("learn.loop")).toBe(false);
     const module = (await screen.findByRole("combobox", { name: "Module" })) as HTMLSelectElement;
     expect(screen.getByRole("combobox", { name: "Exercise" })).toBeTruthy();
-    expect(screen.getByText(/^Learn:/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Learn$/ }));
+    expect(await screen.findByRole("dialog", { name: /^Learn ·/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     // Changing module picks its first exercise and shows only relevant options.
     fireEvent.change(module, { target: { value: "07-progressions" } });
     await waitFor(() => expect(getAppSetting("learn.fundamentals.exercise")).toBe("progressions.I-IV-V-I"));
-    expect(screen.getByRole("combobox", { name: "Texture" })).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Direction" })).toBeNull();
+    // Options open in a modal, showing only what this exercise uses.
+    fireEvent.click(screen.getByRole("button", { name: /Options$/ }));
+    const options = await screen.findByRole("dialog", { name: /^Options ·/ });
+    expect(within(options).getByRole("combobox", { name: "Texture" })).toBeTruthy();
+    expect(within(options).queryByRole("combobox", { name: "Direction" })).toBeNull();
+    fireEvent.click(within(options).getByRole("button", { name: "Close" }));
     const seed = getAppSetting("learn.fundamentals.seed");
-    fireEvent.click(screen.getByRole("button", { name: /Regenerate/ }));
+    fireEvent.click(screen.getByRole("button", { name: /New variation/ }));
     expect(getAppSetting("learn.fundamentals.seed")).not.toBe(seed);
   });
 

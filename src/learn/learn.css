@@ -267,3 +267,16 @@
 .learn-coach-reasons { margin: 4px 0 0; padding-left: 18px; color: var(--text-muted); font-size: 13px; }
 .learn-coach-said:empty { display: none; }
 .learn-coach-actions[data-secondary] { opacity: 0.7; }
+
+/* Play along: Practice header: the same card, fields and pills as Fundamentals. */
+.learn-exercise-header:not(.fx-head) { margin: 0 16px 10px; padding: 14px 16px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: grid; gap: 10px; }
+.learn-exercise-header:not(.fx-head) .learn-exercise-picker { padding: 0; border: 0; background: none; gap: 10px 14px; }
+.learn-exercise-header:not(.fx-head) .learn-exercise-picker label { font-size: 12px; font-weight: 600; gap: 4px; }
+.learn-exercise-header:not(.fx-head) select, .learn-exercise-header:not(.fx-head) input:not([type="checkbox"]) {
+  height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px;
+}
+.learn-exercise-header:not(.fx-head) .learn-exercise-summary { margin: 0; font-size: 14px; color: var(--text-muted); }
+.learn-exercise-header:not(.fx-head) .learn-exercise-summary strong { font-size: 18px; color: var(--text); }
+.fundamentals-views { margin: 0 16px 10px; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); width: fit-content; }
+.fundamentals-views button { height: 30px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fundamentals-views button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }

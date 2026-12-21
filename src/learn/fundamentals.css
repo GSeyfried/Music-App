@@ -200,3 +200,54 @@
 .guided-steps i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
 .guided-steps i[data-done] { background: var(--accent); }
 .learn-coach-mini[data-primary] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- Exercise header (outside full screen): title row · fields · toggles ---------------- */
+.fx-head { margin: 0 16px 10px; padding: 14px 16px 12px; display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.fx-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.fx-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; flex: 1 1 360px; }
+.fx-title h2 { margin: 0; font-size: 20px; font-weight: 750; color: var(--text); letter-spacing: 0.005em; }
+.fx-module { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+.fx-key { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); font-size: 12px; font-weight: 700; }
+.fx-stat { font-size: 12px; color: var(--text-muted); }
+.fx-badge { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+
+.fx-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fx-btn {
+  appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: border-color 120ms, background 120ms, transform 80ms;
+}
+.fx-btn:hover { border-color: var(--accent); }
+.fx-btn:active { transform: translateY(1px); }
+.fx-btn.is-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.fx-btn.is-primary:hover { filter: brightness(1.06); }
+
+.fx-fields { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.fx-field { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.fx-field-label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.fx-field select, .fx-field input {
+  height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; min-width: 90px;
+}
+.fx-field select:hover, .fx-field input:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.fx-field select:focus-visible, .fx-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fx-fields-modal { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.fx-fields-modal > label { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.fx-fields-modal select, .fx-fields-modal input:not([type="checkbox"]) { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.fx-fields-modal .fundamentals-checks { grid-column: 1 / -1; }
+
+.fx-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.fx-toggle { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 8px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.fx-toggle-dot { width: 22px; height: 12px; border-radius: 999px; background: var(--border); position: relative; transition: background 120ms; }
+.fx-toggle-dot::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); transition: left 120ms; }
+.fx-toggle[aria-checked="true"] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.fx-toggle[aria-checked="true"] .fx-toggle-dot { background: var(--accent); }
+.fx-toggle[aria-checked="true"] .fx-toggle-dot::after { left: 12px; }
+.fx-sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; }
+.fx-seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.fx-seg button { height: 26px; padding: 0 12px; border-radius: 999px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.fx-seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.fx-learn { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; }
+.fx-learn h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.fx-learn p { margin: 0 0 6px; line-height: 1.5; }
+.fx-more { display: flex; gap: 8px; margin: 0 16px 24px; }

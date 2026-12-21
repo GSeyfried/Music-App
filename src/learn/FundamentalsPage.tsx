@@ -29,6 +29,9 @@ import {
   type FundamentalsDefinition,
   type FundamentalsOption,
 } from "./fundamentals";
+import { Modal } from "../components/ui/Modal";
+import { ContextMenu } from "../components/ui/ContextMenu";
+import { HelpTip } from "../components/ui/controls";
 import { PresetCards, type PresetCard } from "../components/ui/PresetCards";
 import { courseSteps, doneSet, FundamentalsCourse, stepAfter, upNext } from "./FundamentalsCourse";
 import { LearnSurface, useLearn, useLearnController, type StageDisplay } from "./LearnPage";
@@ -178,6 +181,10 @@ export function FundamentalsPage() {
   const guidedStep = guidedAt ? stepAt(guidedAt) : null;
   const guidedActive = !!guidedStep && guidedStep.id === definition.id;
   const [coachResult, setCoachResult] = useState<{ accuracy: number; good: boolean } | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [setsOpen, setSetsOpen] = useState(false);
+  const [learnOpen, setLearnOpen] = useState(false);
+  const [headMenu, setHeadMenu] = useState<{ x: number; y: number } | null>(null);
   const [verdict, setVerdict] = useState<CoachVerdict | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
   const coachThresholds = {
@@ -367,7 +374,7 @@ export function FundamentalsPage() {
   };
 
   const tempo = useLearn(store, (snap) => snap.tempo);
-  const summary = [generated?.keyName, STAGE_LABEL[definition.stage], { right: "Right hand", left: "Left hand", both: "Both hands" }[s.hands], `${Math.round((s.qpm * tempo) / 100)} bpm`].filter(Boolean).join(" · ");
+  const summary = [STAGE_LABEL[definition.stage], { right: "Right hand", left: "Left hand", both: "Both hands" }[s.hands], `${Math.round((s.qpm * tempo) / 100)} bpm`].join(" · ");
 
   const viewSwitch = (
     <div className="fundamentals-views" role="tablist" aria-label="Fundamentals view">
@@ -421,10 +428,15 @@ export function FundamentalsPage() {
       <div className="learn-practice-page fundamentals-page">
         {viewSwitch}
         <GuidedLessons done={s.guidedDone} current={guidedActive ? guidedAt : null} onOpen={openGuided} />
-        <details className="fundamentals-all">
-          <summary>Practice sets (exercise lists by unit)</summary>
-          <FundamentalsCourse progress={progress} currentId={definition.id} onOpen={openLesson} onResume={resume} />
-        </details>
+        <div className="fx-more">
+          <button type="button" className="fx-btn" onClick={() => setSetsOpen(true)} title="The older unit lists: each unit's exercises in order, with unit tests">Practice sets…</button>
+          <button type="button" className="fx-btn" onClick={() => setAppSetting("learn.fundamentals.view", "browse")}>Browse all exercises</button>
+        </div>
+        {setsOpen && (
+          <Modal title="Practice sets" subtitle="Exercise lists by unit, with unit tests and reviews." width={860} onClose={() => setSetsOpen(false)}>
+            <FundamentalsCourse progress={progress} currentId={definition.id} onOpen={(l) => { setSetsOpen(false); openLesson(l); }} onResume={(r) => { setSetsOpen(false); resume(r); }} />
+          </Modal>
+        )}
       </div>
     );
   }
@@ -432,26 +444,48 @@ export function FundamentalsPage() {
   return (
     <div className="learn-practice-page fundamentals-page">
       {viewSwitch}
-      <header className="learn-exercise-header fundamentals-config" aria-label="Fundamentals exercise configuration">
-        <p className="learn-exercise-summary">
-          <strong>{definition.title}</strong> · {summary}
-          {concept && <span className={`fundamentals-mastery is-${concept.mastery}`}> · {MASTERY_LABEL[concept.mastery]}</span>}
-          {exec?.bestConsistentBpm ? <span className="hint"> · best {exec.bestConsistentBpm} bpm</span> : null}
-          {exec?.recent.length ? <span className="hint"> · recent {Math.round(exec.recent.reduce((a, b) => a + b, 0) / exec.recent.length)}%</span> : null}
-        </p>
-        <div className="learn-exercise-picker" role="region" aria-label="Fundamentals picker">
-          <Field label="Module">
+      <header className="fx-head" aria-label="Fundamentals exercise configuration" onContextMenu={(e) => { e.preventDefault(); setHeadMenu({ x: e.clientX, y: e.clientY }); }}>
+        <div className="fx-top">
+          <div className="fx-title">
+            <span className="fx-module">{mod.label}</span>
+            <h2>{definition.title}</h2>
+            {generated && <span className="fx-key">{generated.keyName}</span>}
+            <span className="fx-stat">{summary}</span>
+            {concept && <span className={`fx-badge is-${concept.mastery}`}>{MASTERY_LABEL[concept.mastery]}</span>}
+            {exec?.bestConsistentBpm ? <span className="fx-stat">best {exec.bestConsistentBpm} bpm</span> : null}
+            {exec?.recent.length ? <span className="fx-stat">recent {Math.round(exec.recent.reduce((a, b) => a + b, 0) / exec.recent.length)}%</span> : null}
+          </div>
+          <div className="fx-actions">
+            <button type="button" className="fx-btn" onClick={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation of the same exercise (the current one replays until you press this)">↻ New variation</button>
+            {generated && <button type="button" className="fx-btn" onClick={() => setLearnOpen(true)} title="What it is, how it's built, what to practise, this key">ⓘ Learn</button>}
+            <button type="button" className="fx-btn" onClick={() => setOptionsOpen(true)} title="Texture, voicing, meter, rhythm, inversions… for this exercise">⚙ Options</button>
+            <button type="button" className="fx-btn" onClick={saveFavorite} title="Save this exercise with its key and options">☆ Save</button>
+            {s.favorites.length > 0 && (
+              <select className="fx-btn" aria-label="Favorites" value="" onChange={(e) => loadFavorite(Number(e.target.value))}>
+                <option value="">★ Favorites</option>
+                {s.favorites.map((f, i) => <option key={i} value={i}>{String((f as { title?: string }).title ?? f.exerciseId)} · {TONIC_NAMES[Number(f.tonic)]}</option>)}
+              </select>
+            )}
+            {nextLesson && (
+              <button type="button" className="fx-btn is-primary" onClick={() => openLesson(nextLesson)} title="The next step of the course">
+                Next lesson: {getFundamentalsDefinition(nextLesson.id)?.title} →
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="fx-fields" role="region" aria-label="Fundamentals picker">
+          <Field label="Module" help="The 20 topic modules. Lessons (Modules view) put them in teaching order.">
             <select aria-label="Module" value={mod.id} onChange={(e) => chooseModule(e.target.value)}>
               {FUNDAMENTALS_MODULES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
           </Field>
-          <Field label="Stage">
+          <Field label="Stage" help="Learn: meet it slowly. Drill: repeat it. Integrate: combine it. Test: show it without help.">
             <select aria-label="Stage" value={s.stage} onChange={(e) => setAppSetting("learn.fundamentals.stage", e.target.value as typeof s.stage)}>
               <option value="all">All</option>
               {Object.entries(STAGE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </Field>
-          <Field label="Exercise">
+          <Field label="Exercise" help="The exercise in this module. Each one is generated fresh from the key and options.">
             <select aria-label="Exercise" value={definition.id} onChange={(e) => chooseExercise(getFundamentalsDefinition(e.target.value)!)}>
               {(listed.some((d) => d.id === definition.id) ? listed : [definition, ...listed]).map((d) => {
                 const m = progress.concepts[d.id]?.mastery;
@@ -459,56 +493,55 @@ export function FundamentalsPage() {
               })}
             </select>
           </Field>
-          <Field label="Key">
+          <Field label="Key" help="The key (tonic) the exercise is written in.">
             <select aria-label="Tonic" value={s.tonic} onChange={(e) => setAppSetting("learn.fundamentals.tonic", Number(e.target.value))}>
               {TONIC_NAMES.map((n, pc) => <option key={n} value={pc}>{n}</option>)}
             </select>
           </Field>
           {options.has("scale") && (
-            <Field label="Scale">
+            <Field label="Scale" help="The scale or mode the exercise uses.">
               <select aria-label="Scale type" value={s.scaleKind} onChange={(e) => setAppSetting("learn.fundamentals.scaleKind", e.target.value as ScaleKind)}>
                 {SCALE_KINDS.map((k) => <option key={k} value={k}>{SCALE_LABELS[k]}</option>)}
               </select>
             </Field>
           )}
-          <Field label="Difficulty">
+          <Field label="Difficulty" help="How hard the generator makes it: roots, rhythms, strikes per chord.">
             <select aria-label="Difficulty" value={s.difficulty} onChange={(e) => setAppSetting("learn.fundamentals.difficulty", e.target.value as typeof s.difficulty)}>
               {DIFFICULTY.map((d) => <option key={d} value={d}>{d[0].toUpperCase() + d.slice(1)}</option>)}
             </select>
           </Field>
-          <Field label="Hands">
+          <Field label="Hands" help="Which hand plays. Both: two parts at once; Other hand can play the one you don't.">
             <select aria-label="Fundamentals hands" value={s.hands} onChange={(e) => setAppSetting("learn.fundamentals.hands", e.target.value as typeof s.hands)} title={definition.twoHand ? "Which part you play; the other is shown and can be played for you with Other hand" : "Which hand the exercise is written for"}>
               <option value="right">Right</option>
               <option value="left">Left</option>
               <option value="both">Both</option>
             </select>
           </Field>
-          <Field label="Tempo">
+          <Field label="Tempo" help="The written tempo; the player's tempo % scales it.">
             <span className="learn-exercise-tempo">
               <input aria-label="Fundamentals tempo" type="number" min={30} max={200} step={5} value={s.qpm} onChange={(e) => setAppSetting("learn.fundamentals.qpm", Number(e.target.value))} /> bpm
             </span>
           </Field>
-          <span className="fundamentals-actions">
-            <Button size="sm" variant="outline" onPress={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation of the same exercise (the current one replays until you press this)">
-              Regenerate
-            </Button>
-            {nextLesson && (
-              <Button size="sm" variant="solid" onPress={() => openLesson(nextLesson)} title="The next step of the course">
-                Next lesson: {getFundamentalsDefinition(nextLesson.id)?.title}
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" onPress={saveFavorite}>Save favorite</Button>
-            {s.favorites.length > 0 && (
-              <select aria-label="Favorites" value="" onChange={(e) => loadFavorite(Number(e.target.value))}>
-                <option value="">Favorites…</option>
-                {s.favorites.map((f, i) => <option key={i} value={i}>{String((f as { title?: string }).title ?? f.exerciseId)} · {TONIC_NAMES[Number(f.tonic)]}</option>)}
-              </select>
-            )}
-          </span>
         </div>
-        <details className="fundamentals-advanced" open={s.advanced} onToggle={(e) => setAppSetting("learn.fundamentals.advanced", e.currentTarget.open)}>
-          <summary>Options</summary>
-          <div className="learn-exercise-picker">
+        <div className="fx-toggles" role="group" aria-label="Exercise hints">
+          <Toggle on={s.noteNames} onChange={(v) => setAppSetting("learn.fundamentals.noteNames", v)} label="Note names" help="Names on the falling bars and keys." />
+          <Toggle on={s.fingerings} onChange={(v) => setAppSetting("learn.fundamentals.fingerings", v)} label="Fingers" help="Conventional fingering from the research table: scales (1–2 octaves) and arpeggios." />
+          <Toggle on={s.conceptLabels} onChange={(v) => setAppSetting("learn.fundamentals.conceptLabels", v)} label="Chord names" help="Chord name and numeral falling with each chord, and in the header." />
+          <span className="fx-sep" />
+          <span className="fx-seg" role="radiogroup" aria-label="View">
+            {(["auto", "score", "falling", "both"] as const).map((v) => (
+              <button key={v} type="button" role="radio" aria-checked={s.display === v} onClick={() => setAppSetting("learn.fundamentals.display", v)} title={v === "auto" ? "Each exercise picks: easy reading → sheet music, harder → falling notes" : undefined}>
+                {{ auto: "Auto view", score: "Sheet music", falling: "Falling notes", both: "Both" }[v]}
+              </button>
+            ))}
+          </span>
+          <HelpTip label="View" text="Sheet music teaches reading; falling notes show timing and hands. Right-click the notes for the same choices." />
+        </div>
+        {result.error && <div className="learn-banner is-error" role="alert">{result.error}</div>}
+      </header>
+      {optionsOpen && (
+        <Modal title={`Options · ${definition.title}`} subtitle="These change how this exercise is generated. They're saved and apply to every exercise that uses them." onClose={() => setOptionsOpen(false)}>
+          <div className="fx-fields fx-fields-modal">
             {options.has("texture") && (
               <Field label="Texture">
                 <select aria-label="Texture" value={s.texture} onChange={(e) => setAppSetting("learn.fundamentals.texture", e.target.value as typeof s.texture)}>
@@ -595,25 +628,44 @@ export function FundamentalsPage() {
               <label className="fundamentals-check"><input type="checkbox" checked={s.hold} onChange={(e) => setAppSetting("learn.fundamentals.holdCommonTones", e.target.checked)} />Hold common tones</label>
             )}
           </div>
-        </details>
-        <div className="fundamentals-hints" role="group" aria-label="Exercise hints">
-          <label><input type="checkbox" checked={s.noteNames} onChange={(e) => setAppSetting("learn.fundamentals.noteNames", e.target.checked)} />Note names</label>
-          <label title="Verified for one-octave major scales"><input type="checkbox" checked={s.fingerings} onChange={(e) => setAppSetting("learn.fundamentals.fingerings", e.target.checked)} />Fingerings</label>
-          <label><input type="checkbox" checked={s.conceptLabels} onChange={(e) => setAppSetting("learn.fundamentals.conceptLabels", e.target.checked)} />Chord / interval labels</label>
-        </div>
-        {generated && (
-          <details className="fundamentals-learn">
-            <summary>Learn: {definition.title}</summary>
-            <div className="fundamentals-learn-body">
-              <section><h3>What it is</h3><p>{generated.learn.concept}</p></section>
-              <section><h3>How it is built</h3><p>{generated.learn.construction}</p></section>
-              <section><h3>What to practise</h3><p>{generated.learn.practice}</p></section>
-              <section><h3>In this key</h3><p>{generated.learn.example}</p>{generated.learn.tension && <p>{generated.learn.tension}</p>}</section>
-            </div>
-          </details>
-        )}
-        {result.error && <div className="learn-banner is-error" role="alert">{result.error}</div>}
-      </header>
+        </Modal>
+      )}
+      {learnOpen && generated && (
+        <Modal title={`Learn · ${definition.title}`} subtitle={generated.keyName} onClose={() => setLearnOpen(false)}>
+          <div className="fx-learn">
+            <section><h3>What it is</h3><p>{generated.learn.concept}</p></section>
+            <section><h3>How it is built</h3><p>{generated.learn.construction}</p></section>
+            <section><h3>What to practise</h3><p>{generated.learn.practice}</p></section>
+            <section><h3>In this key</h3><p>{generated.learn.example}</p>{generated.learn.tension && <p>{generated.learn.tension}</p>}</section>
+          </div>
+        </Modal>
+      )}
+      {headMenu && (
+        <ContextMenu
+          label="Exercise"
+          x={headMenu.x}
+          y={headMenu.y}
+          onClose={() => setHeadMenu(null)}
+          items={[
+            { id: "new", label: "New variation", enabled: true },
+            { id: "learn", label: "Learn…", enabled: !!generated },
+            { id: "options", label: "Options…", enabled: true },
+            { id: "save", label: "Save as favorite", enabled: true },
+            ...(nextLesson ? [{ id: "next", label: "Next lesson", enabled: true }] : []),
+            { id: "lessons", label: "Lessons", enabled: true, separatorBefore: true },
+            { id: "browse", label: "Browse all exercises", enabled: true },
+          ]}
+          onSelect={(id) => {
+            if (id === "new") setAppSetting("learn.fundamentals.seed", nextSeed(s.seed));
+            else if (id === "learn") setLearnOpen(true);
+            else if (id === "options") setOptionsOpen(true);
+            else if (id === "save") saveFavorite();
+            else if (id === "next" && nextLesson) openLesson(nextLesson);
+            else if (id === "lessons") setAppSetting("learn.fundamentals.view", "modules");
+            else if (id === "browse") setAppSetting("learn.fundamentals.view", "browse");
+          }}
+        />
+      )}
       <LearnSurface
         store={store}
         ownsHands
@@ -670,21 +722,6 @@ export function FundamentalsPage() {
           render: (close) => (
             <>
             <GuidedLessons done={s.guidedDone} current={guidedActive ? guidedAt : null} onOpen={(at) => { openGuided(at); close(); }} />
-            <details className="fundamentals-all">
-            <summary>Practice sets</summary>
-            <FundamentalsCourse
-              progress={progress}
-              currentId={definition.id}
-              onOpen={(l) => {
-                openLesson(l);
-                close();
-              }}
-              onResume={(r) => {
-                resume(r);
-                close();
-              }}
-            />
-            </details>
             </>
           ),
         }}
@@ -708,8 +745,26 @@ export function FundamentalsPage() {
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label>{label}{children}</label>;
+function Field({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+  return (
+    <label className="fx-field">
+      <span className="fx-field-label">
+        {label}
+        {help ? <HelpTip label={label} text={help} /> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+/** A pill that is on or off. */
+function Toggle({ on, onChange, label, help }: { on: boolean; onChange: (v: boolean) => void; label: string; help?: string }) {
+  return (
+    <button type="button" className="fx-toggle" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} title={help}>
+      <span className="fx-toggle-dot" aria-hidden />
+      {label}
+    </button>
+  );
 }
 
 function Checks({ label, items, selected, onToggle }: { label: string; items: [string, string][]; selected: string[]; onToggle: (v: string) => void }) {
