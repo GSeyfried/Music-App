@@ -38,7 +38,7 @@ import { LearnSurface, useLearn, useLearnController, type StageDisplay } from ".
 import { songToScore } from "./songScore";
 import { FeedbackCard, GuidedCoach, GuidedLessons } from "./GuidedLessons";
 import { coachVerdict, type CoachAction, type CoachVerdict } from "./fundamentals/coachRules";
-import { guidedKey, nextGuided, parseGuided, stepAt, type GuidedAt } from "./fundamentals/lessons";
+import { guidedKey, nextGuided, parseGuided, prevGuided, stepAt, type GuidedAt } from "./fundamentals/lessons";
 import type { LearnSong } from "./song";
 import "./fundamentals.css";
 
@@ -121,6 +121,8 @@ export function FundamentalsPage() {
     atEnd: useAppSetting("learn.fundamentals.atEnd"),
     display: useAppSetting("learn.fundamentals.display"),
     guided: useAppSetting("learn.fundamentals.guided"),
+    changeAfter: useAppSetting("learn.fundamentals.changeAfter"),
+    changeMode: useAppSetting("learn.fundamentals.changeMode"),
     guidedDone: useAppSetting("learn.fundamentals.guidedDone"),
   };
   const mod = FUNDAMENTALS_MODULES.find((m) => m.id === s.module) ?? FUNDAMENTALS_MODULES[0];
@@ -244,6 +246,33 @@ export function FundamentalsPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastPass, generated]);
+
+  // Looping: after N whole passes, change the exercise (Smart / new notes / key / mix / next).
+  const loops = useRef({ id: "", count: 0, changes: 0 });
+  const looped = useRef<unknown>(null);
+  useEffect(() => {
+    if (!lastPass || looped.current === lastPass || s.atEnd !== "loop" || s.changeAfter <= 0 || !generated) return;
+    looped.current = lastPass;
+    const snap = store.getSnapshot();
+    const whole = !!snap.song && snap.selection.first === 0 && snap.selection.last === snap.song.measures.length - 1;
+    if (!whole) return;
+    const id = `${generated.definition.id}|${generated.config.tonic}|${generated.seed}`;
+    if (loops.current.id !== id) loops.current = { id, count: 0, changes: loops.current.changes };
+    if (++loops.current.count < s.changeAfter) return;
+    loops.current.count = 0;
+    const n = ++loops.current.changes;
+    const kind = generated.definition.spec.kind;
+    const shapeDrill = ["scale", "arpeggio", "chords", "diatonic", "interval", "dyad", "tendency"].includes(kind);
+    const mode = s.changeMode === "smart" ? (shapeDrill || n % 2 === 0 ? "key" : "variation") : s.changeMode;
+    const wasPlaying = snap.playing;
+    if (mode === "next") return goNext(true);
+    if (mode === "variation" || mode === "mix") setAppSetting("learn.fundamentals.seed", nextSeed(s.seed));
+    if (mode === "key") setAppSetting("learn.fundamentals.tonic", (s.tonic + 7) % 12);
+    if (mode === "mix") setAppSetting("learn.fundamentals.tonic", [0, 7, 5, 2, 10, 9, 3, 4, 8, 11, 1, 6].filter((k) => k !== s.tonic)[Math.floor(Math.random() * 11)]);
+    setApplied(`Changed after ${s.changeAfter} loop${s.changeAfter > 1 ? "s" : ""}: ${mode === "key" ? "next key" : mode === "mix" ? "new key and notes" : "new notes"}.`);
+    if (wasPlaying) window.setTimeout(() => !store.getSnapshot().playing && store.togglePlay(), 400);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastPass]);
 
   // At the end of a whole-exercise pass: continue to the next lesson when chosen.
   const ended = useRef<unknown>(null);
@@ -544,6 +573,23 @@ export function FundamentalsPage() {
           <Toggle on={s.fingerings} onChange={(v) => setAppSetting("learn.fundamentals.fingerings", v)} label="Fingers" help="Conventional fingering from the research table: scales (1–2 octaves) and arpeggios." />
           <Toggle on={s.conceptLabels} onChange={(v) => setAppSetting("learn.fundamentals.conceptLabels", v)} label="Chord names" help="Chord name and numeral falling with each chord, and in the header." />
           <span className="fx-sep" />
+          <span className="fx-inline" title="While looping, change the exercise after this many passes">
+            Change after
+            <select aria-label="Change after loops" value={s.changeAfter} onChange={(e) => setAppSetting("learn.fundamentals.changeAfter", Number(e.target.value))}>
+              {[0, 1, 2, 3, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n === 0 ? "never" : `${n} loop${n > 1 ? "s" : ""}`}</option>)}
+            </select>
+            {s.changeAfter > 0 && (
+              <select aria-label="Change to" value={s.changeMode} onChange={(e) => setAppSetting("learn.fundamentals.changeMode", e.target.value as typeof s.changeMode)}>
+                <option value="smart">Smart</option>
+                <option value="variation">New notes, same key</option>
+                <option value="key">Next key</option>
+                <option value="mix">Mix it up</option>
+                <option value="next">Next step</option>
+              </select>
+            )}
+            <HelpTip label="Change after loops" text="Smart: scales, chords, arpeggios and intervals move to the next key (circle of fifths); progressions, melodies and rhythms get new notes first, then a new key. Needs At the end: Loop." />
+          </span>
+          <span className="fx-sep" />
           <span className="fx-seg" role="radiogroup" aria-label="View">
             {(["auto", "score", "falling", "both"] as const).map((v) => (
               <button key={v} type="button" role="radio" aria-checked={s.display === v} onClick={() => setAppSetting("learn.fundamentals.display", v)} title={v === "auto" ? "Each exercise picks: easy reading → sheet music, harder → falling notes" : undefined}>
@@ -708,6 +754,9 @@ export function FundamentalsPage() {
             <select aria-label="Full-screen view" value={s.display} onChange={(e) => setAppSetting("learn.fundamentals.display", e.target.value as typeof s.display)} title="View (also on right-click)">
               <option value="auto">Auto view</option><option value="score">Sheet music</option><option value="falling">Falling notes</option><option value="both">Both</option>
             </select>
+            <select aria-label="Full-screen change after loops" value={s.changeAfter} onChange={(e) => setAppSetting("learn.fundamentals.changeAfter", Number(e.target.value))} title="While looping, change after this many passes (mode in the page header)">
+              {[0, 1, 2, 3, 4, 6, 8].map((n) => <option key={n} value={n}>{n === 0 ? "Loop forever" : `Change every ${n}`}</option>)}
+            </select>
             <button type="button" onClick={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation">↻ New</button>
             {nextTarget && <button type="button" onClick={() => goNext(false)} title={`Next: ${getFundamentalsDefinition(nextTarget.id)?.title}`}>Next ⏭</button>}
           </>
@@ -734,6 +783,17 @@ export function FundamentalsPage() {
             <FeedbackCard verdict={verdict} applied={applied} onAction={(a) => runAction(a)} onClose={() => setVerdict(null)} />
           ) : undefined
         }
+        onStep={(dir) => {
+          if (dir > 0) return goNext(false);
+          if (guidedActive && guidedAt) {
+            const p = prevGuided(guidedAt);
+            if (p) openGuided(p);
+            return;
+          }
+          const list = FUNDAMENTALS_REGISTRY.filter((d) => d.module === definition.module);
+          const i = list.findIndex((d) => d.id === definition.id);
+          if (i > 0) openLesson({ id: list[i - 1].id });
+        }}
         fullscreenNav={{
           label: "Lessons",
           render: (close) => (

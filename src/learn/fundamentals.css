@@ -251,3 +251,5 @@
 .fx-learn h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
 .fx-learn p { margin: 0 0 6px; line-height: 1.5; }
 .fx-more { display: flex; gap: 8px; margin: 0 16px 24px; }
+.fx-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.fx-inline select { height: 28px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12px; }

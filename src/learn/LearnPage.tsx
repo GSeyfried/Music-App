@@ -106,7 +106,20 @@ export function useLearnController(shortcutName: string) {
       else if (e.key === "[") store.stepSection(-1);
       else if (e.key === "]") store.stepSection(1);
       else if (k === "j") store.restart();
-      else return;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        // ⌘ = previous / next step; ⇧ = start / last measure; ⌥ = measure start / next measure.
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        const song = store.getSnapshot().song;
+        if (e.metaKey || e.ctrlKey) {
+          if (!store.stepHandler) return;
+          store.stepHandler(dir);
+        } else if (e.shiftKey && song) {
+          const { start } = selectionTimes(song, store.getSnapshot().selection);
+          const last = song.measures[store.getSnapshot().selection.last] ?? song.measures[song.measures.length - 1];
+          store.skipTo(dir < 0 ? start : last.start);
+        } else if (e.altKey) store.skipMeasure(dir);
+        else return;
+      } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -116,6 +129,12 @@ export function useLearnController(shortcutName: string) {
     ...(spaceKey ? [{ keys: ["Space"], label: playing ? "Pause" : "Play" }, { keys: ["Shift", "Space"], label: "Restart the selection" }] : []),
     { keys: ["K"], label: playing ? "Pause" : "Play" },
     { keys: ["J"], label: "Restart the selection" },
+    { keys: ["⌘", "←"], label: "Previous step (lessons, exercises)" },
+    { keys: ["⌘", "→"], label: "Next step" },
+    { keys: ["⇧", "←"], label: "Back to the start" },
+    { keys: ["⇧", "→"], label: "To the last measure" },
+    { keys: ["⌥", "←"], label: "Start of the measure (again: previous measure)" },
+    { keys: ["⌥", "→"], label: "Next measure" },
     { keys: ["["], label: "Previous section" },
     { keys: ["]"], label: "Next section" },
   ]);
@@ -164,6 +183,7 @@ export function LearnSurface({
   view,
   fullscreenHeader,
   coach,
+  onStep,
 }: {
   store: LearnStore;
   header: ReactNode;
@@ -179,7 +199,15 @@ export function LearnSurface({
   fullscreenHeader?: ReactNode;
   /** A teaching card over the stage (guided lessons), in and out of full screen. */
   coach?: ReactNode;
+  /** ⌘← / ⌘→: the page's previous / next step (lesson step, exercise…). */
+  onStep?: (dir: 1 | -1) => void;
 }) {
+  useEffect(() => {
+    store.stepHandler = onStep ?? null;
+    return () => {
+      if (store.stepHandler === onStep) store.stepHandler = null;
+    };
+  }, [store, onStep]);
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
   const surface = (

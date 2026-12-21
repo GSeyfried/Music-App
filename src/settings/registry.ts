@@ -851,6 +851,10 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.judging": FundamentalsJudging;
   "learn.fundamentals.view": "modules" | "browse" | "practice";
   "learn.fundamentals.atEnd": "loop" | "next";
+  /** While looping: change the exercise after this many clean-or-not whole passes (0 = never). */
+  "learn.fundamentals.changeAfter": number;
+  /** What changes then. */
+  "learn.fundamentals.changeMode": "smart" | "variation" | "key" | "mix" | "next";
   /** Internal: the guided step in progress, "training#step", or "" outside a guided lesson. */
   "learn.fundamentals.guided": string;
   /** Internal: guided steps passed ("training#step"). */
@@ -1446,6 +1450,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.judging": "exercise",
   "learn.fundamentals.view": "modules",
   "learn.fundamentals.atEnd": "loop",
+  "learn.fundamentals.changeAfter": 0,
+  "learn.fundamentals.changeMode": "smart",
   "learn.fundamentals.guided": "",
   "learn.fundamentals.guidedDone": [],
   "learn.fundamentals.display": "auto",
@@ -6228,6 +6234,13 @@ export const SETTINGS: SettingDef[] = [
   {
     id: "learn.fundamentals.display", source: "app", kind: "choice", label: "Fundamentals view", description: "Automatic: each exercise picks sheet music (easy reading), falling notes (harder material) or both (a regular glimpse of the score). Or always use one view. Right-click the notes to change it.", category: "Falling notes", tier: "daily", scope: "app",
     options: [{ value: "auto", label: "Automatic" }, { value: "score", label: "Sheet music" }, { value: "falling", label: "Falling notes" }, { value: "both", label: "Both" }],
+  },
+  {
+    id: "learn.fundamentals.changeAfter", source: "app", kind: "number", min: 0, max: 20, step: 1, label: "Change after loops", description: "While looping, change the exercise after this many whole passes (0 = keep looping the same one). What changes is set by Change to.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.changeMode", source: "app", kind: "choice", label: "Change to", description: "Smart: shape drills (scales, chords, arpeggios, intervals) move to the next key round the circle of fifths; musical exercises (progressions, melodies, rhythm) get new notes first, then a new key. New notes: same key, new variation. Next key: circle of fifths. Mix it up: random key and new notes. Next step: the next lesson step or exercise.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "smart", label: "Smart" }, { value: "variation", label: "New notes, same key" }, { value: "key", label: "Next key (circle of fifths)" }, { value: "mix", label: "Mix it up" }, { value: "next", label: "Next step" }],
   },
   {
     id: "learn.fundamentals.atEnd", source: "app", kind: "choice", label: "At the end of an exercise", description: "Loop the exercise, or continue to the next lesson (the course order, else the next exercise in the module) and start it.", category: "Falling notes", tier: "daily", scope: "app",

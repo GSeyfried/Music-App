@@ -50,3 +50,11 @@ export function firstOpenGuided(done: ReadonlySet<string>): GuidedAt | null {
   for (const t of ALL_TRAININGS) for (let i = 0; i < t.steps.length; i++) if (!done.has(guidedKey({ training: t.slug, step: i }))) return { training: t.slug, step: i };
   return null;
 }
+
+/** The previous step: within the training, else the last step of the previous training. */
+export function prevGuided(at: GuidedAt): GuidedAt | null {
+  if (at.step > 0) return { training: at.training, step: at.step - 1 };
+  const i = ALL_TRAININGS.findIndex((x) => x.slug === at.training);
+  const p = i > 0 ? ALL_TRAININGS[i - 1] : null;
+  return p ? { training: p.slug, step: p.steps.length - 1 } : null;
+}

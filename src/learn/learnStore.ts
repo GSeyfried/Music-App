@@ -459,6 +459,9 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
    * Skip within the selection (scroll on the notes, Up/Down in full screen):
    * pauses and stays paused; Play then starts a pass from there.
    */
+  /** The page's previous / next step (⌘← / ⌘→), registered by LearnSurface. */
+  stepHandler: ((dir: 1 | -1) => void) | null = null;
+
   skipTo(pos: number): void {
     const song = this.snapshot.song;
     if (!song) return;

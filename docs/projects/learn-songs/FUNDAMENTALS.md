@@ -108,6 +108,19 @@ exercise's explanation and, live, the chord you are holding.
   quality on scale degrees, steps apply chord qualities / measures / texture,
   rhythm exercises respect the hands, on-the-key triad exercises for lessons.
 
+## Keys and looping
+
+- ⌘← / ⌘→ previous / next step (lesson step, else exercise in the module;
+  any page can register `onStep` on `LearnSurface`); ⇧← / ⇧→ start / last
+  measure of the selection; ⌥← / ⌥→ measure start (again: previous measure)
+  / next measure.
+- **Change after N loops** (`learn.fundamentals.changeAfter`,
+  `learn.fundamentals.changeMode`): while looping, after N whole passes the
+  exercise changes. Smart: shape drills (scale, arpeggio, chords, diatonic,
+  interval, dyad, tendency) go to the next key round the circle of fifths;
+  musical exercises alternate new notes and a new key. PENDING: the same
+  for Play along: Practice (it has Every key / Every type instead).
+
 ## Views, full screen and fingering
 
 - **Sheet music or falling notes.** `songScore.ts` turns a generated
