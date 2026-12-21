@@ -57,7 +57,11 @@ const MODULES: ModuleDef[] = [
     module: 1, slug: "intervals", category: "Intervals",
     theory: "An interval is the distance between two notes, counted in half steps. Melodic intervals are played one after the other; harmonic intervals together. Intervals are the building blocks of every scale and chord.",
     presets: [
+      { title: "Half steps", spec: iv([1], "config", "fixed"), stage: "learn", about: "The smallest step on the piano: to the very next key, black or white." },
+      { title: "Whole steps", spec: iv([2], "config", "fixed"), stage: "learn", about: "Two half steps: skip one key." },
       { title: "Whole and half steps", spec: iv([1, 2], "config", "fixed"), stage: "learn" },
+      { title: "Perfect fifths", spec: iv([7], "config", "fixed"), stage: "learn", about: "Seven half steps: the open, stable sound under almost every chord." },
+      { title: "Consonance and dissonance", spec: iv([1, 3, 4, 6, 7, 10, 11, 12], "harmonic", "fixed"), stage: "learn", about: "Two notes together: thirds, fifths and octaves blend; half steps, tritones and sevenths clash and want to move." },
       { title: "Major and minor thirds", spec: iv([3, 4], "config", "fixed"), stage: "learn" },
       { title: "Perfect fourths and fifths", spec: iv([5, 7], "config", "fixed"), stage: "learn" },
       { title: "Major and minor sixths", spec: iv([8, 9], "config", "fixed"), stage: "learn" },

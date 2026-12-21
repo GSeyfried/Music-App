@@ -834,6 +834,10 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.judging": FundamentalsJudging;
   "learn.fundamentals.view": "modules" | "browse" | "practice";
   "learn.fundamentals.atEnd": "loop" | "next";
+  /** Internal: the guided step in progress, "training#step", or "" outside a guided lesson. */
+  "learn.fundamentals.guided": string;
+  /** Internal: guided steps passed ("training#step"). */
+  "learn.fundamentals.guidedDone": string[];
   "learn.fundamentals.display": "auto" | "score" | "falling" | "both";
   "learn.fundamentals.noteNames": boolean;
   "learn.fundamentals.fingerings": boolean;
@@ -1413,6 +1417,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.judging": "exercise",
   "learn.fundamentals.view": "modules",
   "learn.fundamentals.atEnd": "loop",
+  "learn.fundamentals.guided": "",
+  "learn.fundamentals.guidedDone": [],
   "learn.fundamentals.display": "auto",
   "learn.fundamentals.noteNames": true,
   "learn.fundamentals.fingerings": true,
