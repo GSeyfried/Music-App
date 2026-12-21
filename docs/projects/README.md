@@ -34,6 +34,7 @@ What each practice activity is for, and which ones overlap, is settled in
 | Project | Owns | Status |
 | --- | --- | --- |
 | [practice-lab](practice-lab/README.md) | Sing it back (reference, attempt, scoring, history), Scales, Voice check, Tuner & pitch; [interface](practice-lab/INTERFACE.md), [next ideas](practice-lab/NEXT.md) | Built and automated-tested; real-voice and timing checks open. Guide-tone synth and latency override not built |
+| [learn-songs](learn-songs/README.md) | Play along: Falling notes: MIDI import, MIDI output, sections, Wait / Play along, tempo ladder, feedback; [feedback research](learn-songs/FEEDBACK_RESEARCH.md) | Built 2026-12-20; keyboard hardware checks open |
 | [score-library](score-library/README.md) | Sheet music: canonical score model, MusicXML import, music library, score following and evaluation | Built; native smoke test passed with a synthesized phrase. Human voice, instrument and MIDI-keyboard checks open; more practice modes planned |
 | [voice-progress](voice-progress/README.md) | Range history, head/chest register, local profiles, milestones | Proposed; not started |
 

@@ -288,9 +288,22 @@ impl ScoreImporter for MxlImporter {
     }
 }
 
+struct MidiImporter;
+impl ScoreImporter for MidiImporter {
+    fn name(&self) -> &'static str {
+        "MIDI"
+    }
+    fn accepts(&self, kind: AssetKind) -> bool {
+        kind == AssetKind::Midi
+    }
+    fn import(&self, bytes: &[u8]) -> Result<ImportOutput, ImportError> {
+        crate::midi_import::import_bytes(bytes)
+    }
+}
+
 /// Registered importers, tried in order.
 pub fn importers() -> Vec<Box<dyn ScoreImporter>> {
-    vec![Box::new(MusicXmlImporter), Box::new(MxlImporter)]
+    vec![Box::new(MusicXmlImporter), Box::new(MxlImporter), Box::new(MidiImporter)]
 }
 
 fn store_only_message(kind: AssetKind) -> Option<&'static str> {
@@ -298,7 +311,6 @@ fn store_only_message(kind: AssetKind) -> Option<&'static str> {
         AssetKind::Pdf => "PDF kept as the original sheet music. Reading notes from PDFs is not available yet.",
         AssetKind::Image => "Image kept as the original sheet music. Reading notes from images is not available yet.",
         AssetKind::Audio => "Recording kept as reference audio. Turning recordings into notation is not available yet.",
-        AssetKind::Midi => "MIDI file kept. Converting MIDI to notation is not available yet.",
         _ => return None,
     })
 }
@@ -890,7 +902,14 @@ impl MusicLibrary {
                 report.already += 1;
                 continue;
             }
-            let file = base.join(&entry.file);
+            // The catalog names files relative to music/preinstalled ("scores/x.mxl"); the app
+            // bundle flattens them next to catalog.json. Accept both layouts.
+            let nested = base.join(&entry.file);
+            let file = if nested.is_file() {
+                nested
+            } else {
+                Path::new(&entry.file).file_name().map(|n| base.join(n)).filter(|p| p.is_file()).unwrap_or(nested)
+            };
             let imported = self.import_path(&file);
             let Some(summary) = imported.work.filter(|_| imported.status != ImportStatus::Failed) else {
                 report.failed.push((entry.id.clone(), imported.error.unwrap_or_else(|| "not imported".into())));

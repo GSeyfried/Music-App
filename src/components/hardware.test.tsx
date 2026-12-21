@@ -4,11 +4,16 @@ import App from "../App";
 import { createEngine } from "../engine/client";
 import { MockEngine } from "../engine/mock";
 import { Button } from "./ui/controls";
+import { setAppSetting } from "../settings/appSettings";
+
+// These tests open the quick settings sheet with D (the default opens the full window).
+const quickSheetOnD = () => setAppSetting("ui.settingsShortcut", "sheet");
 
 async function openSettings() {
   const mock = new MockEngine({ realtime: false });
   const client = createEngine(mock);
   render(<App client={client} />);
+  quickSheetOnD();
   fireEvent.keyDown(window, { key: "d" });
   // The hardware panels live in Advanced settings › Audio & MIDI (the default tab).
   const basic = await screen.findByRole("dialog", { name: "Settings" });
@@ -20,6 +25,7 @@ async function openSettings() {
 describe("settings in three places", () => {
   it("the basic sheet holds devices, monitoring and basic settings; Advanced settings has tabs", async () => {
     render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
+    quickSheetOnD();
     fireEvent.keyDown(window, { key: "d" });
     const basic = await screen.findByRole("dialog", { name: "Settings" });
     expect(within(basic).getByRole("combobox", { name: /Input device/ })).toBeTruthy();
@@ -86,7 +92,13 @@ describe("settings drawer: hardware I/O", () => {
     await waitFor(async () => expect((await client.getAudioSettings()).inputLatencyFrames).toBe(48));
   });
 
+  it("opens a connected MIDI keyboard automatically (hardware.midiAutoOpen)", async () => {
+    const { sheet } = await openSettings();
+    await within(sheet).findByRole("button", { name: "Close MIDI input Simulated keyboard" });
+  });
+
   it("opens a MIDI port and shows its notes apart from audio", async () => {
+    setAppSetting("hardware.midiAutoOpen", false);
     const { mock, sheet } = await openSettings();
     fireEvent.click(await within(sheet).findByRole("button", { name: "Open MIDI input Simulated keyboard" }));
     await within(sheet).findByRole("button", { name: "Close MIDI input Simulated keyboard" });

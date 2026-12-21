@@ -31,6 +31,8 @@ export interface DigitalKeyboardProps {
   palette?: readonly string[] | null;
   /** Draw a dot on target and correct keys ("press here"). */
   dots?: boolean;
+  /** Per-key colour for marked keys (e.g. which hand plays it); wins over note colours. */
+  keyColors?: ReadonlyMap<number, string>;
   onPress?: (midi: number) => void;
   /** Accessible name. Display-only keyboards (no onPress) are one role="img". */
   label?: string;
@@ -97,6 +99,7 @@ export function DigitalKeyboard({
   useNoteColors = false,
   palette,
   dots = false,
+  keyColors,
   onPress,
   label = "Piano keyboard",
   className,
@@ -119,8 +122,9 @@ export function DigitalKeyboard({
           const state = states.get(key.midi) ?? "idle";
           const height = key.black ? WHITE_HEIGHT * BLACK_HEIGHT : WHITE_HEIGHT;
           const showLabel = labels === "all" || (!key.black && labels === "white") || (labels === "c" && key.midi % 12 === 0);
-          const colored = state !== "idle" && (useNoteColors === true || (useNoteColors === "played" && PLAYED.has(state)));
-          const stateColor = colored ? noteColor(colors, key.midi) : undefined;
+          const own = state !== "idle" ? keyColors?.get(key.midi) : undefined;
+          const colored = !!own || (state !== "idle" && (useNoteColors === true || (useNoteColors === "played" && PLAYED.has(state))));
+          const stateColor = own ?? (colored ? noteColor(colors, key.midi) : undefined);
           const dot = dots && (state === "target" || state === "correct");
           return (
             <g

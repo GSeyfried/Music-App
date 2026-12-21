@@ -19,6 +19,31 @@ export interface FallingNote {
   label?: string;
   /** Bar colour; the theme's pitch colour when absent. */
   color?: string;
+  /** Drawn with a dashed outline (e.g. moved by an octave to fit the keyboard). */
+  outlined?: boolean;
+}
+
+/** Per-frame look of one bar (Play along: Falling notes judging). */
+export interface BarStyle {
+  /** Overrides the bar colour. */
+  color?: string;
+  alpha?: number;
+  /** A ring around the bar (hit = correct colour, missed = wrong colour). */
+  ring?: string;
+}
+
+export interface GridLine {
+  /** Clock seconds. */
+  time: number;
+  strong: boolean;
+  label?: string;
+}
+
+/** A short mark at a key and time (a wrong key, a hit flash). */
+export interface KeyMark {
+  midi: number;
+  time: number;
+  color: string;
 }
 
 export interface FallingNotesProps {
@@ -34,6 +59,21 @@ export interface FallingNotesProps {
   alignTo?: () => Element | null;
   height?: number;
   label?: string;
+  /** Fill the parent's height instead of `height` (the parent sets it). */
+  fill?: boolean;
+  /** `notes` are sorted by start: draw only the visible window (large songs). */
+  sorted?: boolean;
+  /** Barlines and beats, drawn across the lanes. */
+  grid?: readonly GridLine[];
+  /** Per-frame bar style by index in `notes`. */
+  barStyle?: (index: number) => BarStyle | null;
+  /** Keys held right now: their lanes glow. */
+  pressed?: () => Iterable<number>;
+  pressedColor?: string;
+  /** Marks to draw (wrong keys at the time they were struck). */
+  marks?: () => readonly KeyMark[];
+  /** Thickness of the strike line at the keys (px). */
+  strikeWidth?: number;
 }
 
 /** Horizontal mapping: canvas x of geometry units (one white key = 1). */
@@ -64,7 +104,38 @@ export function barRect(
   return { x: o.axis.x0 + k.x * o.axis.unit + inset, y: top + 1, w: k.width * o.axis.unit - 2 * inset, h: Math.max(2, bottom - top - 2) };
 }
 
-export function FallingNotes({ notes, low, high, now, lookahead, alignTo, height = 260, label = "Falling notes" }: FallingNotesProps) {
+/** First index with start + duration ≥ t, assuming start-sorted notes and a bounded longest note. */
+function firstVisible(notes: readonly FallingNote[], t: number, longest: number): number {
+  let lo = 0;
+  let hi = notes.length;
+  const from = t - longest;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (notes[mid].start < from) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export function FallingNotes({
+  notes,
+  low,
+  high,
+  now,
+  lookahead,
+  alignTo,
+  height = 260,
+  label = "Falling notes",
+  fill = false,
+  sorted = false,
+  grid,
+  barStyle,
+  pressed,
+  pressedColor,
+  marks,
+  strikeWidth = 2,
+}: FallingNotesProps) {
+  const longest = useRef<{ notes: readonly FallingNote[]; value: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const theme = useRef<CanvasTheme | null>(null);
   const themeSeen = useRef(-1);
@@ -95,27 +166,92 @@ export function FallingNotes({ notes, low, high, now, lookahead, alignTo, height
       }
     }
     const t = now();
-    const pxPerSecond = h / Math.max(0.5, lookahead);
+    const span = Math.max(0.25, lookahead);
+    const pxPerSecond = h / span;
+    // Pressed keys: a soft glow up their lanes.
+    if (pressed) {
+      ctx.fillStyle = pressedColor ?? th.pitch;
+      for (const m of pressed()) {
+        if (m < low || m > high) continue;
+        const k = keyRect(m, low);
+        const g = ctx.createLinearGradient(0, h, 0, h * 0.55);
+        g.addColorStop(0, pressedColor ?? th.pitch);
+        g.addColorStop(1, "transparent");
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = g;
+        ctx.fillRect(axis.x0 + k.x * axis.unit, h * 0.55, k.width * axis.unit, h * 0.45);
+        ctx.globalAlpha = 1;
+      }
+    }
+    // Barlines (labelled) and beats.
+    if (grid) {
+      ctx.font = '600 10px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textBaseline = "bottom";
+      for (const g of grid) {
+        const y = h - (g.time - t) * pxPerSecond;
+        if (y < -2 || y > h + 2) continue;
+        ctx.fillStyle = g.strong ? th.gridStrong : th.grid;
+        ctx.globalAlpha = g.strong ? 0.9 : 0.6;
+        ctx.fillRect(0, Math.round(y), width, 1);
+        ctx.globalAlpha = 1;
+        if (g.label) {
+          ctx.fillStyle = th.gridStrong;
+          ctx.fillText(g.label, 4, y - 2);
+        }
+      }
+    }
     ctx.font = '600 10px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    for (const n of notes) {
+    let from = 0;
+    if (sorted) {
+      if (longest.current?.notes !== notes) longest.current = { notes, value: notes.reduce((m, n) => Math.max(m, n.duration), 0) };
+      from = firstVisible(notes, t, longest.current.value);
+    }
+    for (let i = from; i < notes.length; i++) {
+      const n = notes[i];
+      if (sorted && n.start > t + span) break;
       const r = barRect(n, { low, high, axis, now: t, pxPerSecond, height: h });
       if (!r) continue;
       const sounding = n.start <= t && t < n.start + n.duration;
-      ctx.fillStyle = n.color ?? th.pitch;
-      ctx.globalAlpha = sounding ? 1 : isBlack(n.midi) ? 0.7 : 0.82;
+      const st = barStyle?.(i) ?? null;
+      ctx.fillStyle = st?.color ?? n.color ?? th.pitch;
+      ctx.globalAlpha = st?.alpha ?? (sounding ? 1 : isBlack(n.midi) ? 0.7 : 0.82);
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.globalAlpha = 1;
+      if (st?.ring) {
+        ctx.strokeStyle = st.ring;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r.x + 1, r.y + 1, Math.max(0, r.w - 2), Math.max(0, r.h - 2));
+      } else if (n.outlined) {
+        ctx.strokeStyle = th.bg;
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(r.x + 1.5, r.y + 1.5, Math.max(0, r.w - 3), Math.max(0, r.h - 3));
+        ctx.setLineDash([]);
+      }
       if (n.label && r.w >= 12 && r.h >= 14) {
         ctx.fillStyle = th.bg;
         ctx.fillText(n.label, r.x + r.w / 2, Math.min(h - 2, r.y + r.h - 2));
       }
     }
+    // Marks (wrong keys): a short bar at the time the key was struck.
+    if (marks) {
+      for (const m of marks()) {
+        if (m.midi < low || m.midi > high) continue;
+        const y = h - (m.time - t) * pxPerSecond;
+        if (y < 0 || y > h + 12) continue;
+        const k = keyRect(m.midi, low);
+        ctx.fillStyle = m.color;
+        ctx.globalAlpha = Math.max(0.15, 1 - (h - y) / (h * 0.5));
+        ctx.fillRect(axis.x0 + k.x * axis.unit + 1, Math.min(h - 8, y - 8), k.width * axis.unit - 2, 8);
+        ctx.globalAlpha = 1;
+      }
+    }
     ctx.textAlign = "start";
-    // The "now" line where bars meet the keys.
+    // The strike line where bars meet the keys.
     ctx.fillStyle = th.gridStrong;
-    ctx.fillRect(0, h - 2, width, 2);
+    ctx.fillRect(0, h - strikeWidth, width, strikeWidth);
   });
-  return <canvas ref={canvas} className="falling-notes" style={{ height, width: "100%", display: "block" }} role="img" aria-label={label} />;
+  return <canvas ref={canvas} className="falling-notes" style={{ height: fill ? "100%" : height, width: "100%", display: "block" }} role="img" aria-label={label} />;
 }

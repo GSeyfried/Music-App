@@ -244,6 +244,22 @@ fn midi_err(e: impl std::fmt::Display) -> EngineError {
     EngineError::Midi(e.to_string())
 }
 
+/// Create this process's first CoreMIDI client on the calling thread and
+/// keep it for the life of the process. Call it once from the main thread
+/// (which runs a run loop) before anything else touches MIDI.
+///
+/// Why: CoreMIDI delivers device add/remove notifications, which also keep
+/// the process's cached list of ports current, on the run loop of the thread
+/// that created the first client. The engine scans ports from its control
+/// thread, which has no run loop, so without this a keyboard plugged in after
+/// launch never appeared until the app restarted (found 2026-12-20 with a
+/// Casio CT-S1). Elsewhere this is harmless.
+pub fn prime_hotplug_notifications() {
+    if let Ok(input) = midir::MidiInput::new(CLIENT_NAME) {
+        std::mem::forget(input);
+    }
+}
+
 /// Every input port as (id, name). A fresh client each time, so the list is
 /// current even where CoreMIDI notifications need a run loop this thread lacks.
 fn scan() -> Result<Vec<(String, String)>, EngineError> {

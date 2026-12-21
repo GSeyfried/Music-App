@@ -5,7 +5,8 @@
 //   sing                       Sing it back            { referenceId? }
 //     sing-reference / sing-result                    (practice/singNav.ts)
 //   scales                     Scales                  { scaleId? } library id "scale:<tonic>:<kind>"
-//   sheet                      Play along              { workId? }
+//   sheet                      Play along: Sheet music { workId? }
+//   learn                      Play along: Falling notes (src/learn)
 //   theory                     Theory
 //   voice                      Voice check (Tuner & range › Range)
 //   tuner                      Tuner & range           { tab?: "tuner" | "range" | "steady" }
@@ -17,6 +18,7 @@
 import { useEngineState } from "../engine/EngineContext";
 import { useNavPage } from "../nav/NavContext";
 import { SheetMusic } from "../score/SheetMusic";
+import { LearnPage } from "../learn/LearnPage";
 import { useAppSetting } from "../settings/appSettings";
 import { TheoryTrainer } from "../theory/TheoryTrainer";
 import { WidgetsProvider } from "../components/ui/Widgets";
@@ -33,7 +35,7 @@ import { WidgetGalleryPage } from "../widgets/WidgetGalleryPage";
 import "../practice/practice.css";
 
 /** Practice tool page ids (besides the Sing it back chain, the games and widget pages). */
-const TOOL_PAGES = new Set(["scales", "sheet", "theory", "voice", "tuner"]);
+const TOOL_PAGES = new Set(["scales", "sheet", "learn", "theory", "voice", "tuner"]);
 
 /** Pages that wrap themselves in a WidgetsProvider. */
 const SELF_LAID_OUT = new Set(["theory", "tuner", "voice", "widget"]);
@@ -50,6 +52,8 @@ function PracticePage({ id, params }: { id: string; params?: Record<string, unkn
       return <ScalesPage />;
     case "sheet":
       return <SheetMusic />;
+    case "learn":
+      return <LearnPage />;
     case "theory":
       return <TheoryTrainer />;
     case "voice":

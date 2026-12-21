@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest";
+import type { MeasureOccurrence, Score, ScoreEvent } from "../score/types";
+import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
+import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate } from "./transport";
+import { NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
+import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection } from "./sections";
+import { harmonyOf } from "./harmony";
+import { keyAxis, barRect } from "../instruments-ui/FallingNotes";
+import { keyRect } from "../instruments-ui/keyboardGeometry";
+
+const Q = 10080;
+const P = (step: string, octave: number, alter = 0) => ({ step, alter, octave });
+let eid = 0;
+const ev = (staff: number, tick: number, duration: number, pitches: { step: string; alter: number; octave: number }[], tie: "start" | "stop" | null = null): ScoreEvent =>
+  ({
+    id: `e${eid++}`,
+    kind: "note",
+    voice: staff === 1 ? 1 : 5,
+    staff,
+    tick,
+    duration,
+    noteType: "quarter",
+    dots: 0,
+    tuplet: null,
+    grace: false,
+    cue: false,
+    measureRest: false,
+    notes: pitches.map((p, i) => ({ id: `n${eid}-${i}`, pitch: p, tieStart: tie === "start", tieStop: tie === "stop" })),
+    articulations: [],
+    slurStart: false,
+    slurStop: false,
+    lyrics: [],
+  }) as unknown as ScoreEvent;
+
+/** Two 4/4 measures at 60 qpm (1 s per beat); RH C5 tied over the barline, LH whole notes. */
+function score(): { score: Score; occ: MeasureOccurrence[] } {
+  const m = (index: number) => ({ index, number: String(index + 1), start: index * 4 * Q, duration: 4 * Q, time: { beats: 4, beatType: 4 }, key: { fifths: 0, mode: "major" }, implicit: false, repeatStart: false, repeatEnd: null, ending: null, newSystem: false });
+  const s = {
+    formatVersion: 1,
+    metadata: { title: "T" },
+    measures: [m(0), m(1)],
+    parts: [
+      {
+        id: "P1",
+        name: "Piano",
+        abbreviation: null,
+        midiProgram: null,
+        staves: 2,
+        transpose: { chromatic: 0, diatonic: 0, octaveChange: 0 },
+        measures: [
+          { clefs: [], directions: [{ tick: 0, staff: 2, kind: { type: "pedal", value: "down" } }], harmonies: [], events: [ev(1, 0, Q, [P("E", 5)]), ev(1, 2 * Q, 2 * Q, [P("C", 5)], "start"), ev(2, 0, 4 * Q, [P("C", 3), P("G", 3)])] },
+          { clefs: [], directions: [], harmonies: [], events: [ev(1, 0, Q, [P("C", 5)], "stop"), ev(1, Q, Q, [P("D", 5)]), ev(2, 0, 4 * Q, [P("F", 2)])] },
+        ],
+      },
+    ],
+    tempo: [{ tick: 0, qpm: 60, text: null }],
+    unsupported: [],
+    markers: [{ tick: 4 * Q, text: "Chorus" }],
+  } as unknown as Score;
+  return { score: s, occ: [0, 1].map((i) => ({ order: i, measure: i, pass: 1, start: i * 4 * Q, duration: 4 * Q })) };
+}
+
+describe("song timeline", () => {
+  it("merges ties, keeps hands, times by the tempo map, reads pedal and markers", () => {
+    const { score: s, occ } = score();
+    const song = buildSong(s, occ);
+    const c5 = song.notes.find((n) => n.midi === 72)!;
+    expect([c5.start, c5.end, c5.hand, c5.measure]).toEqual([2, 5, "right", 0]);
+    expect(song.notes.filter((n) => n.hand === "left").map((n) => n.midi)).toEqual([48, 55, 41]);
+    expect(song.measures[1]).toMatchObject({ start: 4, end: 8, beats: [4, 5, 6, 7] });
+    expect(song.pedals).toEqual([{ time: 0, down: true }]);
+    expect(song.markers).toEqual([{ measure: 1, name: "Chorus" }]);
+    expect(measureAt(song, 4.5)).toBe(1);
+    expect(soundingAt(song, 4.5).map((n) => n.midi).sort()).toEqual([41, 72]);
+  });
+
+  it("repeats play measures again with their own times", () => {
+    const { score: s } = score();
+    const occ = [0, 1, 0].map((m, i) => ({ order: i, measure: m, pass: 1, start: i * 4 * Q, duration: 4 * Q }));
+    const song = buildSong(s, occ);
+    expect(song.notes.filter((n) => n.midi === 76).map((n) => n.start)).toEqual([0, 8]);
+    expect(song.duration).toBe(12);
+  });
+
+  it("fits a song to a 61-key keyboard: shift by octaves, then fold the rest", () => {
+    const { score: s, occ } = score();
+    const song = buildSong(s, occ);
+    const low: LearnSong = { ...song, notes: song.notes.map((n) => ({ ...n, midi: n.midi - 24 })) }; // F0…E3
+    const fit = fitToKeyboard(low, 36, 96, "shift");
+    expect(fit.octaves).toBeGreaterThan(0);
+    expect(fit.song.notes.every((n) => n.midi >= 36 && n.midi <= 96)).toBe(true);
+    expect(fit.outside).toBeGreaterThan(0);
+    const fold = fitToKeyboard(low, 36, 96, "fold");
+    expect(fold.octaves).toBe(0);
+    expect(fold.song.notes.find((n) => n.shifted)).toBeTruthy();
+    expect(fitToKeyboard(song, 36, 96, "shift").outside).toBe(0);
+  });
+});
+
+describe("transport", () => {
+  it("plays, pauses, seeks, changes tempo without jumps and holds for wait mode", () => {
+    let t = play(seek(initialTransport(0, 0.5), 2, 0), 0);
+    expect(positionAt(t, 1000)).toBeCloseTo(2.5);
+    t = setRate(t, 1, 1000);
+    expect(positionAt(t, 1000)).toBeCloseTo(2.5);
+    expect(positionAt(t, 2000)).toBeCloseTo(3.5);
+    t = setHold(t, 4, 2000);
+    expect(positionAt(t, 5000)).toBe(4);
+    expect(isHeld(t, 5000)).toBe(true);
+    t = setHold(t, null, 5000);
+    expect(positionAt(t, 5500)).toBeCloseTo(4.5); // continues from the hold, no jump
+    t = pause(t, 5500);
+    expect(positionAt(t, 9000)).toBeCloseTo(4.5);
+  });
+});
+
+const note = (index: number, midi: number, start: number, end = start + 0.5, hand: "left" | "right" = "right"): SongNote => ({ index, midi, start, end, hand, velocity: 80, measure: Math.floor(start / 4), beats: end - start });
+
+describe("wait for me", () => {
+  it("chords in any order, repeated notes need a fresh attack, wrong keys do not block", () => {
+    const notes = [note(0, 60, 1), note(1, 64, 1), note(2, 67, 1), note(3, 60, 2)];
+    const j = new WaitJudge(waitSteps(notes));
+    expect(j.steps.length).toBe(2);
+    expect(j.noteOn(64, 0, 1).kind).toBe("early"); // 1 s early with a 0.4 s window
+    expect(j.noteOn(67, 1, 1)).toMatchObject({ kind: "hit", complete: false });
+    expect(j.noteOn(61, 1, 1).kind).toBe("wrong");
+    j.noteOn(60, 1, 1);
+    expect(j.noteOn(64, 1, 1)).toMatchObject({ kind: "hit", complete: true });
+    // 60 is still held from the chord: the next step needs it struck again.
+    expect(j.current?.time).toBe(2);
+    expect(j.satisfied.has(60)).toBe(false);
+    expect(j.noteOn(60, 2, 1)).toMatchObject({ complete: true });
+    expect(j.done).toBe(true);
+    expect([j.wrongTotal, j.clean]).toEqual([1, 1]);
+  });
+});
+
+describe("play along judging", () => {
+  it("hits within a real-time window, grades timing, marks misses and wrong keys; held long is not wrong", () => {
+    const notes = [note(0, 60, 1), note(1, 62, 2), note(2, 64, 3)];
+    const j = new PlayJudge(notes, { earlyMs: 400, requireHeld: false, windowMs: 200, perfectMs: 50 });
+    // At 50% tempo, 0.05 song s late = 100 ms real: a "late" hit.
+    const r = j.noteOn(60, 1.05, 0.5);
+    expect(r.kind === "hit" && r.hit.grade).toBe("late");
+    expect(r.kind === "hit" && Math.round(r.hit.offsetMs)).toBe(100);
+    j.noteOff(60, 3.5); // held far too long
+    expect(j.noteOn(63, 2, 0.5).kind).toBe("wrong");
+    expect(j.advance(2.2, 0.5).map((n) => n.midi)).toEqual([62]);
+    expect(j.status[1]).toBe(NoteStatus.Missed);
+    const s = j.summary();
+    expect(s).toMatchObject({ hits: 1, missed: 1, wrong: 1, late: 1, longHolds: 1 });
+    expect(s.noteAccuracy).toBe(33);
+  });
+});
+
+describe("sections and progress", () => {
+  const song = { measures: Array.from({ length: 10 }, (_, i) => ({ order: i, label: String(i + 1), start: i, end: i + 1 })), markers: [{ measure: 0, name: "Intro" }, { measure: 4, name: "Verse" }] } as unknown as LearnSong;
+  it("chunks, markers, split, merge, resize, step and chain", () => {
+    expect(chunkSections(song, 4).map((s) => [s.first, s.last])).toEqual([[0, 3], [4, 7], [8, 9]]);
+    const mk = markerSections(song)!;
+    expect(mk.map((s) => [s.name, s.first, s.last])).toEqual([["Intro", 0, 3], ["Verse", 4, 9]]);
+    const split = splitSection(mk, mk[1].id, 7);
+    expect(split.map((s) => [s.first, s.last])).toEqual([[0, 3], [4, 6], [7, 9]]);
+    expect(mergeWithNext(split, split[1].id).map((s) => [s.first, s.last])).toEqual([[0, 3], [4, 9]]);
+    expect(resizeSection(split, split[0].id, 0, 5, 10).map((s) => [s.first, s.last])).toEqual([[0, 5], [6, 6], [7, 9]]);
+    expect(stepSection(split, { first: 0, last: 3 }, 1)?.first).toBe(4);
+    expect(chainNext(split, { first: 0, last: 3 })).toEqual({ first: 0, last: 6 });
+  });
+
+  it("raises the tempo after enough good passes and marks mastery at 100%", () => {
+    const rule = { enabled: true, targetAccuracy: 90, repsToAdvance: 3, stepPercent: 5, maxPercent: 100 };
+    let p = undefined as ReturnType<typeof recordPass>["progress"] | undefined;
+    let tempo = 50;
+    for (let i = 0; i < 3; i++) {
+      const r = recordPass(p, { accuracy: 95, timing: 80, tempo, seconds: 10, trouble: { 2: 1 } }, rule, i);
+      p = r.progress;
+      tempo = r.nextTempo;
+    }
+    expect(tempo).toBe(55);
+    expect(p!.trouble["2"]).toBe(3);
+    const bad = recordPass(p, { accuracy: 60, timing: null, tempo, seconds: 5, trouble: {} }, rule, 9);
+    expect([bad.nextTempo, bad.progress.streak]).toEqual([55, 0]);
+    expect(recordPass(undefined, { accuracy: 92, timing: null, tempo: 100, seconds: 1, trouble: {} }, rule, 1).progress.mastered).toBe(true);
+  });
+});
+
+describe("harmony", () => {
+  it("names chords with inversion, structure, steps and Roman numerals in the key", () => {
+    const g = harmonyOf([55, 58, 62], -2); // G B♭ D in B♭ major
+    expect(g).toMatchObject({ name: "G minor", inversion: "root position", tones: ["G", "B♭", "D"], structure: "Root – minor 3rd – perfect 5th", steps: "3 + 4 semitones", roman: "vi" });
+    expect(harmonyOf([64, 67, 72])).toMatchObject({ name: "C major", inversion: "1st inversion", roman: "I" });
+    expect(harmonyOf([67, 71, 74, 77])).toMatchObject({ name: "G dominant 7th", roman: "V7" });
+    expect(harmonyOf([60])).toBeNull();
+  });
+});
+
+describe("falling bars line up with the keys", () => {
+  it("a bar spans exactly its key at any keyboard width", () => {
+    for (const width of [610, 1234.5]) {
+      const axis = keyAxis(36, 96, { left: 100, width }, 100);
+      const r = barRect({ midi: 61, start: 1, duration: 1 }, { low: 36, high: 96, axis, now: 0, pxPerSecond: 100, height: 400 })!;
+      const k = keyRect(61, 36);
+      const left = axis.x0 + k.x * axis.unit;
+      expect(r.x).toBeGreaterThanOrEqual(left);
+      expect(r.x + r.w).toBeLessThanOrEqual(left + k.width * axis.unit + 1e-9);
+      expect(r.y + r.h).toBeCloseTo(300 - 1, 0); // bottom reaches the line at its start
+    }
+  });
+});

@@ -24,9 +24,9 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { id: "audio", label: "Audio & MIDI", categories: ["Audio input", "Noise reduction"] },
   { id: "tuner", label: "Tuner", categories: ["Tuner", "Pitch detection"] },
   { id: "make", label: "Play & Produce", categories: ["Looper", "Loop display", "New tracks", "Studio", "Produce", "Effects", "Effect defaults"] },
-  { id: "practice", label: "Practice", categories: ["Practice", "Practice scales", "Sheet music", "Theory trainer"] },
+  { id: "practice", label: "Practice", categories: ["Practice", "Falling notes", "Practice scales", "Sheet music", "Theory trainer"] },
   { id: "games", label: "Games", categories: ["Games", "Groove", "Pitch Catcher", "Reading games"] },
-  { id: "general", label: "General", categories: ["Appearance", "Navigation", "Widgets & details", "Keyboard and staff", "Digital keyboard colors"] },
+  { id: "general", label: "General", categories: ["Appearance", "Navigation", "Reports", "Widgets & details", "Keyboard and staff", "Digital keyboard colors"] },
   { id: "diagnostics", label: "Diagnostics", categories: [] },
 ];
 

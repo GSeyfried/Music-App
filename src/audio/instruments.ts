@@ -71,6 +71,15 @@ function pianoNote(ac: AudioContext, out: AudioNode, hz: number, t0: number, dur
 
 type Handle = { stop(): void; seconds: number };
 
+/**
+ * The synthesized Web Audio piano, outside the single-preview slot: the
+ * caller owns the handle (segmented song playback keeps several alive).
+ */
+export function playSynthNotes(notes: PreviewNote[]): Handle | null {
+  if (notes.length === 0) return null;
+  return playWebAudio(notes, "piano", Math.max(...notes.map((n) => n.start + n.duration)) + 0.6);
+}
+
 /** The synthesized Web Audio piano. Does not touch `active`. */
 function playWebAudio(notes: PreviewNote[], instrument: PreviewInstrument, seconds: number): Handle | null {
   const ac = audio();

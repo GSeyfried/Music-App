@@ -156,7 +156,7 @@ describe("Practice hub views, filters and search", () => {
     expect(within(views).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Sing", "Play", "Read", "All"]);
     fireEvent.click(within(views).getByRole("radio", { name: "Read" }));
     expect(getAppSetting("practice.hub.view")).toBe("read");
-    expect(cardTitles()).toEqual(expect.arrayContaining(["Theory", "Rapid Fire", "Wave", "Library", "Play along"]));
+    expect(cardTitles()).toEqual(expect.arrayContaining(["Theory", "Rapid Fire", "Wave", "Library", "Play along: Sheet music"]));
     expect(cardTitles()).not.toContain("Pitch Glider");
     fireEvent.click(within(views).getByRole("radio", { name: "Sing" }));
     expect(cardTitles()).toContain("Pitch Glider");

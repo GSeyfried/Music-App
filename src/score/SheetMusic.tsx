@@ -25,7 +25,7 @@ function NoWork() {
     .slice(0, QUICK_WORKS);
   return (
     <>
-      <PageHeader eyebrow="Practice" title="Play along" />
+      <PageHeader eyebrow="Practice" title="Play along: Sheet music" />
       <EmptyState
         icon="keyboard"
         title="No music open"

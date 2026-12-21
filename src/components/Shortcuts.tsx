@@ -44,14 +44,21 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
   const store = useEngineStore();
   const actions = useEngineActions();
   const ui = useUi();
+  // D opens the full settings window by default (ui.settingsShortcut), or the quick sheet.
+  const toggleSettings = () => {
+    const target = getAppSetting("ui.settingsShortcut") === "sheet" ? "settings" : "advancedSettings";
+    if (ui.overlay === "settings" || ui.overlay === "advancedSettings") ui.setOverlay(null);
+    else if (target === "advancedSettings") ui.openAdvancedSettings();
+    else ui.setOverlay("settings");
+  };
   const nav = useNavStore();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const chord = resolveShortcut(e);
-      if (chord?.id === "search") {
+      if (chord?.id === "search" || chord?.id === "report") {
         e.preventDefault();
-        ui.setOverlay(ui.overlay === "search" ? null : "search");
+        ui.setOverlay(ui.overlay === chord.id ? null : chord.id);
         return;
       }
       if (isTypingTarget(e.target)) return;
@@ -66,9 +73,12 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
           if (!ui.overlay) nav.back();
         } else if (appHit?.id === "close") {
           if (ui.overlay) ui.setOverlay(null);
-        } else if (appHit?.id === "help" || appHit?.id === "settings") {
+        } else if (appHit?.id === "help") {
           e.preventDefault();
-          ui.setOverlay(ui.overlay === appHit.id ? null : appHit.id);
+          ui.setOverlay(ui.overlay === "help" ? null : "help");
+        } else if (appHit?.id === "settings") {
+          e.preventDefault();
+          toggleSettings();
         }
         return;
       }
@@ -103,7 +113,7 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
           ui.setOverlay(ui.overlay === "help" ? null : "help");
           return;
         case "settings":
-          ui.setOverlay(ui.overlay === "settings" ? null : "settings");
+          toggleSettings();
           return;
         case "selectTrack":
           if (view && hit.track < view.tracks.length) ui.selectTrack(hit.track);

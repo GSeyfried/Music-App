@@ -1,0 +1,70 @@
+/* Play along: Falling notes (src/learn). The stage takes the space; controls stay compact. */
+.learn {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: 8px;
+  height: calc(100vh - 140px);
+  min-height: 480px;
+  padding: 8px 16px 12px;
+  background: var(--bg);
+  color: var(--text, inherit);
+  box-sizing: border-box;
+}
+.learn:fullscreen { height: 100vh; padding: 12px 20px; }
+.learn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.learn-toolbar .segmented { display: flex; align-items: center; gap: 6px; }
+.learn-song select, .learn-out select, .learn-banner select {
+  background: var(--surface-2); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 320px;
+}
+.learn-tempo { display: flex; align-items: center; gap: 4px; }
+.learn-tempo input { width: 120px; }
+.learn-tempo-value { min-width: 3.2em; font-variant-numeric: tabular-nums; font-weight: 600; }
+.learn-midi { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85em; opacity: 0.85; }
+.learn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.learn-midi[data-on="true"] .learn-dot { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.learn-banner { background: color-mix(in srgb, #f59e0b 16%, var(--surface)); border: 1px solid color-mix(in srgb, #f59e0b 50%, var(--border)); border-radius: 8px; padding: 6px 10px; font-size: 0.9em; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.learn-banner.is-error { background: color-mix(in srgb, #ef4444 16%, var(--surface)); border-color: #ef4444; }
+.learn-sections { display: grid; gap: 6px; }
+.learn-sections.is-empty { opacity: 0.7; font-size: 0.9em; }
+.learn-section-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.learn-chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: thin; }
+.learn-chip { flex: none; border: 1px solid var(--border); background: var(--surface); color: inherit; border-radius: 999px; padding: 4px 10px; font-size: 0.85em; cursor: pointer; white-space: nowrap; }
+.learn-chip[data-active="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.learn-chip[data-mastered] { border-color: #22c55e; }
+.learn-section-menu { position: relative; }
+.learn-section-menu summary { list-style: none; cursor: pointer; }
+.learn-menu { position: absolute; right: 0; top: 100%; z-index: 20; display: grid; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px; min-width: 240px; }
+.learn-measures { display: flex; gap: 2px; height: 26px; touch-action: none; user-select: none; }
+.learn-measure { flex: 1 1 0; min-width: 4px; border: 0; border-radius: 3px; background: var(--surface-2); color: inherit; font-size: 10px; padding: 0; cursor: pointer; overflow: hidden; }
+.learn-measure[data-section-start] { box-shadow: inset 2px 0 0 var(--border-strong); }
+.learn-measure[data-selected="true"] { background: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); }
+.learn-measure[data-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.learn-measure[data-trouble] { background-image: linear-gradient(to top, color-mix(in srgb, #ef4444 55%, transparent) 0 4px, transparent 4px); }
+.learn-body { display: flex; gap: 10px; min-height: 0; }
+.learn-stage { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.learn-stage[data-waiting] .learn-fall { box-shadow: inset 0 -3px 0 var(--accent); }
+.learn-fall { position: relative; flex: 1; min-height: 120px; }
+.learn-fall > canvas { position: absolute; inset: 0; }
+.learn-empty { display: grid; place-items: center; height: 100%; opacity: 0.7; padding: 20px; text-align: center; }
+.learn-flag { position: absolute; right: 10px; bottom: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 0.8em; opacity: 0.9; }
+.learn-keys { flex: none; }
+.learn-keys svg { display: block; width: 100%; height: auto; max-height: 26vh; }
+.learn-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.learn-selection { font-weight: 600; margin: 0 6px; }
+.learn-live { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.9; }
+.learn-side { width: 300px; flex: none; overflow-y: auto; display: grid; align-content: start; gap: 12px; font-size: 0.9em; }
+.learn-side h3 { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; margin: 0 0 4px; }
+.learn-side section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.learn-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.learn-up { color: #22c55e; font-weight: 600; }
+.learn-diagnosis ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+.learn-suggest { font-weight: 600; }
+.learn-chord { font-size: 1.2em; font-weight: 700; margin: 0; }
+.learn-chord span { opacity: 0.7; font-weight: 500; }
+.learn-out { display: flex; gap: 6px; align-items: center; }
+.learn .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 900px) {
+  .learn-side { display: none; }
+  .learn { height: auto; padding: 8px 16px; }
+  .learn-fall { min-height: 320px; }
+}

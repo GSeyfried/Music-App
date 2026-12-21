@@ -34,6 +34,7 @@
 pub mod evaluate;
 pub mod follow;
 pub mod library;
+pub mod midi_import;
 pub mod model;
 pub mod musicxml;
 pub mod mxl;

@@ -7,6 +7,7 @@ use tauri::{Emitter, Manager, RunEvent, State};
 use voiceloop_engine::devices::DeviceList;
 use voiceloop_engine::mic::InputNeeds;
 use voiceloop_engine::midi_in::MidiPortInfo;
+use voiceloop_engine::midi_out::{MidiOut, MidiOutPort, MidiOutStatus, OutSchedule};
 use voiceloop_engine::model::AudioDevice;
 use voiceloop_engine::platform::MicPermission;
 use voiceloop_engine::preview::{PreviewRequest, PreviewStarted};
@@ -106,6 +107,45 @@ fn close_midi_input(engine: State<'_, Engine>, port_id: String) -> Result<(), En
     engine.close_midi_input(port_id)
 }
 
+// --- MIDI output (play songs on an external keyboard's own sounds) ---
+
+#[tauri::command]
+fn midi_out_list(out: State<'_, MidiOut>) -> Result<Vec<MidiOutPort>, EngineError> {
+    out.list()
+}
+
+#[tauri::command]
+fn midi_out_open(out: State<'_, MidiOut>, port_id: String) -> Result<MidiOutPort, EngineError> {
+    out.open(port_id)
+}
+
+#[tauri::command]
+fn midi_out_close(out: State<'_, MidiOut>) -> Result<(), EngineError> {
+    out.close()
+}
+
+/// Notes relative to now; `keep` lets held notes finish (see midi_out.rs).
+#[tauri::command]
+fn midi_out_schedule(out: State<'_, MidiOut>, schedule: OutSchedule) -> Result<(), EngineError> {
+    out.schedule(schedule)
+}
+
+/// Release every note and the pedal, clear the schedule.
+#[tauri::command]
+fn midi_out_stop(out: State<'_, MidiOut>) -> Result<(), EngineError> {
+    out.stop()
+}
+
+#[tauri::command]
+fn midi_out_test_note(out: State<'_, MidiOut>, midi: Option<u8>, velocity: Option<u8>, channel: Option<u8>) -> Result<(), EngineError> {
+    out.test_note(midi, velocity, channel)
+}
+
+#[tauri::command]
+fn midi_out_status(out: State<'_, MidiOut>) -> Result<MidiOutStatus, EngineError> {
+    out.status()
+}
+
 #[tauri::command]
 fn get_audio_settings(engine: State<'_, Engine>) -> Result<AudioSettings, EngineError> {
     engine.audio_settings()
@@ -176,6 +216,19 @@ fn find_recovery(dir: String) -> Result<Option<voiceloop_engine::project::Recove
 #[tauri::command]
 fn discard_recovery(dir: String) -> Result<(), EngineError> {
     voiceloop_engine::project::discard_recovery(std::path::Path::new(&dir))
+}
+
+// ---- Bug/note reports (docs/projects/product-backlog/README.md) ------------------
+
+/// Append one report from the Report box. Built from a checkout of this repo,
+/// it lands in the repo's git-ignored `feedback/reports.jsonl` (read with
+/// `npm run reports`); otherwise in the app data folder. Returns the file path.
+#[tauri::command]
+fn feedback_save(app: tauri::AppHandle, report: serde_json::Value) -> Result<String, EngineError> {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent();
+    let app_data = app.path().app_data_dir().map_err(|e| EngineError::Io(e.to_string()))?;
+    let dir = voiceloop_engine::feedback::reports_dir(repo, &app_data);
+    voiceloop_engine::feedback::append_report(&dir, &report).map(|p| p.display().to_string())
 }
 
 // ---- Practice Lab (docs/projects/practice-lab/INTERFACE.md) ----------------------
@@ -668,6 +721,9 @@ pub fn run() {
         // Open/save pickers for projects and exports; paths are passed to `project_command`.
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // First CoreMIDI client on the main thread (run loop) so hot-plugged
+            // keyboards appear without a restart (midi_in::prime_hotplug_notifications).
+            voiceloop_engine::midi_in::prime_hotplug_notifications();
             let handle = app.handle().clone();
             let engine = Engine::start(Box::new(move |event| {
                 // Runs on the engine control thread (never the audio callback).
@@ -684,6 +740,7 @@ pub fn run() {
                 let _ = engine.use_preview_samples(dir.join("resources").join("piano"));
             }
             app.manage(engine);
+            app.manage(MidiOut::start());
             // Music library: app-wide, beside the other app data (not inside projects).
             let library = app.path().app_data_dir().ok().and_then(|d| MusicLibrary::open(d.join("library")).ok());
             app.manage(Library(Mutex::new(library)));
@@ -704,6 +761,13 @@ pub fn run() {
             list_midi_inputs,
             open_midi_input,
             close_midi_input,
+            midi_out_list,
+            midi_out_open,
+            midi_out_close,
+            midi_out_schedule,
+            midi_out_stop,
+            midi_out_test_note,
+            midi_out_status,
             get_audio_settings,
             save_audio_settings,
             start_latency_calibration,
@@ -713,6 +777,7 @@ pub fn run() {
             set_looper_config,
             find_recovery,
             discard_recovery,
+            feedback_save,
             practice_start_reference,
             practice_start_attempt,
             practice_stop,

@@ -11,7 +11,10 @@
 //! status; SysEx and unknown meta events skipped. Notes are paired (a note-on
 //! with velocity 0 is a note-off; overlapping same-key notes close
 //! first-in-first-out). Tempo changes are honoured when converting ticks to
-//! seconds. Format 2 and SMPTE time division are rejected as unsupported.
+//! seconds. Key signatures (`FF 59`), markers (`FF 06`, used as named
+//! sections), the sustain pedal (CC 64) and the first program change of each
+//! track are kept for the score importer (`voiceloop-score::midi_import`).
+//! Format 2 and SMPTE time division are rejected as unsupported.
 
 use std::path::Path;
 
@@ -159,10 +162,22 @@ pub struct SmfNote {
     pub channel: u8,
 }
 
+/// Sustain pedal (CC 64) change: down when the value is 64 or more.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmfPedal {
+    pub tick: u64,
+    pub channel: u8,
+    pub down: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SmfTrack {
     pub name: String,
     pub notes: Vec<SmfNote>,
+    /// Sustain pedal changes, sorted by tick (repeated states dropped).
+    pub pedals: Vec<SmfPedal>,
+    /// First program change in the track (0-based GM program), if any.
+    pub program: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -173,6 +188,10 @@ pub struct SmfFile {
     pub tempos: Vec<(u64, u32)>,
     /// (tick, numerator, denominator), sorted.
     pub time_signatures: Vec<(u64, u8, u8)>,
+    /// (tick, sharps (+) or flats (−), minor), sorted.
+    pub key_signatures: Vec<(u64, i8, bool)>,
+    /// (tick, text) of marker meta events (`FF 06`), sorted.
+    pub markers: Vec<(u64, String)>,
     pub tracks: Vec<SmfTrack>,
 }
 
@@ -265,6 +284,8 @@ pub fn decode_smf(bytes: &[u8], path: &Path) -> Result<SmfFile> {
         ticks_per_beat: division,
         tempos: Vec::new(),
         time_signatures: Vec::new(),
+        key_signatures: Vec::new(),
+        markers: Vec::new(),
         tracks: Vec::new(),
     };
     let mut pos = 8 + hlen;
@@ -285,6 +306,8 @@ pub fn decode_smf(bytes: &[u8], path: &Path) -> Result<SmfFile> {
     }
     file.tempos.sort_by_key(|t| t.0);
     file.time_signatures.sort_by_key(|t| t.0);
+    file.key_signatures.sort_by_key(|t| t.0);
+    file.markers.sort_by_key(|t| t.0);
     if file.tempos.first().is_none_or(|t| t.0 != 0) {
         file.tempos.insert(0, (0, 500_000)); // SMF default: 120 BPM
     }
@@ -318,6 +341,13 @@ fn parse_track(b: &[u8], path: &Path, file: &mut SmfFile) -> Result<SmfTrack> {
                     0x58 if len >= 2 => {
                         file.time_signatures.push((tick, data[0], 1u8.checked_shl(data[1] as u32).unwrap_or(0)))
                     }
+                    0x59 if len >= 2 => file.key_signatures.push((tick, (data[0] as i8).clamp(-7, 7), data[1] == 1)),
+                    0x06 => {
+                        let text = String::from_utf8_lossy(data).trim().to_string();
+                        if !text.is_empty() {
+                            file.markers.push((tick, text));
+                        }
+                    }
                     _ => {}
                 }
                 continue;
@@ -345,6 +375,14 @@ fn parse_track(b: &[u8], path: &Path, file: &mut SmfFile) -> Result<SmfTrack> {
                     track.notes.push(SmfNote { tick: on, duration: tick - on, key, velocity: v, channel: ch });
                 }
             }
+            0xB0 if key == 64 => {
+                let down = vel >= 64;
+                let last = track.pedals.iter().rev().find(|p| p.channel == ch).map(|p| p.down);
+                if last != Some(down) && (down || last.is_some()) {
+                    track.pedals.push(SmfPedal { tick, channel: ch, down });
+                }
+            }
+            0xC0 if track.program.is_none() => track.program = Some(key),
             _ => {}
         }
     }
@@ -455,5 +493,35 @@ mod tests {
         assert!(matches!(decode_smf(&fmt2, p), Err(ProjectError::Unsupported(_))));
         let bad = SmfSong { time_signature: (4, 3), ..song() };
         assert!(encode_smf(&bad).is_err());
+    }
+    #[test]
+    fn keeps_key_signature_markers_sustain_and_program() {
+        #[rustfmt::skip]
+        let track: Vec<u8> = vec![
+            0x00, 0xFF, 0x59, 0x02, 0xFE, 0x01,             // key: 2 flats, minor
+            0x00, 0xFF, 0x06, 0x05, b'I', b'n', b't', b'r', b'o', // marker "Intro"
+            0x00, 0xC0, 0x00,                               // program 0
+            0x00, 0xB0, 64, 0,                              // pedal up before any down: dropped
+            0x00, 0x90, 60, 100,
+            0x00, 0xB0, 64, 127,                            // pedal down
+            0x10, 0xB0, 64, 100,                            // still down: dropped
+            0x83, 0x50, 0xB0, 64, 0,                        // pedal up at 480
+            0x00, 0x80, 60, 0,
+            0x00, 0xFF, 0x06, 0x05, b'V', b'e', b'r', b's', b'e',
+            0x00, 0xFF, 0x2F, 0x00,
+        ];
+        let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\x01\xE0MTrk".to_vec();
+        bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(&track);
+        let f = decode_smf(&bytes, Path::new("k.mid")).unwrap();
+        assert_eq!(f.key_signatures, vec![(0, -2, true)]);
+        assert_eq!(f.markers, vec![(0, "Intro".to_string()), (480, "Verse".to_string())]);
+        let t = &f.tracks[0];
+        assert_eq!(t.program, Some(0));
+        assert_eq!(
+            t.pedals,
+            vec![SmfPedal { tick: 0, channel: 0, down: true }, SmfPedal { tick: 480, channel: 0, down: false }]
+        );
+        assert_eq!(t.notes[0].duration, 480);
     }
 }

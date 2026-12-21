@@ -15,3 +15,5 @@ quick-xml = "0.42"
 # Inflate for compressed MusicXML (.mxl is a zip). MIT OR Zlib OR Apache-2.0; already in the lockfile.
 miniz_oxide = "0.8"
 voiceloop-analysis = { path = "../voiceloop-analysis" }
+# Standard MIDI File reader for the MIDI importer (pure Rust, no I/O beyond bytes).
+voiceloop-project = { path = "../voiceloop-project" }

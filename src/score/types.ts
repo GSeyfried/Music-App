@@ -18,6 +18,14 @@ export interface Score {
   parts: Part[];
   tempo: TempoMark[];
   unsupported: Unsupported[];
+  /** Named points (MIDI markers: "Intro", "Chorus"…); absent when none. */
+  markers?: Marker[];
+}
+
+/** A named position on the written timeline (model.rs Marker). */
+export interface Marker {
+  tick: number;
+  text: string;
 }
 
 export interface ScoreMetadata {
@@ -126,7 +134,9 @@ export interface ClefChange {
 export type DirectionKind =
   | { type: "dynamic"; value: string }
   | { type: "words"; value: string }
-  | { type: "wedge"; value: string };
+  | { type: "wedge"; value: string }
+  /** Sustain pedal "down" / "up" (MIDI imports). */
+  | { type: "pedal"; value: string };
 
 export interface Direction {
   tick: number;
@@ -171,6 +181,8 @@ export interface ScoreNote {
   pitch: Pitch;
   tieStart: boolean;
   tieStop: boolean;
+  /** Key velocity 1–127 when the source has one (MIDI files). */
+  velocity?: number;
 }
 
 export interface Pitch {

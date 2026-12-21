@@ -30,3 +30,7 @@ music/preinstalled/
 music/downloads/
 # Staged by src-tauri/build.rs from music/preinstalled (or an empty placeholder catalog).
 src-tauri/resources/scores/
+
+# In-app bug/note reports (npm run reports); the repo is public, so they stay local.
+/feedback/
+music/learn-songs/

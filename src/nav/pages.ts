@@ -86,6 +86,8 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     "sing-reference": PRACTICE(VOICE),
     "sing-result": PRACTICE(VOICE),
     scales: PRACTICE({ mic: false, analysis: true }),
+    // MIDI only: never opens the microphone.
+    learn: PRACTICE(NONE),
     sheet: PRACTICE({ mic: sheetHears, analysis: () => sheetHears() || liveWidgets() }),
     theory: PRACTICE({ mic: theoryListens, analysis: () => theoryListens() || liveWidgets() }),
     voice: PRACTICE(VOICE),

@@ -485,6 +485,15 @@ Clarity is the shared `pitch.minClarity` and freshness is `pitch.staleMs`. Wait 
 | `wiki.letterShortcuts` | Wiki letter shortcuts | Single-key wiki shortcuts: / search, [ ] back/forward, I index, P practise, R related. Per-tool override of `nav.letterShortcuts` (stored null = follow it). | follows `nav.letterShortcuts` (on) | app | Theory wiki page keys | exists (preferences) |
 | `wiki.pathProgress` | Learning path progress | Internal state: learning-path steps the learner checked off (`<pathId>:<step>`). Not in the registry list (like `library.recent`). | none | app | Theory wiki learning path | internal |
 
+## Bug/note reports (exists: `src/feedback/`; see [product-backlog](../product-backlog/README.md#in-app-bug-and-feature-inbox))
+
+| Setting | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `feedback.showButton` | Show the Report button | A bug button in the top bar opens a quick note box. ⌘B opens it either way. Each note is saved with the page you were on. | on | app | Top bar (`src/App.tsx`); `ReportBox` (`src/feedback/ReportBox.tsx`) | exists |
+| `feedback.submitKey` | Send a report with | Enter sends at once (Shift+Enter for a new line), or ⌘Enter sends and Enter makes new lines. | Enter | app | Report box textarea | exists |
+| `feedback.keepOpen` | Keep the box open after sending | Clear the note and stay open for the next one, instead of closing. | off | app | Report box | exists |
+| `feedback.recentClicks` | Recent clicks to include | How many of the last pressed controls (labels only) are listed with each report. 0 leaves them out. | 5 | app | `trackRecentClicks` (`src/feedback/report.ts`) | exists (advanced) |
+
 ## Visuals and theme (proposed; see [visualization](../visualization/README.md))
 
 | ID | Label | Description | Default | Scope | Connected element | Status |
@@ -931,3 +940,44 @@ of being listed here.
 | Overdub start | `looper.trackDefaults.overdubStart`, `transport.overdubStart` | Engine design: the transport value applies to Same-as-song tracks, each own-loop track carries its own (`track.loop.overdubStart`), and the track default seeds new tracks. |
 | View | `notation.view`, `practice.hub.view` | Homonyms: piano roll / staff vs which Practice gallery is shown. |
 | Zoom | `produce.zoom`, `score.zoom` | Different units: pixels per second on the timeline vs sheet-music scale. |
+
+## Play along: Falling notes (see [learn-songs](../learn-songs/README.md))
+
+| ID | Label | Description | Default | Scope | Connected element | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `learn.keyboard` | Keyboard size | The keys drawn under the falling notes. Match your instrument (a Casio CT-S1 has 61 keys, C2–C7). Songs reaching outside it are warned about and fitted (see Notes outside the keyboard). | 61 keys (C2–C7) · Casio CT-S1 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.outOfRange` | Notes outside the keyboard | When a song has notes your keyboard cannot play: move the whole song by octaves so most notes fit and fold any leftovers by octave, fold only the outside notes, or widen the drawn keyboard instead. | Shift the song by octaves, fold the rest | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.lookaheadSeconds` | Flow speed (seconds of warning) | How many seconds before you play a note it appears at the top. Fewer seconds = faster falling bars. The speed stays the same in Wait and Play along, and while waiting the bars simply stop. | 3 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.flowFollowsTempo` | Flow slows with the tempo | Off: bars fall at the same speed at any tempo (a slower tempo spreads notes further apart). On: the picture is fixed and a slower tempo makes everything fall more slowly. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.noteNames` | Note names on bars | Write each note's name at the foot of its bar (key-aware spelling). | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.measureLines` | Measure and beat lines | Draw a line at each barline (with the measure number) and fainter lines on the beats. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.output` | Play the song on | Where playback sounds: the computer's piano, your MIDI keyboard's own sounds (needs a MIDI output), both, or nowhere. | Automatic (keyboard if connected, else computer) | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.midiOutChannel` | MIDI output channel | Channel notes are sent on. Channel 1 plays the keyboard's main sound on most instruments. | 1 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.echoWindowMs` | Ignore echoed notes (ms) | A key matching a note the app sent to your keyboard within this many milliseconds is treated as the keyboard echoing it back, never as your playing. 0 = off. | 40 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.playbackVelocity` | Playback loudness | Velocity of played-back notes as a percent of the song's own. | 100 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.accompany` | Play the other hand | While you practise one hand, the app plays the other. It never counts as your playing. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.guideVelocity` | Play my hand quietly (guide) | Also play the hand you are practising at this percent loudness, as a guide. 0 = off. | 0 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.countIn` | Count-in | One measure of clicks before each pass in Listen and Play along. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.metronome` | Metronome | Click on every beat while the song plays. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.loop` | Loop the selection | Repeat the selected measures until you stop (or for Repeats passes). | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.loopRepeats` | Repeats | Passes before the loop stops. 0 = until you stop. | 0 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.restSeconds` | Rest between repeats | Seconds of pause between loop passes. | 0 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.autoAdvance` | Move on when mastered | After a pass at 100% tempo at the target accuracy, select the next section. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.chunkMeasures` | Section size | Length of the automatic sections when a song has no named sections. | 4 measures | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.useMarkers` | Use the song's section names | Songs with markers (Intro, Verse, Chorus…) are split there instead of into equal chunks. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.ladder.enabled` | Raise the tempo as I improve | After enough good passes in a row, the tempo goes up a step. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.ladder.target` | Good pass: accuracy at least | Accuracy (percent) a pass needs to count toward the next tempo step. | 90 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.ladder.reps` | Good passes per step | Good passes in a row before the tempo rises. | 3 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.ladder.step` | Tempo step | Percent added to the tempo at each step (up to 100%). | 5 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.wait.earlyMs` | Wait: accept keys early (ms) | In Wait for me, a note can be played this long before its bar reaches the line. | 400 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.wait.requireHeld` | Wait: hold chords together | In Wait for me, every note of a chord must still be held when the last one is played. Off: play them in any order, even rolled. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.play.windowMs` | Play along: timing window (ms) | How far (real milliseconds) from its time a key can be and still count for a note. | 220 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.play.perfectMs` | Play along: on-time window (ms) | Hits within this are on time; others are early or late. | 70 | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.theory` | Show harmony | Show the chord at the playhead (root, quality, inversion, intervals, Roman numeral) in the side panel. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.sidebar` | Side panel | Show progress, harmony and settings beside the falling notes. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |
+| `hardware.midiAutoOpen` | Open MIDI inputs automatically | Open every MIDI keyboard as soon as it is connected; a port closed by hand stays closed. | On | app | `src/engine/EngineContext.tsx`, Settings › MIDI input | exists |
+| `hardware.midiClosedPorts` | MIDI inputs closed by hand | Internal: names auto-open skips. Not in the registry list. | none | app | `src/engine/EngineContext.tsx` | internal |
+| `ui.settingsShortcut` | D opens | What the D key opens: the full settings window or the quick sheet. | Full settings | app | `src/components/Shortcuts.tsx` | exists |
+| `MIDI_OUT_POLL`, `TEST_NOTE_SECONDS` | MIDI output hot-plug poll, test note | Output port re-scan interval (2 s) and test-note length (0.6 s). | 2 s, 0.6 s | app | `crates/voiceloop-engine/src/midi_out.rs` | exists (engine) |
+| `GRID_SIXTEENTH`, `GRID_TRIPLET`, `HAND_SPAN`, `IDLE_HAND_SPREAD`, `MAX_VOICES_PER_STAFF` | MIDI import quantize and hands | Quantize grid (16ths when ≥ 90 % of onsets sit on it, else 1/12 quarter), hand span 14 semitones, split wide one-hand groups above 7 semitones, 4 voices per hand. | see code | app | `crates/voiceloop-score/src/midi_import.rs` | exists (engine) |

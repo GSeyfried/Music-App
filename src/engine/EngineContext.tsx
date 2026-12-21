@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { DEFAULT_TRACK_LOOP, type TrackLoop, type TransportState } from "../models/domain";
-import { getAppSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting } from "../settings/appSettings";
 import { sameTrackLoop, trackLoopDefaults } from "../settings/registry";
 import { engine as defaultEngine } from "./bridge";
 import type { EngineClient } from "./client";
@@ -15,6 +15,7 @@ import {
   type EngineWarningKind,
   type InputRoute,
   type LooperCommand,
+  type MidiPortInfo,
   type MonitorConfig,
   type OutputRoute,
 } from "./protocol";
@@ -174,12 +175,15 @@ export function createActions(client: EngineClient, store: EngineStore): EngineA
       }),
     openMidiInput: (portId) =>
       run(async () => {
-        await client.openMidiInput(portId);
+        const info = await client.openMidiInput(portId);
+        rememberClosedPort(info.name, false);
         store.set({ midiPorts: await client.listMidiInputs() });
       }),
     closeMidiInput: (portId) =>
       run(async () => {
+        const name = store.getSnapshot().midiPorts.find((p) => p.id === portId)?.name;
         await client.closeMidiInput(portId);
+        if (name) rememberClosedPort(name, true);
         store.set({ midiPorts: await client.listMidiInputs() });
       }),
     startCalibration: async (apply) => {
@@ -241,6 +245,18 @@ interface ProviderProps {
   store?: EngineStore;
 }
 
+/** A port the user closed by hand stays closed for auto-open (hardware.midiClosedPorts). */
+function rememberClosedPort(name: string, closed: boolean): void {
+  const list = getAppSetting("hardware.midiClosedPorts");
+  const next = closed ? [...new Set([...list, name])] : list.filter((n) => n !== name);
+  if (next.length !== list.length || next.some((n, i) => n !== list[i])) setAppSetting("hardware.midiClosedPorts", next);
+}
+
+/** MIDI inputs to open now: present, closed, not closed by hand (hardware.midiAutoOpen). */
+export function portsToAutoOpen(ports: readonly MidiPortInfo[], closedByHand: readonly string[], tried: ReadonlySet<string>): MidiPortInfo[] {
+  return ports.filter((p) => !p.open && !closedByHand.includes(p.name) && !tried.has(p.id));
+}
+
 export function EngineProvider({ children, client = defaultEngine, store: givenStore }: ProviderProps) {
   const value = useMemo<EngineContextValue>(() => {
     const store = givenStore ?? new EngineStore(client.kind);
@@ -251,6 +267,7 @@ export function EngineProvider({ children, client = defaultEngine, store: givenS
     const { store, actions } = value;
     let unlisten: (() => void) | undefined;
     let disposed = false;
+    const cleanups: (() => void)[] = [];
     client
       .subscribe((event) => store.applyEvent(event))
       .then((fn) => (disposed ? fn() : (unlisten = fn)))
@@ -268,6 +285,26 @@ export function EngineProvider({ children, client = defaultEngine, store: givenS
       // ?autostart=1 (simulator only): start input straight away, for demos and screenshots.
       void actions.refreshDevices().then(() => (autostart ? actions.startInput() : undefined));
       void actions.loadHardware();
+      // Open MIDI inputs as they appear (hardware.midiAutoOpen). One attempt per port id per
+      // appearance, so a port that refuses to open is not retried in a loop.
+      const tried = new Set<string>();
+      let seen: MidiPortInfo[] = [];
+      const unsubPorts = store.subscribe(() => {
+        const ports = store.getSnapshot().midiPorts;
+        if (ports === seen) return;
+        seen = ports;
+        for (const id of [...tried]) if (!ports.some((p) => p.id === id)) tried.delete(id);
+        if (!getAppSetting("hardware.midiAutoOpen")) return;
+        for (const p of portsToAutoOpen(ports, getAppSetting("hardware.midiClosedPorts"), tried)) {
+          tried.add(p.id);
+          void client
+            .openMidiInput(p.id)
+            .then(() => client.listMidiInputs())
+            .then((list) => store.set({ midiPorts: list }))
+            .catch(() => {});
+        }
+      });
+      cleanups.push(unsubPorts);
       // Settings-file problems are raised before the webview listens: fetch them once.
       client
         .startupWarnings()
@@ -277,6 +314,7 @@ export function EngineProvider({ children, client = defaultEngine, store: givenS
     return () => {
       disposed = true;
       unlisten?.();
+      cleanups.forEach((c) => c());
     };
   }, [client, value]);
 

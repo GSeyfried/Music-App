@@ -1,0 +1,568 @@
+// Play along: Falling notes ("Learn a song"): pick a song from the library,
+// select measures or a section, listen, then practise one hand or both in
+// Wait for me or Play along, with the tempo ladder and per-section progress.
+// The controller is learnStore.ts; drawing reuses FallingNotes and the one
+// DigitalKeyboard (aligned key for key). Docs: docs/projects/learn-songs/.
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useEngineClient, useEngineState } from "../engine/EngineContext";
+import { useNavPage } from "../nav/NavContext";
+import { Button, Segmented } from "../components/ui/controls";
+import { ToolOptions } from "../components/ui/ToolOptions";
+import { DigitalKeyboard } from "../instruments-ui/DigitalKeyboard";
+import { FallingNotes, type FallingNote, type GridLine } from "../instruments-ui/FallingNotes";
+import { useMidiEvents } from "../instruments-ui/heldNotes";
+import { pageKeyBlocked } from "../lib/shortcuts";
+import { usePageShortcuts } from "../lib/pageShortcuts";
+import { nativeAvailable, engine } from "../engine/bridge";
+import type { MidiOutPort } from "../engine/protocol";
+import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { pitchLabel } from "../score/text";
+import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
+import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, splitSection, troubleMeasures, type HandsChoice } from "./sections";
+import "./learn.css";
+
+const MODES: { value: LearnMode; label: string }[] = [
+  { value: "listen", label: "Listen" },
+  { value: "wait", label: "Wait for me" },
+  { value: "play", label: "Play along" },
+];
+const HANDS: { value: HandsChoice; label: string }[] = [
+  { value: "left", label: "Left" },
+  { value: "both", label: "Both" },
+  { value: "right", label: "Right" },
+];
+
+const stores = new WeakMap<object, LearnStore>();
+
+function useLearn<T>(store: LearnStore, pick: (s: LearnSnapshot) => T): T {
+  return useSyncExternalStore(store.subscribe, () => pick(store.getSnapshot()));
+}
+
+export function LearnPage() {
+  const client = useEngineClient();
+  const store = useMemo(() => {
+    let s = stores.get(client);
+    if (!s) stores.set(client, (s = new LearnStore(client)));
+    return s;
+  }, [client]);
+  useEffect(() => store.start(), [store]);
+  // Opened from the Library ("Use it in › Play along: Falling notes"): load that song.
+  const { page } = useNavPage("practice");
+  const wanted = typeof page?.params?.workId === "string" ? page.params.workId : null;
+  useEffect(() => {
+    if (wanted && store.getSnapshot().workId !== wanted) void store.open(wanted);
+  }, [store, wanted]);
+  const right = useAppSetting("score.falling.rightHandColor");
+  const left = useAppSetting("score.falling.leftHandColor");
+  store.colors = { ...store.colors, right, left };
+  useMidiEvents((ev) => store.midi(ev));
+  const playing = useLearn(store, (s) => s.playing);
+  const keys = useAppSetting("learn.keyboard");
+  const fitMode = useAppSetting("learn.outOfRange");
+  const chunk = useAppSetting("learn.chunkMeasures");
+  useEffect(() => store.refit(), [store, keys, fitMode]);
+  useEffect(() => {
+    if (!store.getSnapshot().prefs.sections) store.resetSections();
+  }, [store, chunk]);
+  // K = play / pause, [ ] = previous / next section, R = restart (page keys; Space stays the looper's).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (pageKeyBlocked(e)) return;
+      const k = e.key.toLowerCase();
+      if (k === "k") store.togglePlay();
+      else if (e.key === "[") store.stepSection(-1);
+      else if (e.key === "]") store.stepSection(1);
+      else if (k === "j") store.restart();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [store]);
+  usePageShortcuts("Falling notes", [
+    { keys: ["K"], label: playing ? "Pause" : "Play" },
+    { keys: ["J"], label: "Restart the selection" },
+    { keys: ["["], label: "Previous section" },
+    { keys: ["]"], label: "Next section" },
+  ]);
+  const sidebar = useAppSetting("learn.sidebar");
+  return (
+    <div className="learn" data-sidebar={sidebar}>
+      <Toolbar store={store} />
+      <RangeNote store={store} />
+      <SectionBar store={store} />
+      <div className="learn-body">
+        <Stage store={store} />
+        {sidebar && <Sidebar store={store} />}
+      </div>
+      <Controls store={store} />
+    </div>
+  );
+}
+
+// ---- toolbar -----------------------------------------------------------------------------
+
+function Toolbar({ store }: { store: LearnStore }) {
+  const works = useLearn(store, (s) => s.works);
+  const workId = useLearn(store, (s) => s.workId);
+  const loading = useLearn(store, (s) => s.loading);
+  const mode = useLearn(store, (s) => s.mode);
+  const hands = useLearn(store, (s) => s.hands);
+  const tempo = useLearn(store, (s) => s.tempo);
+  const midiPorts = useEngineState((s) => s.midiPorts);
+  const midiIn = midiPorts.filter((p) => p.open).map((p) => p.name);
+  return (
+    <div className="learn-toolbar">
+      <label className="learn-song">
+        <span className="sr-only">Song</span>
+        <select value={workId ?? ""} onChange={(e) => e.target.value && void store.open(e.target.value)} disabled={loading} aria-label="Song">
+          <option value="">{works.length ? "Choose a song…" : "No songs in the Library yet"}</option>
+          {works.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.title}
+              {w.composer ? ` — ${w.composer}` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button size="sm" variant="ghost" icon="refresh" title="Reload the song list" onPress={() => void store.loadWorks()} />
+      <Segmented label="Mode" value={mode} options={MODES} onChange={(m) => store.setMode(m)} />
+      <Segmented label="Hands" value={hands} options={HANDS} onChange={(h) => store.setHands(h)} />
+      <div className="learn-tempo" role="group" aria-label="Tempo">
+        <Button size="sm" variant="ghost" icon="minus" title="Slower (5%)" onPress={() => store.setTempo(tempo - 5)} />
+        <input type="range" min={20} max={120} step={5} value={tempo} aria-label="Tempo percent" onChange={(e) => store.setTempo(Number(e.target.value))} />
+        <Button size="sm" variant="ghost" icon="plus" title="Faster (5%)" onPress={() => store.setTempo(tempo + 5)} />
+        <span className="learn-tempo-value">{tempo}%</span>
+      </div>
+      <span className="learn-midi" title={midiIn.length ? `MIDI in: ${midiIn.join(", ")}` : "No MIDI keyboard open"} data-on={midiIn.length > 0}>
+        <span className="learn-dot" /> {midiIn.length ? midiIn[0] : "No MIDI in"}
+      </span>
+      <Button
+        size="sm"
+        variant="ghost"
+        title="Fullscreen practice"
+        onPress={() => {
+          const el = document.querySelector(".learn");
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else void (el as HTMLElement | null)?.requestFullscreen?.();
+        }}
+      >
+        ⛶
+      </Button>
+    </div>
+  );
+}
+
+function RangeNote({ store }: { store: LearnStore }) {
+  const note = useLearn(store, (s) => s.rangeNote);
+  const error = useLearn(store, (s) => s.error);
+  if (error) return <div className="learn-banner is-error">{error}</div>;
+  if (!note) return null;
+  return (
+    <div className="learn-banner" role="status">
+      ⚠ {note}{" "}
+      <select aria-label="Notes outside the keyboard" value={useAppSetting("learn.outOfRange")} onChange={(e) => setAppSetting("learn.outOfRange", e.target.value as "shift" | "fold" | "show")}>
+        <option value="shift">Shift the song + fold the rest</option>
+        <option value="fold">Fold only outside notes</option>
+        <option value="show">Widen the keyboard</option>
+      </select>
+    </div>
+  );
+}
+
+// ---- sections and measures -----------------------------------------------------------------
+
+function SectionBar({ store }: { store: LearnStore }) {
+  const song = useLearn(store, (s) => s.song);
+  const sections = useLearn(store, (s) => s.sections);
+  const sel = useLearn(store, (s) => s.selection);
+  const current = useLearn(store, (s) => s.measure);
+  const prefs = useLearn(store, (s) => s.prefs);
+  const hands = useLearn(store, (s) => s.hands);
+  const drag = useRef<number | null>(null);
+  const [preview, setPreview] = useState<{ first: number; last: number } | null>(null);
+  if (!song) return <div className="learn-sections is-empty">Pick a song to see its sections.</div>;
+  const n = song.measures.length;
+  const shown = preview ?? sel;
+  const trouble = new Set(troubleMeasures(prefs.progress[progressKey(sel, hands)], 3));
+  const onDown = (m: number, e: ReactPointerEvent) => {
+    if (e.shiftKey) {
+      store.setSelection({ first: Math.min(sel.first, m), last: Math.max(sel.last, m) });
+      return;
+    }
+    drag.current = m;
+    setPreview({ first: m, last: m });
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+  };
+  const onMove = (e: ReactPointerEvent) => {
+    if (drag.current === null) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-measure]");
+    if (!el) return;
+    const m = Number(el.dataset.measure);
+    setPreview({ first: Math.min(drag.current, m), last: Math.max(drag.current, m) });
+  };
+  const onUp = () => {
+    if (drag.current === null) return;
+    const p = preview;
+    drag.current = null;
+    setPreview(null);
+    if (p) store.setSelection(p);
+  };
+  const sec = sectionAt(sections, sel.first);
+  return (
+    <div className="learn-sections">
+      <div className="learn-section-row">
+        <Button size="sm" variant="ghost" icon="back" title="Previous section ([)" onPress={() => store.stepSection(-1)} />
+        <div className="learn-chips" role="list">
+          {sections.map((s) => {
+            const p = prefs.progress[progressKey({ first: s.first, last: s.last }, hands)];
+            const active = s.first === sel.first && s.last === sel.last;
+            return (
+              <button
+                key={s.id}
+                role="listitem"
+                className="learn-chip"
+                data-active={active}
+                data-mastered={p?.mastered || undefined}
+                title={`${rangeName(song, s.first, s.last)}${p ? ` · best ${p.bestTempo}% · ${p.reps} passes` : ""} — double-click to rename`}
+                onClick={() => store.selectSection(s)}
+                onDoubleClick={() => {
+                  const name = window.prompt("Section name", s.name);
+                  if (name) store.setSections(renameSection(sections, s.id, name));
+                }}
+              >
+                {s.name}
+                {p?.mastered ? " ✓" : p?.bestTempo ? ` · ${p.bestTempo}%` : ""}
+              </button>
+            );
+          })}
+        </div>
+        <Button size="sm" variant="ghost" icon="forward" title="Next section (])" onPress={() => store.stepSection(1)} />
+        <Button size="sm" variant="outline" icon="plus" title="Add the next section to the selection (chain sections together)" onPress={() => store.chainNext()}>
+          Add next
+        </Button>
+        <details className="learn-section-menu">
+          <summary className="btn btn-ghost btn-sm">Edit</summary>
+          <div className="learn-menu">
+            <Button size="sm" variant="ghost" disabled={!sec || sel.first === sec.first} onPress={() => sec && store.setSections(splitSection(sections, sec.id, sel.first, song))}>
+              Split section at selection
+            </Button>
+            <Button size="sm" variant="ghost" disabled={!sec} onPress={() => sec && store.setSections(mergeWithNext(sections, sec.id))}>
+              Merge with next section
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => {
+                const name = window.prompt("Name for the selected measures", rangeName(song, sel.first, sel.last));
+                if (!name) return;
+                const filtered = sections.filter((s) => s.last < sel.first || s.first > sel.last);
+                const before = sections.filter((s) => s.first < sel.first && s.last >= sel.first).map((s) => ({ ...s, last: sel.first - 1 }));
+                const after = sections.filter((s) => s.last > sel.last && s.first <= sel.last).map((s) => ({ ...s, first: sel.last + 1 }));
+                store.setSections(
+                  [...filtered, ...before, ...after, { id: `u${Date.now().toString(36)}`, name, first: sel.first, last: sel.last }].sort((a, b) => a.first - b.first),
+                );
+              }}
+            >
+              Make the selection a section…
+            </Button>
+            <Button size="sm" variant="ghost" onPress={() => store.resetSections()}>
+              Reset sections
+            </Button>
+          </div>
+        </details>
+      </div>
+      <div className="learn-measures" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} role="group" aria-label="Measures: click or drag to select, shift-click to extend">
+        {song.measures.map((m) => {
+          const inSel = m.order >= shown.first && m.order <= shown.last;
+          const start = sections.some((s) => s.first === m.order);
+          return (
+            <button
+              key={m.order}
+              data-measure={m.order}
+              className="learn-measure"
+              data-selected={inSel}
+              data-current={m.order === current || undefined}
+              data-section-start={start || undefined}
+              data-trouble={trouble.has(m.order) || undefined}
+              style={{ flexGrow: Math.max(0.5, m.end - m.start) }}
+              title={`Measure ${m.label}${trouble.has(m.order) ? " (trouble spot)" : ""}`}
+              onPointerDown={(e) => onDown(m.order, e)}
+            >
+              {n <= 48 || Number(m.label) % 4 === 1 ? m.label : ""}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---- the stage ---------------------------------------------------------------------------
+
+function Stage({ store }: { store: LearnStore }) {
+  const song = useLearn(store, (s) => s.song);
+  const range = useLearn(store, (s) => s.range);
+  const keyStates = useLearn(store, (s) => s.keyStates);
+  const keyColors = useLearn(store, (s) => s.keyColors);
+  const tempo = useLearn(store, (s) => s.tempo);
+  const waiting = useLearn(store, (s) => s.waiting);
+  const countingIn = useLearn(store, (s) => s.countingIn);
+  const stage = useRef<HTMLDivElement>(null);
+  const lookahead = useAppSetting("learn.lookaheadSeconds");
+  const followsTempo = useAppSetting("learn.flowFollowsTempo");
+  const names = useAppSetting("learn.noteNames");
+  const lines = useAppSetting("learn.measureLines");
+  const byHand = useAppSetting("score.falling.handColors");
+  const right = useAppSetting("score.falling.rightHandColor");
+  const left = useAppSetting("score.falling.leftHandColor");
+  const notes = useMemo<FallingNote[]>(
+    () =>
+      (song?.notes ?? []).map((n) => ({
+        midi: n.midi,
+        start: n.start,
+        duration: Math.max(0.02, n.end - n.start),
+        label: names ? pitchLabel(n.midi, { keyFifths: song?.measures[n.measure]?.keyFifths, octave: false }) : undefined,
+        color: byHand ? (n.hand === "left" ? left : right) : undefined,
+        outlined: !!n.shifted,
+      })),
+    [song, names, byHand, right, left],
+  );
+  const grid = useMemo<GridLine[]>(() => {
+    if (!song || !lines) return [];
+    const out: GridLine[] = [];
+    for (const m of song.measures) {
+      m.beats.forEach((b, i) => out.push({ time: b, strong: i === 0, label: i === 0 ? m.label : undefined }));
+    }
+    return out;
+  }, [song, lines]);
+  // Seconds of song visible: a constant fall speed in real time unless it should follow the tempo.
+  const visible = followsTempo ? lookahead : lookahead * (tempo / 100);
+  return (
+    <div className="learn-stage" ref={stage} data-waiting={waiting || undefined}>
+      <div className="learn-fall">
+        {song ? (
+          <FallingNotes
+            notes={notes}
+            sorted
+            fill
+            low={range[0]}
+            high={range[1]}
+            now={() => store.position()}
+            lookahead={visible}
+            grid={grid}
+            barStyle={store.barStyle}
+            pressed={() => store.pressedKeys()}
+            marks={() => store.marks()}
+            strikeWidth={3}
+            alignTo={() => stage.current?.querySelector(".learn-keys svg") ?? null}
+            label="Falling notes: each bar reaches the keys when its note should be played; its length is how long to hold it"
+          />
+        ) : (
+          <div className="learn-empty">Choose a song above. Songs come from the Library (MIDI, MusicXML).</div>
+        )}
+        {waiting && <div className="learn-flag">Waiting for you…</div>}
+        {countingIn && <div className="learn-flag">Count-in…</div>}
+      </div>
+      <DigitalKeyboard className="learn-keys" low={range[0]} high={range[1]} states={keyStates} keyColors={keyColors} labels="c" label="Keyboard: lit keys are the next notes (left/right hand colours)" />
+    </div>
+  );
+}
+
+// ---- controls ------------------------------------------------------------------------------
+
+function Controls({ store }: { store: LearnStore }) {
+  const playing = useLearn(store, (s) => s.playing);
+  const live = useLearn(store, (s) => s.live);
+  const pass = useLearn(store, (s) => s.pass);
+  const mode = useLearn(store, (s) => s.mode);
+  const song = useLearn(store, (s) => s.song);
+  const sel = useLearn(store, (s) => s.selection);
+  const loop = useAppSetting("learn.loop");
+  const countIn = useAppSetting("learn.countIn");
+  const metronome = useAppSetting("learn.metronome");
+  const accompany = useAppSetting("learn.accompany");
+  return (
+    <div className="learn-controls">
+      <Button size="lg" icon={playing ? "pause" : "play"} disabled={!song} onPress={() => store.togglePlay()} title="Play / pause (K)">
+        {playing ? "Pause" : mode === "listen" ? "Listen" : "Start"}
+      </Button>
+      <Button icon="restart" variant="outline" disabled={!song} title="Restart the selection (J)" onPress={() => store.restart()} />
+      <span className="learn-selection">{song ? rangeName(song, sel.first, sel.last) : ""}</span>
+      <Button size="sm" variant={loop ? "solid" : "outline"} pressed={loop} onPress={() => setAppSetting("learn.loop", !loop)}>
+        Loop
+      </Button>
+      <Button size="sm" variant={countIn ? "solid" : "outline"} pressed={countIn} onPress={() => setAppSetting("learn.countIn", !countIn)}>
+        Count-in
+      </Button>
+      <Button size="sm" icon="metronome" variant={metronome ? "solid" : "outline"} pressed={metronome} onPress={() => setAppSetting("learn.metronome", !metronome)}>
+        Click
+      </Button>
+      <Button size="sm" variant={accompany ? "solid" : "outline"} pressed={accompany} title="Play the hand you are not practising" onPress={() => setAppSetting("learn.accompany", !accompany)}>
+        Other hand
+      </Button>
+      {mode !== "listen" && (
+        <span className="learn-live" aria-live="polite">
+          {pass > 0 ? `Pass ${pass + 1} · ` : ""}✓ {live.hits} · ✗ {live.wrong}
+          {mode === "play" ? ` · missed ${live.missed}` : ""}
+          {live.streak >= 5 ? ` · streak ${live.streak}` : ""}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ---- sidebar -------------------------------------------------------------------------------
+
+function Sidebar({ store }: { store: LearnStore }) {
+  const last = useLearn(store, (s) => s.lastPass);
+  const diagnosis = useLearn(store, (s) => s.diagnosis);
+  const sel = useLearn(store, (s) => s.selection);
+  const hands = useLearn(store, (s) => s.hands);
+  const prefs = useLearn(store, (s) => s.prefs);
+  const harmony = useLearn(store, (s) => s.harmony);
+  const theory = useAppSetting("learn.theory");
+  const p = prefs.progress[progressKey(sel, hands)];
+  return (
+    <aside className="learn-side">
+      <section>
+        <h3>This selection ({hands === "both" ? "both hands" : `${hands} hand`})</h3>
+        {p ? (
+          <ul className="learn-stats">
+            <li>
+              Passes <b>{p.reps}</b>
+            </li>
+            <li>
+              Best tempo <b>{p.bestTempo || "—"}%</b>
+            </li>
+            <li>
+              Last accuracy <b>{p.lastAccuracy ?? "—"}%</b>
+            </li>
+            {p.lastTiming !== null && (
+              <li>
+                On time <b>{p.lastTiming}%</b>
+              </li>
+            )}
+            <li>{p.mastered ? "Mastered ✓" : `Good passes in a row: ${p.streak}`}</li>
+          </ul>
+        ) : (
+          <p className="hint">No passes yet. Start with Listen, then one hand in Wait for me.</p>
+        )}
+      </section>
+      {last && (
+        <section>
+          <h3>Last pass at {last.tempo}%</h3>
+          <p>
+            {last.noteAccuracy}% notes{last.timingAccuracy !== null ? ` · ${last.timingAccuracy}% on time` : ""}
+            {last.longHolds ? ` · ${last.longHolds} held long (not wrong)` : ""}
+          </p>
+          {last.nextTempo > last.tempo && <p className="learn-up">Tempo up to {last.nextTempo}%</p>}
+        </section>
+      )}
+      {diagnosis && (
+        <section className="learn-diagnosis">
+          <h3>Feedback</h3>
+          <ul>
+            {diagnosis.findings.slice(0, 3).map((f, i) => (
+              <li key={i} data-kind={f.kind}>
+                {f.message}
+              </li>
+            ))}
+          </ul>
+          <p className="learn-suggest">{diagnosis.suggestion.message}</p>
+          {(diagnosis.suggestion.rate || diagnosis.suggestion.focus || diagnosis.suggestion.hand) && (
+            <Button size="sm" variant="outline" onPress={() => store.applySuggestion()}>
+              Do that
+            </Button>
+          )}
+        </section>
+      )}
+      {theory && (
+        <section>
+          <h3>Harmony (inferred)</h3>
+          {harmony ? (
+            <div className="learn-harmony">
+              <p className="learn-chord">
+                {harmony.name}
+                {harmony.roman ? <span> · {harmony.roman}</span> : null}
+              </p>
+              <p>{harmony.tones.join(" – ")}</p>
+              <p className="hint">
+                {harmony.structure}
+                {harmony.inversion ? ` · ${harmony.inversion}` : ""} · {harmony.steps}
+              </p>
+            </div>
+          ) : (
+            <p className="hint">Pause on a chord to see it.</p>
+          )}
+        </section>
+      )}
+      <MidiOutPanel store={store} />
+      <section>
+        <ToolOptions
+          label="Falling notes options"
+          ids={[
+            "learn.lookaheadSeconds",
+            "learn.flowFollowsTempo",
+            "learn.keyboard",
+            "learn.outOfRange",
+            "learn.output",
+            "learn.ladder.enabled",
+            "learn.ladder.target",
+            "learn.ladder.reps",
+            "learn.ladder.step",
+            "learn.loopRepeats",
+            "learn.restSeconds",
+            "learn.autoAdvance",
+            "learn.chunkMeasures",
+            "learn.noteNames",
+            "learn.measureLines",
+            "score.falling.handColors",
+            "learn.theory",
+            "learn.guideVelocity",
+            "learn.playbackVelocity",
+            "learn.wait.requireHeld",
+            "learn.wait.earlyMs",
+            "learn.play.windowMs",
+            "learn.play.perfectMs",
+          ]}
+        />
+      </section>
+    </aside>
+  );
+}
+
+function MidiOutPanel({ store }: { store: LearnStore }) {
+  const status = useLearn(store, (s) => s.midiOut);
+  const [ports, setPorts] = useState<MidiOutPort[]>([]);
+  useEffect(() => {
+    if (!nativeAvailable()) return;
+    void engine.call("midi_out_list").then(setPorts).catch(() => {});
+  }, [status?.port?.id]);
+  if (!nativeAvailable()) return null;
+  return (
+    <section>
+      <h3>Play on my keyboard</h3>
+      <div className="learn-out">
+        <select
+          aria-label="MIDI output"
+          value={status?.port?.id ?? ""}
+          onFocus={() => void engine.call("midi_out_list").then(setPorts).catch(() => {})}
+          onChange={(e) => void store.openMidiOut(e.target.value || null)}
+        >
+          <option value="">{status?.waitingFor ? `Waiting for ${status.waitingFor}…` : "Computer only"}</option>
+          {ports.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <Button size="sm" variant="outline" icon="speaker" disabled={!status?.port} onPress={() => store.testNote()}>
+          Test note
+        </Button>
+      </div>
+      <p className="hint">{status?.port ? "Songs play through your keyboard's own sounds (set in Play the song on)." : "Choose your keyboard to hear songs on it."}</p>
+    </section>
+  );
+}

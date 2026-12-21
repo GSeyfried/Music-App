@@ -838,3 +838,26 @@ fn lead_sheet_chord_symbols() {
     assert_eq!(m[1].harmonies.len(), 1);
     assert!(out.score.unsupported.iter().any(|u| u.kind == "chordFunction"));
 }
+
+#[test]
+fn seeding_finds_scores_in_the_flat_bundle_layout_and_the_source_layout() {
+    for nested in [false, true] {
+        let dir = tempdir(if nested { "seed-nested" } else { "seed-flat" });
+        let catalog_dir = dir.join("bundle");
+        let score_dir = if nested { catalog_dir.join("scores") } else { catalog_dir.clone() };
+        std::fs::create_dir_all(&score_dir).unwrap();
+        std::fs::write(score_dir.join("melody.musicxml"), MELODY).unwrap();
+        std::fs::write(
+            catalog_dir.join("catalog.json"),
+            r#"{"entries":[{"id":"melody","title":"Seeded Melody","file":"scores/melody.musicxml","tags":["test"]}]}"#,
+        )
+        .unwrap();
+        let lib = MusicLibrary::open(dir.join("lib")).unwrap();
+        let report = lib.seed_from_catalog(&catalog_dir.join("catalog.json")).unwrap();
+        assert_eq!(report.added, vec!["Seeded Melody".to_string()], "nested = {nested}: {report:?}");
+        assert!(report.failed.is_empty());
+        let again = lib.seed_from_catalog(&catalog_dir.join("catalog.json")).unwrap();
+        assert_eq!((again.added.len(), again.already), (0, 1), "once each");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

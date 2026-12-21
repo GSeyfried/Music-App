@@ -26,7 +26,7 @@ export type LibraryKind = "scale" | "melody" | "chord" | "rhythm" | "reference" 
  * follow, glider = Pitch Glider, theory = Theory trainer scale presets,
  * play = send to the looper (references only, PENDING engine support).
  */
-export type LibraryUse = "sing" | "scales" | "sheet" | "glider" | "theory" | "beats" | "play";
+export type LibraryUse = "sing" | "scales" | "sheet" | "learn" | "glider" | "theory" | "beats" | "play";
 
 /** Library tab sections (also Glider's optgroups). */
 export type LibraryGroup = "Scales" | "Melodies" | "Chords" | "Rhythms" | "My references" | "Sheet music";

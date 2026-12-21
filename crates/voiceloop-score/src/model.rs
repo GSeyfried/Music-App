@@ -45,6 +45,18 @@ pub struct Score {
     /// Constructs met during import that this model or the follower does not
     /// support, aggregated by kind.
     pub unsupported: Vec<Unsupported>,
+    /// Named points on the written timeline (MIDI marker events): section
+    /// names such as "Intro" or "Chorus", used to seed practice sections.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub markers: Vec<Marker>,
+}
+
+/// A named position on the written timeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Marker {
+    pub tick: Ticks,
+    pub text: String,
 }
 
 /// Quarter notes per minute used when a score gives no tempo.
@@ -293,6 +305,8 @@ pub enum DirectionKind {
     Words(String),
     /// "crescendo" / "diminuendo" / "stop".
     Wedge(String),
+    /// Sustain pedal: "down" or "up" (MIDI CC 64).
+    Pedal(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -355,6 +369,9 @@ pub struct ScoreNote {
     pub tie_start: bool,
     /// Continues a tie from the previous note (not a new attack).
     pub tie_stop: bool,
+    /// Key velocity 1..=127 when the source has one (MIDI files).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub velocity: Option<u8>,
 }
 
 /// Written pitch as spelled.

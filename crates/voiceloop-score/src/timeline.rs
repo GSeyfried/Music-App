@@ -389,6 +389,7 @@ mod tests {
                 TempoMark { tick: 4 * TICKS_PER_QUARTER, qpm: 120.0, text: None },
             ],
             unsupported: vec![],
+            markers: vec![],
         };
         let t = TempoMap::of(&score);
         assert!((t.seconds(0, 4 * TICKS_PER_QUARTER) - 4.0).abs() < 1e-9);

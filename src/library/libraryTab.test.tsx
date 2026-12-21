@@ -120,9 +120,9 @@ describe("Library tab", () => {
     const page = screen.getByRole("region", { name: "Test Melody" });
     expect(within(page).getByText("Parts")).toBeTruthy();
     const workId = (nav.current("library")?.params?.itemId as string).slice("work:".length);
-    fireEvent.click(within(screen.getByRole("region", { name: "Use it in…" })).getByRole("button", { name: "Play along" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Use it in…" })).getByRole("button", { name: "Play along: Sheet music" }));
     await waitFor(() => expect(nav.getSnapshot().active).toBe("practice"));
-    expect(nav.current("practice")).toEqual({ id: "sheet", title: "Play along", params: { workId } });
+    expect(nav.current("practice")).toEqual({ id: "sheet", title: "Play along: Sheet music", params: { workId } });
     expect(scoreStoreFor(client)?.getSnapshot().work?.id).toBe(workId);
   });
 

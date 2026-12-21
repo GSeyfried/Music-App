@@ -17,6 +17,7 @@ export type ShortcutId =
   | "selectTrack"
   | "settings"
   | "search"
+  | "report"
   | "help"
   | "close"
   | "back";
@@ -40,8 +41,9 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: "undo", keys: ["Z"], label: "Undo overdub", group: "Selected track" },
   { id: "redo", keys: ["Shift", "Z"], label: "Redo overdub", group: "Selected track" },
   { id: "clearTrack", keys: ["Shift", "⌫"], label: "Clear track", group: "Selected track" },
-  { id: "settings", keys: ["D"], label: "Settings & diagnostics", group: "App" },
+  { id: "settings", keys: ["D"], label: "Settings (full window; ui.settingsShortcut)", group: "App" },
   { id: "search", keys: ["⌘", "K"], label: "Search tools and settings", group: "App" },
+  { id: "report", keys: ["⌘", "B"], label: "Report a bug or note (saved with this page)", group: "App" },
   { id: "help", keys: ["?"], label: "Show shortcuts", group: "App" },
   { id: "close", keys: ["Esc"], label: "Close panel; with nothing open, the page dashboard (or Back)", group: "App" },
   { id: "back", keys: ["⌘", "["], label: "Back", group: "App" },
@@ -64,6 +66,7 @@ export type ResolvedShortcut = { id: Exclude<ShortcutId, "selectTrack"> } | { id
 /** Map a keydown to a shortcut, or null. Modifier chords (⌘, Ctrl, Alt) are left to the OS, except ⌘[. */
 export function resolveShortcut(e: KeyLike): ResolvedShortcut | null {
   if (e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "k") return { id: "search" };
+  if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") return { id: "report" };
   // ⌘[ (Back) is the other modifier chord the app owns.
   if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "[" || e.code === "BracketLeft")) return { id: "back" };
   if (e.metaKey || e.ctrlKey || e.altKey) return null;

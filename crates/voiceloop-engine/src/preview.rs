@@ -140,6 +140,11 @@ pub struct PreviewRequest {
     /// Pitch of A4 in Hz (default 440).
     #[serde(default)]
     pub tuning_a4: Option<f32>,
+    /// Keep notes that are already sounding (they end at their own time)
+    /// instead of releasing them. Used to play a song in segments (Learn a
+    /// song: wait mode, tempo changes) without cutting held notes.
+    #[serde(default)]
+    pub keep: bool,
 }
 
 /// Reply to a preview request.
@@ -164,6 +169,7 @@ struct Scheduled {
 pub struct PreviewSchedule {
     notes: Box<[Scheduled]>,
     gain: f32,
+    keep: bool,
 }
 
 impl PreviewSchedule {
@@ -199,7 +205,7 @@ impl PreviewSchedule {
             });
         }
         notes.sort_by_key(|n| n.start);
-        Ok(Self { notes: notes.into(), gain: request.gain })
+        Ok(Self { notes: notes.into(), gain: request.gain, keep: request.keep })
     }
 
     /// Seconds until the last note has been released and faded.
@@ -339,10 +345,17 @@ impl PreviewPlayer {
         while let Ok(message) = self.rx.pop() {
             match message {
                 Message::Play(schedule) => {
-                    // Any notes still sounding are released, not cut.
-                    for v in self.voices.iter_mut().filter(|v| v.active) {
-                        v.released = true;
-                        v.decay = self.release_decay;
+                    if schedule.keep {
+                        // Held notes keep their release time, re-based onto the new schedule's clock.
+                        for v in self.voices.iter_mut().filter(|v| v.active && !v.released) {
+                            v.end = v.end.saturating_sub(self.clock);
+                        }
+                    } else {
+                        // Any notes still sounding are released, not cut.
+                        for v in self.voices.iter_mut().filter(|v| v.active) {
+                            v.released = true;
+                            v.decay = self.release_decay;
+                        }
                     }
                     self.retire_schedule();
                     self.gain = schedule.gain;
@@ -491,6 +504,7 @@ mod tests {
                 .collect(),
             gain: 1.0,
             tuning_a4: None,
+            keep: false,
         }
     }
 
@@ -573,6 +587,28 @@ mod tests {
         assert!(control.play(&bad).is_err());
         let (mut none, _) = preview_pair(None, SR);
         assert!(none.play(&request(&[(69.0, 0.0, 0.5)])).is_err(), "no bank loaded");
+    }
+
+    #[test]
+    fn a_kept_segment_lets_held_notes_finish_at_their_own_time() {
+        let (mut control, mut player) = preview_pair(Some(sine_bank()), SR);
+        control.play(&request(&[(69.0, 0.0, 1.0)])).unwrap(); // held for 1 s
+        run(&mut player, SR as usize / 2);
+        let mut next = request(&[(81.0, 0.1, 0.1)]);
+        next.keep = true;
+        control.play(&next).unwrap();
+        let out = run(&mut player, SR as usize * 3 / 2);
+        let at = |s: f64| (s * SR as f64) as usize;
+        // The A4 still sounds 0.3 s into the new segment (0.8 s after it began) and ends at 1.0 s.
+        let held = &out[at(0.25)..at(0.45)];
+        assert!(held.iter().any(|v| v.abs() > 0.2), "held note kept");
+        assert!(out[at(0.5 + 9.0 * PREVIEW_RELEASE_SECONDS as f64)..].iter().all(|v| v.abs() < 1e-3), "and released on time");
+        // Without keep, a new preview releases it at once.
+        control.play(&request(&[(69.0, 0.0, 1.0)])).unwrap();
+        run(&mut player, SR as usize / 4);
+        control.play(&request(&[(81.0, 0.9, 0.05)])).unwrap();
+        let out = run(&mut player, SR as usize);
+        assert!(out[at(9.0 * PREVIEW_RELEASE_SECONDS as f64)..at(0.85)].iter().all(|v| v.abs() < 1e-3));
     }
 
     #[test]

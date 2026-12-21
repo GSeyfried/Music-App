@@ -246,12 +246,14 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
 
   // Long end-to-end flow: 5 s default is too tight when the full suite runs in parallel.
   it("imports, opens a score, follows, shows results and history", { timeout: 20_000 }, async () => {
+    // Microphone path: keep the simulated MIDI keyboard closed (it would be auto-opened and used).
+    setAppSetting("hardware.midiAutoOpen", false);
     const mock = new MockEngine({ realtime: false });
     vi.spyOn(projectDialogs, "openScores").mockResolvedValue(["/tmp/New Piece.musicxml", "/tmp/Original.pdf"]);
     render(<App client={createEngine(mock)} />);
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     // The Practice hub comes first; Sheet music with nothing open points to the Library.
-    fireEvent.click(await screen.findByRole("button", { name: /^Play along/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along: Sheet music/ }));
     expect(await screen.findByText("No music open")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Music library" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Choose music in Library" }));
@@ -275,7 +277,7 @@ describe("sheet music UI: Library → Practice › Sheet music", () => {
 
     await followFromLibrary(library, "Test Melody");
     const sheet = await screen.findByRole("figure", { name: "Sheet music: Test Melody" });
-    expect(crumbs()).toEqual(["Practice", "Play along"]);
+    expect(crumbs()).toEqual(["Practice", "Play along: Sheet music"]);
     expect(screen.queryByRole("button", { name: /← Library/ })).toBeNull();
     // Select measures 2-3 for looping.
     fireEvent.click(within(sheet).getByRole("button", { name: "Measure 2" }));

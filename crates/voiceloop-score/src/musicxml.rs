@@ -43,6 +43,8 @@ pub enum ImportError {
     Encoding,
     #[error("compressed MusicXML: {0}")]
     Archive(String),
+    #[error("MIDI file: {0}")]
+    Midi(String),
 }
 
 /// Decode file bytes as text: UTF-8 (with or without BOM) or UTF-16 with a BOM.
@@ -556,6 +558,7 @@ impl Importer {
             pitch: Pitch { step, alter: alter_f.round().clamp(-3.0, 3.0) as i8, octave },
             tie_start: tie("start"),
             tie_stop: tie("stop"),
+            velocity: None,
         })
     }
 
@@ -818,6 +821,7 @@ impl Importer {
                 parts: self.parts,
                 tempo,
                 unsupported: self.unsupported,
+                markers: Vec::new(),
             },
             warnings: self.warnings,
         })

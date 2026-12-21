@@ -46,7 +46,8 @@ import "./library.css";
 export const USE_LABEL: Record<LibraryUse, string> = {
   sing: "Sing it back",
   scales: "Scales",
-  sheet: "Play along",
+  sheet: "Play along: Sheet music",
+  learn: "Play along: Falling notes",
   glider: "Pitch Glider",
   theory: "Theory",
   beats: "Beat Lab",
@@ -57,6 +58,7 @@ const USE_VERB: Record<LibraryUse, string> = {
   sing: "sing it",
   scales: "practise it",
   sheet: "follow it",
+  learn: "learn it",
   glider: "fly it",
   theory: "train with it",
   beats: "practise the beat",
@@ -289,7 +291,7 @@ function ItemList({ items, onOpen, label, compact = false }: { items: readonly L
 /** Open a work in the score store, then Practice › Play along {workId}. */
 async function followWork(nav: NavStore, store: ScoreStore, workId: string) {
   await store.openWork(workId);
-  nav.navigate("practice", [{ id: "sheet", title: "Play along", params: { workId } }]);
+  nav.navigate("practice", [{ id: "sheet", title: "Play along: Sheet music", params: { workId } }]);
 }
 
 /** Open `item` in an activity ("Use it in…"). Unavailable routes do nothing. */
@@ -304,6 +306,9 @@ export function openItemIn(nav: NavStore, scoreStore: ScoreStore, item: LibraryI
       return;
     case "sheet":
       if (item.source.type === "work") void followWork(nav, scoreStore, item.source.workId);
+      return;
+    case "learn":
+      if (item.source.type === "work") nav.navigate("practice", [{ id: "learn", title: "Play along: Falling notes", params: { workId: item.source.workId } }]);
       return;
     case "glider":
       setAppSetting("games.courseId", item.id);

@@ -481,6 +481,18 @@ export class MockEngine implements EngineTransport {
         throw { kind: "invalid", message: "the simulated engine has no audio output" } satisfies EngineError;
       case "preview_stop":
         return null;
+      // The simulator has no MIDI output ports.
+      case "midi_out_list":
+        return [];
+      case "midi_out_status":
+        return { port: null, waitingFor: null, sounding: 0, sendErrors: 0 };
+      case "midi_out_close":
+      case "midi_out_stop":
+      case "midi_out_schedule":
+      case "midi_out_test_note":
+        return null;
+      case "midi_out_open":
+        throw { kind: "deviceNotFound", message: "the simulated engine has no MIDI outputs" } satisfies EngineError;
       case "set_input_needs": {
         const needs = args.needs as InputNeeds;
         this.micReasons = needs.reasons.filter((r) => r !== "record" && r !== "monitor" && r !== "calibration");

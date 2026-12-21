@@ -42,6 +42,42 @@ export interface PreviewRequest {
   /** Linear 0..2 */
   gain: number;
   tuningA4?: number;
+  /** Keep notes already sounding (segmented playback; preview.rs `keep`). */
+  keep?: boolean;
+}
+
+// ---- MIDI output (crates/voiceloop-engine/src/midi_out.rs) ----
+
+export interface OutNote {
+  midi: number;
+  /** Seconds from when the schedule arrives. */
+  start: number;
+  duration: number;
+  /** 1–127 */
+  velocity: number;
+  /** 0–15 (MIDI channel 1 is 0) */
+  channel?: number;
+}
+
+export interface OutSchedule {
+  notes: OutNote[];
+  pedals?: { time: number; down: boolean; channel?: number }[];
+  /** Let held notes finish at their own time instead of silencing first. */
+  keep?: boolean;
+}
+
+export interface MidiOutPort {
+  id: string;
+  name: string;
+  open: boolean;
+}
+
+export interface MidiOutStatus {
+  port: MidiOutPort | null;
+  /** Chosen but unplugged; reopens when it returns. */
+  waitingFor: string | null;
+  sounding: number;
+  sendErrors: number;
 }
 
 export interface PreviewStarted {
@@ -938,6 +974,14 @@ export interface EngineCommands extends PracticeCommands, ProjectCommands, Arran
   /** Plays on the engine's output; fails (kind "invalid") when audio output is not running. */
   preview_play: { args: { request: PreviewRequest }; result: PreviewStarted };
   preview_stop: { args: undefined; result: null };
+  // MIDI output (midi_out.rs): play on an external keyboard's own sounds
+  midi_out_list: { args: undefined; result: MidiOutPort[] };
+  midi_out_open: { args: { portId: string }; result: MidiOutPort };
+  midi_out_close: { args: undefined; result: null };
+  midi_out_schedule: { args: { schedule: OutSchedule }; result: null };
+  midi_out_stop: { args: undefined; result: null };
+  midi_out_test_note: { args: { midi?: number; velocity?: number; channel?: number }; result: null };
+  midi_out_status: { args: undefined; result: MidiOutStatus };
   /** Mic only when needed: what the UI needs the microphone for, and the release hold. */
   set_input_needs: { args: { needs: InputNeeds }; result: EngineStatus };
 

@@ -311,6 +311,29 @@ Glider, Sing it back and Scales each had their own scoring (drift audit).
 reports squeezed or neighbour-pitch regions as left out, 2026-12-09), or when
 Play along's evaluation adopts the same residuals.
 
+## D-026 Learn songs: a clock-driven practice page beside score following (Accepted, 2026-12-20)
+
+**Context.** The user wants Synthesia-style practice: falling notes, sections,
+hands, Wait for me and a tempo-locked Play along with timing grades. The
+score follower (D-024) is player-paced, so it never stops the music, and it
+leaves tempo-locked playing PENDING. Its falling view jumps when the cursor
+does.
+
+**Decision.** A separate page, Play along: Falling notes (`src/learn`):
+- One transport clock (song seconds × rate) drives drawing, playback, waiting
+  and judging.
+- Judging is in TypeScript, because MIDI input is exact and wait-mode holds
+  must react within a frame.
+- MIDI files import into the canonical `Score` (`midi_import.rs`), so both
+  pages and the library share one model.
+- MIDI output is its own engine service (`midi_out.rs`).
+
+**Consequences.**
+- Two judging paths exist: the Rust follower (Sheet music, microphone or MIDI,
+  player-paced) and the TS judges (Falling notes, MIDI, clock-paced).
+- Pocket needs a Rust port of `song.ts`/`judge.ts` (PENDING).
+- The preview piano gained `keep` so segments do not cut held notes.
+
 ## Open tradeoffs
 
 - **Duplex alignment:** separate CPAL input and output streams have independent
