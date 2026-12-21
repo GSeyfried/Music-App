@@ -116,7 +116,11 @@ export function DigitalKeyboard({
     onPress(midi);
   };
   return (
-    <div className={className ? `digital-keyboard ${className}` : "digital-keyboard"} style={style}>
+    <div
+      className={className ? `digital-keyboard ${className}` : "digital-keyboard"}
+      // --dk-aspect (width / height) lets a page size the keyboard by height without letterboxing.
+      style={{ ...style, ["--dk-aspect" as string]: String((whites + 0.1) / (WHITE_HEIGHT + 0.1)) }}
+    >
       <svg viewBox={`-0.05 -0.05 ${whites + 0.1} ${WHITE_HEIGHT + 0.1}`} role={interactive ? "group" : "img"} aria-label={label}>
         {keys.map((key) => {
           const state = states.get(key.midi) ?? "idle";
