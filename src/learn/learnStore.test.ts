@@ -61,7 +61,7 @@ describe("LearnStore back on mistake", () => {
     const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
     store.openGenerated("exercise:back", "Back test", song);
     store.setMode("wait");
-    setAppSetting("learn.wait.backOnMistake", true);
+    setAppSetting("learn.wait.onMistake", "back");
     const key = (note: number, on = true) => store.midi({ kind: on ? "noteOn" : "noteOff", note, velocity: on ? 90 : 0, channel: 0, portId: "p", hostTimeNs: 0, outputFrame: null, transportFrame: null, inputFrame: null } as never);
     const [n0, n1, n2] = song.notes;
     for (const n of [n0, n1, n2]) {
@@ -80,6 +80,19 @@ describe("LearnStore back on mistake", () => {
     key(2); // same smudge: no second jump
     key(2, false);
     expect(judge.current.time).toBeCloseTo(n2.start);
+    t += 3000;
+    key(3); // still finding your place: no jump, not counted
+    key(3, false);
+    expect(judge.current.time).toBeCloseTo(n2.start);
+    expect(store.getSnapshot().live.wrong).toBe(1);
+    key(n2.midi); // right again
+    key(n2.midi, false);
+    t += 3000;
+    store.tick();
+    key(4); // a new mistake jumps again
+    key(4, false);
+    expect(judge.current.time).toBeCloseTo(n2.start);
+    expect(store.getSnapshot().live.wrong).toBe(2);
     store.dispose();
   });
 });
@@ -92,7 +105,7 @@ describe("LearnStore reset on mistake", () => {
     const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
     store.openGenerated("exercise:reset", "Reset test", song);
     store.setMode("wait");
-    setAppSetting("learn.wait.backOnMistake", true);
+    setAppSetting("learn.wait.onMistake", "back");
     setAppSetting("learn.wait.backTo", "start");
     const key = (note: number, on = true) => store.midi({ kind: on ? "noteOn" : "noteOff", note, velocity: on ? 90 : 0, channel: 0, portId: "p", hostTimeNs: 0, outputFrame: null, transportFrame: null, inputFrame: null } as never);
     for (const n of song.notes.slice(0, 3)) {
@@ -111,6 +124,30 @@ describe("LearnStore reset on mistake", () => {
     key(2);
     key(2, false);
     expect(judge().index).toBe(0);
+    store.dispose();
+  });
+});
+
+describe("LearnStore keep going", () => {
+  it("a wrong key still moves Wait for me on, and counts as a mistake", () => {
+    const client = { kind: "mock", call: vi.fn(), subscribe: vi.fn() } as unknown as EngineClient;
+    let t = 1000;
+    const store = new LearnStore(client, () => t);
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
+    store.openGenerated("exercise:keep", "Keep test", song);
+    store.setMode("wait");
+    setAppSetting("learn.wait.onMistake", "keep");
+    const key = (note: number, on = true) => store.midi({ kind: on ? "noteOn" : "noteOff", note, velocity: on ? 90 : 0, channel: 0, portId: "p", hostTimeNs: 0, outputFrame: null, transportFrame: null, inputFrame: null } as never);
+    key(song.notes[0].midi);
+    key(song.notes[0].midi, false);
+    t += 2000;
+    store.tick();
+    const judge = () => (store as unknown as { waitJ: { index: number } }).waitJ;
+    expect(judge().index).toBe(1);
+    key(song.notes[1].midi + 1); // wrong
+    key(song.notes[1].midi + 1, false);
+    expect(judge().index).toBe(2);
+    expect(store.getSnapshot().live.wrong).toBe(1);
     store.dispose();
   });
 });

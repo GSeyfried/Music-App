@@ -741,7 +741,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.wait.requireHeld": boolean;
   "learn.wait.strict": boolean;
   "learn.wait.autoStart": boolean;
-  "learn.wait.backOnMistake": boolean;
+  "learn.wait.onMistake": "wait" | "back" | "keep";
   "learn.wait.backBeats": number;
   "learn.wait.backTo": "beats" | "measure" | "start";
   "learn.play.windowMs": number;
@@ -1262,7 +1262,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.wait.requireHeld": true,
   "learn.wait.strict": true,
   "learn.wait.autoStart": true,
-  "learn.wait.backOnMistake": false,
+  "learn.wait.onMistake": "wait",
   "learn.wait.backBeats": 1,
   "learn.wait.backTo": "beats",
   "learn.play.windowMs": 180,
@@ -5556,14 +5556,19 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
-    id: "learn.wait.backOnMistake",
+    id: "learn.wait.onMistake",
     source: "app",
-    kind: "bool",
-    label: "Wait: back on mistake",
-    description: "In Wait for me, each wrong key sends the music back a few beats (Beats back on mistake) so you replay the run-up. Off: it just waits for the right key.",
+    kind: "choice",
+    label: "Wait: on a mistake",
+    description: "What Wait for me does on a wrong key. Wait for the right key; Go back (how far: Back on mistake goes to), one jump per mistake, and wrong keys while you find your place again are not counted; or Keep going: a wrong key still counts as your attempt and the music moves on (mistakes are counted).",
     category: "Falling notes",
     tier: "daily",
     scope: "app",
+    options: [
+      { value: "wait", label: "Wait for the right key" },
+      { value: "back", label: "Go back" },
+      { value: "keep", label: "Keep going" },
+    ],
   },
   {
     id: "learn.wait.backTo",

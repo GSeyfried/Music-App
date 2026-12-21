@@ -120,3 +120,4 @@
 .learn-scale small { opacity: 0.6; font-size: 10px; }
 .learn-roles { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; }
 .learn-roles li[data-outside] { opacity: 0.75; font-style: italic; }
+.learn-on-mistake { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9em; }

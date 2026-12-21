@@ -113,6 +113,8 @@ export const BACK_DEBOUNCE_MS = 400;
 
 export class LearnStore extends SnapshotStore<LearnSnapshot> {
   private lastBackMs = -Infinity;
+  /** After a jump back, until the next step is played right: wrong keys neither jump nor count. */
+  private reorienting = false;
   private tr: TransportState = initialTransport();
   private output = new SongOutput();
   private work: Work | null = null;
@@ -427,6 +429,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   }
 
   stop(): void {
+    this.reorienting = false;
     this.output.stop();
     this.tr = pause(setHold(this.tr, null, this.now()), this.now());
     this.waitJ = null;
@@ -496,7 +499,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       ...JUDGE_DEFAULTS,
       earlyMs: getAppSetting("learn.wait.earlyMs"),
       requireHeld: getAppSetting("learn.wait.requireHeld"),
-      strict: getAppSetting("learn.wait.strict"),
+      strict: getAppSetting("learn.wait.strict") && getAppSetting("learn.wait.onMistake") !== "keep",
+      keepGoing: getAppSetting("learn.wait.onMistake") === "keep",
       windowMs: getAppSetting("learn.play.windowMs"),
       perfectMs: getAppSetting("learn.play.perfectMs"),
     };
@@ -762,12 +766,21 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
         this.recentHits.set(note, now);
         this.set({ live: { ...live, hits: live.hits + 1, streak: live.streak + 1 } });
         if (r.complete) {
+          // Back on track after a jump back: mistakes count again.
+          this.reorienting = false;
           // Release the hold now: the tick moves it to the next step and sends the next segment.
           this.tick();
         }
       } else if (r.kind === "wrong") {
-        this.wrongKey(note, pos);
-        this.backOnMistake();
+        if (this.reorienting) {
+          // Finding your place after a jump back: show the key, but no second jump or count.
+          this.waitJ.forgiveWrong();
+          this.recentWrong.set(note, now);
+        } else {
+          this.wrongKey(note, pos);
+          this.backOnMistake();
+        }
+        if (r.advanced) this.tick();
       }
     } else if (this.snapshot.playing && this.playJ) {
       const r = this.playJ.noteOn(note, pos, rate);
@@ -804,15 +817,17 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   }
 
   /**
-   * Wait for me, "Back N on mistake" (learn.wait.backOnMistake): a wrong key
-   * sends the music back learn.wait.backBeats beats (never before the
-   * selection). Wrong keys within BACK_DEBOUNCE_MS of a jump (one smudged
-   * chord) count once.
+   * Wait for me, on a mistake "Go back" (learn.wait.onMistake = "back"): a
+   * wrong key sends the music back (learn.wait.backTo: beats, measure start
+   * or selection start; never before the selection). One jump per mistake:
+   * until a step is played right again, further wrong keys neither jump nor
+   * count (reorienting); wrong keys within BACK_DEBOUNCE_MS (a smudged chord)
+   * also count once.
    */
   private backOnMistake(): void {
     const song = this.snapshot.song;
     const j = this.waitJ;
-    if (!song || !j?.current || !getAppSetting("learn.wait.backOnMistake")) return;
+    if (!song || !j?.current || getAppSetting("learn.wait.onMistake") !== "back") return;
     const now = this.now();
     if (now - this.lastBackMs < BACK_DEBOUNCE_MS) return;
     this.lastBackMs = now;
@@ -823,6 +838,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     const firstThere = j.steps.find((s) => s.time >= target - 1e-6);
     if (to !== "beats" && firstThere === j.current) return;
     j.reset(target);
+    this.reorienting = true;
     const step = j.current;
     this.output.stop();
     this.tr = setHold(seek(this.tr, target, now), step ? step.time : null, now);

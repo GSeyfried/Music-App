@@ -530,10 +530,9 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
   const countIn = useAppSetting("learn.countIn");
   const metronome = useAppSetting("learn.metronome");
   const accompany = useAppSetting("learn.accompany");
-  const backOn = useAppSetting("learn.wait.backOnMistake");
+  const onMistake = useAppSetting("learn.wait.onMistake");
   const backBeats = useAppSetting("learn.wait.backBeats");
   const backTo = useAppSetting("learn.wait.backTo");
-  const backLabel = backTo === "start" ? "Back to start" : backTo === "measure" ? "Back to measure" : `Back ${backBeats}`;
   return (
     <div className="learn-controls">
       <Button size="lg" icon={playing ? "pause" : "play"} disabled={!song} onPress={() => store.togglePlay()} title="Play / pause (K)">
@@ -554,17 +553,16 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
         Other hand
       </Button>
       {mode === "wait" && (
-        <Button
-          size="sm"
-          variant={backOn ? "solid" : "outline"}
-          pressed={backOn}
-          title="Wait for me: a wrong key sends the music back (choose how far next to this button)"
-          onPress={() => setAppSetting("learn.wait.backOnMistake", !backOn)}
-        >
-          {backLabel} on mistake
-        </Button>
+        <label className="learn-on-mistake" title="What Wait for me does when you play a wrong key">
+          On a mistake
+          <select className="learn-back-to" value={onMistake} onChange={(e) => setAppSetting("learn.wait.onMistake", e.target.value as "wait" | "back" | "keep")}>
+            <option value="wait">Wait for the right key</option>
+            <option value="back">Go back</option>
+            <option value="keep">Keep going</option>
+          </select>
+        </label>
       )}
-      {mode === "wait" && backOn && (
+      {mode === "wait" && onMistake === "back" && (
         <select className="learn-back-to" aria-label="How far back on a mistake" value={backTo} onChange={(e) => setAppSetting("learn.wait.backTo", e.target.value as "beats" | "measure" | "start")}>
           <option value="beats">{backBeats} beat{backBeats === 1 ? "" : "s"}</option>
           <option value="measure">Start of the measure</option>
@@ -746,7 +744,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.guideVelocity",
             "learn.playbackVelocity",
             "learn.wait.autoStart",
-            "learn.wait.backOnMistake",
+            "learn.wait.onMistake",
             "learn.loopLine",
             "learn.groupLines",
             "learn.color.loopEnd",

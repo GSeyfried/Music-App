@@ -80,13 +80,15 @@ Some checks need the physical keyboard and are listed under
 Hands: Left / Both / Right. With `learn.accompany` on, the app plays the other
 hand. `learn.guideVelocity` optionally plays your own hand quietly as a guide.
 
-- **Back N on mistake** (Wait for me, button; `learn.wait.backOnMistake`,
-  `learn.wait.backBeats` default 1): a wrong key sends the music back N beats
-  from the beat of the awaited note (never before the selection), so you
-  replay the run-up. `learn.wait.backTo` can instead reset to the start of
-  the measure or of the selection; a reset never goes further back when you
-  are already on its first note. Wrong keys within 400 ms of a jump count once. Play along
-  mode does not jump back (PENDING if wanted).
+- **On a mistake** (Wait for me, `learn.wait.onMistake`):
+  - *Wait for the right key* (default).
+  - *Go back*: N beats (`learn.wait.backBeats`, default 1), or reset to the
+    start of the measure or selection (`learn.wait.backTo`; a reset stays put
+    when you are already on its first note). One jump per mistake: until you
+    play a step right again, wrong keys neither jump nor count.
+  - *Keep going*: a wrong key counts as your attempt and the music moves on
+    once you have played as many keys as the step has notes (counted as
+    mistakes). For a running clock regardless of you, use Play along.
 
 ## Sections and progress
 

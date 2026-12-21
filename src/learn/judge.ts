@@ -26,6 +26,8 @@ export interface JudgeOptions {
   requireHeld: boolean;
   /** Wait: no wrong key may be held when the step completes (keys still sounding from earlier steps are fine). */
   strict: boolean;
+  /** Wait, "keep going": a wrong key counts as an attempt; the step moves on once as many keys as it has notes were played. */
+  keepGoing?: boolean;
   /** Play: a key this close (real ms) to an expected note of its pitch hits it. */
   windowMs: number;
   /** Play: hits within this are "perfect", within windowMs "early"/"late". */
@@ -53,7 +55,7 @@ export function waitSteps(notes: readonly SongNote[], eps = 0.02): WaitStep[] {
 
 export type WaitResult =
   | { kind: "hit"; note: SongNote; complete: boolean }
-  | { kind: "wrong"; midi: number; expected: number[] }
+  | { kind: "wrong"; midi: number; expected: number[]; /** Keep going: this key finished the step anyway. */ advanced?: boolean }
   | { kind: "early"; midi: number };
 
 export class WaitJudge {
@@ -64,6 +66,7 @@ export class WaitJudge {
   /** Steps cleared without a wrong key. */
   clean = 0;
   private struck = new Set<number>();
+  private wrongStruck = new Set<number>();
   private held = new Set<number>();
   /** midi → song time the last correctly played note of that key ends (held past it = fine until then). */
   private hitEnds = new Map<number, number>();
@@ -101,7 +104,16 @@ export class WaitJudge {
     if (!note) {
       this.wrongHere++;
       this.wrongTotal++;
-      return { kind: "wrong", midi, expected: step.notes.map((n) => n.midi) };
+      const expected = step.notes.map((n) => n.midi);
+      if (this.opts.keepGoing) {
+        this.wrongStruck.add(midi);
+        if (this.struck.size + this.wrongStruck.size >= step.notes.length) {
+          for (const n of step.notes) if (this.struck.has(n.midi)) this.hitEnds.set(n.midi, n.end);
+          this.advance();
+          return { kind: "wrong", midi, expected, advanced: true };
+        }
+      }
+      return { kind: "wrong", midi, expected };
     }
     this.struck.add(midi);
     const complete = this.tryComplete();
@@ -123,6 +135,12 @@ export class WaitJudge {
     return true;
   }
 
+  /** Take back the last wrong key (it happened while reorienting after a jump back). */
+  forgiveWrong(): void {
+    this.wrongHere = Math.max(0, this.wrongHere - 1);
+    this.wrongTotal = Math.max(0, this.wrongTotal - 1);
+  }
+
   /** A key went up; releasing a wrong key can complete the step (strict). Returns true when it did. */
   noteOff(midi: number): boolean {
     this.held.delete(midi);
@@ -135,6 +153,7 @@ export class WaitJudge {
     this.index++;
     this.wrongHere = 0;
     this.struck = new Set();
+    this.wrongStruck = new Set();
   }
 
   /** Restart at the first step at or after `pos`. */
@@ -143,6 +162,7 @@ export class WaitJudge {
     if (this.steps.every((s) => s.time < pos - 1e-6)) this.index = this.steps.length;
     this.wrongHere = 0;
     this.struck = new Set();
+    this.wrongStruck = new Set();
   }
 }
 
