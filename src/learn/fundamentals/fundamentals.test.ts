@@ -17,6 +17,8 @@ import {
   RECOMMENDED_PATH,
   scaleTones,
   SeededRandom,
+  FUNDAMENTALS_METERS,
+  meterDefinition,
   type FundamentalsConfig,
 } from ".";
 import { scaleFingering } from "./fingering";
@@ -26,14 +28,29 @@ import { closest, HAND_SPAN, span, split } from "./voicing";
 const gen = (exerciseId: string, extra: Partial<FundamentalsConfig> = {}) => generateFundamental({ exerciseId, ...extra });
 
 describe("registry", () => {
-  it("covers 19 modules with unique stable ids and valid prerequisites", () => {
-    expect(FUNDAMENTALS_MODULES).toHaveLength(19);
+  it("covers 20 modules with unique stable ids and valid prerequisites", () => {
+    expect(FUNDAMENTALS_MODULES).toHaveLength(20);
     const ids = FUNDAMENTALS_REGISTRY.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const d of FUNDAMENTALS_REGISTRY) for (const p of d.prerequisites) expect(getFundamentalsDefinition(p), `${d.id} → ${p}`).toBeTruthy();
     for (const id of RECOMMENDED_PATH) expect(getFundamentalsDefinition(id), id).toBeTruthy();
     for (const m of FUNDAMENTALS_MODULES) expect(FUNDAMENTALS_REGISTRY.filter((d) => d.module === m.module).length).toBeGreaterThanOrEqual(6);
   });
+
+  it("generates every preset in every supported meter and tonic with notes inside measures", () => {
+    for (const d of FUNDAMENTALS_REGISTRY) for (const meter of d.options.includes("meter") ? FUNDAMENTALS_METERS : [d.defaults.meter ?? "4/4"] as const) for (let tonic = 0; tonic < 12; tonic++) {
+      const song = gen(d.id, { tonic, ...d.defaults, meter }).song;
+      const where = `${d.id} @ ${tonic} in ${meter}`;
+      const firstMeter = d.spec.kind === "rhythm" && d.spec.meterSequence ? d.spec.meterSequence[0] : meter;
+      expect(song.measures[0].time, where).toEqual({ beats: meterDefinition(firstMeter).numerator, beatType: meterDefinition(firstMeter).denominator });
+      for (const note of song.notes) {
+        const measure = song.measures[note.measure];
+        expect(note.start, where).toBeGreaterThanOrEqual(measure.start - 1e-6);
+        expect(note.start, where).toBeLessThan(measure.end + 1e-6);
+        expect(note.end, where).toBeLessThanOrEqual(song.duration + 1e-6);
+      }
+    }
+  }, 60_000);
 
   it("generates every exercise in all 12 tonics: sorted, in range, nonzero, 2–20 measures", () => {
     for (const d of FUNDAMENTALS_REGISTRY) {
@@ -137,12 +154,23 @@ describe("voicing", () => {
 });
 
 describe("rhythm", () => {
-  it("every pattern fills a 4/4 measure exactly", () => {
-    for (const p of RHYTHM_PATTERNS) for (const m of [0, 1]) {
-      const cells = measureCells(p, m);
+  it("every pattern fills every supported meter exactly", () => {
+    for (const meter of FUNDAMENTALS_METERS) for (const p of RHYTHM_PATTERNS) for (const m of [0, 1]) {
+      const beats = meterDefinition(meter).beats;
+      const cells = measureCells(p, m, "quarter", beats);
       const total = cells.reduce((s, c) => s + c.duration, 0);
-      expect(total, p).toBeCloseTo(4, 6);
+      expect(total, `${p} in ${meter}`).toBeCloseTo(beats, 6);
     }
+  });
+
+  it("writes 6/8 and compound-meter clicks on dotted-quarter main beats", () => {
+    const song = gen("meters.6-8-dotted-quarter-pulse", { meter: "6/8", tempo: 60 }).song;
+    expect(song.measures[0].time).toEqual({ beats: 6, beatType: 8 });
+    expect(song.measures[0].beats).toEqual([0, 1.5]);
+    expect(gen("meters.compound-meter-melodies", { meter: "9/8", tempo: 60 }).song.measures[0].beats).toEqual([0, 1.5, 3]);
+    expect(gen("meters.meter-changes-between-sections", { tempo: 60 }).song.measures.slice(0, 4).map((m) => m.time)).toEqual([
+      { beats: 3, beatType: 4 }, { beats: 6, beatType: 8 }, { beats: 3, beatType: 4 }, { beats: 6, beatType: 8 },
+    ]);
   });
 
   it("rhythm exercises keep notes inside their measures and use ties/rests", () => {

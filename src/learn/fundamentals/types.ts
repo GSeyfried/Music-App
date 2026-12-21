@@ -7,6 +7,7 @@ import type {
   FundamentalsComplexity,
   FundamentalsDirection,
   FundamentalsHands,
+  FundamentalsMeter,
   FundamentalsOrdering,
   FundamentalsStage,
   FundamentalsSubdivision,
@@ -14,6 +15,7 @@ import type {
   FundamentalsVoicing,
 } from "../../settings/registry";
 import type { LearnSong } from "../song";
+export type { FundamentalsMeter } from "../../settings/registry";
 
 export type {
   FundamentalsAccompaniment,
@@ -52,7 +54,8 @@ export type FundamentalsOption =
   | "accompaniment"
   | "melodyComplexity"
   | "texture"
-  | "voicing";
+  | "voicing"
+  | "meter";
 
 /** Everything a generator reads. Identical config ⇒ identical LearnSong. */
 export interface FundamentalsConfig {
@@ -63,6 +66,7 @@ export interface FundamentalsConfig {
   difficulty: Difficulty;
   hands: FundamentalsHands;
   tempo: number;
+  meter: FundamentalsMeter;
   octaves: 1 | 2 | 3;
   direction: FundamentalsDirection;
   /** Chord catalog ids (data/chords.json). */
@@ -215,7 +219,7 @@ export interface DyadSpec {
   texture: DyadTexture;
 }
 
-export type LhPart = "root" | "triad" | "inversions" | "broken" | "arpeggio" | "seventh" | "invSeventh" | "bassMelody" | "doubleNotes" | "offbeatChords" | "rhythmic";
+export type LhPart = "root" | "waltz" | "triad" | "inversions" | "broken" | "arpeggio" | "seventh" | "invSeventh" | "bassMelody" | "doubleNotes" | "offbeatChords" | "rhythmic";
 export type RhPart = "halfMelody" | "quarterMelody" | "thirdsSixths" | "chromatic" | "sustained" | "moving" | "triads" | "invSeventh" | "rhythmic";
 
 export interface IndependenceSpec {
@@ -228,6 +232,8 @@ export interface IndependenceSpec {
 export interface RhythmSpec {
   kind: "rhythm";
   pattern: string;
+  /** Optional written meters repeated by section/measure. */
+  meterSequence?: FundamentalsMeter[];
   /** Left-hand chord rhythm under a steady right hand. */
   lh?: string;
   /** A melody line instead of repeated chord tones. */

@@ -26,7 +26,7 @@ export function pulse(value: FundamentalsSubdivision, beats = 4): RhythmCell[] {
   return Array.from({ length: Math.max(1, Math.round(beats / step)) }, (_, i) => ({ offset: i * step, duration: step, accent: i === 0 }));
 }
 
-/** Named patterns for one 4/4 measure. Odd measures can vary (`measure` index). */
+/** Named source cells. `measureCells` repeats/trims these to the requested bar length. */
 const PATTERNS: Record<string, (measure: number) => RhythmCell[]> = {
   whole: () => [{ offset: 0, duration: 4, accent: true }],
   half: () => pulse("half"),
@@ -57,6 +57,18 @@ const PATTERNS: Record<string, (measure: number) => RhythmCell[]> = {
   comp: (m) => (m % 2 === 0 ? [{ offset: 0, duration: 1.5, accent: true }, { offset: 1.5, duration: 2.5 }] : [{ offset: 0, duration: 0.5, rest: true }, { offset: 0.5, duration: 1 }, { offset: 1.5, duration: 1, rest: true }, { offset: 2.5, duration: 1.5 }]),
   /** Two-bar independent figure for the LH against a steady RH. */
   dottedHalfQuarter: () => [{ offset: 0, duration: 3, accent: true }, { offset: 3, duration: 1 }],
+  /** Compound-meter main beats (two in 6/8, three in 9/8, four in 12/8). */
+  dottedQuarterPulse: () => [{ offset: 0, duration: 1.5, accent: true }],
+  /** Three eighth notes inside every dotted-quarter beat. */
+  compoundEighths: () => [{ offset: 0, duration: 0.5, accent: true }, { offset: 0.5, duration: 0.5 }, { offset: 1, duration: 0.5 }],
+  /** Siciliano long-short cell: quarter then eighth. */
+  siciliano: () => [{ offset: 0, duration: 1, accent: true }, { offset: 1, duration: 0.5 }],
+  /** Two bars alternate three quarter-note pulses with two dotted-quarter pulses. */
+  hemiola: (m) => m % 2 === 0 ? [{ offset: 0, duration: 1, accent: true }] : [{ offset: 0, duration: 1.5, accent: true }],
+  /** 5/4 as 3+2 quarter notes. */
+  groupedFive: () => [{ offset: 0, duration: 3, accent: true }, { offset: 3, duration: 2, accent: true }],
+  /** 7/8 as 2+2+3 eighths. */
+  groupedSeven: () => [{ offset: 0, duration: 1, accent: true }, { offset: 1, duration: 1, accent: true }, { offset: 2, duration: 1.5, accent: true }],
 };
 
 export const RHYTHM_PATTERNS = Object.keys(PATTERNS);
@@ -64,7 +76,18 @@ export const RHYTHM_PATTERNS = Object.keys(PATTERNS);
 export function measureCells(pattern: string, measure: number, subdivision: FundamentalsSubdivision = "quarter", beats = 4): RhythmCell[] {
   const p = PATTERNS[pattern];
   if (!p) return pulse(subdivision, beats);
-  return p(measure).filter((c) => c.offset < beats - 1e-9).map((c) => ({ ...c, duration: Math.min(c.duration, beats - c.offset) }));
+  const source = p(measure);
+  const width = source.reduce((end, cell) => Math.max(end, cell.offset + cell.duration), 0);
+  if (!(width > 0)) return pulse(subdivision, beats);
+  const out: RhythmCell[] = [];
+  for (let base = 0; base < beats - 1e-9; base += width) {
+    for (const cell of source) {
+      const offset = base + cell.offset;
+      if (offset >= beats - 1e-9) continue;
+      out.push({ ...cell, offset, duration: Math.min(cell.duration, beats - offset), accent: cell.accent || offset === 0 });
+    }
+  }
+  return out;
 }
 
 /** Sounding cells only. */

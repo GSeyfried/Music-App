@@ -87,6 +87,7 @@ export type FundamentalsTexture = "block" | "quarters" | "broken" | "arpeggio" |
 export type FundamentalsVoicing = "root" | "prescribed" | "closest";
 export type FundamentalsJudging = "exercise" | "exact";
 export type FundamentalsComplexity = "simple" | "moderate" | "complex";
+export type FundamentalsMeter = "4/4" | "3/4" | "2/4" | "6/8" | "9/8" | "12/8" | "5/4" | "7/8";
 export type TheoryKeyMode = "major" | "minor";
 export type TheoryMinorKeyChords = "natural" | "harmonic";
 export type TheoryChordSetOrder = "inOrder" | "shuffle";
@@ -803,6 +804,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.module": string;
   "learn.fundamentals.exercise": string;
   "learn.fundamentals.stage": FundamentalsStage | "all";
+  "learn.fundamentals.meter": FundamentalsMeter;
   "learn.fundamentals.tonic": number;
   "learn.fundamentals.scaleKind": ScaleKind;
   "learn.fundamentals.difficulty": FundamentalsDifficulty;
@@ -1372,6 +1374,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.module": "02-scales",
   "learn.fundamentals.exercise": "scales.one-octave-ascending-and-descending",
   "learn.fundamentals.stage": "all",
+  "learn.fundamentals.meter": "4/4",
   "learn.fundamentals.tonic": 0,
   "learn.fundamentals.scaleKind": "major",
   "learn.fundamentals.difficulty": "beginner",
@@ -6080,6 +6083,10 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     id: "learn.fundamentals.qpm", source: "app", kind: "number", min: 30, max: 200, step: 5, label: "Fundamentals tempo", description: "Base quarter-note tempo before the player tempo percentage is applied.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.meter", source: "app", kind: "choice", label: "Fundamentals meter", description: "Written time signature and main-beat grouping for generated measures, count-in and metronome clicks.", category: "Falling notes", tier: "daily", scope: "app",
+    options: ["4/4", "3/4", "2/4", "6/8", "9/8", "12/8", "5/4", "7/8"].map((value) => ({ value, label: value })),
   },
   {
     id: "learn.fundamentals.seed", source: "app", kind: "number", min: 1, max: 2147483647, step: 1, editable: true, label: "Fundamentals variation seed", description: "Replay keeps this seed; Regenerate chooses a new one so the same configuration can produce a new deterministic variation.", category: "Falling notes", tier: "internal", scope: "app",

@@ -44,6 +44,7 @@ function applyDefaults(defaults: Partial<FundamentalsConfig>) {
   const set = <K extends keyof AppSettings>(k: K, v: AppSettings[K]) => setAppSetting(k, v);
   if (defaults.hands) set("learn.fundamentals.hands", defaults.hands);
   if (defaults.scaleKind) set("learn.fundamentals.scaleKind", defaults.scaleKind);
+  if (defaults.meter) set("learn.fundamentals.meter", defaults.meter);
   if (defaults.subdivision) set("learn.fundamentals.subdivision", defaults.subdivision);
   if (defaults.octaves) set("learn.fundamentals.octaveRange", String(defaults.octaves) as "1" | "2" | "3");
   if (defaults.ordering) set("learn.fundamentals.ordering", defaults.ordering);
@@ -72,6 +73,7 @@ export function FundamentalsPage() {
     difficulty: useAppSetting("learn.fundamentals.difficulty"),
     hands: useAppSetting("learn.fundamentals.hands"),
     qpm: useAppSetting("learn.fundamentals.qpm"),
+    meter: useAppSetting("learn.fundamentals.meter"),
     seed: useAppSetting("learn.fundamentals.seed"),
     octaves: useAppSetting("learn.fundamentals.octaveRange"),
     direction: useAppSetting("learn.fundamentals.direction"),
@@ -109,6 +111,7 @@ export function FundamentalsPage() {
         difficulty: (DIFFICULTY.indexOf(s.difficulty) + 1) as FundamentalsConfig["difficulty"],
         hands: s.hands,
         tempo: s.qpm,
+        meter: s.meter,
         octaves: Number(s.octaves) as 1 | 2 | 3,
         direction: s.direction,
         chordQualities: csv(s.qualities),
@@ -125,7 +128,7 @@ export function FundamentalsPage() {
         fingerings: s.fingerings,
         seed: s.seed,
       }),
-    [definition.id, s.tonic, s.scaleKind, s.difficulty, s.hands, s.qpm, s.octaves, s.direction, s.qualities, s.degrees, s.inversions, s.subdivision, s.measures, s.ordering, s.accompaniment, s.complexity, s.texture, s.voicing, s.hold, s.fingerings, s.seed],
+    [definition.id, s.tonic, s.scaleKind, s.difficulty, s.hands, s.qpm, s.meter, s.octaves, s.direction, s.qualities, s.degrees, s.inversions, s.subdivision, s.measures, s.ordering, s.accompaniment, s.complexity, s.texture, s.voicing, s.hold, s.fingerings, s.seed],
   );
   const result = useMemo(() => {
     try {
@@ -309,6 +312,13 @@ export function FundamentalsPage() {
               <Field label="Direction">
                 <select aria-label="Direction" value={s.direction} onChange={(e) => setAppSetting("learn.fundamentals.direction", e.target.value as typeof s.direction)}>
                   <option value="up">Ascending</option><option value="down">Descending</option><option value="both">Both</option>
+                </select>
+              </Field>
+            )}
+            {options.has("meter") && (
+              <Field label="Meter">
+                <select aria-label="Meter" value={s.meter} onChange={(e) => setAppSetting("learn.fundamentals.meter", e.target.value as typeof s.meter)}>
+                  {["4/4", "3/4", "2/4", "6/8", "9/8", "12/8", "5/4", "7/8"].map((meter) => <option key={meter} value={meter}>{meter}</option>)}
                 </select>
               </Field>
             )}

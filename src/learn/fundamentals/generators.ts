@@ -11,6 +11,7 @@ import { learnContent } from "./learnContent";
 import { applyChromaticPassing, cellsFor, LH, lhChord, melodyOver, melodyRhythm, phrase, realize, rhVoicing, type Ctx } from "./parts";
 import { SeededRandom } from "./random";
 import { measureCells, onsets, subdivisionBeats } from "./rhythm";
+import { meterDefinition } from "./meter";
 import {
   chordRoot,
   diatonicChord,
@@ -50,10 +51,9 @@ import type {
 } from "./types";
 import { closest, place, split } from "./voicing";
 
-const BAR = 4;
 const rhBase = (key: Key) => 60 + key.tonic - (key.tonic > 7 ? 12 : 0);
 const baseFor = (key: Key, hand: Hand) => rhBase(key) - (hand === "left" ? 12 : 0);
-const bars = (beat: number) => Math.ceil(beat / BAR - 1e-9) * BAR;
+const bars = (beat: number, bar: number) => Math.ceil(beat / bar - 1e-9) * bar;
 
 function numeralsIn(key: Key, numerals: readonly string[]): KeyChord[] {
   return numerals.map((n) => parseNumeral(n, key));
@@ -89,7 +89,7 @@ function intervals(ctx: Ctx, spec: IntervalSpec) {
   const roots = spec.roots === "byDifficulty" ? (["fixed", "scale", "progressive", "random"] as const)[c.difficulty - 1] : spec.roots;
   const perBar = c.difficulty >= 2 ? 2 : 1;
   const count = ctx.measures * perBar;
-  const span = BAR / perBar;
+  const span = ctx.beats / perBar;
   const sizes = spec.semitones.length ? spec.semitones : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   const allowed = c.allowedDegrees.length ? c.allowedDegrees : [1, 2, 3, 4, 5, 6, 7];
   for (let i = 0; i < count; i++) {
@@ -182,9 +182,9 @@ function scales(ctx: Ctx, spec: ScaleSpec) {
       const finger = fingers ? fingers[idx] : null;
       const swingOffset = c.subdivision === "swing" ? (i % 2 ? 2 / 3 : 0) + Math.floor(i / 2) - i * step : 0;
       const dur = c.subdivision === "swing" ? (i % 2 ? 1 / 3 : 2 / 3) : step;
-      b.add({ midi: t.midi, beat: at + i * step + swingOffset, duration: i === indices.length - 1 ? Math.max(dur, bars(at + (i + 1) * step) - (at + i * step)) : dur, hand, label: finger ? `${t.name} ${finger}` : t.name });
+      b.add({ midi: t.midi, beat: at + i * step + swingOffset, duration: i === indices.length - 1 ? Math.max(dur, bars(at + (i + 1) * step, ctx.beats) - (at + i * step)) : dur, hand, label: finger ? `${t.name} ${finger}` : t.name });
     });
-    if (labelRun) b.label(at, Math.max(step * indices.length, BAR), `${formatName(k.tonicName)} ${SCALE_LABELS[kind].toLowerCase()}`, n === 7 ? "" : `${n} notes`);
+    if (labelRun) b.label(at, Math.max(step * indices.length, ctx.beats), `${formatName(k.tonicName)} ${SCALE_LABELS[kind].toLowerCase()}`, n === 7 ? "" : `${n} notes`);
     return at + indices.length * step;
   };
   const one = () => {
@@ -193,15 +193,15 @@ function scales(ctx: Ctx, spec: ScaleSpec) {
       const indices = patternIndices(spec.pattern, n * octaves, spec.pattern === "seqReturn" ? "up" : c.direction);
       b.mark(beat, SCALE_LABELS[run.kind]);
       if (motion === "separate") {
-        beat = bars(writeRun(run.key, run.kind, "right", indices, beat));
-        beat = bars(writeRun(run.key, run.kind, "left", indices, beat, undefined, false));
+        beat = bars(writeRun(run.key, run.kind, "right", indices, beat), ctx.beats);
+        beat = bars(writeRun(run.key, run.kind, "left", indices, beat, undefined, false), ctx.beats);
       } else if (motion === "parallel") {
         writeRun(run.key, run.kind, "left", indices, beat, undefined, false);
-        beat = bars(writeRun(run.key, run.kind, "right", indices, beat));
+        beat = bars(writeRun(run.key, run.kind, "right", indices, beat), ctx.beats);
       } else if (motion === "contrary") {
         writeRun(run.key, run.kind, "left", indices, beat, 0, false);
-        beat = bars(writeRun(run.key, run.kind, "right", indices, beat));
-      } else beat = bars(writeRun(run.key, run.kind, c.hands === "left" ? "left" : "right", indices, beat));
+        beat = bars(writeRun(run.key, run.kind, "right", indices, beat), ctx.beats);
+      } else beat = bars(writeRun(run.key, run.kind, c.hands === "left" ? "left" : "right", indices, beat), ctx.beats);
     }
   };
   if (spec.pattern === "randomDegree") {
@@ -218,7 +218,7 @@ function scales(ctx: Ctx, spec: ScaleSpec) {
     return;
   }
   // Repeat the set of runs to fill the requested length.
-  while (beat < ctx.measures * BAR - 1e-9) {
+  while (beat < ctx.measures * ctx.beats - 1e-9) {
     const before = beat;
     one();
     if (beat === before) break;
@@ -268,21 +268,21 @@ function chordSet(ctx: Ctx, spec: ChordSetSpec) {
   const hand: Hand = c.hands === "left" ? "left" : "right";
   items.slice(0, Math.max(count, items.length > count && (spec.inversions === "cycle" || spec.inversions === "cycleOctaves") ? items.length : count)).forEach((it, i) => {
     const ref = { root: it.root, definitionId: it.quality, inversion: it.inversion };
-    const beat = i * perChord * BAR;
+    const beat = i * perChord * ctx.beats;
     const center = (hand === "left" ? 48 : 60) + it.octave * 12;
     const v = spec.inversions === "closest" ? closest(ref, prev, hand === "left" ? { low: 41, high: 64 } : { low: 55, high: 81 }) : place(ref, center + pc(render(ref).midis[0] - center));
     const symbol = symbolOf(v.ref);
     const names = spec.symbolsOnly ? v.midis.map(() => "") : v.names;
-    const dur = perChord * BAR;
+    const dur = perChord * ctx.beats;
     if (spec.split && spec.split !== "none") {
       const s = split(v.ref, spec.split === "shell" ? "shell" : spec.split === "rootless" ? "rootless" : spec.split === "noFifth" ? "noFifth" : "root", prev);
       b.chord(s.left, beat, dur, "left", spec.symbolsOnly ? [] : s.leftNames);
       b.chord(s.right, beat, dur, "right", spec.symbolsOnly ? [] : s.rightNames);
       prev = s.right;
     } else if (spec.texture === "buildUp") {
-      v.midis.forEach((m, k) => b.add({ midi: m, beat: beat + Math.min(k, 3), duration: BAR - Math.min(k, 3), hand, label: names[k] }));
-      b.chord(v.midis, beat + BAR, BAR, hand, names);
-      if (c.hands === "both") b.chord(v.midis.map((m) => m - 12), beat + BAR, BAR, "left", names);
+      v.midis.forEach((m, k) => b.add({ midi: m, beat: beat + Math.min(k, ctx.beats - 0.5), duration: ctx.beats - Math.min(k, ctx.beats - 0.5), hand, label: names[k] }));
+      b.chord(v.midis, beat + ctx.beats, ctx.beats, hand, names);
+      if (c.hands === "both") b.chord(v.midis.map((m) => m - 12), beat + ctx.beats, ctx.beats, "left", names);
       prev = v.midis;
     } else if (spec.texture === "broken") {
       const order = [...v.midis.keys(), ...[...v.midis.keys()].reverse().slice(1, -1)];
@@ -331,14 +331,14 @@ function diatonic(ctx: Ctx, spec: DiatonicSpec) {
         ? [{ key: makeKey(key.tonic, "naturalMinor"), system: "naturalMinor", label: "Natural minor" }, { key: makeKey(key.tonic, "harmonicMinor"), system: "harmonicMinor", label: "Harmonic minor" }]
         : [{ key, system: key.parent, label: keyName(key) }];
   let beat = 0;
-  const per = c.difficulty >= 3 ? 2 : 4;
+  const per = c.difficulty >= 3 ? Math.min(2, ctx.beats) : ctx.beats;
   for (const set of sets) {
     const degrees = spec.order === "subset" ? (spec.degrees ?? [1, 4, 5]).map((d) => d - 1) : [0, 1, 2, 3, 4, 5, 6];
     let order = spec.order === "down" ? [7, ...[...degrees].reverse()].map((d) => d % 7) : spec.order === "upDown" ? [...degrees, 7, ...[...degrees].reverse()].map((d) => d % 7) : spec.order === "random" || c.ordering === "random" ? rng.shuffle(degrees) : spec.order === "subset" ? degrees : [...degrees, 0];
     if (spec.order === "subset") order = cycle(order, Math.max(order.length, Math.round(ctx.measures / sets.length)));
     const chords = order.map((d) => diatonicChord(set.key, d, size, set.system));
     b_mark(ctx, beat, set.label);
-    if (spec.scaleFirst) beat = bars(scaleRunAt(ctx, set.key, set.system, beat));
+    if (spec.scaleFirst) beat = bars(scaleRunAt(ctx, set.key, set.system, beat), ctx.beats);
     beat = realize(ctx, chords, beat, { texture: c.texture, voicing: c.voicing === "prescribed" ? "root" : c.voicing, beatsPerChord: per, numeralsOnly: spec.numeralsOnly, key: set.key });
   }
 }
@@ -357,13 +357,13 @@ function scaleRunAt(ctx: Ctx, key: Key, kind: ScaleKind, beat: number): number {
 function progression(ctx: Ctx, spec: ProgressionSpec) {
   const { c } = ctx;
   const key = spec.mode ? makeKey(ctx.key.tonic, spec.mode === "minor" ? (ctx.key.mode === "minor" ? ctx.key.scale : "naturalMinor") : ctx.key.mode === "major" ? ctx.key.scale : "major", spec.mode) : ctx.key;
-  const per = spec.beatsPerChord ?? BAR;
+  const per = spec.beatsPerChord ?? ctx.beats;
   const texture = spec.texture === "config" ? c.texture : spec.texture;
   const voicing = spec.voicing === "config" ? c.voicing : spec.voicing;
   let beat = 0;
-  if (spec.scaleFirst) beat = bars(scaleRunAt(ctx, key, key.parent, beat));
-  const chordBars = per / BAR;
-  const reps = Math.max(1, Math.round((ctx.measures - beat / BAR) / (spec.numerals.length * chordBars)));
+  if (spec.scaleFirst) beat = bars(scaleRunAt(ctx, key, key.parent, beat), ctx.beats);
+  const chordBars = per / ctx.beats;
+  const reps = Math.max(1, Math.round((ctx.measures - beat / ctx.beats) / (spec.numerals.length * chordBars)));
   for (let r = 0; r < reps; r++) {
     const k = spec.transpose === "fifths" ? transposeKey(key, 7 * r) : spec.transpose === "random" && r > 0 ? transposeKey(key, 1 + ctx.rng.int(11)) : key;
     if (spec.transpose) ctx.b.mark(beat, keyName(k));
@@ -385,7 +385,7 @@ function arpeggios(ctx: Ctx, spec: ArpeggioSpec) {
         : (c.chordQualities.length ? c.chordQualities : ["major"]).map((q) => ({ ref: { root: chordRoot(key.tonicName, key.fifths < 0), definitionId: q, inversion: 0 }, numeral: "", symbol: "" })).filter((x) => !!render0(x.ref.definitionId));
   const list = fillProgression(chords, ctx.measures, 1);
   const step = Math.min(1, subdivisionBeats(c.subdivision === "swing" ? "eighth" : c.subdivision));
-  const slots = Math.round(BAR / step);
+  const slots = Math.max(1, Math.round(ctx.beats / step));
   const octaves = spec.octaves ?? c.octaves;
   let beat = 0;
   let prevSustain: number | null = null;
@@ -418,19 +418,19 @@ function arpeggios(ctx: Ctx, spec: ArpeggioSpec) {
     filled.forEach((t, i) => {
       const h: Hand = spec.hands === "alternate" ? (t.midi < v.midis[0] ? "left" : "right") : hand;
       const last = i === filled.length - 1;
-      b.add({ midi: t.midi, beat: beat + i * step, duration: last ? measuresHere * BAR - i * step : step, hand: h, label: t.name });
-      if (spec.hands === "parallel" || (spec.hands === "single" && c.hands === "both")) b.add({ midi: t.midi - 12, beat: beat + i * step, duration: last ? measuresHere * BAR - i * step : step, hand: "left", label: t.name });
+      b.add({ midi: t.midi, beat: beat + i * step, duration: last ? measuresHere * ctx.beats - i * step : step, hand: h, label: t.name });
+      if (spec.hands === "parallel" || (spec.hands === "single" && c.hands === "both")) b.add({ midi: t.midi - 12, beat: beat + i * step, duration: last ? measuresHere * ctx.beats - i * step : step, hand: "left", label: t.name });
     });
     if (spec.hands === "underMelody") {
       // A sustained RH melody on chord tones, moving as little as possible.
       const top = render({ ...chord.ref, inversion: 0 }).midis.map(pc);
       const pool = Array.from({ length: 20 }, (_, i) => 64 + i).filter((m) => top.includes(pc(m)));
       const choice = prevSustain === null ? pool[Math.floor(pool.length / 2)] : pool.reduce((a, m) => (Math.abs(m - prevSustain!) < Math.abs(a - prevSustain!) && m !== prevSustain ? m : a), pool[0]);
-      for (let h = 0; h < measuresHere * BAR; h += 2) b.add({ midi: choice, beat: beat + h, duration: 2, hand: "right", label: nameIn(key, choice) });
+      for (let h = 0; h < measuresHere * ctx.beats; h += 2) b.add({ midi: choice, beat: beat + h, duration: Math.min(2, measuresHere * ctx.beats - h), hand: "right", label: nameIn(key, choice) });
       prevSustain = choice;
     }
-    b.label(beat, measuresHere * BAR, symbolOf(ref), chord.numeral || spec.pattern.join("-"));
-    beat += measuresHere * BAR;
+    b.label(beat, measuresHere * ctx.beats, symbolOf(ref), chord.numeral || spec.pattern.join("-"));
+    beat += measuresHere * ctx.beats;
   });
 }
 
@@ -442,11 +442,11 @@ function melody(ctx: Ctx, spec: MelodySpec) {
   const hand: Hand = c.hands === "left" ? "left" : "right";
   const base = baseFor(key, hand);
   const rhythm = melodyRhythm(c.melodyComplexity, c.subdivision);
-  const cells = Array.from({ length: ctx.measures }, (_, m) => onsets(measureCells(rhythm, m)).map((cell) => ({ ...cell, offset: cell.offset + m * BAR })));
+  const cells = Array.from({ length: ctx.measures }, (_, m) => onsets(measureCells(rhythm, m, c.subdivision, ctx.beats)).map((cell) => ({ ...cell, offset: cell.offset + m * ctx.beats })));
   const flat = cells.flat();
   // The last measure is one long note.
-  const lastBar = (ctx.measures - 1) * BAR;
-  const timeline = [...flat.filter((x) => x.offset < lastBar), { offset: lastBar, duration: BAR }];
+  const lastBar = (ctx.measures - 1) * ctx.beats;
+  const timeline = [...flat.filter((x) => x.offset < lastBar), { offset: lastBar, duration: ctx.beats }];
   const n = SCALE_INTERVALS[key.scale].length;
   const degrees = phrase(rng, { length: timeline.length, moves: spec.moves, shape: spec.shape, low: -2, high: n + 2, motif: 4 });
   degrees[degrees.length - 1] = 0;
@@ -465,11 +465,11 @@ function melody(ctx: Ctx, spec: MelodySpec) {
   for (const nt of notes) b.add({ ...nt, hand });
   if (spec.shape === "qa") {
     b.mark(0, "Question");
-    b.mark(Math.floor(ctx.measures / 2) * BAR, "Answer");
+    b.mark(Math.floor(ctx.measures / 2) * ctx.beats, "Answer");
   }
   for (let m = 0; m < ctx.measures; m++) {
-    const first = notes.find((x) => x.beat >= m * BAR - 1e-9);
-    if (first) b.label(m * BAR, BAR, `${degreeOf(key, first.midi)}̂`, "degree");
+    const first = notes.find((x) => x.beat >= m * ctx.beats - 1e-9);
+    if (first) b.label(m * ctx.beats, ctx.beats, `${degreeOf(key, first.midi)}̂`, "degree");
   }
   accompany(ctx, 0, ctx.measures, key);
 }
@@ -487,17 +487,17 @@ function accompany(ctx: Ctx, start: number, measures: number, key: Key = ctx.key
   const chords = cycle(numeralsIn(makeKey(key.tonic, key.parent), numerals), measures);
   let prev: number[] | null = null;
   chords.forEach((ch, i) => {
-    const at = start + i * BAR;
+    const at = start + i * ctx.beats;
     const root = 36 + pc(render({ ...ch.ref, inversion: 0 }).midis[0] - 36);
     const r = root < 41 ? root + 12 : root;
-    if (c.accompaniment === "roots") b.add({ midi: r, beat: at, duration: BAR, hand: "left", label: nameIn(key, r) });
+    if (c.accompaniment === "roots") b.add({ midi: r, beat: at, duration: ctx.beats, hand: "left", label: nameIn(key, r) });
     else {
       const v = lhChord(ch, prev);
       prev = v.midis;
-      if (c.accompaniment === "chords") b.chord(v.midis, at, BAR, "left", v.names);
+      if (c.accompaniment === "chords") b.chord(v.midis, at, ctx.beats, "left", v.names);
       else {
         const order = c.accompaniment === "broken" ? [0, 2, 1, 2] : [0, 1, 2, 1];
-        for (let q = 0; q < 4; q++) b.add({ midi: v.midis[order[q] % v.midis.length], beat: at + q, duration: 1, hand: "left", label: v.names[order[q] % v.names.length] });
+        for (let q = 0; q < ctx.beats; q++) b.add({ midi: v.midis[order[q % order.length] % v.midis.length], beat: at + q, duration: Math.min(1, ctx.beats - q), hand: "left", label: v.names[order[q % order.length] % v.names.length] });
       }
     }
   });
@@ -509,7 +509,7 @@ function dyads(ctx: Ctx, spec: DyadSpec) {
   const base = baseFor(key, c.hands === "left" ? "left" : "right");
   const n = SCALE_INTERVALS[key.parent].length;
   const step = c.subdivision === "half" ? 2 : 1;
-  const count = Math.round((ctx.measures * BAR) / step);
+  const count = Math.round((ctx.measures * ctx.beats) / step);
   const put = (lo: number, hi: number, beat: number, dur: number) => {
     const iv = intervalLabel(key, lo, hi);
     if (both) {
@@ -523,7 +523,7 @@ function dyads(ctx: Ctx, spec: DyadSpec) {
     const roots = [0, 3, 4, 0];
     for (let m = 0; m < ctx.measures; m++) {
       const anchor = roots[m % roots.length];
-      const at = m * BAR;
+      const at = m * ctx.beats;
       const held = deg(anchor + (spec.texture === "heldUpper" ? 7 : 0));
       const moving = [2, 3, 4, 5].map((s) => deg(anchor + (spec.texture === "heldUpper" ? 7 - s : s)));
       const path = c.ordering === "random" ? rng.shuffle(moving) : spec.texture === "heldUpper" ? moving : moving;
@@ -531,9 +531,9 @@ function dyads(ctx: Ctx, spec: DyadSpec) {
       const moveHand: Hand = both ? (spec.texture === "heldLower" ? "right" : "left") : "right";
       const shiftHeld = both && heldHand === "left" ? -12 : 0;
       const shiftMove = both && moveHand === "left" ? -12 : 0;
-      b.add({ midi: held + shiftHeld, beat: at, duration: BAR, hand: heldHand, label: nameIn(key, held) });
+      b.add({ midi: held + shiftHeld, beat: at, duration: ctx.beats, hand: heldHand, label: nameIn(key, held) });
       path.forEach((p, q) => b.add({ midi: p + shiftMove, beat: at + q, duration: 1, hand: moveHand, label: nameIn(key, p) }));
-      b.label(at, BAR, spec.texture === "heldLower" ? `hold ${nameIn(key, held)}` : `hold ${nameIn(key, held)} above`, "");
+      b.label(at, ctx.beats, spec.texture === "heldLower" ? `hold ${nameIn(key, held)}` : `hold ${nameIn(key, held)} above`, "");
     }
     return;
   }
@@ -573,18 +573,25 @@ function independence(ctx: Ctx, spec: IndependenceSpec) {
   let lhPrev: number[] | null = null;
   let rhPrev: number[] | null = null;
   chords.forEach((ch, i) => {
-    const at = i * BAR;
+    const at = i * ctx.beats;
     const tones = render({ ...ch.ref, inversion: 0 }).midis;
     const root = 36 + pc(tones[0] - 36) + (pc(tones[0] - 36) < 5 ? 12 : 0);
     const nm = (m: number) => nameIn(key, m);
     switch (spec.lh) {
-      case "root": b.add({ midi: root, beat: at, duration: BAR, hand: "left", label: nm(root) }); break;
-      case "triad": { const v = place({ ...ch.ref, inversion: 0 }, root); b.chord(v.midis, at, BAR, "left", v.names); break; }
+      case "root": b.add({ midi: root, beat: at, duration: ctx.beats, hand: "left", label: nm(root) }); break;
+      case "waltz": {
+        const v = lhChord(ch, lhPrev);
+        b.add({ midi: root, beat: at, duration: 1, hand: "left", label: nm(root) });
+        for (let beat = 1; beat < ctx.beats; beat += 1) b.chord(v.midis, at + beat, Math.min(1, ctx.beats - beat), "left", v.names);
+        lhPrev = v.midis;
+        break;
+      }
+      case "triad": { const v = place({ ...ch.ref, inversion: 0 }, root); b.chord(v.midis, at, ctx.beats, "left", v.names); break; }
       case "inversions":
       case "seventh":
       case "invSeventh": {
         const v = spec.lh === "seventh" ? place({ ...ch.ref, inversion: 0 }, root) : lhChord(ch, lhPrev);
-        b.chord(v.midis, at, BAR, "left", v.names);
+        b.chord(v.midis, at, ctx.beats, "left", v.names);
         lhPrev = v.midis;
         break;
       }
@@ -593,7 +600,7 @@ function independence(ctx: Ctx, spec: IndependenceSpec) {
         const v = place({ ...ch.ref, inversion: 0 }, root);
         const fig = spec.lh === "broken" ? [v.midis[0], v.midis[2], v.midis[1], v.midis[2]] : [v.midis[0], v.midis[2], v.midis[0] + 12, v.midis[2]];
         const step = spec.lh === "arpeggio" ? 0.5 : 1;
-        for (let k = 0; k < BAR / step; k++) b.add({ midi: fig[k % 4], beat: at + k * step, duration: step, hand: "left", label: nm(fig[k % 4]) });
+        for (let k = 0; k < ctx.beats / step; k++) b.add({ midi: fig[k % 4], beat: at + k * step, duration: Math.min(step, ctx.beats - k * step), hand: "left", label: nm(fig[k % 4]) });
         break;
       }
       case "bassMelody": {
@@ -612,13 +619,13 @@ function independence(ctx: Ctx, spec: IndependenceSpec) {
       }
       case "offbeatChords": {
         const v = lhChord(ch, lhPrev);
-        for (const cell of onsets(measureCells("andOneThree", i))) b.chord(v.midis, at + cell.offset, cell.duration, "left", v.names);
+        for (const cell of onsets(measureCells("andOneThree", i, ctx.c.subdivision, ctx.beats))) b.chord(v.midis, at + cell.offset, cell.duration, "left", v.names);
         lhPrev = v.midis;
         break;
       }
       case "rhythmic": {
         const fifth = root + (tones[2] - tones[0]);
-        for (const cell of onsets(measureCells("dotted", i))) b.add({ midi: cell.offset >= 2 ? fifth : root, beat: at + cell.offset, duration: cell.duration, hand: "left", label: nm(cell.offset >= 2 ? fifth : root) });
+        for (const cell of onsets(measureCells("dotted", i, ctx.c.subdivision, ctx.beats))) b.add({ midi: cell.offset >= ctx.beats / 2 ? fifth : root, beat: at + cell.offset, duration: cell.duration, hand: "left", label: nm(cell.offset >= ctx.beats / 2 ? fifth : root) });
         break;
       }
     }
@@ -628,11 +635,11 @@ function independence(ctx: Ctx, spec: IndependenceSpec) {
       b.chord(v.midis, at + 2, 2, "right", v.names);
       rhPrev = v.midis;
     }
-    b.label(at, BAR, symbolOf({ ...ch.ref, inversion: 0 }), ch.numeral);
+    b.label(at, ctx.beats, symbolOf({ ...ch.ref, inversion: 0 }), ch.numeral);
   });
   if (spec.rh !== "triads" && spec.rh !== "invSeventh") {
     const rhythm = spec.rh === "halfMelody" ? "half" : spec.rh === "sustained" ? "wholeHalf" : spec.rh === "moving" ? "quarterEighth" : spec.rh === "rhythmic" ? "syncopated" : "quarter";
-    const mel = melodyOver(ctx, chords, 0, BAR, rhythm, { chromaticPassing: spec.rh === "chromatic" });
+    const mel = melodyOver(ctx, chords, 0, ctx.beats, rhythm, { chromaticPassing: spec.rh === "chromatic" });
     for (const n of mel) {
       b.add({ ...n, hand: "right" });
       if (spec.rh === "thirdsSixths") {
@@ -653,10 +660,13 @@ function rhythms(ctx: Ctx, spec: RhythmSpec) {
   let lhPrev: number[] | null = null;
   const pool = scaleTones(key, rhBase(key), key.parent, 1, true);
   let walk = 0;
+  let at = 0;
   chords.forEach((ch, m) => {
-    const at = m * BAR;
+    const measureMeter = spec.meterSequence?.[m % spec.meterSequence.length] ?? ctx.c.meter;
+    const measureBeats = meterDefinition(measureMeter).beats;
+    if (spec.meterSequence) b.setMeasureMeter(m, measureMeter);
     const tones = render({ ...ch.ref, inversion: 0 }).midis;
-    onsets(measureCells(spec.pattern, m)).forEach((cell, k) => {
+    onsets(measureCells(spec.pattern, m, ctx.c.subdivision, measureBeats)).forEach((cell, k) => {
       let midi: number;
       if (spec.melody) {
         walk = Math.max(0, Math.min(pool.length - 1, walk + (ctx.rng.next() < 0.6 ? 1 : -1) * (walk >= pool.length - 1 ? -1 : 1)));
@@ -667,9 +677,10 @@ function rhythms(ctx: Ctx, spec: RhythmSpec) {
     if (spec.lh) {
       const v = lhChord(ch, lhPrev);
       lhPrev = v.midis;
-      for (const cell of onsets(measureCells(spec.lh, m))) b.chord(v.midis, at + cell.offset, cell.duration, "left", v.names);
+      for (const cell of onsets(measureCells(spec.lh, m, ctx.c.subdivision, measureBeats))) b.chord(v.midis, at + cell.offset, cell.duration, "left", v.names);
     }
-    b.label(at, BAR, spec.pattern === "swing" ? "swing ♪♪ = ♩♪" : spec.pattern, ch.numeral);
+    b.label(at, measureBeats, spec.pattern === "swing" ? "swing ♪♪ = ♩♪" : spec.pattern, ch.numeral);
+    at += measureBeats;
   });
 }
 
@@ -684,7 +695,7 @@ function tendency(ctx: Ctx, spec: TendencySpec) {
   const tonic = parseNumeral(key.mode === "minor" ? "i" : "I", key);
   let prev: number[] | null = null;
   for (let m = 0; m < ctx.measures; m++) {
-    const at = m * BAR;
+    const at = m * ctx.beats;
     let pairs: [number[], number[], string];
     if (spec.tendency === "leadingTone") pairs = [[lt], [base + 12], "7̂ rises to 1̂"];
     else if (spec.tendency === "fourToThree") pairs = [[four], [deg(2)], "4̂ falls to 3̂"];
@@ -707,7 +718,7 @@ function creative(ctx: Ctx, spec: CreativeSpec) {
   const key = spec.mode ? makeKey(ctx.key.tonic, spec.mode === "minor" ? "naturalMinor" : "major") : ctx.key;
   const chords = fillProgression(numeralsIn(key, spec.numerals), ctx.measures, 1);
   const texture = spec.melody === "extended" ? "split" : spec.melody === "independent" ? "comp" : c.texture === "lhChordsRhMelody" ? "block" : c.texture;
-  realize(ctx, chords, 0, { texture: texture === "lhRootsRhChords" ? "block" : texture, voicing: "closest", beatsPerChord: BAR, key });
+  realize(ctx, chords, 0, { texture: texture === "lhRootsRhChords" ? "block" : texture, voicing: "closest", beatsPerChord: ctx.beats, key });
   // The accompaniment is the LH; the RH chords of the texture are replaced by a guide melody.
   const keepLeft = b.notes.filter((n) => n.hand === "left");
   b.notes.splice(0, b.notes.length, ...keepLeft);
@@ -715,12 +726,12 @@ function creative(ctx: Ctx, spec: CreativeSpec) {
     // Those textures voiced the chord in the RH: move it down into the LH.
     for (const ch of chords.keys()) {
       const v = lhChord(chords[ch], null);
-      if (texture === "comp") for (const cell of onsets(measureCells("comp", ch))) b.chord(v.midis, ch * BAR + cell.offset, cell.duration, "left", v.names);
-      else b.chord(v.midis.slice(1), ch * BAR, BAR, "left", v.names.slice(1));
+      if (texture === "comp") for (const cell of onsets(measureCells("comp", ch, c.subdivision, ctx.beats))) b.chord(v.midis, ch * ctx.beats + cell.offset, cell.duration, "left", v.names);
+      else b.chord(v.midis.slice(1), ch * ctx.beats, ctx.beats, "left", v.names.slice(1));
     }
   }
   const rhythm = spec.melody === "targets" || spec.melody === "approach" ? "quarterEighth" : spec.melody === "independent" ? "syncopated" : c.melodyComplexity === "simple" ? "quarter" : "quarterEighth";
-  let mel = melodyOver(ctx, chords, 0, BAR, rhythm, {
+  let mel = melodyOver(ctx, chords, 0, ctx.beats, rhythm, {
     key,
     chordTonesOnly: spec.melody === "chordTones",
     scale: spec.melody === "pentatonic" ? "minorPentatonic" : undefined,
@@ -731,12 +742,12 @@ function creative(ctx: Ctx, spec: CreativeSpec) {
     mel = mel.map((n, i) => ({ ...n, midi: degreeMidi(key, rhBase(key), degrees[i]), label: nameIn(key, degreeMidi(key, rhBase(key), degrees[i])) }));
   }
   if (spec.melody === "callResponse") {
-    mel = mel.filter((n) => Math.floor(n.beat / BAR) % 2 === 1);
+    mel = mel.filter((n) => Math.floor(n.beat / ctx.beats) % 2 === 1);
     // The call: the same rhythm, an octave lower, in the LH measures before each response.
-    for (const n of mel) b.add({ midi: n.midi - 12, beat: n.beat - BAR, duration: n.duration, hand: "left", label: nameIn(key, n.midi - 12) });
+    for (const n of mel) b.add({ midi: n.midi - 12, beat: n.beat - ctx.beats, duration: n.duration, hand: "left", label: nameIn(key, n.midi - 12) });
     for (let m = 0; m < ctx.measures; m += 2) {
-      b.mark(m * BAR, "Call");
-      b.mark((m + 1) * BAR, "Response");
+      b.mark(m * ctx.beats, "Call");
+      b.mark((m + 1) * ctx.beats, "Response");
     }
   }
   for (const n of mel) {
@@ -756,8 +767,9 @@ export function generateFromDefinition(definition: FundamentalsDefinition, confi
   const spec = definition.spec;
   const forcedMode = "mode" in spec && spec.mode ? spec.mode : undefined;
   const key = makeKey(config.tonic, forcedMode === "minor" && SCALE_INTERVALS[config.scaleKind].includes(4) ? "naturalMinor" : forcedMode === "major" && !SCALE_INTERVALS[config.scaleKind].includes(4) ? "major" : config.scaleKind, forcedMode);
-  const b = new SongBuilder(definition.title, config.tempo, key.fifths, key.mode === "minor");
-  const ctx: Ctx = { c: config, key, rng, b, measures: config.measures, beats: BAR };
+  const meter = meterDefinition(config.meter);
+  const b = new SongBuilder(definition.title, config.tempo, key.fifths, key.mode === "minor", config.meter);
+  const ctx: Ctx = { c: config, key, rng, b, measures: config.measures, beats: meter.beats };
   switch (spec.kind) {
     case "interval": intervals(ctx, spec); break;
     case "scale": scales(ctx, spec); break;

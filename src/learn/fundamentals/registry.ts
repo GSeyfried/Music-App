@@ -363,6 +363,23 @@ const MODULES: ModuleDef[] = [
       { title: "Independent accompaniment and melody", spec: cr(["ii7", "V7", "Imaj7", "vi7"], "independent"), stage: "integrate" },
     ] as Preset[]).map((p) => ({ ...p, validation: "freeImprovisation" as const, defaults: { hands: "right" as const } })),
   },
+  {
+    module: 20, slug: "meters", category: "Meters and Time Signatures",
+    theory: "A time signature sets the length of a measure and how its pulses group. Simple meters divide each beat in two; compound meters such as 6/8 group eighth notes in threes. Asymmetric meters become playable when counted in smaller groups such as 3+2 or 2+2+3.",
+    presets: [
+      { title: "Counting 3/4 with waltz bass", spec: ind("waltz", "quarterMelody", ["I", "IV", "V", "I"]), stage: "learn", defaults: { ...BOTH, meter: "3/4" } },
+      { title: "Melodies in 3/4", spec: mel([1, 2], "vary"), stage: "drill", defaults: { meter: "3/4", accompaniment: "roots" } },
+      { title: "6/8 dotted-quarter pulse", spec: rh("dottedQuarterPulse"), stage: "learn", defaults: { meter: "6/8" } },
+      { title: "6/8 count all six eighths", spec: rh("compoundEighths"), stage: "drill", defaults: { meter: "6/8", subdivision: "eighth" } },
+      { title: "6/8 versus 3/4 hemiola", spec: rh("hemiola"), stage: "integrate", defaults: { meter: "6/8" } },
+      { title: "Compound-meter melodies", spec: mel([1, 2], "qa"), stage: "drill", defaults: { meter: "9/8", subdivision: "eighth" } },
+      { title: "2/4 march", spec: ind("root", "quarterMelody", ["I", "V", "V", "I"]), stage: "drill", defaults: { ...BOTH, meter: "2/4" } },
+      { title: "5/4 groove in 3+2", spec: rh("groupedFive", { lh: "groupedFive" }), stage: "drill", defaults: { ...BOTH, meter: "5/4" } },
+      { title: "7/8 groove in 2+2+3", spec: rh("groupedSeven", { lh: "groupedSeven" }), stage: "drill", defaults: { ...BOTH, meter: "7/8" } },
+      { title: "12/8 slow blues shuffle", spec: pr(["I7", "IV7", "I7", "V7"], { texture: "lhChordsRhMelody", voicing: "closest" }), stage: "integrate", defaults: { ...BOTH, meter: "12/8", subdivision: "swing" } },
+      { title: "Meter changes between sections", spec: rh("hemiola", { lh: "dottedQuarterPulse", meterSequence: ["3/4", "6/8"] }), stage: "integrate", defaults: { ...BOTH, meter: "6/8" }, about: "Alternating written 3/4 and 6/8 measures reveal two ways to group the same six eighth notes." },
+    ],
+  },
 ];
 
 // ---- Derived metadata ------------------------------------------------------------------------
@@ -372,19 +389,20 @@ const TWO_HAND = (spec: ExerciseSpec) =>
   (spec.kind === "rhythm" && !!spec.lh) || (spec.kind === "arpeggio" && spec.hands !== "single") || (spec.kind === "chords" && !!spec.split && spec.split !== "none");
 
 function optionsFor(spec: ExerciseSpec): FundamentalsOption[] {
+  const withMeter = (options: FundamentalsOption[]): FundamentalsOption[] => [...options, "meter"];
   switch (spec.kind) {
-    case "interval": return ["scale", "direction", "ordering", ...(spec.diatonic ? (["degrees"] as const) : []), "accompaniment"];
-    case "scale": return spec.pattern === "randomDegree" ? ["scale", "degrees"] : ["scale", "octaves", "direction", "subdivision", "accompaniment"];
-    case "chords": return [...(spec.qualities === "config" ? (["chordQualities"] as const) : []), ...(spec.roots === "diatonic" ? (["scale", "degrees"] as const) : []), ...(spec.inversions === "config" || spec.inversions === "random" ? (["inversions"] as const) : []), "ordering", ...(spec.texture === "broken" ? (["subdivision"] as const) : [])];
-    case "arpeggio": return ["subdivision", ...(spec.chords === "config" ? (["chordQualities"] as const) : []), ...(spec.inverted ? (["inversions"] as const) : []), ...(spec.octaves || spec.hands === "single" ? (["octaves"] as const) : [])];
-    case "progression": return [...(spec.texture === "config" ? (["texture", "melodyComplexity", "subdivision"] as const) : []), ...(spec.voicing === "config" ? (["voicing"] as const) : [])];
-    case "diatonic": return ["scale", "texture", "voicing", "ordering"];
-    case "melody": return ["scale", "melodyComplexity", "subdivision", "accompaniment"];
-    case "dyad": return ["scale", "subdivision", "ordering"];
-    case "independence": return ["scale", "melodyComplexity"];
-    case "rhythm": return ["scale"];
-    case "tendency": return ["scale"];
-    case "creative": return ["texture", "melodyComplexity"];
+    case "interval": return withMeter(["scale", "direction", "ordering", ...(spec.diatonic ? (["degrees"] as const) : []), "accompaniment"]);
+    case "scale": return withMeter(spec.pattern === "randomDegree" ? ["scale", "degrees"] : ["scale", "octaves", "direction", "subdivision", "accompaniment"]);
+    case "chords": return withMeter([...(spec.qualities === "config" ? (["chordQualities"] as const) : []), ...(spec.roots === "diatonic" ? (["scale", "degrees"] as const) : []), ...(spec.inversions === "config" || spec.inversions === "random" ? (["inversions"] as const) : []), "ordering", ...(spec.texture === "broken" ? (["subdivision"] as const) : [])]);
+    case "arpeggio": return withMeter(["subdivision", ...(spec.chords === "config" ? (["chordQualities"] as const) : []), ...(spec.inverted ? (["inversions"] as const) : []), ...(spec.octaves || spec.hands === "single" ? (["octaves"] as const) : [])]);
+    case "progression": return withMeter([...(spec.texture === "config" ? (["texture", "melodyComplexity", "subdivision"] as const) : []), ...(spec.voicing === "config" ? (["voicing"] as const) : [])]);
+    case "diatonic": return withMeter(["scale", "texture", "voicing", "ordering"]);
+    case "melody": return withMeter(["scale", "melodyComplexity", "subdivision", "accompaniment"]);
+    case "dyad": return withMeter(["scale", "subdivision", "ordering"]);
+    case "independence": return withMeter(["scale", "melodyComplexity"]);
+    case "rhythm": return spec.meterSequence ? ["scale"] : withMeter(["scale"]);
+    case "tendency": return withMeter(["scale"]);
+    case "creative": return withMeter(["texture", "melodyComplexity"]);
   }
 }
 

@@ -1035,6 +1035,7 @@ of being listed here.
 | `learn.fundamentals.difficulty` | Fundamentals difficulty | Register, phrase complexity and variation tier. | Beginner | app | Fundamentals header | exists |
 | `learn.fundamentals.hands` | Fundamentals hands | Right, left or both when supported. | Right | app | Fundamentals header | exists |
 | `learn.fundamentals.qpm` | Fundamentals tempo | Base quarter-note tempo before the player percentage. | 60 bpm | app | Fundamentals header | exists |
+| `learn.fundamentals.meter` | Fundamentals meter | Written time signature and main-beat grouping. Compound meters click dotted-quarter beats; 5/4 groups 3+2 and 7/8 groups 2+2+3. | 4/4 | app | Fundamentals advanced | exists |
 | `learn.fundamentals.seed` | Fundamentals variation seed | Deterministic seed: Replay preserves it and Regenerate changes it. | 1 | app | Fundamentals generator | internal |
 | `learn.fundamentals.advanced` | Fundamentals advanced controls | Whether the relevant-only advanced configuration panel is expanded. | off | app | Fundamentals header | internal |
 | `learn.fundamentals.octaveRange` | Fundamentals octave range | One to three octaves for definitions that support range selection. | 1 octave | app | Fundamentals advanced | exists |
