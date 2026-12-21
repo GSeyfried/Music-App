@@ -975,6 +975,8 @@ of being listed here.
 | `learn.play.perfectMs` | Play along: on-time window (ms) | Hits within this are on time; others are early or late. | 70 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.theory` | Show harmony | Show the chord at the playhead (root, quality, inversion, intervals, Roman numeral) in the side panel. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.sidebar` | Side panel | Show progress, harmony and settings beside the falling notes. | On | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.doubleClickFullscreen` | Double-click for full screen | Double-click the falling notes to practise full screen; double-click again or Esc to leave. | On | app | Play along: Falling notes stage (`src/learn/LearnPage.tsx`) | exists |
+| `learn.fullscreenWindow` | Full screen fills the display | Full-screen practice also puts the window into macOS full screen; off = the app window only. | On | app | `src/learn/LearnPage.tsx`, `setWindowFullscreen` (bridge) | exists |
 | `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |
 | `hardware.midiAutoOpen` | Open MIDI inputs automatically | Open every MIDI keyboard as soon as it is connected; a port closed by hand stays closed. | On | app | `src/engine/EngineContext.tsx`, Settings › MIDI input | exists |
 | `hardware.midiClosedPorts` | MIDI inputs closed by hand | Internal: names auto-open skips. Not in the registry list. | none | app | `src/engine/EngineContext.tsx` | internal |

@@ -734,6 +734,8 @@ export interface AppSettings extends EffectParamSettings {
   "learn.play.perfectMs": number;
   "learn.theory": boolean;
   "learn.sidebar": boolean;
+  "learn.doubleClickFullscreen": boolean;
+  "learn.fullscreenWindow": boolean;
   /** Internal: the song last opened in Play along: Falling notes. */
   "learn.lastWorkId": string;
   "ui.settingsShortcut": "full" | "sheet";
@@ -1224,6 +1226,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.play.perfectMs": 70,
   "learn.theory": false,
   "learn.sidebar": true,
+  "learn.doubleClickFullscreen": true,
+  "learn.fullscreenWindow": true,
   "learn.lastWorkId": "",
   "ui.settingsShortcut": "full",
   "hardware.midiClosedPorts": [],
@@ -5438,6 +5442,26 @@ export const SETTINGS: SettingDef[] = [
     description: "Show progress, harmony and settings beside the falling notes.",
     category: "Falling notes",
     tier: "preferences",
+    scope: "app",
+  },
+  {
+    id: "learn.doubleClickFullscreen",
+    source: "app",
+    kind: "bool",
+    label: "Double-click for full screen",
+    description: "Double-click the falling notes to practise full screen (only the notes, the keyboard and the controls). Double-click again or press Esc to leave.",
+    category: "Falling notes",
+    tier: "preferences",
+    scope: "app",
+  },
+  {
+    id: "learn.fullscreenWindow",
+    source: "app",
+    kind: "bool",
+    label: "Full screen fills the display",
+    description: "On: full-screen practice also puts the app window into macOS full screen. Off: it fills the app window only.",
+    category: "Falling notes",
+    tier: "advanced",
     scope: "app",
   },
   {

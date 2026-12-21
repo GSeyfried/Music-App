@@ -14,7 +14,7 @@ import { FallingNotes, type FallingNote, type GridLine } from "../instruments-ui
 import { useMidiEvents } from "../instruments-ui/heldNotes";
 import { pageKeyBlocked } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
-import { nativeAvailable, engine } from "../engine/bridge";
+import { nativeAvailable, engine, setWindowFullscreen } from "../engine/bridge";
 import type { MidiOutPort } from "../engine/protocol";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { pitchLabel } from "../score/text";
@@ -87,23 +87,52 @@ export function LearnPage() {
     { keys: ["]"], label: "Next section" },
   ]);
   const sidebar = useAppSetting("learn.sidebar");
+  const [full, setFull] = useFullscreen();
   return (
-    <div className="learn" data-sidebar={sidebar}>
-      <Toolbar store={store} />
-      <RangeNote store={store} />
-      <SectionBar store={store} />
+    <div className="learn" data-sidebar={sidebar} data-full={full || undefined}>
+      {!full && <Toolbar store={store} onFullscreen={() => setFull(true)} />}
+      {!full && <RangeNote store={store} />}
+      {!full && <SectionBar store={store} />}
       <div className="learn-body">
-        <Stage store={store} />
-        {sidebar && <Sidebar store={store} />}
+        <Stage store={store} onToggleFull={() => setFull(!full)} />
+        {sidebar && !full && <Sidebar store={store} />}
       </div>
-      <Controls store={store} />
+      <Controls store={store} full={full} onExitFull={() => setFull(false)} />
     </div>
   );
 }
 
+/**
+ * Full-screen practice: the page covers the app window (stage, keyboard, controls only) and,
+ * with learn.fullscreenWindow, the window goes macOS full screen. Esc leaves.
+ */
+function useFullscreen(): [boolean, (on: boolean) => void] {
+  const [full, setFullState] = useState(false);
+  const fillDisplay = useAppSetting("learn.fullscreenWindow");
+  const set = (on: boolean) => {
+    setFullState(on);
+    if (fillDisplay) void setWindowFullscreen(on);
+  };
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      set(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full, fillDisplay]);
+  // Leaving the page leaves full screen.
+  useEffect(() => () => void (fillDisplay && setWindowFullscreen(false)), [fillDisplay]);
+  return [full, set];
+}
+
 // ---- toolbar -----------------------------------------------------------------------------
 
-function Toolbar({ store }: { store: LearnStore }) {
+function Toolbar({ store, onFullscreen }: { store: LearnStore; onFullscreen: () => void }) {
   const works = useLearn(store, (s) => s.works);
   const workId = useLearn(store, (s) => s.workId);
   const loading = useLearn(store, (s) => s.loading);
@@ -141,12 +170,8 @@ function Toolbar({ store }: { store: LearnStore }) {
       <Button
         size="sm"
         variant="ghost"
-        title="Fullscreen practice"
-        onPress={() => {
-          const el = document.querySelector(".learn");
-          if (document.fullscreenElement) void document.exitFullscreen();
-          else void (el as HTMLElement | null)?.requestFullscreen?.();
-        }}
+        title="Full-screen practice (or double-click the notes; Esc leaves)"
+        onPress={onFullscreen}
       >
         ⛶
       </Button>
@@ -301,7 +326,8 @@ function SectionBar({ store }: { store: LearnStore }) {
 
 // ---- the stage ---------------------------------------------------------------------------
 
-function Stage({ store }: { store: LearnStore }) {
+function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () => void }) {
+  const dblFull = useAppSetting("learn.doubleClickFullscreen");
   const song = useLearn(store, (s) => s.song);
   const range = useLearn(store, (s) => s.range);
   const keyStates = useLearn(store, (s) => s.keyStates);
@@ -341,7 +367,7 @@ function Stage({ store }: { store: LearnStore }) {
   const visible = followsTempo ? lookahead : lookahead * (tempo / 100);
   return (
     <div className="learn-stage" ref={stage} data-waiting={waiting || undefined}>
-      <div className="learn-fall">
+      <div className="learn-fall" onDoubleClick={dblFull ? onToggleFull : undefined} title={dblFull ? "Double-click for full screen" : undefined}>
         {song ? (
           <FallingNotes
             notes={notes}
@@ -372,7 +398,7 @@ function Stage({ store }: { store: LearnStore }) {
 
 // ---- controls ------------------------------------------------------------------------------
 
-function Controls({ store }: { store: LearnStore }) {
+function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolean; onExitFull: () => void }) {
   const playing = useLearn(store, (s) => s.playing);
   const live = useLearn(store, (s) => s.live);
   const pass = useLearn(store, (s) => s.pass);
@@ -402,6 +428,11 @@ function Controls({ store }: { store: LearnStore }) {
       <Button size="sm" variant={accompany ? "solid" : "outline"} pressed={accompany} title="Play the hand you are not practising" onPress={() => setAppSetting("learn.accompany", !accompany)}>
         Other hand
       </Button>
+      {full && (
+        <Button size="sm" variant="ghost" title="Leave full screen (Esc)" onPress={onExitFull}>
+          Exit full screen
+        </Button>
+      )}
       {mode !== "listen" && (
         <span className="learn-live" aria-live="polite">
           {pass > 0 ? `Pass ${pass + 1} · ` : ""}✓ {live.hits} · ✗ {live.wrong}

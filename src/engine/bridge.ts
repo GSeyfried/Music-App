@@ -117,6 +117,12 @@ export async function continueNativeClose(): Promise<void> {
   await getCurrentWindow().close();
 }
 
+/** Put the app window into (or out of) macOS full screen. No-op outside Tauri. */
+export async function setWindowFullscreen(on: boolean): Promise<void> {
+  if (!nativeAvailable()) return;
+  await getCurrentWindow().setFullscreen(on).catch(() => {});
+}
+
 /** Native menu bar actions (e.g. "settings" from VoiceLoop › Settings…). No-op outside Tauri. */
 export function onAppMenu(handler: (id: string) => void): () => void {
   if (!isTauri()) return () => {};
