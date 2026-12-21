@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chordRef } from "../library/chords";
-import { generateArpeggioExercise, generateProgressionExercise, generateScaleExercise } from "./exercises";
+import { generateArpeggioExercise, generateProgressionExercise, generateScaleExercise, parseProgression } from "./exercises";
 
 const inRange = (midis: number[]) => midis.every((midi) => midi >= 48 && midi <= 108);
 
@@ -68,5 +68,37 @@ describe("chord chart labels", () => {
     expect(song.chords?.[1].time).toBeCloseTo(song.measures[1].start);
     const blues = generateProgressionExercise({ tonic: 7, progression: "12-bar-blues", leftHand: "root" });
     expect(blues.chords?.[4].numeral).toBe("IV7");
+  });
+});
+
+describe("custom progressions", () => {
+  it("reads Roman numerals in the key, with sevenths and diminished", () => {
+    const p = parseProgression("I vi ii V7 vii°", 0);
+    expect(p.errors).toEqual([]);
+    expect(p.minor).toBe(false);
+    expect(p.chords.map((c) => `${c.ref.root}:${c.ref.definitionId}`)).toEqual(["C:major", "A:minor", "D:minor", "G:dominant-7", "B:diminished"]);
+    expect(p.chords.map((c) => c.label)).toEqual(["I", "vi", "ii", "V7", "vii°"]);
+  });
+  it("a minor-key progression and flat numerals", () => {
+    const p = parseProgression("i bVI bIII bVII", 9);
+    expect(p.minor).toBe(true);
+    expect(p.chords.map((c) => `${c.ref.root}:${c.ref.definitionId}`)).toEqual(["A:minor", "F:major", "C:major", "G:major"]);
+    expect(parseProgression("i VI III VII", 9).chords.map((c) => c.ref.root)).toEqual(["A", "F", "C", "G"]);
+    const q = parseProgression("I-bVII-IV", 0);
+    expect(q.chords.map((c) => c.ref.root)).toEqual(["C", "Bb", "F"]);
+  });
+  it("reads chord names and reports what it cannot read", () => {
+    const p = parseProgression("C, Am | Fmaj7 G7 Xyz", 0);
+    expect(p.chords.map((c) => `${c.ref.root}:${c.ref.definitionId}`)).toEqual(["C:major", "A:minor", "F:major-7", "G:dominant-7"]);
+    expect(p.errors).toEqual(["Xyz"]);
+  });
+  it("generates a chord chart with labels from a custom progression", () => {
+    const song = generateProgressionExercise({ tonic: 7, progression: "custom", custom: "I IV V", leftHand: "root" });
+    expect(song.chords?.map((c) => [c.name, c.numeral])).toEqual([
+      ["G", "I"],
+      ["C", "IV"],
+      ["D", "V"],
+    ]);
+    expect(song.title).toBe("I–IV–V in G");
   });
 });

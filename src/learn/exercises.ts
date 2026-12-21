@@ -1,10 +1,11 @@
-import { renderChord, type ChordRoot } from "../library/chords";
+import { isChordRoot, renderChord, type ChordRoot } from "../library/chords";
 import type { ChordRef } from "../library/types";
 import { formatName, keyFifthsOf, midiOf, scaleTonicName, spellMidi, spellScaleFromPc } from "../music/spelling";
 import { arpeggioNotes } from "../practice/arpeggio";
 import { descendingIntervals, SCALE_INTERVALS, scaleName, scaleNotes } from "../practice/scales";
 import type { ScaleKind } from "../practice/types";
-import { diatonicChords, type SetChord } from "../theory/chordSources";
+import { diatonicChords, rootString, type SetChord } from "../theory/chordSources";
+import { CHORD_CATALOG } from "../library/generatedChordCatalog";
 import { fitToKeyboard, type Hand, type LearnSong, type SongChord, type SongMeasure, type SongNote } from "./song";
 import { harmonyOf } from "./harmony";
 
@@ -14,7 +15,7 @@ const ROMAN_LIKE = /^[♭♯b#]?[ivIV]+(?![a-z])/;
 export type ExerciseHands = "right" | "left" | "both";
 export type ExerciseNoteValue = "quarter" | "eighth" | "sixteenth";
 export type ExerciseDirection = "up" | "down" | "upDown";
-export type ProgressionId = "I-V-vi-IV" | "ii-V-I" | "I-vi-IV-V" | "12-bar-blues" | "i-VI-III-VII";
+export type ProgressionId = "I-V-vi-IV" | "ii-V-I" | "I-vi-IV-V" | "12-bar-blues" | "i-VI-III-VII" | "custom";
 export type LeftHandPattern = "root" | "broken";
 
 export interface ScaleExerciseSpec {
@@ -39,6 +40,8 @@ export interface ArpeggioExerciseSpec {
 export interface ProgressionExerciseSpec {
   tonic: number;
   progression: ProgressionId;
+  /** With progression "custom": numerals or chord names (parseProgression). */
+  custom?: string;
   leftHand: LeftHandPattern;
   qpm?: number;
 }
@@ -132,7 +135,89 @@ export function generateArpeggioExercise(spec: ArpeggioExerciseSpec): LearnSong 
   return finishSong(`${root.symbol} arpeggios`, qpm, drafts, markers);
 }
 
-const progressionDegrees: Record<Exclude<ProgressionId, "12-bar-blues">, number[]> = {
+// ---- Custom progressions ------------------------------------------------------------------
+
+const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
+const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10];
+const NUMERALS = ["vii", "iii", "vi", "iv", "ii", "v", "i"];
+const NUMERAL_DEGREE: Record<string, number> = { i: 0, ii: 1, iii: 2, iv: 3, v: 4, vi: 5, vii: 6 };
+const LETTER_PCS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** Chord suffix ("m7", "maj7", "sus4", "") → catalog id, from each definition's suffix and aliases. */
+const SUFFIX_ID: ReadonlyMap<string, string> = (() => {
+  const m = new Map<string, string>();
+  for (const d of CHORD_CATALOG) for (const s of [d.symbolSuffix, ...d.aliases]) if (!m.has(s)) m.set(s, d.id);
+  m.set("", "major");
+  return m;
+})();
+
+export interface ParsedProgression {
+  chords: SetChord[];
+  /** Numerals starting on a lowercase i: the key is minor (natural-minor degrees). */
+  minor: boolean;
+  /** Tokens that could not be read. */
+  errors: string[];
+}
+
+const accidentalShift = (a: string) => (a === "b" || a === "♭" ? -1 : a === "#" || a === "♯" ? 1 : 0);
+
+/**
+ * A custom progression: Roman numerals in the key ("I vi ii V7", "i bVI bIII
+ * bVII", "ii7 V7 Imaj7", "vii°") or chord names ("C Am F G7"), separated by
+ * spaces, commas, dashes or bars. Uppercase numerals are major, lowercase
+ * minor; ° diminished, ø half-diminished, + augmented; other suffixes come
+ * from the chord catalog (7, maj7, sus4, 9…).
+ */
+export function parseProgression(text: string, tonic: number): ParsedProgression {
+  const tokens = text.split(/[\s,|–—-]+/).map((t) => t.trim()).filter(Boolean);
+  const firstRoman = tokens[0]?.match(/^[b♭#♯]?([ivIV]+)/);
+  const minor = !!firstRoman && firstRoman[1] === "i";
+  const steps = minor ? MINOR_STEPS : MAJOR_STEPS;
+  const fifths = keyFifthsOf(scaleTonicName(tonic, minor ? "minor" : "major"), minor ? "minor" : "major") ?? 0;
+  const rootName = (pc: number): ChordRoot => {
+    const name = rootString(spellMidi(60 + (((pc % 12) + 12) % 12), { keyFifths: fifths }));
+    return (isChordRoot(name) ? name : EXERCISE_CHORD_ROOTS[((pc % 12) + 12) % 12]) as ChordRoot;
+  };
+  const lookup = (suffix: string): string | undefined => SUFFIX_ID.get(suffix) ?? SUFFIX_ID.get(suffix.replace("maj", "Maj")) ?? SUFFIX_ID.get(suffix.toLowerCase());
+  const chords: SetChord[] = [];
+  const errors: string[] = [];
+  for (const token of tokens) {
+    const roman = token.match(/^([b♭#♯]?)(vii|iii|vi|iv|ii|v|i|VII|III|VI|IV|II|V|I)(.*)$/);
+    if (roman && NUMERALS.includes(roman[2].toLowerCase())) {
+      const [, acc, num, rest] = roman;
+      const lower = num === num.toLowerCase();
+      // A written ♭/♯ is relative to the major scale (i ♭VI ♭III ♭VII); without one, the key's own degree.
+      const pc = tonic + (acc ? MAJOR_STEPS : steps)[NUMERAL_DEGREE[num.toLowerCase()]] + accidentalShift(acc);
+      const r = rest.replace("o", "°");
+      let id: string | undefined;
+      if (r === "") id = lower ? "minor" : "major";
+      else if (r === "°") id = "diminished";
+      else if (r === "°7") id = "diminished-7";
+      else if (r === "ø" || r === "ø7") id = "half-diminished-7";
+      else if (r === "+") id = "augmented";
+      else if (r === "7") id = lower ? "minor-7" : "dominant-7";
+      else id = (lower && !/^(m|°|ø|\+)/.test(r) ? lookup(`m${r}`) : undefined) ?? lookup(r);
+      if (!id) {
+        errors.push(token);
+        continue;
+      }
+      chords.push({ ref: { root: rootName(pc), definitionId: id, inversion: 0 }, label: `${acc.replace("b", "♭").replace("#", "♯")}${num}${rest}` });
+      continue;
+    }
+    const name = token.match(/^([A-G])([b♭#♯]?)(.*)$/);
+    const id = name ? lookup(name[3]) : undefined;
+    if (!name || !id) {
+      errors.push(token);
+      continue;
+    }
+    const pc = LETTER_PCS[name[1]] + accidentalShift(name[2]);
+    const written = `${name[1]}${name[2].replace("♭", "b").replace("♯", "#")}`;
+    chords.push({ ref: { root: (isChordRoot(written) ? written : rootName(pc)) as ChordRoot, definitionId: id, inversion: 0 }, label: "" });
+  }
+  return { chords, minor, errors };
+}
+
+const progressionDegrees: Record<Exclude<ProgressionId, "12-bar-blues" | "custom">, number[]> = {
   "I-V-vi-IV": [0, 4, 5, 3],
   "ii-V-I": [1, 4, 0],
   "I-vi-IV-V": [0, 5, 3, 4],
@@ -143,6 +228,7 @@ function progressionChords(tonic: number, id: ProgressionId): SetChord[] {
   const minor = id === "i-VI-III-VII";
   const tonicName = scaleTonicName(tonic, minor ? "minor" : "major");
   const scale = diatonicChords(tonicName, minor ? "minor" : "major", false, "natural");
+  if (id === "custom") return [];
   if (id !== "12-bar-blues") return progressionDegrees[id].map((degree) => scale[degree]).filter(Boolean);
   const degrees = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
   return degrees.map((degree) => ({ ref: { ...scale[degree].ref, definitionId: "dominant-7", inversion: 0 }, label: ["I7", "IV7", "V7"][degree === 0 ? 0 : degree === 3 ? 1 : 2] }));
@@ -150,11 +236,12 @@ function progressionChords(tonic: number, id: ProgressionId): SetChord[] {
 
 export function generateProgressionExercise(spec: ProgressionExerciseSpec, supplied?: readonly SetChord[]): LearnSong {
   const qpm = spec.qpm ?? 60;
-  const chords = supplied?.length ? [...supplied] : progressionChords(spec.tonic, spec.progression);
+  const custom = !supplied?.length && spec.progression === "custom" ? parseProgression(spec.custom ?? "", spec.tonic) : null;
+  const chords = supplied?.length ? [...supplied] : custom ? custom.chords : progressionChords(spec.tonic, spec.progression);
   if (!chords.length) throw new Error("No playable chords were found");
   const drafts: DraftNote[] = [];
   const markers: LearnSong["markers"] = [];
-  const minorKey = spec.progression === "i-VI-III-VII";
+  const minorKey = custom ? custom.minor : spec.progression === "i-VI-III-VII";
   const fifths = keyFifthsOf(scaleTonicName(spec.tonic, minorKey ? "minor" : "major"), minorKey ? "minor" : "major") ?? 0;
   const labels: SongChord[] = [];
   chords.forEach((entry, measure) => {
@@ -172,7 +259,8 @@ export function generateProgressionExercise(spec: ProgressionExerciseSpec, suppl
     const pattern = spec.leftHand === "broken" ? [bass, bass + 7, bass + 12, bass + 7] : [bass];
     pattern.forEach((midi, beat) => drafts.push({ midi, start: (measure * 4 + (spec.leftHand === "broken" ? beat : 0)) * 60 / qpm, end: (measure * 4 + (spec.leftHand === "broken" ? beat + 0.9 : 3.8)) * 60 / qpm, hand: "left", velocity: 74, beats: spec.leftHand === "broken" ? 1 : 4, label: formatName(spellMidi(midi)), measure }));
   });
-  const title = supplied?.length ? "Song chord chart" : `${spec.progression} in ${formatName(scaleTonicName(spec.tonic, spec.progression === "i-VI-III-VII" ? "minor" : "major"))}`;
+  const keyName = `${formatName(scaleTonicName(spec.tonic, minorKey ? "minor" : "major"))}${minorKey ? " minor" : ""}`;
+  const title = supplied?.length ? "Song chord chart" : custom ? `${chords.map((c) => c.label || renderChord(c.ref, 4)?.symbol).join("–")} in ${keyName}` : `${spec.progression} in ${keyName}`;
   return { ...finishSong(title, qpm, drafts, markers, chords.length, fifths, minorKey), chords: labels };
 }
 

@@ -771,7 +771,9 @@ export interface AppSettings extends EffectParamSettings {
   "learn.exercise.chordRoot": string;
   "learn.exercise.chordQuality": "major" | "minor" | "dominant-7";
   "learn.exercise.inversions": "all" | "0" | "1" | "2" | "3";
-  "learn.exercise.progression": "I-V-vi-IV" | "ii-V-I" | "I-vi-IV-V" | "12-bar-blues" | "i-VI-III-VII";
+  "learn.exercise.progression": "I-V-vi-IV" | "ii-V-I" | "I-vi-IV-V" | "12-bar-blues" | "i-VI-III-VII" | "custom";
+  "learn.exercise.customProgression": string;
+  "learn.exercise.progressionHands": "right" | "left" | "both";
   "learn.exercise.leftHand": "root" | "broken";
   "learn.exercise.qpm": number;
   /** Internal: LearnPrefs keyed by generated exercise id. */
@@ -1300,6 +1302,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.exercise.chordQuality": "major",
   "learn.exercise.inversions": "all",
   "learn.exercise.progression": "I-V-vi-IV",
+  "learn.exercise.customProgression": "I vi ii V7",
+  "learn.exercise.progressionHands": "both",
   "learn.exercise.leftHand": "root",
   "learn.exercise.qpm": 60,
   "learn.exerciseProgress": {},
@@ -5856,8 +5860,23 @@ export const SETTINGS: SettingDef[] = [
     options: [{ value: "all", label: "All inversions" }, { value: "0", label: "Root position" }, { value: "1", label: "1st inversion" }, { value: "2", label: "2nd inversion" }, { value: "3", label: "3rd inversion" }],
   },
   {
+    id: "learn.exercise.progressionHands",
+    source: "app",
+    kind: "choice",
+    label: "Chord chart hands",
+    description: "Which hand you play in chord progressions and song chords: both, right (the chords) or left (the bass). The other hand still shows and can play for you (Other hand).",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "both", label: "Both" },
+      { value: "right", label: "Right (chords)" },
+      { value: "left", label: "Left (bass)" },
+    ],
+  },
+  {
     id: "learn.exercise.progression", source: "app", kind: "choice", label: "Chord progression", description: "Common progression generated as one chord per measure.", category: "Falling notes", tier: "daily", scope: "app",
-    options: [{ value: "I-V-vi-IV", label: "I–V–vi–IV" }, { value: "ii-V-I", label: "ii–V–I" }, { value: "I-vi-IV-V", label: "I–vi–IV–V" }, { value: "12-bar-blues", label: "12-bar blues" }, { value: "i-VI-III-VII", label: "i–VI–III–VII" }],
+    options: [{ value: "I-V-vi-IV", label: "I–V–vi–IV" }, { value: "ii-V-I", label: "ii–V–I" }, { value: "I-vi-IV-V", label: "I–vi–IV–V" }, { value: "12-bar-blues", label: "12-bar blues" }, { value: "i-VI-III-VII", label: "i–VI–III–VII" }, { value: "custom", label: "Custom…" }],
   },
   {
     id: "learn.exercise.leftHand", source: "app", kind: "choice", label: "Progression left hand", description: "Play a held bass root or a root–fifth–octave broken-chord pattern.", category: "Falling notes", tier: "daily", scope: "app",

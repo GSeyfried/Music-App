@@ -6,8 +6,9 @@ import type { ScaleKind } from "../practice/types";
 import { setAppSetting, useAppSetting } from "../settings/appSettings";
 import { songChords, type SetChord } from "../theory/chordSources";
 import type { WorkSummary } from "../score/types";
-import { EXERCISE_CHORD_ROOTS, generateArpeggioExercise, generateProgressionExercise, generateScaleExercise, type ExerciseDirection, type ExerciseHands, type ExerciseNoteValue, type LeftHandPattern, type ProgressionId } from "./exercises";
+import { EXERCISE_CHORD_ROOTS, generateArpeggioExercise, generateProgressionExercise, generateScaleExercise, parseProgression, type ExerciseDirection, type ExerciseHands, type ExerciseNoteValue, type LeftHandPattern, type ProgressionId } from "./exercises";
 import { LearnSurface, useLearn, useLearnController } from "./LearnPage";
+import type { LearnStore } from "./learnStore";
 
 const labelRoot = (root: string) => root.replace("b", "♭").replace("#", "♯");
 
@@ -28,6 +29,8 @@ export function LearnPracticePage() {
   const progression = useAppSetting("learn.exercise.progression");
   const leftHand = useAppSetting("learn.exercise.leftHand");
   const qpm = useAppSetting("learn.exercise.qpm");
+  const custom = useAppSetting("learn.exercise.customProgression");
+  const progressionHands = useAppSetting("learn.exercise.progressionHands");
   const [workId, setWorkId] = useState("");
   const [songSet, setSongSet] = useState<readonly SetChord[] | null>(null);
   const [songError, setSongError] = useState<string | null>(null);
@@ -66,65 +69,275 @@ export function LearnPracticePage() {
   const generated = useMemo(() => {
     if (type === "scale") return generateScaleExercise({ tonic, kind: scaleKind, octaves, direction, hands, noteValue, qpm });
     if (type === "arpeggio") return generateArpeggioExercise({ chord: chordRef(chordRoot, chordQuality), inversions: inversions === "all" ? "all" : Number(inversions), octaves, hands, noteValue, qpm });
-    if (type === "progression") return generateProgressionExercise({ tonic, progression, leftHand, qpm });
+    if (type === "progression") {
+      // A custom progression with nothing readable yet: no song (the header shows why).
+      if (progression === "custom" && !parseProgression(custom, tonic).chords.length) return null;
+      return generateProgressionExercise({ tonic, progression, custom, leftHand, qpm });
+    }
     if (type === "song" && songSet?.length) return generateProgressionExercise({ tonic, progression, leftHand, qpm }, songSet);
     return null;
-  }, [type, tonic, scaleKind, octaves, direction, hands, noteValue, qpm, chordRoot, chordQuality, inversions, progression, leftHand, songSet]);
+  }, [type, tonic, scaleKind, octaves, direction, hands, noteValue, qpm, chordRoot, chordQuality, inversions, progression, custom, leftHand, songSet]);
 
   useEffect(() => {
     if (!generated) return;
-    const identity = type === "song" ? { type, workId, leftHand } : type === "scale" ? { type, tonic, scaleKind, octaves, direction, hands, noteValue } : type === "arpeggio" ? { type, chordRoot, chordQuality, inversions, octaves, hands, noteValue } : { type, tonic, progression, leftHand };
+    const identity = type === "song" ? { type, workId, leftHand } : type === "scale" ? { type, tonic, scaleKind, octaves, direction, hands, noteValue } : type === "arpeggio" ? { type, chordRoot, chordQuality, inversions, octaves, hands, noteValue } : { type, tonic, progression, leftHand, ...(progression === "custom" ? { custom } : {}) };
     const id = `exercise:${JSON.stringify(identity)}`;
     store.openGenerated(id, generated.title, generated);
-    store.setHands(type === "progression" || type === "song" ? "both" : hands);
-  }, [store, generated, type, workId, leftHand, tonic, scaleKind, octaves, direction, hands, noteValue, chordRoot, chordQuality, inversions, progression]);
+    store.setHands(type === "progression" || type === "song" ? progressionHands : hands);
+  }, [store, generated, type, workId, leftHand, tonic, scaleKind, octaves, direction, hands, noteValue, chordRoot, chordQuality, inversions, progression, custom, progressionHands]);
 
   return (
     <div className="learn-practice-page">
-      <ExercisePicker works={works} workId={workId} onWork={setWorkId} />
+      <ExerciseHeader store={store} title={generated?.title ?? null} works={works} workId={workId} onWork={setWorkId} />
       {songError && <div className="learn-banner is-error">{songError}</div>}
       <LearnSurface store={store} header={<strong className="learn-exercise-title">{generated?.title ?? "Choose a song with chords"}</strong>} />
     </div>
   );
 }
 
-function ExercisePicker({ works, workId, onWork }: { works: WorkSummary[]; workId: string; onWork: (id: string) => void }) {
+const EXERCISES: { value: "scale" | "arpeggio" | "progression" | "song"; label: string }[] = [
+  { value: "scale", label: "Scale" },
+  { value: "arpeggio", label: "Arpeggio" },
+  { value: "progression", label: "Chord progression" },
+  { value: "song", label: "A song's chords" },
+];
+const PROGRESSIONS: { value: ProgressionId; label: string }[] = [
+  { value: "I-V-vi-IV", label: "I–V–vi–IV" },
+  { value: "ii-V-I", label: "ii–V–I" },
+  { value: "I-vi-IV-V", label: "I–vi–IV–V" },
+  { value: "12-bar-blues", label: "12-bar blues" },
+  { value: "i-VI-III-VII", label: "i–VI–III–VII" },
+  { value: "custom", label: "Custom…" },
+];
+const HAND_LABEL: Record<ExerciseHands, string> = { right: "Right hand", left: "Left hand", both: "Both hands" };
+
+/**
+ * The header: what you are practising, in one line, with each part changeable
+ * right there: Exercise, Key, Progression (or scale / chord), Hands, Tempo.
+ */
+function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnStore; title: string | null; works: WorkSummary[]; workId: string; onWork: (id: string) => void }) {
   const type = useAppSetting("learn.exercise.type");
   const tonic = useAppSetting("learn.exercise.tonic");
   const scaleKind = useAppSetting("learn.exercise.scaleKind");
   const octaves = useAppSetting("learn.exercise.octaves");
-  const hands = useAppSetting("learn.exercise.hands");
+  const exHands = useAppSetting("learn.exercise.hands");
+  const progressionHands = useAppSetting("learn.exercise.progressionHands");
   const noteValue = useAppSetting("learn.exercise.noteValue");
   const direction = useAppSetting("learn.exercise.direction");
   const chordRoot = useAppSetting("learn.exercise.chordRoot");
   const chordQuality = useAppSetting("learn.exercise.chordQuality");
   const inversions = useAppSetting("learn.exercise.inversions");
   const progression = useAppSetting("learn.exercise.progression");
+  const custom = useAppSetting("learn.exercise.customProgression");
   const leftHand = useAppSetting("learn.exercise.leftHand");
   const qpm = useAppSetting("learn.exercise.qpm");
+  const tempo = useLearn(store, (s) => s.tempo);
+  const chords = type === "progression" || type === "song";
+  const hands = chords ? progressionHands : exHands;
+  const parsed = type === "progression" && progression === "custom" ? parseProgression(custom, tonic) : null;
+  const keyLabel = parsed?.minor || (type === "progression" && progression === "i-VI-III-VII") ? `${TONIC_NAMES[tonic]} minor` : `${TONIC_NAMES[tonic]} major`;
+  const what =
+    type === "scale" ? SCALE_LABELS[scaleKind] : type === "arpeggio" ? `${labelRoot(chordRoot)} ${chordQuality.replace("-7", " 7th")}` : type === "song" ? works.find((w) => w.id === workId)?.title ?? "a song" : PROGRESSIONS.find((p) => p.value === progression)?.label.replace("…", "");
+  const summary = [EXERCISES.find((e) => e.value === type)?.label, type === "arpeggio" || type === "song" ? null : keyLabel, what, HAND_LABEL[hands], `${Math.round((qpm * tempo) / 100)} bpm`].filter(Boolean).join(" · ");
   return (
-    <div className="learn-exercise-picker" role="region" aria-label="Exercise picker">
-      <label>Exercise<select aria-label="Exercise" value={type} onChange={(event) => setAppSetting("learn.exercise.type", event.target.value as typeof type)}><option value="scale">Scale</option><option value="arpeggio">Arpeggio</option><option value="progression">Chord progression</option><option value="song">A song's chords</option></select></label>
-      {type === "song" ? (
-        <label>Song<select aria-label="Song chords" value={workId} onChange={(event) => onWork(event.target.value)}><option value="">Choose a song…</option>{works.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}</select></label>
-      ) : type === "arpeggio" ? <>
-        <label>Root<select aria-label="Chord root" value={chordRoot} onChange={(event) => setAppSetting("learn.exercise.chordRoot", event.target.value)}>{EXERCISE_CHORD_ROOTS.map((root) => <option key={root} value={root}>{labelRoot(root)}</option>)}</select></label>
-        <label>Chord<select aria-label="Chord quality" value={chordQuality} onChange={(event) => setAppSetting("learn.exercise.chordQuality", event.target.value as typeof chordQuality)}><option value="major">Major</option><option value="minor">Minor</option><option value="dominant-7">Dominant 7</option></select></label>
-        <label>Positions<select aria-label="Inversions" value={inversions} onChange={(event) => setAppSetting("learn.exercise.inversions", event.target.value as typeof inversions)}><option value="all">All inversions</option><option value="0">Root</option><option value="1">1st inversion</option><option value="2">2nd inversion</option><option value="3">3rd inversion</option></select></label>
-      </> : <>
-        <label>Key<select aria-label="Key" value={tonic} onChange={(event) => setAppSetting("learn.exercise.tonic", Number(event.target.value))}>{TONIC_NAMES.map((name, pc) => <option key={name} value={pc}>{name}</option>)}</select></label>
-        {type === "scale" ? <>
-          <label>Scale<select aria-label="Scale kind" value={scaleKind} onChange={(event) => setAppSetting("learn.exercise.scaleKind", event.target.value as ScaleKind)}>{SCALE_KINDS.map((kind) => <option key={kind} value={kind}>{SCALE_LABELS[kind]}</option>)}</select></label>
-          <label>Direction<select aria-label="Direction" value={direction} onChange={(event) => setAppSetting("learn.exercise.direction", event.target.value as ExerciseDirection)}><option value="up">Up</option><option value="down">Down</option><option value="upDown">Up & down</option></select></label>
-        </> : <label>Progression<select aria-label="Progression" value={progression} onChange={(event) => setAppSetting("learn.exercise.progression", event.target.value as ProgressionId)}><option value="I-V-vi-IV">I–V–vi–IV</option><option value="ii-V-I">ii–V–I</option><option value="I-vi-IV-V">I–vi–IV–V</option><option value="12-bar-blues">12-bar blues</option><option value="i-VI-III-VII">i–VI–III–VII</option></select></label>}
-      </>}
-      {(type === "scale" || type === "arpeggio") && <>
-        <label>Octaves<select aria-label="Octaves" value={octaves} onChange={(event) => setAppSetting("learn.exercise.octaves", event.target.value as "1" | "2")}><option value="1">1</option><option value="2">2</option></select></label>
-        <label>Hands<select aria-label="Exercise hands" value={hands} onChange={(event) => setAppSetting("learn.exercise.hands", event.target.value as ExerciseHands)}><option value="right">Right</option><option value="left">Left</option><option value="both">Both</option></select></label>
-        <label>Notes<select aria-label="Note value" value={noteValue} onChange={(event) => setAppSetting("learn.exercise.noteValue", event.target.value as ExerciseNoteValue)}><option value="quarter">Quarters</option><option value="eighth">Eighths</option><option value="sixteenth">Sixteenths</option></select></label>
-      </>}
-      {(type === "progression" || type === "song") && <label>Left hand<select aria-label="Left-hand pattern" value={leftHand} onChange={(event) => setAppSetting("learn.exercise.leftHand", event.target.value as LeftHandPattern)}><option value="root">Bass root</option><option value="broken">Broken chord</option></select></label>}
-      <label>Tempo<input aria-label="Exercise tempo" type="number" min={30} max={180} step={5} value={qpm} onChange={(event) => setAppSetting("learn.exercise.qpm", Number(event.target.value))} /> bpm</label>
-    </div>
+    <header className="learn-exercise-header" aria-label="What you are practising">
+      <p className="learn-exercise-summary" title={title ?? undefined}>
+        {summary}
+      </p>
+      <div className="learn-exercise-picker" role="region" aria-label="Exercise picker">
+        <label>
+          Exercise
+          <select aria-label="Exercise" value={type} onChange={(e) => setAppSetting("learn.exercise.type", e.target.value as typeof type)}>
+            {EXERCISES.map((x) => (
+              <option key={x.value} value={x.value}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {type === "song" ? (
+          <label>
+            Song
+            <select aria-label="Song chords" value={workId} onChange={(e) => onWork(e.target.value)}>
+              <option value="">Choose a song…</option>
+              {works.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : type === "arpeggio" ? (
+          <>
+            <label>
+              Root
+              <select aria-label="Chord root" value={chordRoot} onChange={(e) => setAppSetting("learn.exercise.chordRoot", e.target.value)}>
+                {EXERCISE_CHORD_ROOTS.map((root) => (
+                  <option key={root} value={root}>
+                    {labelRoot(root)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Chord
+              <select aria-label="Chord quality" value={chordQuality} onChange={(e) => setAppSetting("learn.exercise.chordQuality", e.target.value as typeof chordQuality)}>
+                <option value="major">Major</option>
+                <option value="minor">Minor</option>
+                <option value="dominant-7">Dominant 7</option>
+              </select>
+            </label>
+            <label>
+              Positions
+              <select aria-label="Inversions" value={inversions} onChange={(e) => setAppSetting("learn.exercise.inversions", e.target.value as typeof inversions)}>
+                <option value="all">All inversions</option>
+                <option value="0">Root</option>
+                <option value="1">1st inversion</option>
+                <option value="2">2nd inversion</option>
+                <option value="3">3rd inversion</option>
+              </select>
+            </label>
+          </>
+        ) : (
+          <>
+            <label>
+              Key
+              <select aria-label="Key" value={tonic} onChange={(e) => setAppSetting("learn.exercise.tonic", Number(e.target.value))}>
+                {TONIC_NAMES.map((name, pc) => (
+                  <option key={name} value={pc}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {type === "scale" ? (
+              <>
+                <label>
+                  Scale
+                  <select aria-label="Scale kind" value={scaleKind} onChange={(e) => setAppSetting("learn.exercise.scaleKind", e.target.value as ScaleKind)}>
+                    {SCALE_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {SCALE_LABELS[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Direction
+                  <select aria-label="Direction" value={direction} onChange={(e) => setAppSetting("learn.exercise.direction", e.target.value as ExerciseDirection)}>
+                    <option value="up">Up</option>
+                    <option value="down">Down</option>
+                    <option value="upDown">Up & down</option>
+                  </select>
+                </label>
+              </>
+            ) : (
+              <label>
+                Progression
+                <select aria-label="Progression" value={progression} onChange={(e) => setAppSetting("learn.exercise.progression", e.target.value as ProgressionId)}>
+                  {PROGRESSIONS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {parsed && <CustomProgression value={custom} errors={parsed.errors} count={parsed.chords.length} />}
+          </>
+        )}
+        <label>
+          Hands
+          <select
+            aria-label="Exercise hands"
+            value={hands}
+            onChange={(e) => setAppSetting(chords ? "learn.exercise.progressionHands" : "learn.exercise.hands", e.target.value as ExerciseHands)}
+            title={chords ? "Which hand you play (the other is shown and can be played for you with Other hand)" : "Which hands the exercise is written for"}
+          >
+            {chords ? (
+              <>
+                <option value="both">Both</option>
+                <option value="right">Right (chords)</option>
+                <option value="left">Left (bass)</option>
+              </>
+            ) : (
+              <>
+                <option value="right">Right</option>
+                <option value="left">Left</option>
+                <option value="both">Both</option>
+              </>
+            )}
+          </select>
+        </label>
+        <label>
+          Tempo
+          <span className="learn-exercise-tempo">
+            <input aria-label="Exercise tempo" type="number" min={30} max={180} step={5} value={qpm} onChange={(e) => setAppSetting("learn.exercise.qpm", Number(e.target.value))} /> bpm
+            {tempo !== 100 && (
+              <span className="hint" title="The tempo slider in the bar below plays it slower or faster">
+                {" "}
+                × {tempo}% = {Math.round((qpm * tempo) / 100)}
+              </span>
+            )}
+          </span>
+        </label>
+        {(type === "scale" || type === "arpeggio") && (
+          <>
+            <label>
+              Octaves
+              <select aria-label="Octaves" value={octaves} onChange={(e) => setAppSetting("learn.exercise.octaves", e.target.value as "1" | "2")}>
+                <option value="1">1</option>
+                <option value="2">2</option>
+              </select>
+            </label>
+            <label>
+              Notes
+              <select aria-label="Note value" value={noteValue} onChange={(e) => setAppSetting("learn.exercise.noteValue", e.target.value as ExerciseNoteValue)}>
+                <option value="quarter">Quarters</option>
+                <option value="eighth">Eighths</option>
+                <option value="sixteenth">Sixteenths</option>
+              </select>
+            </label>
+          </>
+        )}
+        {chords && (
+          <label>
+            Left hand
+            <select aria-label="Left-hand pattern" value={leftHand} onChange={(e) => setAppSetting("learn.exercise.leftHand", e.target.value as LeftHandPattern)}>
+              <option value="root">Bass root</option>
+              <option value="broken">Broken chord</option>
+            </select>
+          </label>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/** Custom progression: type numerals or chord names; applied as you type (debounced). */
+function CustomProgression({ value, errors, count }: { value: string; errors: string[]; count: number }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  useEffect(() => {
+    if (draft === value) return;
+    const t = window.setTimeout(() => setAppSetting("learn.exercise.customProgression", draft), 400);
+    return () => window.clearTimeout(t);
+  }, [draft, value]);
+  return (
+    <label className="learn-custom-progression">
+      Custom progression
+      <input
+        aria-label="Custom progression"
+        type="text"
+        value={draft}
+        placeholder="I vi ii V7  or  C Am F G7"
+        spellCheck={false}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && setAppSetting("learn.exercise.customProgression", draft)}
+      />
+      <span className={errors.length ? "learn-custom-error" : "hint"}>
+        {errors.length ? `Not understood: ${errors.join(", ")}` : count ? `${count} chord${count === 1 ? "" : "s"}, one per measure` : "Numerals (I vi ii V7, i ♭VI ♭III ♭VII) or chord names (C Am F G7)"}
+      </span>
+    </label>
   );
 }

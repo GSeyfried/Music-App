@@ -112,6 +112,15 @@
   min-width: 150px;
 }
 
+/* Play along: Practice header: the summary line, then each part changeable. */
+.learn-exercise-header { display: grid; gap: 6px; margin-bottom: 8px; }
+.learn-exercise-summary { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.learn-exercise-tempo { display: inline-flex; align-items: center; gap: 4px; color: var(--text, inherit); font-size: 0.9rem; }
+.learn-exercise-tempo input { width: 64px; }
+.learn-custom-progression input { min-width: 220px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.learn-custom-progression .hint, .learn-custom-error { font-size: 0.72rem; }
+.learn-custom-error { color: #ef4444; }
+
 /* Key and scale panel */
 .learn-key p { margin: 4px 0; }
 .learn-key summary { cursor: pointer; font-size: 12px; color: var(--muted, inherit); }

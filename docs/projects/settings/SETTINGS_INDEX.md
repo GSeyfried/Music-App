@@ -1012,6 +1012,8 @@ of being listed here.
 | `learn.exercise.chordRoot` | Arpeggio root | Written root of the chord-library arpeggio. | C | app | Play along: Practice | exists |
 | `learn.exercise.chordQuality` | Arpeggio chord | Major, minor or dominant-seventh voicing from the chord library. | Major | app | Play along: Practice | exists |
 | `learn.exercise.inversions` | Arpeggio inversions | All valid positions or one selected inversion. | All inversions | app | Play along: Practice | exists |
+| `learn.exercise.customProgression` | Custom progression | Text for the Custom… progression: Roman numerals (I vi ii V7, i ♭VI ♭III ♭VII) or chord names (C Am F G7); one chord per measure. | I vi ii V7 | app | Play along: Practice header (`parseProgression` in `src/learn/exercises.ts`) | internal (edited in the header) |
+| `learn.exercise.progressionHands` | Chord chart hands | Which hand you play in progressions / song chords: both, right (chords), left (bass). | Both | app | Play along: Practice header | exists |
 | `learn.exercise.progression` | Chord progression | Common chord chart generated in the selected key. | I–V–vi–IV | app | Play along: Practice | exists |
 | `learn.exercise.leftHand` | Progression left hand | Held bass root or root–fifth–octave broken pattern. | Bass root | app | Play along: Practice | exists |
 | `learn.exercise.qpm` | Exercise tempo | Base quarter-note tempo before the learning page's tempo percentage. | 60 bpm | app | Play along: Practice | exists |

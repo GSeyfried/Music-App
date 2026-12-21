@@ -248,6 +248,16 @@ progression's own Roman numeral, else worked out in the key (`harmonyOf`).
 Library songs do not get these labels yet (PENDING: from MusicXML chord
 symbols, or inferred).
 
+**Header.** Play along: Practice opens with a header: a one-line summary
+("Chord progression · C major · I–V–vi–IV · Both hands · 60 bpm") and the
+controls for each part: Exercise, Key, Progression / Scale / Chord, Hands,
+Tempo (bpm, times the tempo slider), then Octaves, Notes, Left hand.
+Progressions have **Custom…**: Roman numerals in the key (`I vi ii V7`,
+`vii°`, `i ♭VI ♭III ♭VII`; a written ♭/♯ is relative to the major scale) or
+chord names (`C Am Fmaj7 G7`; suffixes from the chord catalog), one chord per
+measure; unreadable tokens are listed (`parseProgression`). Hands for chord
+charts: both, right (chords) or left (bass) (`learn.exercise.progressionHands`).
+
 ## Hardware checks (need the keyboard)
 
 - [ ] Hot-plug: unplug and replug the CT-S1 while the app runs. It should
