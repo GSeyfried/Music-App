@@ -87,6 +87,27 @@ so you can move between lessons without leaving full screen. Also in full screen
 collapsible **Learn** pill (`learn.fullscreenLearnOpen`) shows the
 exercise's explanation and, live, the chord you are holding.
 
+## Guided lessons and the coach
+
+- **Guided lessons** (`src/learn/fundamentals/lessons/`): 13 modules → trainings
+  (a, b, c…) → steps. Each step is a Fundamentals exercise in a named key and
+  hands, with words before (`say`), after a good pass (`praise`) and after a
+  hard one (`tip`), freshly seeded every visit. The teaching plan is
+  [LESSON_PLAN.md](LESSON_PLAN.md); `npx tsx scripts/check-lessons.ts` and the
+  "guided lessons" test check every step (real exercise, generates, the named
+  hands play, single-chord steps start on their key).
+- **The coach** (`fundamentals/coachRules.ts`, thresholds `learn.coach.*`)
+  listens to every pass: ≥ 5 % wrong keys → slower; chord changes ≥ 0.2 s
+  late → slower and loop the slowest change; loose timing → slower; rough →
+  much slower and Wait for me; clean → faster, Play instead of Wait, next
+  step or a new key. With `learn.coach.auto` the tempo / mode change is
+  applied before the next pass. Lessons advance only after a good pass.
+- **Review**: [PURPOSE_REVIEW.md](PURPOSE_REVIEW.md) scores every module,
+  unit and training for clarity of purpose; fixed so far: inversion cycles
+  climb in every key, random inversions vary, sus / ninth chords keep their
+  quality on scale degrees, steps apply chord qualities / measures / texture,
+  rhythm exercises respect the hands, on-the-key triad exercises for lessons.
+
 ## Views, full screen and fingering
 
 - **Sheet music or falling notes.** `songScore.ts` turns a generated

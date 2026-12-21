@@ -3,6 +3,7 @@ import { generateProgressionExercise } from "../exercises";
 import { JUDGE_DEFAULTS, PlayJudge, WaitJudge, waitSteps } from "../judge";
 import type { SongNote } from "../song";
 import {
+  DEFAULT_FUNDAMENTALS_CONFIG,
   diatonicChords,
   FUNDAMENTALS_MODULES,
   FUNDAMENTALS_REGISTRY,
@@ -360,5 +361,41 @@ describe("diatonic chord exercises", () => {
     expect(names("inversions.first-inversion", 0)[2]).toBe("Em/G iii6");
     expect(names("inversions.second-inversion", 0)[0]).toBe("C/G I64");
     expect(names("inversions.complete-inversion-cycle-up-one-octave-and-back", 0).slice(0, 2)).toEqual(["C root position", "C/E 1st inversion"]);
+  });
+});
+
+describe("guided lessons", () => {
+  it("every step names a real exercise and generates; slugs are unique; navigation walks every step", async () => {
+    const { GUIDED, ALL_TRAININGS, nextGuided } = await import("./lessons");
+    const slugs = new Set<string>();
+    let total = 0;
+    for (const m of GUIDED)
+      for (const t of m.trainings) {
+        expect(slugs.has(t.slug), t.slug).toBe(false);
+        slugs.add(t.slug);
+        for (const st of t.steps) {
+          total++;
+          const d = getFundamentalsDefinition(st.id);
+          expect(d, `${t.slug}: ${st.id}`).toBeTruthy();
+          expect(st.say.length, t.slug).toBeGreaterThan(10);
+          const g = generateFundamental({ ...DEFAULT_FUNDAMENTALS_CONFIG, ...d!.defaults, ...(st.config ?? {}), exerciseId: st.id, tonic: st.tonic ?? 0, scaleKind: st.scaleKind ?? "major", hands: st.hands ?? "right", seed: 3 });
+          expect(g.song.notes.length, `${t.slug}: ${st.id}`).toBeGreaterThan(0);
+          // The hands the step names are the hands that play.
+          if (st.hands === "left" || st.hands === "right") expect(g.song.notes.some((n) => n.hand === st.hands), `${t.slug}: ${st.id} has no ${st.hands}-hand notes`).toBe(true);
+          // A step on one chord shape in a key starts on that key's note.
+          if (d!.spec.kind === "chords" && d!.spec.roots === "fixed" && st.tonic !== undefined && g.song.notes.length) {
+            const lowest = Math.min(...g.song.notes.filter((n) => n.start < 0.01).map((n) => n.midi));
+            const pcs = g.song.notes.filter((n) => n.start < 0.01).map((n) => ((n.midi % 12) + 12) % 12);
+            expect(pcs.includes(st.tonic) || lowest % 12 === st.tonic, `${t.slug}: ${st.id} does not start on key ${st.tonic}`).toBe(true);
+          }
+        }
+      }
+    let at: { training: string; step: number } | null = { training: ALL_TRAININGS[0].slug, step: 0 };
+    let walked = 0;
+    while (at) {
+      walked++;
+      at = nextGuided(at);
+    }
+    expect(walked).toBe(total);
   });
 });

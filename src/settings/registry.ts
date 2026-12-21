@@ -774,7 +774,22 @@ export interface AppSettings extends EffectParamSettings {
   "learn.theory": boolean;
   "learn.sidebar": boolean;
   "learn.doubleClickFullscreen": boolean;
+  "learn.coach.wrongRateSlower": number;
+  "learn.coach.changeSlowMs": number;
+  "learn.coach.timingOk": number;
+  "learn.coach.roughAccuracy": number;
+  "learn.coach.greatAccuracy": number;
+  "learn.coach.slowerStep": number;
+  "learn.coach.fasterStep": number;
+  /** Apply the coach's tempo / mode suggestion automatically before the next pass. */
+  "learn.coach.auto": boolean;
+  /** Show the feedback card after passes outside guided lessons. */
+  "learn.coach.feedback": boolean;
   "learn.fullscreenHeader": boolean;
+  /** Largest note-name size on the falling bars (px); names shrink to fit narrow bars. */
+  "learn.noteLabelMaxPx": number;
+  /** The keyboard under sheet music: hidden, only what you play (the right key shows after a mistake), or lit like falling notes. */
+  "learn.scoreKeyboard": "hidden" | "played" | "guide";
   "learn.fullscreenLearnOpen": boolean;
   "learn.fullscreenHelp": boolean;
   "learn.helpPauses": boolean;
@@ -1363,7 +1378,18 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.theory": false,
   "learn.sidebar": true,
   "learn.doubleClickFullscreen": true,
+  "learn.coach.wrongRateSlower": 5,
+  "learn.coach.changeSlowMs": 200,
+  "learn.coach.timingOk": 85,
+  "learn.coach.roughAccuracy": 70,
+  "learn.coach.greatAccuracy": 95,
+  "learn.coach.slowerStep": 15,
+  "learn.coach.fasterStep": 10,
+  "learn.coach.auto": true,
+  "learn.coach.feedback": true,
   "learn.fullscreenHeader": true,
+  "learn.noteLabelMaxPx": 18,
+  "learn.scoreKeyboard": "played",
   "learn.fullscreenLearnOpen": false,
   "learn.fullscreenHelp": true,
   "learn.helpPauses": true,
@@ -5967,6 +5993,40 @@ export const SETTINGS: SettingDef[] = [
       { value: "hide", label: "Hide" },
       { value: "dim", label: "Show dimmed" },
     ],
+  },
+  {
+    id: "learn.scoreKeyboard", source: "app", kind: "choice", label: "Keyboard with sheet music", description: "With sheet music alone the point is reading: Hidden removes the keyboard; What you played shows only the keys you press, and the right key only after a mistake; Guide lights the next notes as with falling notes.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "played", label: "What you played" }, { value: "hidden", label: "Hidden" }, { value: "guide", label: "Guide (lit next notes)" }],
+  },
+  {
+    id: "learn.coach.wrongRateSlower", source: "app", kind: "number", min: 0, max: 50, step: 1, label: "Coach: slow down when wrong keys reach", description: "After a pass, the coach suggests slowing down when wrong keys are at least this % of the notes.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.changeSlowMs", source: "app", kind: "number", min: 50, max: 1000, step: 10, label: "Coach: late chord changes", description: "Chord / hand-position changes landing this many ms late on average count as slow transitions: slow down and loop the slowest change.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.timingOk", source: "app", kind: "number", min: 0, max: 100, step: 1, label: "Coach: timing good enough", description: "In Play, timing below this % in time suggests slowing down.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.roughAccuracy", source: "app", kind: "number", min: 0, max: 100, step: 1, label: "Coach: rough pass below", description: "Note accuracy below this % is a rough pass: much slower, Wait for me, loop the trouble spot.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.greatAccuracy", source: "app", kind: "number", min: 50, max: 100, step: 1, label: "Coach: great pass from", description: "Note accuracy from this % (with few wrong keys and good changes) is a great pass: faster, next step or a new key.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.slowerStep", source: "app", kind: "number", min: 5, max: 50, step: 5, label: "Coach: slow-down step", description: "Tempo points the coach takes off (twice this for a rough pass).", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.fasterStep", source: "app", kind: "number", min: 5, max: 50, step: 5, label: "Coach: speed-up step", description: "Tempo points the coach adds after a great pass.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.coach.feedback", source: "app", kind: "bool", label: "Feedback after each pass", description: "Outside guided lessons too, Fundamentals shows how the pass went (great / good / getting there / rough), why (wrong keys, late chord changes, timing) and what to do next.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.coach.auto", source: "app", kind: "bool", label: "Coach adjusts automatically", description: "After each pass in Fundamentals, apply the coach's suggestion (slower, faster, Play, Wait for me) before the next one; the card says what changed. Off: the suggestions are buttons only.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.noteLabelMaxPx", source: "app", kind: "number", min: 10, max: 32, step: 1, label: "Note name size on falling notes", description: "The largest size for note names on the falling bars; names shrink to fit narrow bars. Fingers show in a round badge above the name.", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
     id: "learn.fullscreenHeader", source: "app", kind: "bool", label: "Header in full screen", description: "A thin line on top in full screen: the exercise and key with quick controls, the chord now (name and numeral) and next, the chord you are holding, the measure, mode and tempo.", category: "Falling notes", tier: "daily", scope: "app",

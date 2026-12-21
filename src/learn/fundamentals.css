@@ -181,3 +181,22 @@
 .fundamentals-end { display: inline-flex; align-items: center; gap: 4px; }
 
 .fundamentals-browse { margin: 0 16px 24px; }
+
+/* Guided lessons list */
+.guided { margin: 0 16px 16px; display: grid; gap: 14px; }
+.guided-head { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.guided-head h3 { margin: 0; }
+.guided-head p { margin: 2px 0 0; }
+.guided-continue { border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.guided-module h4 { margin: 0; font-size: 15px; }
+.guided-module > p { margin: 2px 0 6px; }
+.guided-trainings { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.guided-trainings button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.guided-trainings button:hover { border-color: var(--accent); }
+.guided-trainings li[data-here] button { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.guided-letter { width: 20px; color: var(--text-muted); font-weight: 600; }
+.guided-title { flex: 1; }
+.guided-steps { display: inline-flex; gap: 3px; }
+.guided-steps i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+.guided-steps i[data-done] { background: var(--accent); }
+.learn-coach-mini[data-primary] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

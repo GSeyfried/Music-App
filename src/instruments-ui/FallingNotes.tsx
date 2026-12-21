@@ -6,6 +6,7 @@
 // supplies the clock, so playback, score following and waiting all drive it.
 
 import { useRef } from "react";
+import { useAppSetting } from "../settings/appSettings";
 import { readCanvasTheme, themeVersion, type CanvasTheme } from "../lib/theme";
 import { beginCanvas, useFrame } from "../lib/useFrame";
 import { isBlack, keyRect, whiteCount } from "./keyboardGeometry";
@@ -155,6 +156,9 @@ export function FallingNotes({
   const longest = useRef<{ notes: readonly FallingNote[]; value: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const theme = useRef<CanvasTheme | null>(null);
+  const labelMaxSetting = useAppSetting("learn.noteLabelMaxPx");
+  const labelMaxRef = useRef(labelMaxSetting);
+  labelMaxRef.current = labelMaxSetting;
   const themeSeen = useRef(-1);
   useFrame(() => {
     const c = canvas.current;
@@ -164,6 +168,7 @@ export function FallingNotes({
       themeSeen.current = themeVersion();
     }
     const th = theme.current;
+    const labelMax = labelMaxRef.current;
     const f = beginCanvas(c, th.bg);
     if (!f) return;
     const { ctx, width, height: h } = f;
@@ -254,10 +259,7 @@ export function FallingNotes({
         ctx.strokeRect(r.x + 1.5, r.y + 1.5, Math.max(0, r.w - 3), Math.max(0, r.h - 3));
         ctx.setLineDash([]);
       }
-      if (n.label && r.w >= 12 && r.h >= 14) {
-        ctx.fillStyle = th.bg;
-        ctx.fillText(n.label, r.x + r.w / 2, Math.min(h - 2, r.y + r.h - 2));
-      }
+      if (n.label && r.w >= 10 && r.h >= 12) drawNoteLabel(ctx, n.label, r, h, th, st?.color ?? n.color ?? th.pitch, labelMax);
     }
     // Marks (wrong keys): a short bar at the time the key was struck.
     if (marks) {
@@ -296,4 +298,39 @@ export function FallingNotes({
     ctx.fillRect(0, h - strikeWidth, width, strikeWidth);
   });
   return <canvas ref={canvas} className="falling-notes" style={{ height: fill ? "100%" : height, width: "100%", display: "block" }} role="img" aria-label={label} />;
+}
+
+/**
+ * A bar's label, readable: the note name as large as the bar allows (up to
+ * `max` px) at the bottom of the bar, and a finger number ("C 3") in a round
+ * badge above it.
+ */
+function drawNoteLabel(ctx: CanvasRenderingContext2D, label: string, r: { x: number; y: number; w: number; h: number }, h: number, th: CanvasTheme, barColor: string, max: number) {
+  const parts = label.split(" ");
+  const finger = parts.length > 1 && /^[1-5]$/.test(parts[parts.length - 1]) ? parts.pop()! : null;
+  const name = parts.join(" ");
+  const size = Math.max(10, Math.min(max, r.w * 0.6, r.h - 4));
+  const cx = r.x + r.w / 2;
+  const base = Math.min(h - 3, r.y + r.h - 3);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `700 ${Math.round(size)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.fillStyle = th.bg;
+  if (name) ctx.fillText(name, cx, base);
+  if (finger && r.h >= size * 2.6) {
+    const rad = Math.max(7, Math.min(size * 0.62, r.w / 2 - 1));
+    const cy = base - size - rad - 2;
+    if (cy - rad >= r.y) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = th.bg;
+      ctx.fill();
+      ctx.font = `800 ${Math.round(rad * 1.3)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = barColor;
+      ctx.fillText(finger, cx, cy + 1);
+    }
+  }
+  ctx.restore();
 }

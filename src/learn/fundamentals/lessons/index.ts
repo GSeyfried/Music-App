@@ -1,11 +1,13 @@
 // The guided curriculum: modules → trainings → steps, in teaching order.
 
 import { MODULES_1_3 } from "./module01-03";
+import { MODULES_4_8 } from "./module04-08";
+import { MODULES_9_13 } from "./module09-13";
 import type { GuidedModule, GuidedStep, Training } from "./types";
 
 export type { GuidedModule, GuidedStep, Training } from "./types";
 
-export const GUIDED: readonly GuidedModule[] = [...MODULES_1_3].sort((a, b) => a.number - b.number);
+export const GUIDED: readonly GuidedModule[] = [...MODULES_1_3, ...MODULES_4_8, ...MODULES_9_13].sort((a, b) => a.number - b.number);
 
 export const ALL_TRAININGS: readonly (Training & { module: GuidedModule })[] = GUIDED.flatMap((m) => m.trainings.map((t) => ({ ...t, module: m })));
 

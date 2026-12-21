@@ -27,6 +27,24 @@ function renderApp() {
 const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("Practice hub", () => {
+  it("Fundamentals guided lessons: Start opens step 1 with the coach card; Next step walks the training", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along: Fundamentals/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Start: Half steps/ }));
+    await waitFor(() => expect(getAppSetting("learn.fundamentals.view")).toBe("practice"));
+    expect(getAppSetting("learn.fundamentals.exercise")).toBe("intervals.half-steps");
+    expect(getAppSetting("learn.fundamentals.guided")).toBe("m1-half-steps#0");
+    const coach = await screen.findByRole("note", { name: "Lesson" });
+    expect(within(coach).getByText(/Start on C/)).toBeTruthy();
+    fireEvent.click(within(coach).getByRole("button", { name: /Next step/ }));
+    await waitFor(() => expect(getAppSetting("learn.fundamentals.guided")).toBe("m1-half-steps#1"));
+    expect(getAppSetting("learn.fundamentals.tonic")).toBe(4);
+    expect(await screen.findByText(/no black key between E and F/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("note", { name: "Lesson" })).getByRole("button", { name: "Leave lesson" }));
+    await waitFor(() => expect(screen.queryByRole("note", { name: "Lesson" })).toBeNull());
+  });
+
   it("opens Play along: Fundamentals with its picker, options, Learn panel and the shared player", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));

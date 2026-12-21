@@ -11,7 +11,7 @@ import { useEngineClient, useEngineState } from "../engine/EngineContext";
 import { useNavPage } from "../nav/NavContext";
 import { Button, Segmented } from "../components/ui/controls";
 import { ToolOptions } from "../components/ui/ToolOptions";
-import { DigitalKeyboard } from "../instruments-ui/DigitalKeyboard";
+import { DigitalKeyboard, type DigitalKeyState } from "../instruments-ui/DigitalKeyboard";
 import { FallingNotes, type ChordLabel, type FallingNote, type GridLine } from "../instruments-ui/FallingNotes";
 import { useMidiEvents } from "../instruments-ui/heldNotes";
 import { pageKeyBlocked } from "../lib/shortcuts";
@@ -22,6 +22,7 @@ import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSett
 import { pitchLabel } from "../score/text";
 import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
 import { keyInfo } from "./harmony";
+import { chordInfo, numeralRole } from "./chordInfo";
 import type { Diagnosis } from "./diagnosis";
 import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast, extendBy, shiftForward } from "./sections";
 import { ScoreView } from "../score/ScoreView";
@@ -162,6 +163,7 @@ export function LearnSurface({
   fullscreenNav,
   view,
   fullscreenHeader,
+  coach,
 }: {
   store: LearnStore;
   header: ReactNode;
@@ -175,6 +177,8 @@ export function LearnSurface({
   view?: StageView;
   /** Left side of the thin full-screen header (title, key, page controls). */
   fullscreenHeader?: ReactNode;
+  /** A teaching card over the stage (guided lessons), in and out of full screen. */
+  coach?: ReactNode;
 }) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
@@ -185,7 +189,7 @@ export function LearnSurface({
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
-        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} nav={fullscreenNav} view={view} />
+        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} nav={fullscreenNav} view={view} coach={coach} />
         {sidebar && !full && <Sidebar store={store} />}
       </div>
       <Controls store={store} full={full} onExitFull={() => setFull(false)} extra={controlsExtra} />
@@ -488,8 +492,11 @@ function SectionBar({ store }: { store: LearnStore }) {
 
 // ---- the stage ---------------------------------------------------------------------------
 
-function Stage({ store, onToggleFull, full, info, nav, view }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode; nav?: { label: string; render: (close: () => void) => ReactNode }; view?: StageView }) {
+function Stage({ store, onToggleFull, full, info, nav, view, coach }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode; nav?: { label: string; render: (close: () => void) => ReactNode }; view?: StageView; coach?: ReactNode }) {
   const display: StageDisplay = view?.score ? view.display : "falling";
+  // Sheet music alone is reading practice: the keyboard must not give the answer away.
+  const reading = display === "score";
+  const scoreKeys = useAppSetting("learn.scoreKeyboard");
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     if (!navOpen) return;
@@ -656,7 +663,7 @@ function Stage({ store, onToggleFull, full, info, nav, view }: { store: LearnSto
         )}
         {song && view?.score && display !== "falling" && (
           <div className="learn-score-pane" data-display={display}>
-            <ScoreCursor store={store} score={view.score} />
+            <ScoreCursor store={store} score={view.score} large={display === "score"} />
           </div>
         )}
         {song && display !== "score" ? (
@@ -689,12 +696,31 @@ function Stage({ store, onToggleFull, full, info, nav, view }: { store: LearnSto
             {countBeat}
           </div>
         )}
+        {coach && <div className="learn-coach-slot" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>{coach}</div>}
         {full && <FullscreenHelp store={store} />}
         {full && info && <FullscreenLearn store={store}>{info}</FullscreenLearn>}
       </div>
-      <DigitalKeyboard className="learn-keys" low={range[0]} high={range[1]} states={keyStates} keyColors={keyColors} labels="c" label="Keyboard: lit keys are the next notes (left/right hand colours)" />
+      {!(reading && scoreKeys === "hidden") && (
+        <DigitalKeyboard
+          className="learn-keys"
+          low={range[0]}
+          high={range[1]}
+          states={reading && scoreKeys === "played" ? playedOnly(keyStates) : keyStates}
+          keyColors={reading && scoreKeys === "played" ? undefined : keyColors}
+          labels="c"
+          label={reading ? "Keyboard: the keys you play; after a wrong note, the right one" : "Keyboard: lit keys are the next notes (left/right hand colours)"}
+        />
+      )}
     </div>
   );
+}
+
+/** Keyboard states for reading: pressed / right / wrong keys only; the target shows only after a wrong key. */
+function playedOnly(states: ReadonlyMap<number, DigitalKeyState>): ReadonlyMap<number, DigitalKeyState> {
+  const out = new Map<number, DigitalKeyState>();
+  const missed = [...states.values()].includes("wrong");
+  for (const [k, v] of states) if (v === "pressed" || v === "correct" || v === "wrong" || (missed && v === "target")) out.set(k, v);
+  return out;
 }
 
 /**
@@ -709,7 +735,8 @@ function FullscreenHeader({ store, children }: { store: LearnStore; children?: R
   const measure = useLearn(store, (s) => s.measure);
   const tempo = useLearn(store, (s) => s.tempo);
   const mode = useLearn(store, (s) => s.mode);
-  const [chord, setChord] = useState<{ name: string; numeral: string; next?: string } | null>(null);
+  const [chord, setChord] = useState<{ index: number; name: string; numeral: string; next?: string } | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
   useEffect(() => {
     if (!song?.chords?.length) {
       setChord(null);
@@ -719,40 +746,93 @@ function FullscreenHeader({ store, children }: { store: LearnStore; children?: R
     const tick = () => {
       const pos = store.position();
       const chords = song.chords!;
-      const i = chords.findIndex((c) => pos >= c.time - 0.05 && pos < c.end - 0.05);
-      const now = i >= 0 ? chords[i] : chords.find((c) => c.time > pos) ?? null;
+      let i = chords.findIndex((c) => pos >= c.time - 0.05 && pos < c.end - 0.05);
+      if (i < 0) i = chords.findIndex((c) => c.time > pos);
+      const now = i >= 0 ? chords[i] : null;
       const after = i >= 0 ? chords[i + 1] : null;
-      const key = `${now?.name}|${now?.numeral}|${after?.name}`;
+      const key = `${i}|${now?.name}|${after?.name}`;
       if (key === last) return;
       last = key;
-      setChord(now ? { name: now.name, numeral: now.numeral, next: after?.name } : null);
+      setChord(now ? { index: i, name: now.name, numeral: now.numeral, next: after?.name } : null);
     };
     tick();
     const t = window.setInterval(tick, 100);
     return () => window.clearInterval(t);
   }, [store, song]);
+  // Everything the theory library knows about the chord now (from its notes), on click.
+  const info = useMemo(() => {
+    if (!infoOpen || !song?.chords || !chord) return null;
+    const c = song.chords[chord.index];
+    const midis = song.notes.filter((n) => n.start >= c.time - 0.01 && n.start < c.end - 0.01).map((n) => n.midi);
+    const m = song.measures.find((x) => x.start <= c.time + 1e-6 && x.end > c.time) ?? song.measures[0];
+    return chordInfo(midis, m?.keyFifths ?? 0, c.numeral);
+  }, [infoOpen, song, chord]);
   if (!enabled) return null;
+  const role = numeralRole(chord?.numeral)?.role;
+  const keyM = song?.measures[Math.min(measure, (song?.measures.length ?? 1) - 1)];
+  const progress = song ? (measure + 1) / song.measures.length : 0;
   return (
     <div className="learn-fs-header" role="banner" aria-label="Exercise">
       <span className="learn-fs-left">{children}</span>
-      {chord && (
-        <span className="learn-fs-chord" title="Now, and what comes next">
-          <b>{chord.name}</b>
+      {chord ? (
+        <button type="button" className="learn-fs-chord" data-role={role} aria-expanded={infoOpen} onClick={() => setInfoOpen(!infoOpen)} title="About this chord: notes, variants, related chords">
+          <span className="learn-fs-chordname">{chord.name}</span>
           {chord.numeral && chord.numeral !== chord.name ? <span className="learn-fs-numeral">{chord.numeral}</span> : null}
-          {chord.next ? <span className="hint"> → {chord.next}</span> : null}
-        </span>
+          {chord.next && chord.next !== chord.name ? <span className="learn-fs-next">→ {chord.next}</span> : null}
+          <span className="learn-fs-more" aria-hidden>ⓘ</span>
+        </button>
+      ) : (
+        <span className="learn-fs-chord" data-empty>{keyM ? keyInfo(keyM.keyFifths, keyM.keyMinor)?.name ?? "" : ""}</span>
       )}
       <span className="learn-fs-right">
-        <span title="The chord you are holding">{harmony ? <>You: <b>{harmony.name}</b>{harmony.roman ? ` · ${harmony.roman}` : ""}</> : <span className="hint">You: —</span>}</span>
-        {song && <span className="hint">m. {measure + 1}/{song.measures.length}</span>}
-        <span className="hint">{MODES.find((m) => m.value === mode)?.label} · {tempo}%</span>
+        {harmony && (
+          <span className="learn-fs-chip" data-tone="you" title="The chord you are holding">
+            You <strong>{harmony.name}</strong>
+            {harmony.roman ? <em>{harmony.roman}</em> : null}
+          </span>
+        )}
+        {song && (
+          <span className="learn-fs-chip" title={`Measure ${measure + 1} of ${song.measures.length}`}>
+            <span className="learn-fs-meter" style={{ ["--p" as string]: progress }} />
+            {measure + 1}/{song.measures.length}
+          </span>
+        )}
+        <span className="learn-fs-chip" data-tone={mode}>
+          {MODES.find((m) => m.value === mode)?.label}
+          {tempo !== 100 ? <em>{tempo}%</em> : null}
+        </span>
       </span>
+      {infoOpen && (
+        <div className="learn-chord-info" role="dialog" aria-label="About this chord" onClick={(e) => e.stopPropagation()}>
+          {info ? (
+            <>
+              <div className="learn-chord-info-head">
+                <span className="learn-fs-chordname">{info.symbol}</span>
+                <span>{info.quality}</span>
+                <button type="button" className="learn-coach-mini" onClick={() => setInfoOpen(false)}>Close</button>
+              </div>
+              <dl>
+                <dt>Notes</dt><dd>{info.notes}</dd>
+                <dt>Built</dt><dd>{info.intervals} half steps</dd>
+                <dt>Played as</dt><dd>{info.position}</dd>
+                {info.role && (<><dt>In the key</dt><dd>{chord?.numeral} · {info.role}</dd></>)}
+              </dl>
+              <h5>Change one thing</h5>
+              <ul>{info.variants.map((v) => <li key={v.label}><b>{v.symbol}</b> <span>{v.label}</span> <i>{v.notes}</i></li>)}</ul>
+              <h5>Neighbours</h5>
+              <ul>{info.related.map((v) => <li key={v.label}><b>{v.symbol}</b> <span>{v.label}</span> <i>{v.notes}</i></li>)}</ul>
+            </>
+          ) : (
+            <p className="hint">No chord sounding here.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 /** The sheet music with a cursor on the next notes to play (follows the clock ~10×/s). */
-function ScoreCursor({ store, score }: { store: LearnStore; score: SongScore }) {
+function ScoreCursor({ store, score, large }: { store: LearnStore; score: SongScore; large: boolean }) {
   const [ids, setIds] = useState<string[] | null>(null);
   const selection = useLearn(store, (s) => s.selection);
   useEffect(() => {
@@ -777,7 +857,7 @@ function ScoreCursor({ store, score }: { store: LearnStore; score: SongScore }) 
       noteMarks={{}}
       selection={selection}
       onMeasureClick={(m, extend) => store.setSelection(extend ? { first: Math.min(selection.first, m), last: Math.max(selection.last, m) } : { first: m, last: m })}
-      fitMax={1.4}
+      fitMax={large ? 2.2 : 1.4}
       showLyrics={false}
       showDynamics={false}
       label="Sheet music of the exercise; the cursor marks the next notes to play"
@@ -916,6 +996,7 @@ function KeyPanel({ store }: { store: LearnStore }) {
 /** Full screen: right-click on the notes for the controls the full-screen bar does not show. */
 function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav, view, full = true }: { store: LearnStore; at: { x: number; y: number }; onClose: () => void; onExitFull: () => void; navLabel?: string; onNav?: () => void; view?: StageView; full?: boolean }) {
   const s = store.getSnapshot();
+  const scoreKeys = getAppSetting("learn.scoreKeyboard");
   const song = s.song;
   const n = song?.measures.length ?? 0;
   const len = s.selection.last - s.selection.first + 1;
@@ -927,11 +1008,27 @@ function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav, view,
         { id: "view:score", label: "Sheet music", enabled: true, checked: !view.auto && view.display === "score" },
         { id: "view:falling", label: "Falling notes", enabled: true, checked: !view.auto && view.display === "falling" },
         { id: "view:both", label: "Both", enabled: true, checked: !view.auto && view.display === "both" },
+        ...(view.display === "score"
+          ? ([["played", "Keyboard: what you played"], ["hidden", "Keyboard: hidden"], ["guide", "Keyboard: light the next notes"]] as const).map(([v, label], i) => ({ id: `keys:${v}`, label, enabled: true, checked: scoreKeys === v, separatorBefore: i === 0 }))
+          : []),
       ]
     : [];
   // Outside full screen the menu only offers the view.
   if (!full) {
-    return <ContextMenu label="View" x={at.x} y={at.y} items={viewItems} onSelect={(id) => view?.onDisplay(id.split(":")[1] as StageDisplay | "auto")} onClose={onClose} />;
+    return (
+      <ContextMenu
+        label="View"
+        x={at.x}
+        y={at.y}
+        items={viewItems}
+        onSelect={(id) => {
+          const [k, v] = id.split(":");
+          if (k === "keys") setAppSetting("learn.scoreKeyboard", v as "played" | "hidden" | "guide");
+          else view?.onDisplay(v as StageDisplay | "auto");
+        }}
+        onClose={onClose}
+      />
+    );
   }
   const items: MenuItem[] = [
     ...(navLabel ? [{ id: "nav", label: `${navLabel}…`, enabled: true }] : []),
@@ -974,6 +1071,7 @@ function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav, view,
         const [k, v] = id.split(":");
         if (k === "nav") onNav?.();
         else if (k === "view") view?.onDisplay(v as StageDisplay | "auto");
+        else if (k === "keys") setAppSetting("learn.scoreKeyboard", v as "played" | "hidden" | "guide");
         else if (k === "mode") store.setMode(v as LearnMode);
         else if (k === "hands") store.setHands(v as HandsChoice);
         else if (k === "tempo") store.setTempo(v === "100" ? 100 : s.tempo + Number(v));
@@ -1279,6 +1377,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.fullscreenHelp",
             "learn.fullscreenLearnOpen",
             "learn.fullscreenHeader",
+            "learn.scoreKeyboard",
             "learn.helpPauses",
             "learn.output",
             "learn.ladder.enabled",

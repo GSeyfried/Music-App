@@ -2,7 +2,7 @@
 // falling-notes player (LearnSurface / LearnStore). Only the content source
 // differs from Play along: Practice; see docs/projects/learn-songs/FUNDAMENTALS.md.
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../components/ui/controls";
 import { SCALE_KINDS, SCALE_LABELS, TONIC_NAMES } from "../practice/scales";
 import type { ScaleKind } from "../practice/types";
@@ -17,6 +17,7 @@ import {
   nextSeed,
   normalizeFundamentalsConfig,
   readProgress,
+  LESSON_DONE_ACCURACY,
   COURSE_TESTS,
   RECOMMENDED_PATH,
   recordFundamentalsPass,
@@ -32,6 +33,9 @@ import { PresetCards, type PresetCard } from "../components/ui/PresetCards";
 import { courseSteps, doneSet, FundamentalsCourse, stepAfter, upNext } from "./FundamentalsCourse";
 import { LearnSurface, useLearn, useLearnController, type StageDisplay } from "./LearnPage";
 import { songToScore } from "./songScore";
+import { FeedbackCard, GuidedCoach, GuidedLessons } from "./GuidedLessons";
+import { coachVerdict, type CoachAction, type CoachVerdict } from "./fundamentals/coachRules";
+import { guidedKey, nextGuided, parseGuided, stepAt, type GuidedAt } from "./fundamentals/lessons";
 import type { LearnSong } from "./song";
 import "./fundamentals.css";
 
@@ -60,6 +64,13 @@ function applyDefaults(defaults: Partial<FundamentalsConfig>) {
   if (defaults.voicing) set("learn.fundamentals.voicing", defaults.voicing);
   if (defaults.allowedInversions) set("learn.fundamentals.inversions", defaults.allowedInversions.join(","));
   if (defaults.holdCommonTones !== undefined) set("learn.fundamentals.holdCommonTones", defaults.holdCommonTones);
+  if (defaults.chordQualities) set("learn.fundamentals.chordQualities", defaults.chordQualities.join(","));
+  if (defaults.allowedDegrees) set("learn.fundamentals.scaleDegrees", defaults.allowedDegrees.join(","));
+  if (defaults.measures) set("learn.fundamentals.measures", defaults.measures);
+  if (defaults.texture) set("learn.fundamentals.texture", defaults.texture);
+  if (defaults.direction) set("learn.fundamentals.direction", defaults.direction);
+  if (defaults.melodyComplexity) set("learn.fundamentals.melodyComplexity", defaults.melodyComplexity);
+  if (defaults.difficulty) set("learn.fundamentals.difficulty", (["beginner", "developing", "intermediate", "advanced"] as const)[defaults.difficulty - 1]);
 }
 
 function displaySong(song: LearnSong, noteNames: boolean, conceptLabels: boolean): LearnSong {
@@ -106,6 +117,8 @@ export function FundamentalsPage() {
     view: useAppSetting("learn.fundamentals.view"),
     atEnd: useAppSetting("learn.fundamentals.atEnd"),
     display: useAppSetting("learn.fundamentals.display"),
+    guided: useAppSetting("learn.fundamentals.guided"),
+    guidedDone: useAppSetting("learn.fundamentals.guidedDone"),
   };
   const mod = FUNDAMENTALS_MODULES.find((m) => m.id === s.module) ?? FUNDAMENTALS_MODULES[0];
   const inModule = FUNDAMENTALS_REGISTRY.filter((d) => d.module === mod.module);
@@ -160,15 +173,36 @@ export function FundamentalsPage() {
   }, [generated]);
   const display: StageDisplay = s.display === "auto" ? definition.display : s.display;
 
+  // Guided lesson: the step in progress, active while its exercise is the one open.
+  const guidedAt = parseGuided(s.guided);
+  const guidedStep = guidedAt ? stepAt(guidedAt) : null;
+  const guidedActive = !!guidedStep && guidedStep.id === definition.id;
+  const [coachResult, setCoachResult] = useState<{ accuracy: number; good: boolean } | null>(null);
+  const [verdict, setVerdict] = useState<CoachVerdict | null>(null);
+  const [applied, setApplied] = useState<string | null>(null);
+  const coachThresholds = {
+    wrongRateSlower: useAppSetting("learn.coach.wrongRateSlower"),
+    changeSlowMs: useAppSetting("learn.coach.changeSlowMs"),
+    timingOk: useAppSetting("learn.coach.timingOk"),
+    roughAccuracy: useAppSetting("learn.coach.roughAccuracy"),
+    greatAccuracy: useAppSetting("learn.coach.greatAccuracy"),
+    slowerStep: useAppSetting("learn.coach.slowerStep"),
+    fasterStep: useAppSetting("learn.coach.fasterStep"),
+    minTempo: 40,
+    maxTempo: 150,
+  };
+  const coachAuto = useAppSetting("learn.coach.auto");
+  const feedbackOn = useAppSetting("learn.coach.feedback");
+
   // Open the exercise on the shared player. Visual hints never change its identity.
   useEffect(() => {
     if (!generated) return;
     const { exerciseId, tonic, scaleKind, seed, ...rest } = generated.config;
     const id = `fundamentals:${JSON.stringify({ exerciseId, tonic, scaleKind, seed, ...rest, fingerings: undefined })}`;
-    const judging = s.judging === "exact" ? { match: "exact" as const, free: false } : judgingFor(generated.validation);
+    const judging = guidedActive && guidedStep?.free ? { match: "any" as const, free: true } : s.judging === "exact" ? { match: "exact" as const, free: false } : judgingFor(generated.validation);
     store.openGenerated(id, `${generated.definition.title} · ${generated.keyName}`, displaySong(generated.song, s.noteNames, s.conceptLabels), judging);
     store.setHands(generated.config.hands);
-  }, [store, generated, s.noteNames, s.conceptLabels, s.judging]);
+  }, [store, generated, s.noteNames, s.conceptLabels, s.judging, guidedActive && guidedStep?.free]);
 
   // Record finished passes into Fundamentals progress (concept mastery + per-key execution).
   const lastPass = useLearn(store, (snap) => snap.lastPass);
@@ -183,6 +217,25 @@ export function FundamentalsPage() {
       generated.definition.stage === "integrate",
     );
     setAppSetting("learn.fundamentals.progress", next as unknown as Record<string, unknown>);
+    {
+      const snap = store.getSnapshot();
+      const v = coachVerdict(lastPass, { tempo: snap.tempo, mode: snap.mode, diagnosis: snap.diagnosis, free: guidedActive && !!guidedStep?.free, hasNext: !!(guidedActive ? guidedAt && nextGuided(guidedAt) : nextTarget) }, coachThresholds);
+      setVerdict(v);
+      // Dynamic: apply the tempo / mode suggestion for the next pass, and say so.
+      const first = v.actions[0];
+      if (coachAuto && (first.kind === "tempo" || first.kind === "mode") && v.grade !== "good") {
+        runAction(first, true);
+        setApplied(`Changed for the next pass: ${first.label}.`);
+      } else setApplied(null);
+    }
+    if (guidedActive && guidedAt) {
+      const good = !!guidedStep?.free || lastPass.noteAccuracy >= LESSON_DONE_ACCURACY;
+      setCoachResult({ accuracy: lastPass.noteAccuracy, good });
+      const key = guidedKey(guidedAt);
+      const done = getAppSetting("learn.fundamentals.guidedDone");
+      if (good && !done.includes(key)) setAppSetting("learn.fundamentals.guidedDone", [...done, key]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastPass, generated]);
 
   // At the end of a whole-exercise pass: continue to the next lesson when chosen.
@@ -190,6 +243,8 @@ export function FundamentalsPage() {
   useEffect(() => {
     if (!lastPass || ended.current === lastPass || s.atEnd !== "next") return;
     ended.current = lastPass;
+    // In a lesson, move on only after a good pass; otherwise stay and try again.
+    if (guidedActive && !guidedStep?.free && lastPass.noteAccuracy < LESSON_DONE_ACCURACY) return;
     const snap = store.getSnapshot();
     const whole = !!snap.song && snap.selection.first === 0 && snap.selection.last === snap.song.measures.length - 1;
     if (whole && !snap.playing) goNext(true);
@@ -241,7 +296,40 @@ export function FundamentalsPage() {
     const i = list.findIndex((d) => d.id === definition.id);
     return i >= 0 && list[i + 1] ? { id: list[i + 1].id } : null;
   })();
+  /** Open a guided step: its exercise, key, hands and options, freshly seeded. */
+  const openGuided = (at: GuidedAt) => {
+    const st = stepAt(at);
+    if (!st) return;
+    openLesson({ id: st.id, tonic: st.tonic, scaleKind: st.scaleKind, hands: st.hands });
+    if (st.config) applyDefaults(st.config);
+    setAppSetting("learn.fundamentals.seed", nextSeed(Math.floor(Math.random() * 2 ** 31)));
+    setAppSetting("learn.fundamentals.guided", guidedKey(at));
+    setCoachResult(null);
+  };
+  const guidedNext = guidedActive && guidedAt ? nextGuided(guidedAt) : null;
+  /** Carry out a coach suggestion. */
+  const runAction = (a: CoachAction, auto = false) => {
+    if (a.kind === "tempo") store.setTempo(a.tempo);
+    else if (a.kind === "mode") store.setMode(a.mode);
+    else if (a.kind === "focus") store.setSelection({ first: a.first, last: a.last });
+    else if (a.kind === "again") setAppSetting("learn.fundamentals.seed", nextSeed(s.seed));
+    else if (a.kind === "next") goNext(false);
+    else if (a.kind === "newKey") {
+      const keys = [0, 7, 5, 2, 10, 9, 3, 4, 8, 11, 1, 6].filter((k) => k !== s.tonic);
+      setAppSetting("learn.fundamentals.tonic", keys[Math.floor(Math.random() * Math.min(keys.length, 6))]);
+    }
+    if (!auto) {
+      setVerdict(null);
+      setCoachResult(null);
+      setApplied(null);
+    }
+  };
   const goNext = (start: boolean) => {
+    if (guidedNext) {
+      openGuided(guidedNext);
+      if (start) window.setTimeout(() => store.getSnapshot().mode !== "wait" && !store.getSnapshot().playing && store.togglePlay(), 400);
+      return;
+    }
     if (!nextTarget) return;
     openLesson(nextTarget);
     // Start the next one once it has opened (Wait for me starts on your first key anyway).
@@ -332,7 +420,11 @@ export function FundamentalsPage() {
     return (
       <div className="learn-practice-page fundamentals-page">
         {viewSwitch}
-        <FundamentalsCourse progress={progress} currentId={definition.id} onOpen={openLesson} onResume={resume} />
+        <GuidedLessons done={s.guidedDone} current={guidedActive ? guidedAt : null} onOpen={openGuided} />
+        <details className="fundamentals-all">
+          <summary>Practice sets (exercise lists by unit)</summary>
+          <FundamentalsCourse progress={progress} currentId={definition.id} onOpen={openLesson} onResume={resume} />
+        </details>
       </div>
     );
   }
@@ -538,7 +630,7 @@ export function FundamentalsPage() {
         fullscreenHeader={
           <>
             <strong>{definition.title}</strong>
-            <span className="hint">{generated?.keyName}</span>
+            <span>{generated?.keyName}</span>
             <select aria-label="Full-screen key" value={s.tonic} onChange={(e) => setAppSetting("learn.fundamentals.tonic", Number(e.target.value))} title="Key">
               {TONIC_NAMES.map((n, pc) => <option key={n} value={pc}>{n}</option>)}
             </select>
@@ -548,13 +640,38 @@ export function FundamentalsPage() {
             <select aria-label="Full-screen view" value={s.display} onChange={(e) => setAppSetting("learn.fundamentals.display", e.target.value as typeof s.display)} title="View (also on right-click)">
               <option value="auto">Auto view</option><option value="score">Sheet music</option><option value="falling">Falling notes</option><option value="both">Both</option>
             </select>
-            <Button size="sm" variant="ghost" onPress={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation">Regenerate</Button>
-            {nextTarget && <Button size="sm" variant="ghost" onPress={() => goNext(false)} title={`Next: ${getFundamentalsDefinition(nextTarget.id)?.title}`}>Next ⏭</Button>}
+            <button type="button" onClick={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation">↻ New</button>
+            {nextTarget && <button type="button" onClick={() => goNext(false)} title={`Next: ${getFundamentalsDefinition(nextTarget.id)?.title}`}>Next ⏭</button>}
           </>
+        }
+        coach={
+          guidedActive && guidedAt && guidedStep ? (
+            <GuidedCoach
+              at={guidedAt}
+              done={s.guidedDone}
+              result={coachResult}
+              verdict={verdict}
+              applied={applied}
+              onAction={(a) => runAction(a)}
+              hasNext={!!guidedNext}
+              onAgain={() => {
+                setCoachResult(null);
+                setAppSetting("learn.fundamentals.seed", nextSeed(s.seed));
+              }}
+              onNext={() => goNext(false)}
+              onLeave={() => setAppSetting("learn.fundamentals.guided", "")}
+            />
+          ) : verdict && feedbackOn ? (
+            <FeedbackCard verdict={verdict} applied={applied} onAction={(a) => runAction(a)} onClose={() => setVerdict(null)} />
+          ) : undefined
         }
         fullscreenNav={{
           label: "Lessons",
           render: (close) => (
+            <>
+            <GuidedLessons done={s.guidedDone} current={guidedActive ? guidedAt : null} onOpen={(at) => { openGuided(at); close(); }} />
+            <details className="fundamentals-all">
+            <summary>Practice sets</summary>
             <FundamentalsCourse
               progress={progress}
               currentId={definition.id}
@@ -567,6 +684,8 @@ export function FundamentalsPage() {
                 close();
               }}
             />
+            </details>
+            </>
           ),
         }}
         fullscreenInfo={

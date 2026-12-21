@@ -254,11 +254,11 @@ function chordSet(ctx: Ctx, spec: ChordSetSpec) {
     const p = random ? rng.int(12) : (key.tonic + 7 * Math.floor(i / (spec.perRoot ?? 1))) % 12;
     return chordRoot(scaleTonicName(p, "major"), [5, 10, 3, 8, 1].includes(p));
   };
-  const items: { root: string; quality: string; inversion: number; octave: number }[] = [];
+  const items: { root: string; quality: string; inversion: number; octave: number; dir?: 1 | -1 }[] = [];
   for (let i = 0; items.length < count; i++) {
     let quality = random && spec.order !== "alternate" ? quals[rng.int(quals.length)] : quals[i % quals.length];
     let root = rootName(spec.order === "alternate" ? Math.floor(i / quals.length) : i);
-    if (diatonicDegree >= 0) {
+    if (diatonicDegree >= 0 && /^(major|minor|diminished|augmented|major-7|minor-7|dominant-7|half-diminished-7|diminished-7)$/.test(quality)) {
       const own = (() => {
         try {
           return diatonicChord(key, diatonicDegree, render0(quality)!.midis.length >= 4 ? 4 : 3).ref;
@@ -272,20 +272,33 @@ function chordSet(ctx: Ctx, spec: ChordSetSpec) {
       }
     }
     const size = render0(quality)!.midis.length;
-    const inv = (spec.inversions === "config" ? c.allowedInversions : Array.isArray(spec.inversions) ? spec.inversions : [0]).filter((x) => x < size);
+    const all = Array.from({ length: size }, (_, k) => k);
+    const inv = (spec.inversions === "config" ? c.allowedInversions : Array.isArray(spec.inversions) ? spec.inversions : spec.inversions === "random" ? (c.allowedInversions.length > 1 ? c.allowedInversions : all) : [0]).filter((x) => x < size);
     if (spec.inversions === "cycle" || spec.inversions === "cycleOctaves") {
       const octs = spec.inversions === "cycleOctaves" ? Math.max(2, c.octaves) : 1;
       const upSeq: { inversion: number; octave: number }[] = [];
       for (let o = 0; o < octs; o++) for (let k = 0; k < size; k++) upSeq.push({ inversion: k, octave: o });
       upSeq.push({ inversion: 0, octave: octs });
-      const seq = [...upSeq, ...upSeq.slice(0, -1).reverse()];
+      const seq = [...upSeq.map((x, k) => ({ ...x, dir: k === 0 ? undefined : (1 as const) })), ...upSeq.slice(0, -1).reverse().map((x) => ({ ...x, dir: -1 as const }))];
       for (const s of seq) items.push({ root, quality, ...s });
       if (spec.inversions === "cycle" || items.length >= count) continue;
     } else {
       const choice = spec.inversions === "random" || (random && inv.length > 1) ? inv[rng.int(inv.length)] ?? 0 : inv[i % Math.max(1, inv.length)] ?? 0;
       items.push({ root, quality, inversion: spec.inversions === "closest" ? 0 : choice, octave: 0 });
     }
-    if (spec.resolve && /sus/.test(quality)) items.push({ root, quality: key.mode === "minor" ? "minor" : "major", inversion: 0, octave: 0 });
+    if (spec.resolve && /sus/.test(quality)) {
+      // Resolve to the key's own triad on that root when it is a scale degree.
+      const deg = key.parentNames.findIndex((n) => chordRoot(n, key.fifths < 0) === root);
+      let to = key.mode === "minor" ? "minor" : "major";
+      if (deg >= 0) {
+        try {
+          to = diatonicChord(key, deg, 3).ref.definitionId;
+        } catch {
+          /* keep */
+        }
+      }
+      items.push({ root, quality: to, inversion: 0, octave: 0 });
+    }
   }
   let prev: number[] | null = null;
   const hand: Hand = c.hands === "left" ? "left" : "right";
@@ -293,7 +306,10 @@ function chordSet(ctx: Ctx, spec: ChordSetSpec) {
     const ref = { root: it.root, definitionId: it.quality, inversion: it.inversion };
     const beat = i * perChord * ctx.beats;
     const center = (hand === "left" ? 48 : 60) + it.octave * 12;
-    const v = spec.inversions === "closest" ? closest(ref, prev, hand === "left" ? { low: 41, high: 64 } : { low: 55, high: 81 }) : place(ref, center + pc(render(ref).midis[0] - center));
+    // Inversion cycles climb (and come back down) strictly: each bass note is the next one above (below) the last.
+    const bottom = render(ref).midis[0];
+    const target = it.dir && prev ? (it.dir > 0 ? prev[0] + (pc(bottom - prev[0]) || 12) : prev[0] - (pc(prev[0] - bottom) || 12)) : center + pc(bottom - center);
+    const v = spec.inversions === "closest" ? closest(ref, prev, hand === "left" ? { low: 41, high: 64 } : { low: 55, high: 81 }) : place(ref, target);
     const symbol = symbolOf(v.ref);
     const names = spec.symbolsOnly ? v.midis.map(() => "") : v.names;
     const dur = perChord * ctx.beats;
@@ -703,14 +719,18 @@ function rhythms(ctx: Ctx, spec: RhythmSpec) {
         walk = Math.max(0, Math.min(pool.length - 1, walk + (ctx.rng.next() < 0.6 ? 1 : -1) * (walk >= pool.length - 1 ? -1 : 1)));
         midi = pool[walk].midi;
       } else midi = 60 + pc(tones[k % tones.length] - 60) + (pc(tones[k % tones.length] - 60) < pc(key.tonic) ? 12 : 0);
-      b.add({ midi, beat: at + cell.offset, duration: cell.duration, hand: "right", label: nameIn(key, midi), velocity: cell.accent ? 92 : 78 });
+      // The hands setting picks who plays the rhythm (left: an octave lower); "both" keeps RH rhythm over the LH part.
+      const lh = ctx.c.hands === "left";
+      const m2 = lh ? midi - 12 : midi;
+      b.add({ midi: m2, beat: at + cell.offset, duration: cell.duration, hand: lh ? "left" : "right", label: nameIn(key, m2), velocity: cell.accent ? 92 : 78 });
     });
     if (spec.lh) {
       const v = lhChord(ch, lhPrev);
       lhPrev = v.midis;
       for (const cell of onsets(measureCells(spec.lh, m, ctx.c.subdivision, measureBeats))) b.chord(v.midis, at + cell.offset, cell.duration, "left", v.names);
     }
-    b.label(at, measureBeats, spec.pattern === "swing" ? "swing ♪♪ = ♩♪" : spec.pattern, ch.numeral);
+    // The chord underneath (the rhythm itself is in the title and the notes).
+    b.label(at, measureBeats, ch.symbol, ch.numeral);
     at += measureBeats;
   });
 }
