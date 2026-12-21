@@ -352,3 +352,13 @@ describe("sheet music of generated exercises", () => {
     expect(FUNDAMENTALS_REGISTRY.some((d) => d.display === "both")).toBe(true);
   });
 });
+
+describe("diatonic chord exercises", () => {
+  it("use each degree's own quality and write inversion figures", () => {
+    const names = (id: string, tonic: number) => gen(id, { tonic, ...getFundamentalsDefinition(id)!.defaults }).song.chords!.map((c) => `${c.name} ${c.numeral}`);
+    expect(names("inversions.root-position-recognition", 0).slice(0, 3)).toEqual(["C I", "Dm ii", "Em iii"]);
+    expect(names("inversions.first-inversion", 0)[2]).toBe("Em/G iii6");
+    expect(names("inversions.second-inversion", 0)[0]).toBe("C/G I64");
+    expect(names("inversions.complete-inversion-cycle-up-one-octave-and-back", 0).slice(0, 2)).toEqual(["C root position", "C/E 1st inversion"]);
+  });
+});

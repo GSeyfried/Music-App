@@ -179,3 +179,5 @@
 .fundamentals-module summary { cursor: pointer; padding: 4px 0; }
 
 .fundamentals-end { display: inline-flex; align-items: center; gap: 4px; }
+
+.fundamentals-browse { margin: 0 16px 24px; }

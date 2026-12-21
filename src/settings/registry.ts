@@ -787,6 +787,10 @@ export interface AppSettings extends EffectParamSettings {
   "learn.exercise.scaleKind": ScaleKind;
   /** Scales / arpeggios: play every key (circle of fifths) one after another. */
   "learn.exercise.everyKey": boolean;
+  /** Play along: Practice: preset cards or the player. */
+  "learn.exercise.view": "presets" | "practice";
+  /** Internal: preset ids opened recently, newest first. */
+  "learn.exercise.recent": string[];
   /** Scales: every scale type; arpeggios: every chord type. */
   "learn.exercise.everyType": boolean;
   "learn.exercise.octaves": "1" | "2";
@@ -828,7 +832,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.voicing": FundamentalsVoicing;
   "learn.fundamentals.holdCommonTones": boolean;
   "learn.fundamentals.judging": FundamentalsJudging;
-  "learn.fundamentals.view": "modules" | "practice";
+  "learn.fundamentals.view": "modules" | "browse" | "practice";
   "learn.fundamentals.atEnd": "loop" | "next";
   "learn.fundamentals.display": "auto" | "score" | "falling" | "both";
   "learn.fundamentals.noteNames": boolean;
@@ -839,6 +843,8 @@ export interface AppSettings extends EffectParamSettings {
   /** Internal: history and conceptual/key execution mastery. */
   "learn.fundamentals.progress": Record<string, unknown>;
   "ui.settingsShortcut": "full" | "sheet";
+  /** Card pages show a search box when they have more cards than this. */
+  "ui.presetSearchThreshold": number;
   /** Internal: MIDI input names the user closed by hand (auto-open skips them). */
   "hardware.midiClosedPorts": string[];
   "score.falling.lookaheadSeconds": number;
@@ -1364,6 +1370,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.exercise.tonic": 0,
   "learn.exercise.scaleKind": "major",
   "learn.exercise.everyKey": false,
+  "learn.exercise.view": "presets",
+  "learn.exercise.recent": [],
   "learn.exercise.everyType": false,
   "learn.exercise.octaves": "1",
   "learn.exercise.hands": "right",
@@ -1412,6 +1420,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.favorites": [],
   "learn.fundamentals.progress": {},
   "ui.settingsShortcut": "full",
+  "ui.presetSearchThreshold": 15,
   "hardware.midiClosedPorts": [],
   "score.falling.lookaheadSeconds": 4,
   "score.falling.noteColors": null,
@@ -6168,6 +6177,9 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     id: "learn.fundamentals.conceptLabels", source: "app", kind: "bool", label: "Fundamentals concept labels", description: "Show the current chord, Roman numeral, scale degree or interval when the exercise supplies it.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "ui.presetSearchThreshold", source: "app", kind: "number", min: 0, max: 200, step: 1, label: "Search box on card pages after", description: "Card pages (Play along: Practice presets, Fundamentals Browse) show a keyword search when they have more cards than this. Search accepts words in any order, partial words and small typos.", category: "Interface", tier: "advanced", scope: "app",
   },
   {
     id: "ui.settingsShortcut",

@@ -17,6 +17,8 @@ import {
   nextSeed,
   normalizeFundamentalsConfig,
   readProgress,
+  COURSE_TESTS,
+  RECOMMENDED_PATH,
   recordFundamentalsPass,
   touchRecent,
   type CourseLesson,
@@ -26,7 +28,8 @@ import {
   type FundamentalsDefinition,
   type FundamentalsOption,
 } from "./fundamentals";
-import { FundamentalsCourse, stepAfter } from "./FundamentalsCourse";
+import { PresetCards, type PresetCard } from "../components/ui/PresetCards";
+import { courseSteps, doneSet, FundamentalsCourse, stepAfter, upNext } from "./FundamentalsCourse";
 import { LearnSurface, useLearn, useLearnController, type StageDisplay } from "./LearnPage";
 import { songToScore } from "./songScore";
 import type { LearnSong } from "./song";
@@ -281,9 +284,49 @@ export function FundamentalsPage() {
   const viewSwitch = (
     <div className="fundamentals-views" role="tablist" aria-label="Fundamentals view">
       <button type="button" role="tab" aria-selected={s.view === "modules"} onClick={() => setAppSetting("learn.fundamentals.view", "modules")}>Modules</button>
+      <button type="button" role="tab" aria-selected={s.view === "browse"} onClick={() => setAppSetting("learn.fundamentals.view", "browse")}>Browse</button>
       <button type="button" role="tab" aria-selected={s.view === "practice"} onClick={() => setAppSetting("learn.fundamentals.view", "practice")}>Practice</button>
     </div>
   );
+
+  if (s.view === "browse") {
+    const done = doneSet(progress);
+    const toCard = (d: FundamentalsDefinition): PresetCard => ({
+      id: d.id,
+      title: d.title,
+      blurb: d.description.endsWith(`${d.title}.`) ? undefined : d.description,
+      meta: `${d.category} · ${STAGE_LABEL[d.stage]}${progress.concepts[d.id] ? ` · ${MASTERY_LABEL[progress.concepts[d.id].mastery]}` : ""}`,
+      badge: done.has(d.id) ? "✓" : d.spec.kind === "mix" ? "Test" : undefined,
+      keywords: [d.category, STAGE_LABEL[d.stage], d.spec.kind, d.theory.slice(0, 160), ...(d.defaults.meter ? [d.defaults.meter] : [])],
+    });
+    const defs = (ids: string[]) => [...new Set(ids)].map((id) => getFundamentalsDefinition(id)).filter((d): d is FundamentalsDefinition => !!d);
+    const next = upNext(progress);
+    const steps = courseSteps();
+    const ni = next ? steps.findIndex((x) => x.id === next.id) : -1;
+    const recommended = defs([...(ni >= 0 ? steps.slice(ni, ni + 3).map((x) => x.id) : []), ...RECOMMENDED_PATH.filter((id) => !done.has(id))]).slice(0, 8);
+    const recentDefs = defs(progress.recent.map((r) => r.exerciseId)).slice(0, 8);
+    return (
+      <div className="learn-practice-page fundamentals-page">
+        {viewSwitch}
+        <div className="fundamentals-browse">
+          <PresetCards
+            label="Fundamentals exercises"
+            recent={recentDefs.map(toCard)}
+            recommended={recommended.map(toCard)}
+            groups={[
+              ...FUNDAMENTALS_MODULES.map((m) => ({ title: m.label, cards: FUNDAMENTALS_REGISTRY.filter((d) => d.module === m.module).map(toCard) })),
+              { title: "Course tests", cards: COURSE_TESTS.map(toCard) },
+            ]}
+            onOpen={(id) => {
+              const r = progress.recent.find((x) => x.exerciseId === id);
+              if (r) resume(r);
+              else openLesson({ id });
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (s.view === "modules") {
     return (

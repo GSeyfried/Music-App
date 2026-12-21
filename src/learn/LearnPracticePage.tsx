@@ -4,11 +4,12 @@ import { useEngineClient } from "../engine/EngineContext";
 import { TONIC_NAMES, SCALE_KINDS, SCALE_LABELS, scaleName } from "../practice/scales";
 import { renderChord } from "../library/chords";
 import type { ScaleKind } from "../practice/types";
-import { setAppSetting, useAppSetting } from "../settings/appSettings";
+import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { songChords, type SetChord } from "../theory/chordSources";
 import type { WorkSummary } from "../score/types";
 import { circleFrom, concatExercises, EXERCISE_CHORD_ROOTS, generateArpeggioExercise, generateProgressionExercise, generateScaleExercise, parseProgression, type ExerciseDirection, type ExerciseHands, type ExerciseNoteValue, type LeftHandPattern, type ProgressionId } from "./exercises";
 import { LearnSurface, useLearn, useLearnController } from "./LearnPage";
+import { PresetCards, type PresetCard } from "../components/ui/PresetCards";
 import type { LearnStore } from "./learnStore";
 
 const labelRoot = (root: string) => root.replace("b", "♭").replace("#", "♯");
@@ -103,13 +104,94 @@ export function LearnPracticePage() {
     store.setHands(type === "progression" || type === "song" ? progressionHands : hands);
   }, [store, generated, type, workId, leftHand, tonic, scaleKind, octaves, direction, hands, noteValue, chordRoot, chordQuality, inversions, progression, custom, progressionHands, everyKey, everyType]);
 
+  const view = useAppSetting("learn.exercise.view");
+  const viewSwitch = (
+    <div className="fundamentals-views" role="tablist" aria-label="Practice view">
+      <button type="button" role="tab" aria-selected={view === "presets"} onClick={() => setAppSetting("learn.exercise.view", "presets")}>Presets</button>
+      <button type="button" role="tab" aria-selected={view === "practice"} onClick={() => setAppSetting("learn.exercise.view", "practice")}>Practice</button>
+    </div>
+  );
+  if (view === "presets") {
+    return (
+      <div className="learn-practice-page">
+        {viewSwitch}
+        <div className="fundamentals-browse">
+          <PracticePresets />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="learn-practice-page">
+      {viewSwitch}
       <ExerciseHeader store={store} title={generated?.title ?? null} works={works} workId={workId} onWork={setWorkId} />
       {songError && <div className="learn-banner is-error">{songError}</div>}
       <LearnSurface store={store} ownsHands header={<strong className="learn-exercise-title">{generated?.title ?? "Choose a song with chords"}</strong>} />
     </div>
   );
+}
+
+// ---- Preset cards ---------------------------------------------------------------------------
+
+interface Preset extends PresetCard {
+  group: "Scales" | "Arpeggios" | "Chord progressions" | "Songs";
+  apply: () => void;
+}
+
+const set = setAppSetting;
+const scale = (kind: ScaleKind, everyKey = false, everyType = false) => () => {
+  set("learn.exercise.type", "scale");
+  set("learn.exercise.scaleKind", kind);
+  set("learn.exercise.everyKey", everyKey);
+  set("learn.exercise.everyType", everyType);
+};
+const arpeggio = (quality: "major" | "minor" | "dominant-7", everyKey = false, everyType = false) => () => {
+  set("learn.exercise.type", "arpeggio");
+  set("learn.exercise.chordQuality", quality);
+  set("learn.exercise.everyKey", everyKey);
+  set("learn.exercise.everyType", everyType);
+};
+const ARP_LABEL = { major: "Major", minor: "Minor", "dominant-7": "Dominant 7th" } as const;
+
+/** Every quick-start preset of Play along: Practice (they set the same settings the header does). */
+export const PRACTICE_PRESETS: readonly Preset[] = [
+  ...SCALE_KINDS.map((k): Preset => ({ id: `scale:${k}`, group: "Scales", title: `${SCALE_LABELS[k]} scale`, blurb: "In the key you choose; up and down.", keywords: ["scale", k], apply: scale(k) })),
+  ...(["major", "naturalMinor", "harmonicMinor"] as ScaleKind[]).map((k): Preset => ({ id: `scale:every-key:${k}`, group: "Scales", title: `${SCALE_LABELS[k]} scales in every key`, blurb: "All twelve keys round the circle of fifths, one section each.", keywords: ["scale", "all keys", "circle of fifths", k], apply: scale(k, true) })),
+  { id: "scale:every-type", group: "Scales", title: "Every scale on one key", blurb: "Major, the minors, the modes, pentatonics, blues and chromatic in turn.", keywords: ["scale", "modes", "all scales"], apply: scale("major", false, true) },
+  ...(["major", "minor", "dominant-7"] as const).map((q): Preset => ({ id: `arp:${q}`, group: "Arpeggios", title: `${ARP_LABEL[q]} arpeggios`, blurb: "Root position and inversions.", keywords: ["arpeggio", "broken chord", q], apply: arpeggio(q) })),
+  ...(["major", "minor", "dominant-7"] as const).map((q): Preset => ({ id: `arp:every-key:${q}`, group: "Arpeggios", title: `${ARP_LABEL[q]} arpeggios in every key`, blurb: "All twelve roots round the circle of fifths.", keywords: ["arpeggio", "all keys", q], apply: arpeggio(q, true) })),
+  { id: "arp:every-type", group: "Arpeggios", title: "Major, minor and 7th arpeggios", blurb: "All three chord types on one root.", keywords: ["arpeggio", "all chords"], apply: arpeggio("major", false, true) },
+  ...[
+    ["I-V-vi-IV", "I–V–vi–IV", "The pop progression."],
+    ["ii-V-I", "ii–V–I", "The jazz cadence."],
+    ["I-vi-IV-V", "I–vi–IV–V", "The fifties progression."],
+    ["12-bar-blues", "12-bar blues", "Dominant sevenths on I, IV and V."],
+    ["i-VI-III-VII", "i–VI–III–VII", "A minor-key loop."],
+    ["custom", "Custom progression", "Type numerals (I vi ii V7) or chord names (C Am F G7)."],
+  ].map(([id, title, blurb]): Preset => ({ id: `prog:${id}`, group: "Chord progressions", title, blurb, keywords: ["progression", "chords", id], apply: () => { set("learn.exercise.type", "progression"); set("learn.exercise.progression", id as ProgressionId); } })),
+  { id: "song", group: "Songs", title: "A song's chords", blurb: "The chord chart of a song in your Library.", keywords: ["song", "chord chart", "library"], apply: () => set("learn.exercise.type", "song") },
+];
+
+const RECOMMENDED_PRESETS = ["scale:major", "arp:major", "prog:I-V-vi-IV", "scale:every-key:major", "prog:ii-V-I", "arp:every-type"];
+const RECENT_LIMIT = 12;
+
+/** Open a preset: apply it, remember it and go to the player. */
+export function openPreset(id: string) {
+  const p = PRACTICE_PRESETS.find((x) => x.id === id);
+  if (!p) return;
+  p.apply();
+  set("learn.exercise.recent", [id, ...getAppSetting("learn.exercise.recent").filter((x) => x !== id)].slice(0, RECENT_LIMIT));
+  set("learn.exercise.view", "practice");
+}
+
+function PracticePresets() {
+  const recentIds = useAppSetting("learn.exercise.recent");
+  const byId = (id: string) => PRACTICE_PRESETS.find((p) => p.id === id);
+  const recent = recentIds.map(byId).filter((p): p is Preset => !!p).slice(0, 6);
+  const recommended = RECOMMENDED_PRESETS.filter((id) => !recentIds.includes(id)).map(byId).filter((p): p is Preset => !!p);
+  const groups = (["Scales", "Arpeggios", "Chord progressions", "Songs"] as const).map((g) => ({ title: g, cards: PRACTICE_PRESETS.filter((p) => p.group === g) }));
+  return <PresetCards label="Practice presets" recent={recent} recommended={recommended} groups={groups} onOpen={openPreset} />;
 }
 
 const EXERCISES: { value: "scale" | "arpeggio" | "progression" | "song"; label: string }[] = [

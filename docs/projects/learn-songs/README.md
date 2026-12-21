@@ -298,6 +298,17 @@ charts: both, right (chords) or left (bass) (`learn.exercise.progressionHands`).
 
 ## PENDING
 
+- **Local options pages (requested 2026-12-20).** The new pages (Play along:
+  Fundamentals, Play along: Practice presets, the full-screen header) have no
+  options page of their own. Options are settings, but localized: each page
+  should have an options panel listing exactly the settings that affect it
+  (view, chord names, fingering, judging, display, at-the-end…), so they
+  don't have to be hunted down in global Settings. PENDING.
+- **UI consistency (requested 2026-12-20).** The UI on the new pages is
+  inconsistent (tab switches, header controls, card spacing, Options panel vs
+  inline checkboxes, full-screen header vs Learn pill) and needs significant
+  design work against `frontend/INTERACTION_DESIGN.md`. PENDING.
+
 - Port `song.ts`/`judge.ts` to Rust for Pocket (D-026).
 - A soft "follow my tempo" mode (research P0 #4) on top of the clock.
 - Hand colours and sections in Play along: Sheet music; MusicXML rehearsal

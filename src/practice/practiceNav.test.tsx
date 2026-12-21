@@ -105,6 +105,12 @@ describe("Practice hub", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Play along: Practice/ }));
     expect(nav.current("practice")?.id).toBe("learn-practice");
+    // It opens on preset cards (Recent / Recommended / all, with search past 15 cards).
+    expect(await screen.findByRole("searchbox", { name: "Search Practice presets" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search Practice presets" }), { target: { value: "arpegio minr" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^Minor arpeggios Root/ }));
+    expect(getAppSetting("learn.exercise.type")).toBe("arpeggio");
+    expect(getAppSetting("learn.exercise.recent")[0]).toBe("arp:minor");
     expect(await screen.findByRole("region", { name: "Exercise picker" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Falling notes: each bar/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();

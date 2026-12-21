@@ -1,0 +1,2 @@
+.preset-cards { display: grid; gap: 10px; }
+.preset-search { width: min(520px, 100%); padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }

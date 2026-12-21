@@ -1013,6 +1013,8 @@ of being listed here.
 | `learn.lastWorkId` | Last song | Internal: the song last opened, reopened on the next visit. Not in the registry list. | none | app | `src/learn/LearnPage.tsx` | internal |
 | `learn.exercise.type` | Practice exercise | Generated scale, arpeggio, common progression or a Library song's chords. | Scale | app | Play along: Practice | exists |
 | `learn.exercise.tonic` | Exercise key | Pitch class for generated scales and progressions (0 = C). | C | app | Play along: Practice | exists |
+| `learn.exercise.view` | Practice view | Play along: Practice opens on preset cards (Recent, Recommended, All, search) or the player. | Presets | app | Play along: Practice | internal (page control) |
+| `learn.exercise.recent` | Recent practice presets | Internal: preset ids opened recently, newest first (12). | empty | app | Play along: Practice | internal |
 | `learn.exercise.everyKey` | Every key | Scales/arpeggios in all 12 keys round the circle of fifths, one section per key (Key menu › Every key). | Off | app | Play along: Practice | exists |
 | `learn.exercise.everyType` | Every scale / chord type | Every scale type (scales) or major, minor, dominant 7th (arpeggios), one section each. | Off | app | Play along: Practice | exists |
 | `learn.exercise.scaleKind` | Exercise scale | Scale or mode generated from the shared scale catalog. | Major | app | Play along: Practice | exists |
@@ -1053,7 +1055,7 @@ of being listed here.
 | `learn.fundamentals.texture` | Fundamentals texture | Progression texture: whole-note chords, quarter chords, broken, arpeggio, LH roots + RH chords, LH chords + RH melody. | Whole-note chords | app | Fundamentals advanced | exists |
 | `learn.fundamentals.voicing` | Fundamentals voicing | Root position, prescribed inversions or closest voicing. | Closest | app | Fundamentals advanced | exists |
 | `learn.fundamentals.holdCommonTones` | Hold common tones | A note shared by consecutive chords is held instead of re-struck. | off | app | Fundamentals advanced | exists |
-| `learn.fundamentals.view` | Fundamentals view | Modules (course page of tutorial sets with progress and Resume) or Practice (the player). | Modules | app | Fundamentals page | internal (page control) |
+| `learn.fundamentals.view` | Fundamentals view | Modules (the course), Browse (cards: Recent, Recommended, all exercises with search) or Practice (the player). | Modules | app | Fundamentals page | internal (page control) |
 | `learn.fundamentals.display` | Fundamentals view | Automatic per exercise (`displayFor` in `registry.ts`: easy reading → sheet music, harder → falling notes, every third → both; tests → falling), or always sheet music / falling notes / both. Right-click the stage. | Automatic | app | Fundamentals stage, right-click menu | exists |
 | `learn.fundamentals.atEnd` | At the end of an exercise | Loop, or continue to the next lesson and start it (bottom bar toggle; Skip to next is always there). Sets `learn.loop` when changed. | Loop | app | Fundamentals bottom bar | exists |
 | `learn.fundamentals.judging` | Fundamentals judging | Per-exercise judging (pitch class, rhythm only, free play) or always exact keys. | Per exercise | app | Fundamentals advanced, `learnStore.openGenerated` | exists |
@@ -1065,6 +1067,7 @@ of being listed here.
 | `learn.fundamentals.progress` | Fundamentals progress | Internal history plus separate conceptual/key execution mastery. | empty | app | Fundamentals persistence | internal |
 | `hardware.midiAutoOpen` | Open MIDI inputs automatically | Open every MIDI keyboard as soon as it is connected; a port closed by hand stays closed. | On | app | `src/engine/EngineContext.tsx`, Settings › MIDI input | exists |
 | `hardware.midiClosedPorts` | MIDI inputs closed by hand | Internal: names auto-open skips. Not in the registry list. | none | app | `src/engine/EngineContext.tsx` | internal |
+| `ui.presetSearchThreshold` | Search box on card pages after | Card pages (Practice presets, Fundamentals Browse) show a forgiving keyword search above this many cards. | 15 | app | `src/components/ui/PresetCards.tsx` | exists |
 | `ui.settingsShortcut` | D opens | What the D key opens: the full settings window or the quick sheet. | Full settings | app | `src/components/Shortcuts.tsx` | exists |
 | `MIDI_OUT_POLL`, `TEST_NOTE_SECONDS` | MIDI output hot-plug poll, test note | Output port re-scan interval (2 s) and test-note length (0.6 s). | 2 s, 0.6 s | app | `crates/voiceloop-engine/src/midi_out.rs` | exists (engine) |
 | `GRID_SIXTEENTH`, `GRID_TRIPLET`, `HAND_SPAN`, `IDLE_HAND_SPREAD`, `MAX_VOICES_PER_STAFF` | MIDI import quantize and hands | Quantize grid (16ths when ≥ 90 % of onsets sit on it, else 1/12 quarter), hand span 14 semitones, split wide one-hand groups above 7 semitones, 4 voices per hand. | see code | app | `crates/voiceloop-score/src/midi_import.rs` | exists (engine) |

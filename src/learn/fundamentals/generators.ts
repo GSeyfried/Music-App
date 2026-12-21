@@ -29,6 +29,7 @@ import {
   stackedIntervals,
   symbolOf,
   transposeKey,
+  numeralFor,
   type Key,
   type KeyChord,
 } from "./theory";
@@ -239,19 +240,37 @@ function chordSet(ctx: Ctx, spec: ChordSetSpec) {
   const random = spec.order === "random" || c.ordering === "random";
   const perChord = spec.texture === "buildUp" ? 2 : 1;
   const count = Math.max(1, Math.floor(ctx.measures / perChord));
+  // Diatonic roots take the key's own chord on that degree (iii is minor, vii° diminished),
+  // as a triad or seventh to match the requested qualities' size.
+  let diatonicDegree = -1;
   const rootName = (i: number) => {
+    diatonicDegree = -1;
     if (spec.roots === "fixed") return chordRoot(key.tonicName, key.fifths < 0);
     if (spec.roots === "diatonic") {
       const d = random ? allowed[rng.int(allowed.length)] : allowed[Math.floor(i / (spec.perRoot ?? 1)) % allowed.length];
-      return chordRoot(key.parentNames[(d - 1) % 7], key.fifths < 0);
+      diatonicDegree = (d - 1) % 7;
+      return chordRoot(key.parentNames[diatonicDegree], key.fifths < 0);
     }
     const p = random ? rng.int(12) : (key.tonic + 7 * Math.floor(i / (spec.perRoot ?? 1))) % 12;
     return chordRoot(scaleTonicName(p, "major"), [5, 10, 3, 8, 1].includes(p));
   };
   const items: { root: string; quality: string; inversion: number; octave: number }[] = [];
   for (let i = 0; items.length < count; i++) {
-    const quality = random && spec.order !== "alternate" ? quals[rng.int(quals.length)] : quals[i % quals.length];
-    const root = rootName(spec.order === "alternate" ? Math.floor(i / quals.length) : i);
+    let quality = random && spec.order !== "alternate" ? quals[rng.int(quals.length)] : quals[i % quals.length];
+    let root = rootName(spec.order === "alternate" ? Math.floor(i / quals.length) : i);
+    if (diatonicDegree >= 0) {
+      const own = (() => {
+        try {
+          return diatonicChord(key, diatonicDegree, render0(quality)!.midis.length >= 4 ? 4 : 3).ref;
+        } catch {
+          return null;
+        }
+      })();
+      if (own) {
+        quality = own.definitionId;
+        root = own.root;
+      }
+    }
     const size = render0(quality)!.midis.length;
     const inv = (spec.inversions === "config" ? c.allowedInversions : Array.isArray(spec.inversions) ? spec.inversions : [0]).filter((x) => x < size);
     if (spec.inversions === "cycle" || spec.inversions === "cycleOctaves") {
@@ -301,16 +320,17 @@ function chordSet(ctx: Ctx, spec: ChordSetSpec) {
       prev = v.midis;
     }
     const degree = key.parentNames.findIndex((n) => chordRoot(n, key.fifths < 0) === it.root);
-    b.label(beat, dur, symbol, spec.symbolsOnly ? "" : spec.roots === "diatonic" && degree >= 0 ? safeNumeral(key, degree, v.midis.length) ?? stackedIntervals(it.quality) : stackedIntervals(it.quality));
+    const numeral = spec.roots === "diatonic" && degree >= 0 ? (() => {
+      try {
+        return numeralFor(degree, it.quality, v.ref.inversion);
+      } catch {
+        return null;
+      }
+    })() : null;
+    const cycling = spec.inversions === "cycle" || spec.inversions === "cycleOctaves";
+    const inversionName = ["root position", "1st inversion", "2nd inversion", "3rd inversion"][v.ref.inversion] ?? "";
+    b.label(beat, dur, symbol, spec.symbolsOnly ? "" : numeral ?? (cycling ? inversionName : stackedIntervals(it.quality)));
   });
-}
-
-function safeNumeral(key: Key, degree: number, size: number): string | null {
-  try {
-    return diatonicChord(key, degree, Math.min(5, Math.max(3, size)) as 3 | 4 | 5).numeral;
-  } catch {
-    return null;
-  }
 }
 
 function render0(quality: string, root = "C") {
