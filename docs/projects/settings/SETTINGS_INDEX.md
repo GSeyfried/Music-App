@@ -1052,6 +1052,7 @@ of being listed here.
 | `learn.fundamentals.voicing` | Fundamentals voicing | Root position, prescribed inversions or closest voicing. | Closest | app | Fundamentals advanced | exists |
 | `learn.fundamentals.holdCommonTones` | Hold common tones | A note shared by consecutive chords is held instead of re-struck. | off | app | Fundamentals advanced | exists |
 | `learn.fundamentals.view` | Fundamentals view | Modules (course page of tutorial sets with progress and Resume) or Practice (the player). | Modules | app | Fundamentals page | internal (page control) |
+| `learn.fundamentals.atEnd` | At the end of an exercise | Loop, or continue to the next lesson and start it (bottom bar toggle; Skip to next is always there). Sets `learn.loop` when changed. | Loop | app | Fundamentals bottom bar | exists |
 | `learn.fundamentals.judging` | Fundamentals judging | Per-exercise judging (pitch class, rhythm only, free play) or always exact keys. | Per exercise | app | Fundamentals advanced, `learnStore.openGenerated` | exists |
 | `NOTE_GATE`, `GENERATED_RANGE`, `HAND_SPAN`, `FLUENT_ACCURACY` | Fundamentals generator constants | Sounding fraction of a generated note (0.92), generated range C2–C8, one-hand span 14 semitones, fluency threshold 90 %. | see code | app | `src/learn/fundamentals/` | exists (constants) |
 | `learn.fundamentals.noteNames` | Fundamentals note names | Key-aware note-name hints, independent of practice mode. | on | app | Fundamentals hints | exists |

@@ -177,3 +177,5 @@
 .fundamentals-lesson-mark { text-align: center; }
 .fundamentals-library { display: grid; gap: 4px; }
 .fundamentals-module summary { cursor: pointer; padding: 4px 0; }
+
+.fundamentals-end { display: inline-flex; align-items: center; gap: 4px; }

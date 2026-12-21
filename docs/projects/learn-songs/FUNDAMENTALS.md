@@ -78,7 +78,12 @@ exercises, each in a random key and shortened to four measures, hide note
 names, and join them one section per exercise (`concatExercises`), so a
 section that trips you up can be looped. Regenerate gives a new test.
 
-On the player, **Next lesson** follows the course, and in full screen a
+On the player, **Next lesson** follows the course. The bottom bar (also in
+full screen) has **At the end: Loop / Continue to next** (`learn.fundamentals.atEnd`;
+continue opens and starts the next step after a whole-exercise pass) and
+**Skip to next**, always available. In full screen, right-click › **Lessons…**
+opens the course and module list as a modal over the player (Esc closes it),
+so you can move between lessons without leaving full screen. Also in full screen a
 collapsible **Learn** pill (`learn.fullscreenLearnOpen`) shows the
 exercise's explanation and, live, the chord you are holding.
 

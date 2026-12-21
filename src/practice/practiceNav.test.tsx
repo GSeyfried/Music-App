@@ -37,6 +37,12 @@ describe("Practice hub", () => {
     await waitFor(() => expect(getAppSetting("learn.fundamentals.view")).toBe("practice"));
     expect(getAppSetting("learn.fundamentals.exercise")).toBe("rhythm.whole-and-half-notes");
     expect(screen.getByRole("button", { name: /^Next lesson: Quarter notes/ })).toBeTruthy();
+    // Bottom bar: Skip to next follows the course; At the end: Continue to next turns looping off.
+    fireEvent.click(screen.getByRole("button", { name: /Skip to next/ }));
+    await waitFor(() => expect(getAppSetting("learn.fundamentals.exercise")).toBe("rhythm.quarter-notes"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to next" }));
+    expect(getAppSetting("learn.fundamentals.atEnd")).toBe("next");
+    expect(getAppSetting("learn.loop")).toBe(false);
     const module = (await screen.findByRole("combobox", { name: "Module" })) as HTMLSelectElement;
     expect(screen.getByRole("combobox", { name: "Exercise" })).toBeTruthy();
     expect(screen.getByText(/^Learn:/)).toBeTruthy();

@@ -98,6 +98,7 @@ export function FundamentalsPage() {
     progress: useAppSetting("learn.fundamentals.progress"),
     advanced: useAppSetting("learn.fundamentals.advanced"),
     view: useAppSetting("learn.fundamentals.view"),
+    atEnd: useAppSetting("learn.fundamentals.atEnd"),
   };
   const mod = FUNDAMENTALS_MODULES.find((m) => m.id === s.module) ?? FUNDAMENTALS_MODULES[0];
   const inModule = FUNDAMENTALS_REGISTRY.filter((d) => d.module === mod.module);
@@ -166,6 +167,17 @@ export function FundamentalsPage() {
     setAppSetting("learn.fundamentals.progress", next as unknown as Record<string, unknown>);
   }, [lastPass, generated]);
 
+  // At the end of a whole-exercise pass: continue to the next lesson when chosen.
+  const ended = useRef<unknown>(null);
+  useEffect(() => {
+    if (!lastPass || ended.current === lastPass || s.atEnd !== "next") return;
+    ended.current = lastPass;
+    const snap = store.getSnapshot();
+    const whole = !!snap.song && snap.selection.first === 0 && snap.selection.last === snap.song.measures.length - 1;
+    if (whole && !snap.playing) goNext(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastPass, s.atEnd]);
+
   // Note what you actually play, for Resume.
   const playing = useLearn(store, (snap) => snap.playing);
   useEffect(() => {
@@ -205,6 +217,22 @@ export function FundamentalsPage() {
     setAppSetting("learn.fundamentals.seed", r.seed);
   };
   const nextLesson = stepAfter(definition.id);
+  // Skip / continue target: the course's next step, else the next exercise in the module.
+  const nextTarget: CourseLesson | null = nextLesson ?? (() => {
+    const list = FUNDAMENTALS_REGISTRY.filter((d) => d.module === definition.module);
+    const i = list.findIndex((d) => d.id === definition.id);
+    return i >= 0 && list[i + 1] ? { id: list[i + 1].id } : null;
+  })();
+  const goNext = (start: boolean) => {
+    if (!nextTarget) return;
+    openLesson(nextTarget);
+    // Start the next one once it has opened (Wait for me starts on your first key anyway).
+    if (start) window.setTimeout(() => store.getSnapshot().mode !== "wait" && !store.getSnapshot().playing && store.togglePlay(), 400);
+  };
+  const setAtEnd = (v: "loop" | "next") => {
+    setAppSetting("learn.fundamentals.atEnd", v);
+    setAppSetting("learn.loop", v === "loop");
+  };
 
   const saveFavorite = () => {
     const serialized = JSON.stringify(config);
@@ -433,6 +461,31 @@ export function FundamentalsPage() {
         store={store}
         ownsHands
         header={<strong className="learn-exercise-title">{definition.title}</strong>}
+        controlsExtra={
+          <span className="fundamentals-end" role="group" aria-label="At the end">
+            <span className="hint">At the end:</span>
+            <Button size="sm" variant={s.atEnd === "loop" ? "solid" : "outline"} pressed={s.atEnd === "loop"} onPress={() => setAtEnd("loop")}>Loop</Button>
+            <Button size="sm" variant={s.atEnd === "next" ? "solid" : "outline"} pressed={s.atEnd === "next"} onPress={() => setAtEnd("next")} disabled={!nextTarget}>Continue to next</Button>
+            <Button size="sm" variant="ghost" disabled={!nextTarget} onPress={() => goNext(false)} title={nextTarget ? `Skip to: ${getFundamentalsDefinition(nextTarget.id)?.title}` : "This is the last one"}>Skip to next ⏭</Button>
+          </span>
+        }
+        fullscreenNav={{
+          label: "Lessons",
+          render: (close) => (
+            <FundamentalsCourse
+              progress={progress}
+              currentId={definition.id}
+              onOpen={(l) => {
+                openLesson(l);
+                close();
+              }}
+              onResume={(r) => {
+                resume(r);
+                close();
+              }}
+            />
+          ),
+        }}
         fullscreenInfo={
           generated && (
             <>

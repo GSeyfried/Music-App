@@ -826,6 +826,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.holdCommonTones": boolean;
   "learn.fundamentals.judging": FundamentalsJudging;
   "learn.fundamentals.view": "modules" | "practice";
+  "learn.fundamentals.atEnd": "loop" | "next";
   "learn.fundamentals.noteNames": boolean;
   "learn.fundamentals.fingerings": boolean;
   "learn.fundamentals.conceptLabels": boolean;
@@ -1397,6 +1398,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.holdCommonTones": false,
   "learn.fundamentals.judging": "exercise",
   "learn.fundamentals.view": "modules",
+  "learn.fundamentals.atEnd": "loop",
   "learn.fundamentals.noteNames": true,
   "learn.fundamentals.fingerings": false,
   "learn.fundamentals.conceptLabels": true,
@@ -6127,6 +6129,10 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     id: "learn.fundamentals.holdCommonTones", source: "app", kind: "bool", label: "Hold common tones", description: "In chord progressions, a note shared by two chords in a row is held instead of played again.", category: "Falling notes", tier: "advanced", scope: "app",
+  },
+  {
+    id: "learn.fundamentals.atEnd", source: "app", kind: "choice", label: "At the end of an exercise", description: "Loop the exercise, or continue to the next lesson (the course order, else the next exercise in the module) and start it.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "loop", label: "Loop" }, { value: "next", label: "Continue to next" }],
   },
   {
     id: "learn.fundamentals.judging", source: "app", kind: "choice", label: "Fundamentals judging", description: "Judge each exercise its own way (any octave for chord tones, any key for rhythm, extra notes free in improvisation) or always require the exact keys.", category: "Falling notes", tier: "advanced", scope: "app",

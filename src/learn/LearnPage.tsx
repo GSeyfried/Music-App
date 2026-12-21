@@ -141,7 +141,23 @@ export function LearnPage() {
  * `fullscreenInfo`: a collapsible "Learn" panel shown on the stage in full screen (what the
  * exercise is and what to do), alongside what you are playing right now.
  */
-export function LearnSurface({ store, header, ownsHands = false, fullscreenInfo }: { store: LearnStore; header: ReactNode; ownsHands?: boolean; fullscreenInfo?: ReactNode }) {
+export function LearnSurface({
+  store,
+  header,
+  ownsHands = false,
+  fullscreenInfo,
+  controlsExtra,
+  fullscreenNav,
+}: {
+  store: LearnStore;
+  header: ReactNode;
+  ownsHands?: boolean;
+  fullscreenInfo?: ReactNode;
+  /** Extra controls at the end of the bottom bar (in and out of full screen). */
+  controlsExtra?: ReactNode;
+  /** A navigator opened from the full-screen right-click menu ("Lessons…") as a modal. */
+  fullscreenNav?: { label: string; render: (close: () => void) => ReactNode };
+}) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
   const surface = (
@@ -150,10 +166,10 @@ export function LearnSurface({ store, header, ownsHands = false, fullscreenInfo 
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
-        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} />
+        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} nav={fullscreenNav} />
         {sidebar && !full && <Sidebar store={store} />}
       </div>
-      <Controls store={store} full={full} onExitFull={() => setFull(false)} />
+      <Controls store={store} full={full} onExitFull={() => setFull(false)} extra={controlsExtra} />
     </div>
   );
   // Full screen renders over everything (app side panels included), not inside the page.
@@ -175,6 +191,8 @@ function useFullscreen(): [boolean, (on: boolean) => void] {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // An open navigator closes first (its own Esc handler).
+      if (document.querySelector(".learn-nav-modal")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       set(false);
@@ -451,7 +469,19 @@ function SectionBar({ store }: { store: LearnStore }) {
 
 // ---- the stage ---------------------------------------------------------------------------
 
-function Stage({ store, onToggleFull, full, info }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode }) {
+function Stage({ store, onToggleFull, full, info, nav }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode; nav?: { label: string; render: (close: () => void) => ReactNode } }) {
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [navOpen]);
   const dblFull = useAppSetting("learn.doubleClickFullscreen");
   const song = useLearn(store, (s) => s.song);
   const range = useLearn(store, (s) => s.range);
@@ -591,7 +621,18 @@ function Stage({ store, onToggleFull, full, info }: { store: LearnStore; onToggl
         }}
         title={[dblFull ? "Double-click for full screen" : "", loopOn && loopLine ? "double-click the loop end line to add a measure" : "", scrollSkip ? "scroll to skip" : "", full ? "right-click for more" : ""].filter(Boolean).join("; ")}
       >
-        {menu && <FullscreenMenu store={store} at={menu} onClose={() => setMenu(null)} onExitFull={onToggleFull} />}
+        {menu && <FullscreenMenu store={store} at={menu} onClose={() => setMenu(null)} onExitFull={onToggleFull} navLabel={nav?.label} onNav={() => setNavOpen(true)} />}
+        {full && nav && navOpen && (
+          <div className="learn-nav-modal" role="dialog" aria-label={nav.label} onClick={(e) => { e.stopPropagation(); setNavOpen(false); }} onDoubleClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
+            <div className="learn-nav-box" onClick={(e) => e.stopPropagation()}>
+              <div className="learn-help-head">
+                <h3>{nav.label}</h3>
+                <Button size="sm" variant="ghost" icon="close" title="Close (Esc)" onPress={() => setNavOpen(false)} />
+              </div>
+              {nav.render(() => setNavOpen(false))}
+            </div>
+          </div>
+        )}
         {song ? (
           <FallingNotes
             chordLabels={chordLabels}
@@ -630,7 +671,7 @@ function Stage({ store, onToggleFull, full, info }: { store: LearnStore; onToggl
 
 // ---- controls ------------------------------------------------------------------------------
 
-function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolean; onExitFull: () => void }) {
+function Controls({ store, full, onExitFull, extra }: { store: LearnStore; full: boolean; onExitFull: () => void; extra?: ReactNode }) {
   const playing = useLearn(store, (s) => s.playing);
   const live = useLearn(store, (s) => s.live);
   const pass = useLearn(store, (s) => s.pass);
@@ -693,6 +734,7 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
           <option value="start">Start of the selection</option>
         </select>
       )}
+      {extra}
       {full && <FullscreenSteps store={store} />}
       {full && (
         <Button size="sm" variant="ghost" title="Leave full screen (Esc)" onPress={onExitFull}>
@@ -756,7 +798,7 @@ function KeyPanel({ store }: { store: LearnStore }) {
 }
 
 /** Full screen: right-click on the notes for the controls the full-screen bar does not show. */
-function FullscreenMenu({ store, at, onClose, onExitFull }: { store: LearnStore; at: { x: number; y: number }; onClose: () => void; onExitFull: () => void }) {
+function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav }: { store: LearnStore; at: { x: number; y: number }; onClose: () => void; onExitFull: () => void; navLabel?: string; onNav?: () => void }) {
   const s = store.getSnapshot();
   const song = s.song;
   const n = song?.measures.length ?? 0;
@@ -764,7 +806,8 @@ function FullscreenMenu({ store, at, onClose, onExitFull }: { store: LearnStore;
   const flag = (id: "learn.loop" | "learn.countIn" | "learn.metronome" | "learn.accompany") => getAppSetting(id);
   const onMistake = getAppSetting("learn.wait.onMistake");
   const items: MenuItem[] = [
-    ...MODES.map((m, i) => ({ id: `mode:${m.value}`, label: m.label, enabled: true, checked: s.mode === m.value, heading: i === 0 ? "Mode" : undefined })),
+    ...(navLabel ? [{ id: "nav", label: `${navLabel}…`, enabled: true }] : []),
+    ...MODES.map((m, i) => ({ id: `mode:${m.value}`, label: m.label, enabled: true, checked: s.mode === m.value, heading: i === 0 ? "Mode" : undefined, separatorBefore: i === 0 && !!navLabel })),
     ...HANDS.map((h, i) => ({ id: `hands:${h.value}`, label: h.label, enabled: true, checked: s.hands === h.value, heading: i === 0 ? "Hands" : undefined, separatorBefore: i === 0 })),
     { id: "tempo:-5", label: `Slower (now ${s.tempo}%)`, enabled: s.tempo > 10, heading: "Tempo", separatorBefore: true },
     { id: "tempo:+5", label: "Faster", enabled: s.tempo < 150 },
@@ -800,7 +843,8 @@ function FullscreenMenu({ store, at, onClose, onExitFull }: { store: LearnStore;
       items={items}
       onSelect={(id) => {
         const [k, v] = id.split(":");
-        if (k === "mode") store.setMode(v as LearnMode);
+        if (k === "nav") onNav?.();
+        else if (k === "mode") store.setMode(v as LearnMode);
         else if (k === "hands") store.setHands(v as HandsChoice);
         else if (k === "tempo") store.setTempo(v === "100" ? 100 : s.tempo + Number(v));
         else if (k === "restart") store.restart();
