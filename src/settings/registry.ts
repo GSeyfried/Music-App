@@ -720,10 +720,16 @@ export interface AppSettings extends EffectParamSettings {
   "learn.countIn": boolean;
   "learn.metronome": boolean;
   "learn.loop": boolean;
+  "learn.loopLine": boolean;
+  "learn.color.loopEnd": string;
   "learn.loopRepeats": number;
   "learn.restSeconds": number;
   "learn.autoAdvance": boolean;
   "learn.chunkMeasures": "2" | "4" | "8";
+  "learn.sectionMode": "motifs" | "measures";
+  "learn.motif.maxMeasures": number;
+  "learn.motif.minMeasures": number;
+  "learn.motif.preferMeasures": number;
   "learn.useMarkers": boolean;
   "learn.ladder.enabled": boolean;
   "learn.ladder.target": number;
@@ -733,6 +739,8 @@ export interface AppSettings extends EffectParamSettings {
   "learn.wait.requireHeld": boolean;
   "learn.wait.strict": boolean;
   "learn.wait.autoStart": boolean;
+  "learn.wait.backOnMistake": boolean;
+  "learn.wait.backBeats": number;
   "learn.play.windowMs": number;
   "learn.play.perfectMs": number;
   "learn.theory": boolean;
@@ -1230,10 +1238,16 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.countIn": true,
   "learn.metronome": false,
   "learn.loop": true,
+  "learn.loopLine": true,
+  "learn.color.loopEnd": "#f5a524",
   "learn.loopRepeats": 0,
   "learn.restSeconds": 0,
   "learn.autoAdvance": false,
   "learn.chunkMeasures": "4",
+  "learn.sectionMode": "motifs",
+  "learn.motif.maxMeasures": 8,
+  "learn.motif.minMeasures": 2,
+  "learn.motif.preferMeasures": 4,
   "learn.useMarkers": true,
   "learn.ladder.enabled": true,
   "learn.ladder.target": 90,
@@ -1243,6 +1257,8 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.wait.requireHeld": true,
   "learn.wait.strict": true,
   "learn.wait.autoStart": true,
+  "learn.wait.backOnMistake": false,
+  "learn.wait.backBeats": 1,
   "learn.play.windowMs": 180,
   "learn.play.perfectMs": 75,
   "learn.theory": false,
@@ -5338,6 +5354,79 @@ export const SETTINGS: SettingDef[] = [
     scope: "app",
   },
   {
+    id: "learn.loopLine",
+    source: "app",
+    kind: "bool",
+    label: "Show where the loop ends",
+    description: "While Loop is on, a bold line falls with the notes at the end of the selection, so you can see the turnaround coming.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.color.loopEnd",
+    source: "app",
+    kind: "color",
+    label: "Loop end line colour",
+    description: "Colour of the loop end line on the falling notes.",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "learn.sectionMode",
+    source: "app",
+    kind: "choice",
+    label: "Split songs into",
+    description: "Motifs: sections start where the music repeats or breathes (rests, long notes, cadences), so each loop is a musical phrase, labelled A, A′, B… by how alike they sound. Measures: equal chunks of Section size.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "motifs", label: "Motifs (musical phrases)" },
+      { value: "measures", label: "Equal chunks of measures" },
+    ],
+  },
+  {
+    id: "learn.motif.preferMeasures",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 8,
+    step: 1,
+    label: "Motif length to aim for",
+    description: "The phrase length (measures) the motif split leans towards when the music does not clearly decide.",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "learn.motif.minMeasures",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 8,
+    step: 1,
+    label: "Shortest motif",
+    description: "No motif section is shorter than this many measures (a marked part shorter than this stays whole).",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "learn.motif.maxMeasures",
+    source: "app",
+    kind: "number",
+    min: 2,
+    max: 16,
+    step: 1,
+    label: "Longest motif",
+    description: "No motif section is longer than this many measures.",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
     id: "learn.chunkMeasures",
     source: "app",
     kind: "choice",
@@ -5432,6 +5521,29 @@ export const SETTINGS: SettingDef[] = [
     description: "In Wait for me, every note of a chord must be down together before the music moves on (you may still roll it). Off: each note only has to be struck once.",
     category: "Falling notes",
     tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "learn.wait.backOnMistake",
+    source: "app",
+    kind: "bool",
+    label: "Wait: back on mistake",
+    description: "In Wait for me, each wrong key sends the music back a few beats (Beats back on mistake) so you replay the run-up. Off: it just waits for the right key.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.wait.backBeats",
+    source: "app",
+    kind: "number",
+    min: 1,
+    max: 8,
+    step: 1,
+    label: "Beats back on mistake",
+    description: "How many beats Back on mistake goes back (from the beat of the note you missed; never before the selection).",
+    category: "Falling notes",
+    tier: "daily",
     scope: "app",
   },
   {

@@ -963,6 +963,13 @@ of being listed here.
 | `learn.loopRepeats` | Repeats | Passes before the loop stops. 0 = until you stop. | 0 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.restSeconds` | Rest between repeats | Seconds of pause between loop passes. | 0 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.autoAdvance` | Move on when mastered | After a pass at 100% tempo at the target accuracy, select the next section. | Off | app | Play along: Falling notes (`src/learn/`) | exists |
+| `learn.loopLine` | Show where the loop ends | While Loop is on, a bold line falls with the notes at the end of the selection. | On | app | Play along: Falling notes stage (`src/learn/LearnPage.tsx`, `GridLine.color/width` in `FallingNotes.tsx`) | exists |
+| `learn.color.loopEnd` | Loop end line colour | Colour of the loop end line. | #f5a524 | app | `src/learn/LearnPage.tsx` | exists |
+| `learn.sectionMode` | Split songs into (Split by: Motifs / Measures on the section bar) | Motifs: sections start where the music repeats or breathes (rests, long notes, cadences), labelled A, A′, B…; Measures: equal chunks. | Motifs | app | Play along: Falling notes sections (`src/learn/phrases.ts`) | exists |
+| `learn.motif.preferMeasures` | Motif length to aim for | Phrase length the motif split leans towards when the music does not clearly decide. | 4 | app | `src/learn/phrases.ts` | exists |
+| `learn.motif.minMeasures` | Shortest motif | No motif section is shorter than this (a marked part shorter than this stays whole). | 2 | app | `src/learn/phrases.ts` | exists |
+| `learn.motif.maxMeasures` | Longest motif | No motif section is longer than this. | 8 | app | `src/learn/phrases.ts` | exists |
+| `MOTIF_DEFAULTS.sectionCost`, `lengthWeight`, `repeatSimilarity` | Motif split weights | Cost per extra section (0.6), length penalty weight (0.7), similarity counted as a repeat (0.72). | see code | app | `src/learn/phrases.ts` | internal |
 | `learn.chunkMeasures` | Section size | Length of the automatic sections when a song has no named sections. | 4 measures | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.useMarkers` | Use the song's section names | Songs with markers (Intro, Verse, Chorus…) are split there instead of into equal chunks. | On | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.ladder.enabled` | Raise the tempo as I improve | After enough good passes in a row, the tempo goes up a step. | On | app | Play along: Falling notes (`src/learn/`) | exists |
@@ -971,6 +978,9 @@ of being listed here.
 | `learn.ladder.step` | Tempo step | Percent added to the tempo at each step (up to 100%). | 5 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.wait.earlyMs` | Wait: accept keys early (ms) | In Wait for me, a note can be played this long before its bar reaches the line. | 400 | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.wait.requireHeld` | Wait: hold chords together | In Wait for me, every note of a chord must be down together before the music moves on (rolling is fine). Off: each note only has to be struck once. | On |
+| `learn.wait.backOnMistake` | Wait: back on mistake | In Wait for me, each wrong key sends the music back Beats back on mistake beats to replay the run-up. | Off | app | "Back N on mistake" button, Play along: Falling notes (`src/learn/learnStore.ts`) | exists |
+| `learn.wait.backBeats` | Beats back on mistake | Beats Back on mistake goes back, from the beat of the missed note; never before the selection. | 1 | app | `src/learn/learnStore.ts`, `beatBefore` (`src/learn/song.ts`) | exists |
+| `BACK_DEBOUNCE_MS` | Back on mistake debounce | Wrong keys within this of a jump count once (one smudged chord = one jump). | 400 ms | app | `src/learn/learnStore.ts` | internal |
 | `learn.wait.autoStart` | Wait: start when I play | In Wait for me, playing the first note of the selection starts it; playing the awaited note resumes a paused pass. Other keys do nothing. | On | app | Play along: Falling notes (`src/learn/learnStore.ts`) | exists |
 | `learn.wait.strict` | Wait: only when all right | The music moves on only when exactly the right keys are down; a held wrong key stops it until released. Keys still sounding from earlier notes are fine. | On | app | Play along: Falling notes (`src/learn/judge.ts`) | exists | app | Play along: Falling notes (`src/learn/`) | exists |
 | `learn.play.windowMs` | Play along: timing window (ms) | How far (real milliseconds) from its time a key can be and still count for a note. | 180 | app | Play along: Falling notes (`src/learn/`) | exists |

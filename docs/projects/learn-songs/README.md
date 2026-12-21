@@ -74,18 +74,44 @@ Some checks need the physical keyboard and are listed under
 | Mode | Clock | Judging |
 | --- | --- | --- |
 | Listen | Runs | None; everything plays (on the keyboard and/or computer) |
-| Wait for me | Holds at each step until it is played | Steps of the practised hands. Notes may be played `learn.wait.earlyMs` early. Chord notes can come in any order (rolled chords are fine). A repeated note needs a fresh attack. Wrong keys are marked but never block. `learn.wait.requireHeld` is optional |
+| Wait for me | Holds at each step until it is played | Steps of the practised hands. Notes may be played `learn.wait.earlyMs` early. Chord notes can come in any order (rolled is fine) but must be down together (`learn.wait.requireHeld`). With `learn.wait.strict`, a held wrong key blocks until released. A repeated note needs a fresh attack. Starts on the first note (`learn.wait.autoStart`) |
 | Play along | Runs (tempo-locked) | Nearest unmatched note of the pitch within `learn.play.windowMs` (real ms), graded on time / early / late (`perfectMs`). Wrong vs extra keys. Missed when the window passes. **Held too long is counted separately, never as wrong** |
 
 Hands: Left / Both / Right. With `learn.accompany` on, the app plays the other
 hand. `learn.guideVelocity` optionally plays your own hand quietly as a guide.
 
+- **Back N on mistake** (Wait for me, button; `learn.wait.backOnMistake`,
+  `learn.wait.backBeats` default 1): a wrong key sends the music back N beats
+  from the beat of the awaited note (never before the selection), so you
+  replay the run-up. Wrong keys within 400 ms of a jump count once. Play along
+  mode does not jump back (PENDING if wanted).
+
 ## Sections and progress
+
+**Motif sections (default, `src/learn/phrases.ts`).** Instead of equal
+chunks, the song is split where the music repeats or breathes: a
+measure-by-measure similarity map (exact, transposed shape, rhythm alone at
+half credit, bass) finds repeated passages, and each barline scores rests,
+long closing notes, big leaps and the bass landing on the tonic. Dynamic
+programming picks the boundaries (2–8 measures, leaning to 4; settings
+`learn.motif.*`). Sections that sound alike share a letter: A, A′ (varied),
+B… With markers, each marked part is split on its own ("Verse · A"). Flying
+comes out as 28 phrases (A A A′ B C A′ D D …); Interstellar's middle reads
+F′ G F′ H, its repeating eight bars. "Split by: Motifs / Measures" on the
+section bar switches (and rebuilds); sections you edited are kept, untouched
+auto sections follow the setting. Sub-measure motifs (a phrase starting on a
+pickup beat) are PENDING.
+
+**Selecting.** Click or drag measures; Add next chains the next section;
+Remove last undoes it (then trims a measure at a time); shift-click outside
+extends, shift-click a selected measure unselects it and everything after.
+While Loop is on, a bold "Loop end" line falls with the notes
+(`learn.loopLine`, `learn.color.loopEnd`).
 
 - Sections come from the file's markers (`learn.useMarkers`), else chunks of
   `learn.chunkMeasures`. You can rename (double-click), split, merge, make the
   selection a section, and reset.
-- Measures strip: click or drag to select, shift-click to extend. Section
+- Measures strip: click or drag to select, shift-click to extend (or, on a selected measure, to unselect it and the rest). Section
   starts and trouble measures (most misses and wrong keys) are marked.
 - Add next: extends the selection through the next section (chaining).
 - Loop (`learn.loop`, `learn.loopRepeats`, `learn.restSeconds`), count-in (one

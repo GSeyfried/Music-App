@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineClient } from "../engine/client";
-import { getAppSetting, resetAppSettings } from "../settings/appSettings";
+import { getAppSetting, resetAppSettings, setAppSetting } from "../settings/appSettings";
 import { generateScaleExercise } from "./exercises";
 import { LearnStore } from "./learnStore";
 
@@ -49,6 +49,37 @@ describe("LearnStore wait mode", () => {
     expect(store.getSnapshot().waiting).toBe(true); // held at the second note
     key(song.notes[1].midi);
     expect(store.getSnapshot().live.hits).toBe(2);
+    store.dispose();
+  });
+});
+
+describe("LearnStore back on mistake", () => {
+  it("a wrong key sends Wait for me back one beat (one jump per smudge)", () => {
+    const client = { kind: "mock", call: vi.fn(), subscribe: vi.fn() } as unknown as EngineClient;
+    let t = 1000;
+    const store = new LearnStore(client, () => t);
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
+    store.openGenerated("exercise:back", "Back test", song);
+    store.setMode("wait");
+    setAppSetting("learn.wait.backOnMistake", true);
+    const key = (note: number, on = true) => store.midi({ kind: on ? "noteOn" : "noteOff", note, velocity: on ? 90 : 0, channel: 0, portId: "p", hostTimeNs: 0, outputFrame: null, transportFrame: null, inputFrame: null } as never);
+    const [n0, n1, n2] = song.notes;
+    for (const n of [n0, n1, n2]) {
+      t += 2000;
+      store.tick();
+      key(n.midi);
+      key(n.midi, false);
+    }
+    t += 2000;
+    store.tick();
+    const judge = (store as unknown as { waitJ: { current: { time: number } } }).waitJ;
+    expect(judge.current.time).toBeCloseTo(song.notes[3].start);
+    key(1); // wrong
+    key(1, false);
+    expect(judge.current.time).toBeCloseTo(n2.start);
+    key(2); // same smudge: no second jump
+    key(2, false);
+    expect(judge.current.time).toBeCloseTo(n2.start);
     store.dispose();
   });
 });

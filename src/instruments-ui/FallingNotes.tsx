@@ -37,6 +37,9 @@ export interface GridLine {
   time: number;
   strong: boolean;
   label?: string;
+  /** Colour and thickness (px) for a special line (e.g. the loop end); default the grid's. */
+  color?: string;
+  width?: number;
 }
 
 /** A short mark at a key and time (a wrong key, a hit flash). */
@@ -190,12 +193,13 @@ export function FallingNotes({
       for (const g of grid) {
         const y = h - (g.time - t) * pxPerSecond;
         if (y < -2 || y > h + 2) continue;
-        ctx.fillStyle = g.strong ? th.gridStrong : th.grid;
-        ctx.globalAlpha = g.strong ? 0.9 : 0.6;
-        ctx.fillRect(0, Math.round(y), width, 1);
+        ctx.fillStyle = g.color ?? (g.strong ? th.gridStrong : th.grid);
+        ctx.globalAlpha = g.color ? 1 : g.strong ? 0.9 : 0.6;
+        const lw = g.width ?? 1;
+        ctx.fillRect(0, Math.round(y - (lw - 1) / 2), width, lw);
         ctx.globalAlpha = 1;
         if (g.label) {
-          ctx.fillStyle = th.gridStrong;
+          ctx.fillStyle = g.color ?? th.gridStrong;
           ctx.fillText(g.label, 4, y - 2);
         }
       }

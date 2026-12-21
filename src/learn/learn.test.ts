@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { MeasureOccurrence, Score, ScoreEvent } from "../score/types";
-import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
+import { beatBefore, buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate } from "./transport";
 import { NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
-import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection } from "./sections";
+import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection, trimOrExtend, unchainLast } from "./sections";
 import { harmonyOf } from "./harmony";
 import { keyAxis, barRect } from "../instruments-ui/FallingNotes";
 import { keyRect } from "../instruments-ui/keyboardGeometry";
@@ -238,5 +238,33 @@ describe("falling bars line up with the keys", () => {
       expect(r.x + r.w).toBeLessThanOrEqual(left + k.width * axis.unit + 1e-9);
       expect(r.y + r.h).toBeCloseTo(300 - 1, 0); // bottom reaches the line at its start
     }
+  });
+});
+
+describe("selection editing", () => {
+  const secs = [
+    { id: "a", name: "A", first: 0, last: 3 },
+    { id: "b", name: "B", first: 4, last: 6 },
+    { id: "c", name: "C", first: 7, last: 9 },
+  ];
+  it("Remove last undoes Add next, then trims measures", () => {
+    expect(unchainLast(secs, { first: 0, last: 9 })).toEqual({ first: 0, last: 6 });
+    expect(unchainLast(secs, { first: 0, last: 6 })).toEqual({ first: 0, last: 3 });
+    expect(unchainLast(secs, { first: 0, last: 3 })).toEqual({ first: 0, last: 2 });
+    expect(unchainLast(secs, { first: 2, last: 2 })).toBeNull();
+  });
+  it("shift-click extends outside and unselects from a selected measure on", () => {
+    expect(trimOrExtend({ first: 2, last: 4 }, 7)).toEqual({ first: 2, last: 7 });
+    expect(trimOrExtend({ first: 2, last: 7 }, 5)).toEqual({ first: 2, last: 4 });
+    expect(trimOrExtend({ first: 2, last: 7 }, 2)).toEqual({ first: 2, last: 2 });
+  });
+  it("back on mistake goes to the beat before the note's beat", () => {
+    const { score: sc, occ } = score();
+    const song = buildSong(sc, occ);
+    const b = song.measures[1].beats;
+    expect(beatBefore(song, b[2], 1)).toBeCloseTo(b[1]);
+    expect(beatBefore(song, (b[2] + b[3]) / 2, 1)).toBeCloseTo(b[1]);
+    expect(beatBefore(song, song.measures[0].beats[0], 3)).toBeCloseTo(song.measures[0].beats[0]);
+    expect(beatBefore(song, b[0], 1)).toBeCloseTo(song.measures[0].beats[song.measures[0].beats.length - 1]);
   });
 });

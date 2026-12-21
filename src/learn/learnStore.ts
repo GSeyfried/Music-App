@@ -43,7 +43,7 @@ import {
   type Section,
   type Selection,
 } from "./sections";
-import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
+import { buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote, beatBefore } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate, type TransportState } from "./transport";
 
 export type LearnMode = "listen" | "wait" | "play";
@@ -96,7 +96,20 @@ export interface HandColors {
   wrong: string;
 }
 
+/** Starting sections from the settings (learn.sectionMode, chunk size, motif lengths). */
+export function startingSections(song: LearnSong): Section[] {
+  return defaultSections(song, Number(getAppSetting("learn.chunkMeasures")), getAppSetting("learn.useMarkers"), getAppSetting("learn.sectionMode"), {
+    minMeasures: getAppSetting("learn.motif.minMeasures"),
+    maxMeasures: getAppSetting("learn.motif.maxMeasures"),
+    preferMeasures: getAppSetting("learn.motif.preferMeasures"),
+  });
+}
+
+/** Wrong keys this close to a "back on mistake" jump do not jump again (one smudged chord = one jump). */
+export const BACK_DEBOUNCE_MS = 400;
+
 export class LearnStore extends SnapshotStore<LearnSnapshot> {
+  private lastBackMs = -Infinity;
   private tr: TransportState = initialTransport();
   private output = new SongOutput();
   private work: Work | null = null;
@@ -265,7 +278,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     }
     const song = fit.song;
     const prefs = this.snapshot.prefs;
-    const sections = prefs.sections ?? defaultSections(song, Number(getAppSetting("learn.chunkMeasures")), getAppSetting("learn.useMarkers"));
+    // Sections the app made (never edited) follow the current split setting; edited ones are kept.
+    const sections = prefs.sections && !prefs.sections.every((s) => /^(auto|mk|motif)-/.test(s.id)) ? prefs.sections : startingSections(song);
     const lastM = song.measures.length - 1;
     const keep = !fresh && this.snapshot.song ? this.snapshot.selection : prefs.selection;
     const selection = keep && keep.first <= lastM ? { first: keep.first, last: Math.min(keep.last, lastM) } : sections[0] ? { first: sections[0].first, last: sections[0].last } : { first: 0, last: lastM };
@@ -374,7 +388,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   resetSections(): void {
     const song = this.snapshot.song;
     if (!song) return;
-    const sections = defaultSections(song, Number(getAppSetting("learn.chunkMeasures")), getAppSetting("learn.useMarkers"));
+    const sections = startingSections(song);
     this.set({ sections });
     this.savePrefs({ sections: null });
   }
@@ -746,7 +760,10 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
           // Release the hold now: the tick moves it to the next step and sends the next segment.
           this.tick();
         }
-      } else if (r.kind === "wrong") this.wrongKey(note, pos);
+      } else if (r.kind === "wrong") {
+        this.wrongKey(note, pos);
+        this.backOnMistake();
+      }
     } else if (this.snapshot.playing && this.playJ) {
       const r = this.playJ.noteOn(note, pos, rate);
       if (r.kind === "hit") {
@@ -778,6 +795,28 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     // Go straight to the first step (skip leading rests) so this key counts.
     const now = this.now();
     this.tr = setHold(seek(this.tr, step.time, now), step.time, now);
+    this.resync();
+  }
+
+  /**
+   * Wait for me, "Back N on mistake" (learn.wait.backOnMistake): a wrong key
+   * sends the music back learn.wait.backBeats beats (never before the
+   * selection). Wrong keys within BACK_DEBOUNCE_MS of a jump (one smudged
+   * chord) count once.
+   */
+  private backOnMistake(): void {
+    const song = this.snapshot.song;
+    const j = this.waitJ;
+    if (!song || !j?.current || !getAppSetting("learn.wait.backOnMistake")) return;
+    const now = this.now();
+    if (now - this.lastBackMs < BACK_DEBOUNCE_MS) return;
+    this.lastBackMs = now;
+    const { start } = selectionTimes(song, this.snapshot.selection);
+    const target = Math.max(start, beatBefore(song, j.current.time, getAppSetting("learn.wait.backBeats")));
+    j.reset(target);
+    const step = j.current;
+    this.output.stop();
+    this.tr = setHold(seek(this.tr, target, now), step ? step.time : null, now);
     this.resync();
   }
 

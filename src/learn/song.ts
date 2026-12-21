@@ -342,3 +342,17 @@ export function soundingAt(song: LearnSong, t: number): SongNote[] {
   }
   return out;
 }
+
+/**
+ * The beat `beats` beats before the beat that contains `t` (clamped to the
+ * song start). A note on beat 3 goes back to beat 2 for one beat; a note on
+ * beat 2½ goes back to beat 1, so there is always at least a beat of run-up.
+ */
+export function beatBefore(song: LearnSong, t: number, beats: number): number {
+  const grid: number[] = [];
+  for (const m of song.measures) for (const b of m.beats.length ? m.beats : [m.start]) grid.push(b);
+  if (grid.length === 0) return 0;
+  let k = 0;
+  while (k + 1 < grid.length && grid[k + 1] <= t + 1e-6) k++;
+  return grid[Math.max(0, k - Math.max(0, Math.round(beats)))];
+}

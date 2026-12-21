@@ -11,6 +11,7 @@
 // by `stepPercent` (to 100). A pass at 100% at or above target is mastery.
 
 import type { LearnSong } from "./song";
+import { MOTIF_DEFAULTS, motifSections, type MotifOptions } from "./phrases";
 
 export interface Section {
   id: string;
@@ -51,7 +52,18 @@ export function markerSections(song: LearnSong): Section[] | null {
   return out;
 }
 
-export function defaultSections(song: LearnSong, chunk: number, useMarkers: boolean): Section[] {
+export type SectionMode = "motifs" | "measures";
+
+/**
+ * Starting sections: by motif (phrases.ts: repeats, rests, long notes,
+ * cadences; within each marked part when there are markers), or the marked
+ * parts / equal chunks of `chunk` measures.
+ */
+export function defaultSections(song: LearnSong, chunk: number, useMarkers: boolean, mode: SectionMode = "measures", motif?: Partial<MotifOptions>): Section[] {
+  if (mode === "motifs") {
+    const s = motifSections(song, useMarkers, { ...MOTIF_DEFAULTS, ...motif });
+    if (s.length) return s;
+  }
   return (useMarkers && markerSections(song)) || chunkSections(song, chunk);
 }
 
@@ -120,6 +132,24 @@ export function stepSection(list: readonly Section[], sel: Selection, dir: 1 | -
 export function chainNext(list: readonly Section[], sel: Selection): Selection {
   const next = [...list].sort((a, b) => a.first - b.first).find((s) => s.first > sel.last);
   return next ? { first: sel.first, last: next.last } : sel;
+}
+
+/** Undo Add next: drop the last section from a selection of two or more (null when it is one section or less). */
+export function unchainLast(list: readonly Section[], sel: Selection): Selection | null {
+  const inside = [...list].sort((a, b) => a.first - b.first).filter((s) => s.first > sel.first && s.first <= sel.last);
+  const last = inside[inside.length - 1];
+  if (last) return { first: sel.first, last: last.first - 1 };
+  return sel.last > sel.first ? { first: sel.first, last: sel.last - 1 } : null;
+}
+
+/**
+ * Shift-click on measure m: outside the selection extends it; on a selected
+ * measure it unselects that measure and everything after it (the first
+ * measure always stays).
+ */
+export function trimOrExtend(sel: Selection, m: number): Selection {
+  if (m < sel.first || m > sel.last) return { first: Math.min(sel.first, m), last: Math.max(sel.last, m) };
+  return { first: sel.first, last: Math.max(sel.first, m - 1) };
 }
 
 /** Song seconds of a selection. */

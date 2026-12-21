@@ -4,6 +4,7 @@
 // The controller is learnStore.ts; drawing reuses FallingNotes and the one
 // DigitalKeyboard (aligned key for key). Docs: docs/projects/learn-songs/.
 
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useEngineClient, useEngineState } from "../engine/EngineContext";
 import { useNavPage } from "../nav/NavContext";
@@ -19,7 +20,7 @@ import type { MidiOutPort } from "../engine/protocol";
 import { getAppSetting, setAppSetting, useAppSetting } from "../settings/appSettings";
 import { pitchLabel } from "../score/text";
 import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
-import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, splitSection, troubleMeasures, type HandsChoice } from "./sections";
+import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast } from "./sections";
 import "./learn.css";
 
 const MODES: { value: LearnMode; label: string }[] = [
@@ -55,10 +56,14 @@ export function useLearnController(shortcutName: string) {
   const keys = useAppSetting("learn.keyboard");
   const fitMode = useAppSetting("learn.outOfRange");
   const chunk = useAppSetting("learn.chunkMeasures");
+  const sectionMode = useAppSetting("learn.sectionMode");
+  const motifMax = useAppSetting("learn.motif.maxMeasures");
+  const motifMin = useAppSetting("learn.motif.minMeasures");
+  const motifPrefer = useAppSetting("learn.motif.preferMeasures");
   useEffect(() => store.refit(), [store, keys, fitMode]);
   useEffect(() => {
     if (!store.getSnapshot().prefs.sections) store.resetSections();
-  }, [store, chunk]);
+  }, [store, chunk, sectionMode, motifMax, motifMin, motifPrefer]);
   // K = play / pause, [ ] = previous / next section, R = restart (page keys; Space stays the looper's).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -103,7 +108,7 @@ export function LearnPage() {
 export function LearnSurface({ store, header }: { store: LearnStore; header: ReactNode }) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
-  return (
+  const surface = (
     <div className="learn" data-sidebar={sidebar} data-full={full || undefined}>
       {!full && <Toolbar store={store} leading={header} onFullscreen={() => setFull(true)} />}
       {!full && <RangeNote store={store} />}
@@ -115,6 +120,8 @@ export function LearnSurface({ store, header }: { store: LearnStore; header: Rea
       <Controls store={store} full={full} onExitFull={() => setFull(false)} />
     </div>
   );
+  // Full screen renders over everything (app side panels included), not inside the page.
+  return full ? createPortal(surface, document.body) : surface;
 }
 
 /**
@@ -176,9 +183,21 @@ function Toolbar({ store, leading, onFullscreen }: { store: LearnStore; leading:
       <Segmented label="Hands" value={hands} options={HANDS} onChange={(h) => store.setHands(h)} />
       <div className="learn-tempo" role="group" aria-label="Tempo">
         <Button size="sm" variant="ghost" icon="minus" title="Slower (5%)" onPress={() => store.setTempo(tempo - 5)} />
-        <input type="range" min={20} max={120} step={5} value={tempo} aria-label="Tempo percent" onChange={(e) => store.setTempo(Number(e.target.value))} />
+        <input
+          type="range"
+          min={20}
+          max={120}
+          step={5}
+          value={tempo}
+          aria-label="Tempo percent"
+          title="Double-click for 100%"
+          onChange={(e) => store.setTempo(Number(e.target.value))}
+          onDoubleClick={() => store.setTempo(100)}
+        />
         <Button size="sm" variant="ghost" icon="plus" title="Faster (5%)" onPress={() => store.setTempo(tempo + 5)} />
-        <span className="learn-tempo-value">{tempo}%</span>
+        <span className="learn-tempo-value" title="Double-click for 100%" onDoubleClick={() => store.setTempo(100)}>
+          {tempo}%
+        </span>
       </div>
       <span className="learn-midi" title={midiIn.length ? `MIDI in: ${midiIn.join(", ")}` : "No MIDI keyboard open"} data-on={midiIn.length > 0}>
         <span className="learn-dot" /> {midiIn.length ? midiIn[0] : "No MIDI in"}
@@ -214,6 +233,46 @@ function RangeNote({ store }: { store: LearnStore }) {
 
 // ---- sections and measures -----------------------------------------------------------------
 
+const SECTION_MODES: { value: "motifs" | "measures"; label: string }[] = [
+  { value: "motifs", label: "Motifs" },
+  { value: "measures", label: "Measures" },
+];
+const CHUNKS: { value: "2" | "4" | "8"; label: string }[] = [
+  { value: "2", label: "2" },
+  { value: "4", label: "4" },
+  { value: "8", label: "8" },
+];
+
+/** Split by motif or by equal chunks of measures; switching rebuilds the sections. */
+function SectionModeSwitch({ store }: { store: LearnStore }) {
+  const mode = useAppSetting("learn.sectionMode");
+  const chunk = useAppSetting("learn.chunkMeasures");
+  return (
+    <>
+      <Segmented
+        label="Split by"
+        value={mode}
+        options={SECTION_MODES}
+        onChange={(m) => {
+          setAppSetting("learn.sectionMode", m);
+          store.resetSections();
+        }}
+      />
+      {mode === "measures" && (
+        <Segmented
+          label="Measures per section"
+          value={chunk}
+          options={CHUNKS}
+          onChange={(c) => {
+            setAppSetting("learn.chunkMeasures", c);
+            store.resetSections();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 function SectionBar({ store }: { store: LearnStore }) {
   const song = useLearn(store, (s) => s.song);
   const sections = useLearn(store, (s) => s.sections);
@@ -229,7 +288,7 @@ function SectionBar({ store }: { store: LearnStore }) {
   const trouble = new Set(troubleMeasures(prefs.progress[progressKey(sel, hands)], 3));
   const onDown = (m: number, e: ReactPointerEvent) => {
     if (e.shiftKey) {
-      store.setSelection({ first: Math.min(sel.first, m), last: Math.max(sel.last, m) });
+      store.setSelection(trimOrExtend(sel, m));
       return;
     }
     drag.current = m;
@@ -283,6 +342,20 @@ function SectionBar({ store }: { store: LearnStore }) {
         <Button size="sm" variant="outline" icon="plus" title="Add the next section to the selection (chain sections together)" onPress={() => store.chainNext()}>
           Add next
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          icon="minus"
+          disabled={!unchainLast(sections, sel)}
+          title="Remove the last section (or measure) from the selection. Shift-click a selected measure to unselect it and everything after it."
+          onPress={() => {
+            const next = unchainLast(sections, sel);
+            if (next) store.setSelection(next);
+          }}
+        >
+          Remove last
+        </Button>
+        <SectionModeSwitch store={store} />
         <details className="learn-section-menu">
           <summary className="btn btn-ghost btn-sm">Edit</summary>
           <div className="learn-menu">
@@ -314,7 +387,7 @@ function SectionBar({ store }: { store: LearnStore }) {
           </div>
         </details>
       </div>
-      <div className="learn-measures" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} role="group" aria-label="Measures: click or drag to select, shift-click to extend">
+      <div className="learn-measures" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} role="group" aria-label="Measures: click or drag to select; shift-click to extend, or shift-click a selected measure to unselect it and the rest">
         {song.measures.map((m) => {
           const inSel = m.order >= shown.first && m.order <= shown.last;
           const start = sections.some((s) => s.first === m.order);
@@ -381,14 +454,25 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
       })),
     [song, shownIdx, names, byHand, right, left],
   );
+  const selection = useLearn(store, (s) => s.selection);
+  const loopOn = useAppSetting("learn.loop");
+  const loopLine = useAppSetting("learn.loopLine");
+  const loopColor = useAppSetting("learn.color.loopEnd");
   const grid = useMemo<GridLine[]>(() => {
-    if (!song || !lines) return [];
+    if (!song) return [];
     const out: GridLine[] = [];
-    for (const m of song.measures) {
-      m.beats.forEach((b, i) => out.push({ time: b, strong: i === 0, label: i === 0 ? m.label : undefined }));
+    if (lines) {
+      for (const m of song.measures) {
+        m.beats.forEach((b, i) => out.push({ time: b, strong: i === 0, label: i === 0 ? m.label : undefined }));
+      }
+    }
+    // Where the loop ends (and starts again), so you can feel the turnaround coming.
+    if (loopOn && loopLine && mode !== "listen") {
+      const { end } = selectionTimes(song, selection);
+      out.push({ time: end, strong: true, label: "Loop end", color: loopColor, width: 3 });
     }
     return out;
-  }, [song, lines]);
+  }, [song, lines, loopOn, loopLine, loopColor, selection, mode]);
   // Seconds of song visible: a constant fall speed in real time unless it should follow the tempo.
   const visible = followsTempo ? lookahead : lookahead * (tempo / 100);
   return (
@@ -435,6 +519,8 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
   const countIn = useAppSetting("learn.countIn");
   const metronome = useAppSetting("learn.metronome");
   const accompany = useAppSetting("learn.accompany");
+  const backOn = useAppSetting("learn.wait.backOnMistake");
+  const backBeats = useAppSetting("learn.wait.backBeats");
   return (
     <div className="learn-controls">
       <Button size="lg" icon={playing ? "pause" : "play"} disabled={!song} onPress={() => store.togglePlay()} title="Play / pause (K)">
@@ -454,6 +540,17 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
       <Button size="sm" variant={accompany ? "solid" : "outline"} pressed={accompany} title="Play the hand you are not practising" onPress={() => setAppSetting("learn.accompany", !accompany)}>
         Other hand
       </Button>
+      {mode === "wait" && (
+        <Button
+          size="sm"
+          variant={backOn ? "solid" : "outline"}
+          pressed={backOn}
+          title={`Wait for me: each wrong key sends the music back ${backBeats} beat${backBeats === 1 ? "" : "s"} (set the number in options)`}
+          onPress={() => setAppSetting("learn.wait.backOnMistake", !backOn)}
+        >
+          Back {backBeats} on mistake
+        </Button>
+      )}
       {full && (
         <Button size="sm" variant="ghost" title="Leave full screen (Esc)" onPress={onExitFull}>
           Exit full screen
@@ -573,6 +670,10 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.loopRepeats",
             "learn.restSeconds",
             "learn.autoAdvance",
+            "learn.sectionMode",
+            "learn.motif.preferMeasures",
+            "learn.motif.minMeasures",
+            "learn.motif.maxMeasures",
             "learn.chunkMeasures",
             "learn.noteNames",
             "learn.measureLines",
@@ -581,6 +682,10 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.guideVelocity",
             "learn.playbackVelocity",
             "learn.wait.autoStart",
+            "learn.wait.backOnMistake",
+            "learn.loopLine",
+            "learn.color.loopEnd",
+            "learn.wait.backBeats",
             "learn.wait.strict",
             "learn.wait.requireHeld",
             "learn.wait.earlyMs",
