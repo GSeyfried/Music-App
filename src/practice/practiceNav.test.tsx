@@ -27,6 +27,23 @@ function renderApp() {
 const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("Practice hub", () => {
+  it("opens Play along: Fundamentals with its picker, options, Learn panel and the shared player", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along: Fundamentals/ }));
+    const module = (await screen.findByRole("combobox", { name: "Module" })) as HTMLSelectElement;
+    expect(screen.getByRole("combobox", { name: "Exercise" })).toBeTruthy();
+    expect(screen.getByText(/^Learn:/)).toBeTruthy();
+    // Changing module picks its first exercise and shows only relevant options.
+    fireEvent.change(module, { target: { value: "07-progressions" } });
+    await waitFor(() => expect(getAppSetting("learn.fundamentals.exercise")).toBe("progressions.I-IV-V-I"));
+    expect(screen.getByRole("combobox", { name: "Texture" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Direction" })).toBeNull();
+    const seed = getAppSetting("learn.fundamentals.seed");
+    fireEvent.click(screen.getByRole("button", { name: /Regenerate/ }));
+    expect(getAppSetting("learn.fundamentals.seed")).not.toBe(seed);
+  });
+
   it("shows the rule line and the tool cards that push their pages", async () => {
     const { nav } = renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
