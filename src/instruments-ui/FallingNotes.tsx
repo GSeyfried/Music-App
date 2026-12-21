@@ -40,6 +40,8 @@ export interface GridLine {
   /** Colour and thickness (px) for a special line (e.g. the loop end); default the grid's. */
   color?: string;
   width?: number;
+  /** Label drawn at the right edge (e.g. the measure count every few measures). */
+  rightLabel?: string;
 }
 
 /** A short mark at a key and time (a wrong key, a hit flash). */
@@ -198,6 +200,12 @@ export function FallingNotes({
         const lw = g.width ?? 1;
         ctx.fillRect(0, Math.round(y - (lw - 1) / 2), width, lw);
         ctx.globalAlpha = 1;
+        if (g.rightLabel) {
+          ctx.fillStyle = g.color ?? th.gridStrong;
+          ctx.textAlign = "right";
+          ctx.fillText(g.rightLabel, width - 4, y - 2);
+          ctx.textAlign = "left";
+        }
         if (g.label) {
           ctx.fillStyle = g.color ?? th.gridStrong;
           ctx.fillText(g.label, 4, y - 2);

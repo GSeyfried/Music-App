@@ -459,12 +459,22 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
   const loopOn = useAppSetting("learn.loop");
   const loopLine = useAppSetting("learn.loopLine");
   const loopColor = useAppSetting("learn.color.loopEnd");
+  const groupLines = Number(useAppSetting("learn.groupLines"));
   const grid = useMemo<GridLine[]>(() => {
     if (!song) return [];
     const out: GridLine[] = [];
     if (lines) {
       for (const m of song.measures) {
-        m.beats.forEach((b, i) => out.push({ time: b, strong: i === 0, label: i === 0 ? m.label : undefined }));
+        // Every `groupLines` measures: a thicker barline with the measure count on the right.
+        const group = groupLines > 0 && m.order % groupLines === 0;
+        m.beats.forEach((b, i) =>
+          out.push({
+            time: b,
+            strong: i === 0,
+            label: i === 0 ? m.label : undefined,
+            ...(i === 0 && group ? { width: 2, rightLabel: `m.${m.label}` } : {}),
+          }),
+        );
       }
     }
     // Where the loop ends (and starts again), so you can feel the turnaround coming.
@@ -473,7 +483,7 @@ function Stage({ store, onToggleFull }: { store: LearnStore; onToggleFull: () =>
       out.push({ time: end, strong: true, label: "Loop end", color: loopColor, width: 3 });
     }
     return out;
-  }, [song, lines, loopOn, loopLine, loopColor, selection, mode]);
+  }, [song, lines, loopOn, loopLine, loopColor, selection, mode, groupLines]);
   // Seconds of song visible: a constant fall speed in real time unless it should follow the tempo.
   const visible = followsTempo ? lookahead : lookahead * (tempo / 100);
   return (
@@ -729,6 +739,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.wait.autoStart",
             "learn.wait.backOnMistake",
             "learn.loopLine",
+            "learn.groupLines",
             "learn.color.loopEnd",
             "learn.wait.backBeats",
             "learn.wait.strict",

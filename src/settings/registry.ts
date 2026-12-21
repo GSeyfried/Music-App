@@ -721,6 +721,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.metronome": boolean;
   "learn.loop": boolean;
   "learn.loopLine": boolean;
+  "learn.groupLines": "0" | "2" | "4" | "8";
   "learn.keyDetails": boolean;
   "learn.color.loopEnd": string;
   "learn.loopRepeats": number;
@@ -1240,6 +1241,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.metronome": false,
   "learn.loop": true,
   "learn.loopLine": true,
+  "learn.groupLines": "4",
   "learn.keyDetails": false,
   "learn.color.loopEnd": "#f5a524",
   "learn.loopRepeats": 0,
@@ -5364,6 +5366,22 @@ export const SETTINGS: SettingDef[] = [
     category: "Falling notes",
     tier: "advanced",
     scope: "app",
+  },
+  {
+    id: "learn.groupLines",
+    source: "app",
+    kind: "choice",
+    label: "Measure markers",
+    description: "Every few measures the falling notes show a thicker barline with the measure number on the right, so you can keep your place.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "0", label: "Off" },
+      { value: "2", label: "Every 2 measures" },
+      { value: "4", label: "Every 4 measures" },
+      { value: "8", label: "Every 8 measures" },
+    ],
   },
   {
     id: "learn.loopLine",
