@@ -176,3 +176,21 @@
 .learn-nav-modal { position: absolute; inset: 0; z-index: 8; display: flex; align-items: flex-start; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.45); }
 .learn-nav-box { width: min(720px, 100%); max-height: 100%; overflow-y: auto; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
 .learn-nav-box .fundamentals-course { margin: 0; }
+
+/* Sheet music on the stage: alone, or above the falling notes. */
+.learn-score-pane { position: absolute; inset: 0; overflow-y: auto; background: var(--surface); padding: 6px 10px; }
+.learn-score-pane[data-display="both"] { bottom: auto; height: 42%; border-bottom: 1px solid var(--border); }
+.learn-fall-notes { position: absolute; inset: 0; }
+.learn-fall-notes[data-display="both"] { top: 42%; }
+.learn-fall-notes > canvas { position: absolute; inset: 0; }
+
+/* Thin full-screen header: page items · chord now → next · what you hold, measure, mode. */
+.learn-fs-header { display: flex; align-items: center; gap: 14px; min-height: 30px; padding: 3px 12px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 0.85em; flex: none; }
+.learn-fs-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.learn-fs-left select { font-size: 0.95em; }
+.learn-fs-chord { margin: 0 auto; display: inline-flex; align-items: baseline; gap: 6px; font-size: 1.25em; white-space: nowrap; }
+.learn-fs-numeral { padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, currentColor 10%, transparent); font-size: 0.85em; }
+.learn-fs-right { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; white-space: nowrap; }
+/* Quick controls stay out of the way until you reach for them. */
+.learn-fs-left select, .learn-fs-left button { opacity: 0.35; transition: opacity 120ms; }
+.learn-fs-header:hover .learn-fs-left select, .learn-fs-header:hover .learn-fs-left button, .learn-fs-left select:focus { opacity: 1; }

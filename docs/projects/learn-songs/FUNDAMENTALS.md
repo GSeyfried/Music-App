@@ -87,6 +87,28 @@ so you can move between lessons without leaving full screen. Also in full screen
 collapsible **Learn** pill (`learn.fullscreenLearnOpen`) shows the
 exercise's explanation and, live, the chord you are holding.
 
+## Views, full screen and fingering
+
+- **Sheet music or falling notes.** `songScore.ts` turns a generated
+  `LearnSong` into a two-staff `Score` (RH treble, LH bass; overlapping notes
+  in a hand go to a second voice; ties at barlines; triplets) so the existing
+  `ScoreView` engraves it, with a cursor on the next notes. Each exercise has
+  a default view (`display` in `registry.ts`): easy reading material is sheet
+  music, harder material falling notes, and every third exercise shows both
+  so the score stays familiar; tests are falling notes. Right-click the stage
+  (or the full-screen header) to choose Automatic, Sheet music, Falling notes
+  or Both (`learn.fundamentals.display`).
+- **Full-screen header** (`learn.fullscreenHeader`, shared by every
+  play-along page): one thin line with the exercise, key and quick controls
+  (faint until hovered), the chord now · numeral → next, the chord you are
+  holding, the measure, mode and tempo.
+- **Fingering** (`learn.fundamentals.fingerings`, on by default) comes from
+  the research dataset (`FINGERING_RESEARCH.md`, `data/piano-fingering.json`,
+  compacted by `npm run fingering:gen`): major and minor scales in one and two
+  octaves (contrary motion included), and triad, dominant 7th and diminished
+  7th arpeggios. Disputed entries and pentatonic/blues (no standard) are not
+  shown.
+
 ## Generator architecture
 
 Pure modules under `src/learn/fundamentals/` (no React):
@@ -102,7 +124,7 @@ Pure modules under `src/learn/fundamentals/` (no React):
 | `builders.ts` | `SongBuilder`: beats → `LearnSong`, concept labels on the chord track, held common tones, one key per hand per instant |
 | `registry.ts` | The curriculum: every preset is a spec, with stage, defaults, relevant options and validation derived from it |
 | `learnContent.ts` | Learn panel: concept, construction, practice advice, an example from the generated exercise, tension notes |
-| `fingering.ts` | Conventional one-octave major-scale fingerings, all 12 keys |
+| `fingering.ts` | Fingering lookup over the research table (`fingeringData.ts`, generated) |
 | `progress.ts` | History, concept mastery, per-key execution, best consistent tempo, difficult transitions, recent exercises (Resume) |
 | `course.ts` | The guided course: units, lessons with suggested keys, unit tests and reviews |
 
@@ -273,8 +295,11 @@ empirical chord-spread thresholds.
 
 ## PENDING
 
-- Fingering covers one-octave major scales only. Minor, pentatonic,
-  multi-octave and pattern fingerings need a verified source.
+- Fingering: no standard exists for pentatonic/blues or for patterns (thirds,
+  sequences); inversion and 7th-chord arpeggios rest on one source. See
+  FINGERING_RESEARCH.md › PENDING.
+- Sheet music shows held notes under moving notes in one hand as a second
+  voice; more than two simultaneous lengths in one hand share voice 2.
 - Meters other than 4/4: rhythm cells and the builder take beats per measure,
   but no preset uses 3/4 or 6/8 yet.
 - Add style-specific phrase grammars after the core generated phrases have

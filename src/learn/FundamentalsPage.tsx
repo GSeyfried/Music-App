@@ -27,7 +27,8 @@ import {
   type FundamentalsOption,
 } from "./fundamentals";
 import { FundamentalsCourse, stepAfter } from "./FundamentalsCourse";
-import { LearnSurface, useLearn, useLearnController } from "./LearnPage";
+import { LearnSurface, useLearn, useLearnController, type StageDisplay } from "./LearnPage";
+import { songToScore } from "./songScore";
 import type { LearnSong } from "./song";
 import "./fundamentals.css";
 
@@ -99,6 +100,7 @@ export function FundamentalsPage() {
     advanced: useAppSetting("learn.fundamentals.advanced"),
     view: useAppSetting("learn.fundamentals.view"),
     atEnd: useAppSetting("learn.fundamentals.atEnd"),
+    display: useAppSetting("learn.fundamentals.display"),
   };
   const mod = FUNDAMENTALS_MODULES.find((m) => m.id === s.module) ?? FUNDAMENTALS_MODULES[0];
   const inModule = FUNDAMENTALS_REGISTRY.filter((d) => d.module === mod.module);
@@ -141,6 +143,16 @@ export function FundamentalsPage() {
     }
   }, [config]);
   const generated = result.generated;
+  // Sheet music of the exercise (from the raw song, so spelling uses the generator's names).
+  const sheet = useMemo(() => {
+    if (!generated) return null;
+    try {
+      return songToScore(generated.song);
+    } catch {
+      return null;
+    }
+  }, [generated]);
+  const display: StageDisplay = s.display === "auto" ? definition.display : s.display;
 
   // Open the exercise on the shared player. Visual hints never change its identity.
   useEffect(() => {
@@ -468,6 +480,24 @@ export function FundamentalsPage() {
             <Button size="sm" variant={s.atEnd === "next" ? "solid" : "outline"} pressed={s.atEnd === "next"} onPress={() => setAtEnd("next")} disabled={!nextTarget}>Continue to next</Button>
             <Button size="sm" variant="ghost" disabled={!nextTarget} onPress={() => goNext(false)} title={nextTarget ? `Skip to: ${getFundamentalsDefinition(nextTarget.id)?.title}` : "This is the last one"}>Skip to next ⏭</Button>
           </span>
+        }
+        view={{ score: sheet, display, auto: s.display === "auto", onDisplay: (d) => setAppSetting("learn.fundamentals.display", d) }}
+        fullscreenHeader={
+          <>
+            <strong>{definition.title}</strong>
+            <span className="hint">{generated?.keyName}</span>
+            <select aria-label="Full-screen key" value={s.tonic} onChange={(e) => setAppSetting("learn.fundamentals.tonic", Number(e.target.value))} title="Key">
+              {TONIC_NAMES.map((n, pc) => <option key={n} value={pc}>{n}</option>)}
+            </select>
+            <select aria-label="Full-screen hands" value={s.hands} onChange={(e) => setAppSetting("learn.fundamentals.hands", e.target.value as typeof s.hands)} title="Hands">
+              <option value="right">RH</option><option value="left">LH</option><option value="both">Both</option>
+            </select>
+            <select aria-label="Full-screen view" value={s.display} onChange={(e) => setAppSetting("learn.fundamentals.display", e.target.value as typeof s.display)} title="View (also on right-click)">
+              <option value="auto">Auto view</option><option value="score">Sheet music</option><option value="falling">Falling notes</option><option value="both">Both</option>
+            </select>
+            <Button size="sm" variant="ghost" onPress={() => setAppSetting("learn.fundamentals.seed", nextSeed(s.seed))} title="A new variation">Regenerate</Button>
+            {nextTarget && <Button size="sm" variant="ghost" onPress={() => goNext(false)} title={`Next: ${getFundamentalsDefinition(nextTarget.id)?.title}`}>Next ⏭</Button>}
+          </>
         }
         fullscreenNav={{
           label: "Lessons",

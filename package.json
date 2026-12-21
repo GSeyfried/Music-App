@@ -20,6 +20,7 @@
     "chords:verify": "node scripts/generate-chord-catalog.mjs --check",
     "refs:fetch": "node scripts/reference-packages.mjs fetch",
     "refs:lock": "node scripts/reference-packages.mjs lock",
+    "fingering:gen": "node scripts/gen-fingering.mjs",
     "refs:verify": "node scripts/reference-packages.mjs verify",
     "lieder": "node scripts/openscore-lieder.mjs",
     "graph": "node scripts/code-graph.mjs",

@@ -165,12 +165,23 @@ describe("composites", () => {
     }
   });
 
-  it("scale fingering is key-specific (B♭ starts on 4 in the RH)", () => {
-    expect(scaleFingering(makeKey(10, "major"), "major", "right")![0]).toBe(4);
-    expect(scaleFingering(makeKey(0, "major"), "major", "left")![0]).toBe(5);
-    expect(scaleFingering(makeKey(0, "naturalMinor"), "naturalMinor", "right")).toBeNull();
+  it("fingering comes from the research table, key by key", async () => {
+    const { arpeggioFingering } = await import("./fingering");
+    expect(scaleFingering(makeKey(10, "major"), "major", "right")!.up[0]).toBe(4);
+    expect(scaleFingering(makeKey(0, "major"), "major", "left")!.up[0]).toBe(5);
+    expect(scaleFingering(makeKey(9, "harmonicMinor"), "harmonicMinor", "right")!.up).toEqual([1, 2, 3, 1, 2, 3, 4, 5]);
+    expect(scaleFingering(makeKey(10, "major"), "major", "right", 2)!.up).toHaveLength(15);
+    expect(scaleFingering(makeKey(0, "majorPentatonic"), "majorPentatonic", "right")).toBeNull();
+    expect(arpeggioFingering(0, "major", 0, "right")!.up).toEqual([1, 2, 3, 5]);
+    // The previous hand-written major table still agrees with the research.
+    const OLD_RH: Record<number, number[]> = { 0: [1, 2, 3, 1, 2, 3, 4, 5], 5: [1, 2, 3, 4, 1, 2, 3, 4], 10: [4, 1, 2, 3, 1, 2, 3, 4], 3: [3, 1, 2, 3, 4, 1, 2, 3], 8: [3, 4, 1, 2, 3, 1, 2, 3], 1: [2, 3, 1, 2, 3, 4, 1, 2], 6: [2, 3, 4, 1, 2, 3, 1, 2] };
+    for (const [pcText, fingers] of Object.entries(OLD_RH)) expect(scaleFingering(makeKey(Number(pcText), "major"), "major", "right")!.up, pcText).toEqual(fingers);
     const g = gen("scales.one-octave-ascending-and-descending", { tonic: 5, fingerings: true });
     expect(g.song.notes[3].label).toBe("B♭ 4");
+    const a = gen("arpeggios.1-3-5-8", { tonic: 0, fingerings: true });
+    expect(a.song.notes.slice(0, 4).map((n) => n.label)).toEqual(["C 1", "E 2", "G 3", "C 5"]);
+    const off = gen("scales.one-octave-ascending-and-descending", { tonic: 5, fingerings: false });
+    expect(off.song.notes[3].label).toBe("B♭");
   });
 
   it("concept labels: intervals, numerals and transitions", () => {
@@ -275,5 +286,41 @@ describe("course and tests", () => {
     let p = emptyProgress();
     for (const id of ["a", "b", "a"]) p = touchRecent(p, { exerciseId: id, tonic: 0, scaleKind: "major", hands: "right", seed: 1, at: 1 });
     expect(p.recent.map((r) => r.exerciseId)).toEqual(["a", "b"]);
+  });
+});
+
+describe("sheet music of generated exercises", () => {
+  it("every exercise converts to a two-staff score that plans, with full voice-1 measures", async () => {
+    const { songToScore } = await import("../songScore");
+    const { planPart } = await import("../../score/layout");
+    for (const d of FUNDAMENTALS_REGISTRY) {
+      for (const tonic of [0, 6, 10]) {
+        const { song } = gen(d.id, { tonic, ...d.defaults });
+        const { score, timeline } = songToScore(song);
+        expect(planPart(score, "P1"), d.id).toBeTruthy();
+        expect(timeline.length, d.id).toBeGreaterThan(0);
+        score.measures.forEach((m, mi) => {
+          for (const staff of [1, 2]) {
+            const v1 = score.parts[0].measures[mi].events.filter((e) => e.staff === staff && e.voice === 1);
+            const covered = v1.reduce((sum, e) => sum + e.duration, 0);
+            expect(covered, `${d.id} m${mi} s${staff}`).toBeGreaterThanOrEqual(m.duration - 2);
+          }
+        });
+      }
+    }
+  });
+
+  it("spells from the generator (harmonic minor's raised 7th stays G♯ in A minor)", async () => {
+    const { songToScore } = await import("../songScore");
+    const { song } = gen("scales.one-octave-ascending-and-descending", { tonic: 9, scaleKind: "harmonicMinor" });
+    const steps = songToScore(song).score.parts[0].measures.flatMap((m) => m.events).flatMap((e) => e.notes).map((n) => `${n.pitch.step}${n.pitch.alter}`);
+    expect(steps).toContain("G1");
+    expect(steps).not.toContain("A-1");
+  });
+
+  it("every exercise has a default view, with easy reading on sheet music", () => {
+    expect(getFundamentalsDefinition("scales.one-octave-ascending-and-descending")!.display).toBe("score");
+    expect(getFundamentalsDefinition("jazz-harmony.walking-bass-with-rh-chords")!.display).not.toBe("score");
+    expect(FUNDAMENTALS_REGISTRY.some((d) => d.display === "both")).toBe(true);
   });
 });

@@ -406,6 +406,20 @@ function validationFor(spec: ExerciseSpec): FundamentalsValidation {
   }
 }
 
+/** Modules whose material reads easily on a staff (single lines, simple chords, rhythms). */
+const READING_MODULES = new Set([1, 2, 3, 9, 10, 12]);
+
+/**
+ * Default view: easy material (Learn/Drill in the reading modules, and the first lessons of
+ * any module) is sheet music; harder material is falling notes, with every third exercise
+ * showing both so the score stays familiar; tests are falling notes.
+ */
+function displayFor(module: number, stage: FundamentalsStage, index: number, spec: ExerciseSpec): FundamentalsDefinition["display"] {
+  if (spec.kind === "mix") return "falling";
+  if ((READING_MODULES.has(module) && (stage === "learn" || stage === "drill")) || (index === 0 && stage === "learn")) return "score";
+  return index % 3 === 2 ? "both" : "falling";
+}
+
 const DIFFICULTY: Record<FundamentalsStage, Difficulty> = { learn: 1, drill: 2, test: 3, integrate: 4 };
 
 /** Every module ends with three tests built from its exercises (and earlier ones). */
@@ -435,6 +449,7 @@ export const FUNDAMENTALS_REGISTRY: readonly FundamentalsDefinition[] = MODULES.
       validation: p.validation ?? validationFor(p.spec),
       spec: p.spec,
       twoHand: TWO_HAND(p.spec),
+      display: displayFor(m.module, stage, index, p.spec),
     };
   }),
 );
@@ -446,7 +461,7 @@ export const COURSE_TESTS: readonly FundamentalsDefinition[] = COURSE.flatMap((u
   const make = (id: string, title: string, ids: string[], parts: number, about: string): FundamentalsDefinition => ({
     id, module: 0, category: "Course", title, description: about, objective: `Play “${title}” accurately in unfamiliar keys.`,
     theory: `${unit.title}: ${unit.goal} ${about}`, stage: "test", difficulty: 3, prerequisites: own.slice(-1), defaults: {}, options: [],
-    validation: "exact", spec: { kind: "mix", scope: "ids", ids: [...new Set(ids)], parts }, twoHand: false,
+    validation: "exact", spec: { kind: "mix", scope: "ids", ids: [...new Set(ids)], parts }, twoHand: false, display: "falling",
   });
   return [
     make(unitTestId(unit.slug), `${unit.title}: unit test`, own, 4, "Four lessons from this unit in random keys, without note names."),

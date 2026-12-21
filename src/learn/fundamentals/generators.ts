@@ -6,7 +6,7 @@ import { SCALE_INTERVALS, SCALE_LABELS } from "../../practice/scales";
 import type { ScaleKind } from "../../practice/types";
 import type { Hand } from "../song";
 import { SongBuilder } from "./builders";
-import { scaleFingering } from "./fingering";
+import { arpeggioFingering, scaleFingering } from "./fingering";
 import { learnContent } from "./learnContent";
 import { applyChromaticPassing, cellsFor, LH, lhChord, melodyOver, melodyRhythm, phrase, realize, rhVoicing, type Ctx } from "./parts";
 import { SeededRandom } from "./random";
@@ -175,11 +175,15 @@ function scales(ctx: Ctx, spec: ScaleSpec) {
     const base = baseFor(k, hand);
     const tones = scaleTones(k, base - 24, kind, 6, true);
     const zero = tones.findIndex((t) => t.midi === base);
-    const fingers = c.fingerings && spec.pattern === "straight" && octaves === 1 && !spec.compare && motion !== "contrary" ? scaleFingering(k, kind, hand) : null;
+    // Fingering: straight runs of one or two octaves with a table entry. A contrary-motion LH
+    // descends from the tonic, so it reads its ascending fingering backwards from the top.
+    const fing = c.fingerings && spec.pattern === "straight" && octaves <= 2 ? scaleFingering(k, kind, hand, octaves) : null;
+    const top = n * octaves;
     indices.forEach((idx, i) => {
       const t = tones[zero + (mirrorFrom !== undefined ? -idx : idx)];
       if (!t) return;
-      const finger = fingers ? fingers[idx] : null;
+      const descending = i > 0 && idx < indices[i - 1];
+      const finger = !fing ? null : mirrorFrom !== undefined ? fing.up[top - idx] : descending && fing.down ? fing.down[top - idx] : fing.up[idx];
       const swingOffset = c.subdivision === "swing" ? (i % 2 ? 2 / 3 : 0) + Math.floor(i / 2) - i * step : 0;
       const dur = c.subdivision === "swing" ? (i % 2 ? 1 / 3 : 2 / 3) : step;
       b.add({ midi: t.midi, beat: at + i * step + swingOffset, duration: i === indices.length - 1 ? Math.max(dur, bars(at + (i + 1) * step) - (at + i * step)) : dur, hand, label: finger ? `${t.name} ${finger}` : t.name });
@@ -412,6 +416,13 @@ function arpeggios(ctx: Ctx, spec: ArpeggioSpec) {
       seq = [...up, ...up.slice(0, -1).reverse().slice(0, Math.max(0, slots * Math.ceil((up.length * 2 - 1) / slots) - up.length))];
       seq = [...up, ...up.slice(0, -1).reverse()];
     } else seq = spec.pattern.map(tone).filter((x): x is { midi: number; name: string } => !!x);
+    // Fingers by position in the ascending arpeggio (one octave, or the continuous two-octave run).
+    const fing = c.fingerings && !spec.ninths ? arpeggioFingering(pc(render({ ...chord.ref, inversion: 0 }).midis[0]), chord.ref.definitionId, ref.inversion, hand === "left" ? "left" : "right", octaves > 1 ? 2 : 1) : null;
+    if (fing && spec.hands !== "alternate") {
+      const lowest = Math.min(...seq.map((t) => t.midi));
+      const ascending = [...new Set(seq.map((t) => t.midi))].sort((a, b) => a - b);
+      if (ascending.length <= fing.up.length && ascending[0] === lowest) seq = seq.map((t) => ({ ...t, name: `${t.name} ${fing.up[ascending.indexOf(t.midi)]}` }));
+    }
     const cyclic = seq.length < slots && seq[seq.length - 1]?.midi !== seq[0]?.midi && seq[seq.length - 1]?.midi !== (seq[0]?.midi ?? 0) + 12;
     const filled = cyclic ? cycle(seq, slots) : seq;
     const measuresHere = Math.max(1, Math.ceil(filled.length / slots));

@@ -300,6 +300,8 @@ export interface FundamentalsDefinition {
   spec: ExerciseSpec;
   /** Two parts at once (the Hands control picks which one you play). */
   twoHand: boolean;
+  /** How the player shows it by default: easy reading → sheet music, harder → falling notes, sometimes both. */
+  display: "score" | "falling" | "both";
 }
 
 export interface FundamentalsLearnContent {

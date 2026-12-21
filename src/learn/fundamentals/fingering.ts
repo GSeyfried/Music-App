@@ -1,32 +1,54 @@
-// Conventional one-octave major-scale fingerings, ascending (tonic to tonic),
-// keyed by tonic pitch class. These are the standard fingerings found in common
-// scale books; nothing else (minor, pentatonic, multi-octave, patterns) is
-// fingered yet: see FUNDAMENTALS.md › PENDING. No C-major fingering is assumed
-// for other keys.
+// Conventional piano fingerings from the research dataset
+// (docs/projects/learn-songs/FINGERING_RESEARCH.md → data/piano-fingering.json →
+// fingeringData.ts via `npm run fingering:gen`). Only verified (≥ 2 sources) and
+// single-source entries are used; disputed ones are left out. Nothing is
+// guessed: an exercise without a table entry shows no fingers.
 
 import type { ScaleKind } from "../../practice/types";
 import type { Hand } from "../song";
+import { FINGERING_ROWS, type FingeringRow } from "./fingeringData";
 import type { Key } from "./theory";
 
-const WHITE_GROUP = { right: [1, 2, 3, 1, 2, 3, 4, 5], left: [5, 4, 3, 2, 1, 3, 2, 1] };
-
-const MAJOR: Record<number, { right: number[]; left: number[] }> = {
-  0: WHITE_GROUP, // C
-  7: WHITE_GROUP, // G
-  2: WHITE_GROUP, // D
-  9: WHITE_GROUP, // A
-  4: WHITE_GROUP, // E
-  11: { right: [1, 2, 3, 1, 2, 3, 4, 5], left: [4, 3, 2, 1, 4, 3, 2, 1] }, // B
-  5: { right: [1, 2, 3, 4, 1, 2, 3, 4], left: [5, 4, 3, 2, 1, 3, 2, 1] }, // F
-  10: { right: [4, 1, 2, 3, 1, 2, 3, 4], left: [3, 2, 1, 4, 3, 2, 1, 3] }, // B♭
-  3: { right: [3, 1, 2, 3, 4, 1, 2, 3], left: [3, 2, 1, 4, 3, 2, 1, 3] }, // E♭
-  8: { right: [3, 4, 1, 2, 3, 1, 2, 3], left: [3, 2, 1, 4, 3, 2, 1, 3] }, // A♭
-  1: { right: [2, 3, 1, 2, 3, 4, 1, 2], left: [3, 2, 1, 4, 3, 2, 1, 3] }, // D♭
-  6: { right: [2, 3, 4, 1, 2, 3, 1, 2], left: [4, 3, 2, 1, 3, 2, 1, 4] }, // F♯ / G♭
+const SCALE_KIND: Partial<Record<ScaleKind, string>> = {
+  major: "major",
+  naturalMinor: "natural-minor",
+  harmonicMinor: "harmonic-minor",
+  melodicMinor: "melodic-minor",
+  // Pentatonic and blues fingerings have no standard and the one source breaks
+  // common rules (FINGERING_RESEARCH.md), so they are not shown.
 };
 
-/** Fingers indexed by scale position 0–7 (0 = tonic, 7 = octave), or null when not verified. */
-export function scaleFingering(key: Key, kind: ScaleKind, hand: Hand): number[] | null {
-  if (kind !== "major") return null;
-  return MAJOR[key.tonic]?.[hand] ?? null;
+const ARPEGGIO_KIND: Record<string, string> = {
+  major: "arpeggio-major",
+  minor: "arpeggio-minor",
+  "dominant-7": "arpeggio-dominant7",
+  "diminished-7": "arpeggio-diminished7",
+};
+
+const BY_KEY = new Map<string, FingeringRow>(FINGERING_ROWS.map((r) => [`${r[0]}|${r[1]}|${r[2]}|${r[3]}|${r[4]}`, r]));
+
+export interface Fingering {
+  /** One finger per note, ascending (low to high). */
+  up: number[];
+  /** One finger per note in playing order on the way down, when it differs from `up` reversed. */
+  down: number[] | null;
+  verified: boolean;
+}
+
+function lookup(kind: string, pc: number, inversion: number, hand: Hand, octaves: number): Fingering | null {
+  const r = BY_KEY.get(`${kind}|${pc}|${inversion}|${hand === "left" ? "L" : "R"}|${octaves}`);
+  if (!r) return null;
+  return { up: [...r[5]].map(Number), down: r[6] ? [...r[6]].map(Number) : null, verified: r[7] === 1 };
+}
+
+/** Scale fingering for 1 or 2 octaves (index 0 = tonic … last = top tonic), or null. */
+export function scaleFingering(key: Key, kind: ScaleKind, hand: Hand, octaves = 1): Fingering | null {
+  const k = SCALE_KIND[kind];
+  return k ? lookup(k, key.tonic, 0, hand, Math.min(2, Math.max(1, octaves))) : null;
+}
+
+/** Arpeggio fingering (root pitch class, chord quality id, inversion), or null. */
+export function arpeggioFingering(rootPc: number, quality: string, inversion: number, hand: Hand, octaves = 1): Fingering | null {
+  const k = ARPEGGIO_KIND[quality];
+  return k ? lookup(k, ((rootPc % 12) + 12) % 12, inversion, hand, Math.min(2, Math.max(1, octaves))) : null;
 }

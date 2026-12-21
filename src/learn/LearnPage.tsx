@@ -24,6 +24,8 @@ import { LearnStore, type LearnMode, type LearnSnapshot } from "./learnStore";
 import { keyInfo } from "./harmony";
 import type { Diagnosis } from "./diagnosis";
 import { mergeWithNext, progressKey, rangeName, renameSection, sectionAt, selectionTimes, splitSection, troubleMeasures, type HandsChoice, trimOrExtend, unchainLast, extendBy, shiftForward } from "./sections";
+import { ScoreView } from "../score/ScoreView";
+import { cursorAt, type SongScore } from "./songScore";
 import "./learn.css";
 
 const MODES: { value: LearnMode; label: string }[] = [
@@ -141,6 +143,16 @@ export function LearnPage() {
  * `fullscreenInfo`: a collapsible "Learn" panel shown on the stage in full screen (what the
  * exercise is and what to do), alongside what you are playing right now.
  */
+export type StageDisplay = "falling" | "score" | "both";
+
+export interface StageView {
+  score: SongScore | null;
+  display: StageDisplay;
+  onDisplay: (d: StageDisplay | "auto") => void;
+  /** True when the display follows the exercise's own default. */
+  auto: boolean;
+}
+
 export function LearnSurface({
   store,
   header,
@@ -148,6 +160,8 @@ export function LearnSurface({
   fullscreenInfo,
   controlsExtra,
   fullscreenNav,
+  view,
+  fullscreenHeader,
 }: {
   store: LearnStore;
   header: ReactNode;
@@ -157,16 +171,21 @@ export function LearnSurface({
   controlsExtra?: ReactNode;
   /** A navigator opened from the full-screen right-click menu ("Lessons…") as a modal. */
   fullscreenNav?: { label: string; render: (close: () => void) => ReactNode };
+  /** Sheet music of the song, and how the stage shows it (falling notes, score, or both). */
+  view?: StageView;
+  /** Left side of the thin full-screen header (title, key, page controls). */
+  fullscreenHeader?: ReactNode;
 }) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
   const surface = (
     <div className="learn" data-sidebar={sidebar} data-full={full || undefined}>
+      {full && <FullscreenHeader store={store}>{fullscreenHeader}</FullscreenHeader>}
       {!full && <Toolbar store={store} leading={header} showHands={!ownsHands} onFullscreen={() => setFull(true)} />}
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
-        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} nav={fullscreenNav} />
+        <Stage store={store} full={full} onToggleFull={() => setFull(!full)} info={fullscreenInfo} nav={fullscreenNav} view={view} />
         {sidebar && !full && <Sidebar store={store} />}
       </div>
       <Controls store={store} full={full} onExitFull={() => setFull(false)} extra={controlsExtra} />
@@ -469,7 +488,8 @@ function SectionBar({ store }: { store: LearnStore }) {
 
 // ---- the stage ---------------------------------------------------------------------------
 
-function Stage({ store, onToggleFull, full, info, nav }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode; nav?: { label: string; render: (close: () => void) => ReactNode } }) {
+function Stage({ store, onToggleFull, full, info, nav, view }: { store: LearnStore; onToggleFull: () => void; full: boolean; info?: ReactNode; nav?: { label: string; render: (close: () => void) => ReactNode }; view?: StageView }) {
+  const display: StageDisplay = view?.score ? view.display : "falling";
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     if (!navOpen) return;
@@ -615,13 +635,14 @@ function Stage({ store, onToggleFull, full, info, nav }: { store: LearnStore; on
         ref={fall}
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => {
-          if (!full) return;
+          // Full screen always; otherwise only when there is a view choice to offer.
+          if (!full && !view?.score) return;
           e.preventDefault();
           setMenu({ x: e.clientX, y: e.clientY });
         }}
         title={[dblFull ? "Double-click for full screen" : "", loopOn && loopLine ? "double-click the loop end line to add a measure" : "", scrollSkip ? "scroll to skip" : "", full ? "right-click for more" : ""].filter(Boolean).join("; ")}
       >
-        {menu && <FullscreenMenu store={store} at={menu} onClose={() => setMenu(null)} onExitFull={onToggleFull} navLabel={nav?.label} onNav={() => setNavOpen(true)} />}
+        {menu && <FullscreenMenu store={store} at={menu} onClose={() => setMenu(null)} onExitFull={onToggleFull} navLabel={nav?.label} onNav={() => setNavOpen(true)} view={view?.score ? view : undefined} full={full} />}
         {full && nav && navOpen && (
           <div className="learn-nav-modal" role="dialog" aria-label={nav.label} onClick={(e) => { e.stopPropagation(); setNavOpen(false); }} onDoubleClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
             <div className="learn-nav-box" onClick={(e) => e.stopPropagation()}>
@@ -633,7 +654,13 @@ function Stage({ store, onToggleFull, full, info, nav }: { store: LearnStore; on
             </div>
           </div>
         )}
-        {song ? (
+        {song && view?.score && display !== "falling" && (
+          <div className="learn-score-pane" data-display={display}>
+            <ScoreCursor store={store} score={view.score} />
+          </div>
+        )}
+        {song && display !== "score" ? (
+          <div className="learn-fall-notes" data-display={display}>
           <FallingNotes
             chordLabels={chordLabels}
             notes={notes}
@@ -651,7 +678,8 @@ function Stage({ store, onToggleFull, full, info, nav }: { store: LearnStore; on
             alignTo={() => stage.current?.querySelector(".learn-keys svg") ?? null}
             label="Falling notes: each bar reaches the keys when its note should be played; its length is how long to hold it"
           />
-        ) : (
+          </div>
+        ) : song ? null : (
           <div className="learn-empty">Choose a song above. Songs come from the Library (MIDI, MusicXML).</div>
         )}
         {waiting && <div className="learn-flag">Waiting for you…</div>}
@@ -666,6 +694,94 @@ function Stage({ store, onToggleFull, full, info, nav }: { store: LearnStore; on
       </div>
       <DigitalKeyboard className="learn-keys" low={range[0]} high={range[1]} states={keyStates} keyColors={keyColors} labels="c" label="Keyboard: lit keys are the next notes (left/right hand colours)" />
     </div>
+  );
+}
+
+/**
+ * Full screen: one thin line on top: the page's own items (title, key, quick controls),
+ * then the chord at the playhead (name · numeral), the chord you are holding, the
+ * measure, tempo and mode. learn.fullscreenHeader hides it.
+ */
+function FullscreenHeader({ store, children }: { store: LearnStore; children?: ReactNode }) {
+  const enabled = useAppSetting("learn.fullscreenHeader");
+  const song = useLearn(store, (s) => s.song);
+  const harmony = useLearn(store, (s) => s.harmony);
+  const measure = useLearn(store, (s) => s.measure);
+  const tempo = useLearn(store, (s) => s.tempo);
+  const mode = useLearn(store, (s) => s.mode);
+  const [chord, setChord] = useState<{ name: string; numeral: string; next?: string } | null>(null);
+  useEffect(() => {
+    if (!song?.chords?.length) {
+      setChord(null);
+      return;
+    }
+    let last = "";
+    const tick = () => {
+      const pos = store.position();
+      const chords = song.chords!;
+      const i = chords.findIndex((c) => pos >= c.time - 0.05 && pos < c.end - 0.05);
+      const now = i >= 0 ? chords[i] : chords.find((c) => c.time > pos) ?? null;
+      const after = i >= 0 ? chords[i + 1] : null;
+      const key = `${now?.name}|${now?.numeral}|${after?.name}`;
+      if (key === last) return;
+      last = key;
+      setChord(now ? { name: now.name, numeral: now.numeral, next: after?.name } : null);
+    };
+    tick();
+    const t = window.setInterval(tick, 100);
+    return () => window.clearInterval(t);
+  }, [store, song]);
+  if (!enabled) return null;
+  return (
+    <div className="learn-fs-header" role="banner" aria-label="Exercise">
+      <span className="learn-fs-left">{children}</span>
+      {chord && (
+        <span className="learn-fs-chord" title="Now, and what comes next">
+          <b>{chord.name}</b>
+          {chord.numeral && chord.numeral !== chord.name ? <span className="learn-fs-numeral">{chord.numeral}</span> : null}
+          {chord.next ? <span className="hint"> → {chord.next}</span> : null}
+        </span>
+      )}
+      <span className="learn-fs-right">
+        <span title="The chord you are holding">{harmony ? <>You: <b>{harmony.name}</b>{harmony.roman ? ` · ${harmony.roman}` : ""}</> : <span className="hint">You: —</span>}</span>
+        {song && <span className="hint">m. {measure + 1}/{song.measures.length}</span>}
+        <span className="hint">{MODES.find((m) => m.value === mode)?.label} · {tempo}%</span>
+      </span>
+    </div>
+  );
+}
+
+/** The sheet music with a cursor on the next notes to play (follows the clock ~10×/s). */
+function ScoreCursor({ store, score }: { store: LearnStore; score: SongScore }) {
+  const [ids, setIds] = useState<string[] | null>(null);
+  const selection = useLearn(store, (s) => s.selection);
+  useEffect(() => {
+    let last = "";
+    const tick = () => {
+      const next = cursorAt(score.timeline, store.position());
+      const key = next?.join(",") ?? "";
+      if (key !== last) {
+        last = key;
+        setIds(next);
+      }
+    };
+    tick();
+    const t = window.setInterval(tick, 100);
+    return () => window.clearInterval(t);
+  }, [store, score]);
+  return (
+    <ScoreView
+      score={score.score}
+      partId={score.score.parts[0].id}
+      cursorEventIds={ids}
+      noteMarks={{}}
+      selection={selection}
+      onMeasureClick={(m, extend) => store.setSelection(extend ? { first: Math.min(selection.first, m), last: Math.max(selection.last, m) } : { first: m, last: m })}
+      fitMax={1.4}
+      showLyrics={false}
+      showDynamics={false}
+      label="Sheet music of the exercise; the cursor marks the next notes to play"
+    />
   );
 }
 
@@ -798,15 +914,28 @@ function KeyPanel({ store }: { store: LearnStore }) {
 }
 
 /** Full screen: right-click on the notes for the controls the full-screen bar does not show. */
-function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav }: { store: LearnStore; at: { x: number; y: number }; onClose: () => void; onExitFull: () => void; navLabel?: string; onNav?: () => void }) {
+function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav, view, full = true }: { store: LearnStore; at: { x: number; y: number }; onClose: () => void; onExitFull: () => void; navLabel?: string; onNav?: () => void; view?: StageView; full?: boolean }) {
   const s = store.getSnapshot();
   const song = s.song;
   const n = song?.measures.length ?? 0;
   const len = s.selection.last - s.selection.first + 1;
   const flag = (id: "learn.loop" | "learn.countIn" | "learn.metronome" | "learn.accompany") => getAppSetting(id);
   const onMistake = getAppSetting("learn.wait.onMistake");
+  const viewItems: MenuItem[] = view
+    ? [
+        { id: "view:auto", label: "Automatic (per exercise)", enabled: true, checked: view.auto, heading: "View" },
+        { id: "view:score", label: "Sheet music", enabled: true, checked: !view.auto && view.display === "score" },
+        { id: "view:falling", label: "Falling notes", enabled: true, checked: !view.auto && view.display === "falling" },
+        { id: "view:both", label: "Both", enabled: true, checked: !view.auto && view.display === "both" },
+      ]
+    : [];
+  // Outside full screen the menu only offers the view.
+  if (!full) {
+    return <ContextMenu label="View" x={at.x} y={at.y} items={viewItems} onSelect={(id) => view?.onDisplay(id.split(":")[1] as StageDisplay | "auto")} onClose={onClose} />;
+  }
   const items: MenuItem[] = [
     ...(navLabel ? [{ id: "nav", label: `${navLabel}…`, enabled: true }] : []),
+    ...viewItems.map((v, i) => (i === 0 ? { ...v, separatorBefore: !!navLabel } : v)),
     ...MODES.map((m, i) => ({ id: `mode:${m.value}`, label: m.label, enabled: true, checked: s.mode === m.value, heading: i === 0 ? "Mode" : undefined, separatorBefore: i === 0 && !!navLabel })),
     ...HANDS.map((h, i) => ({ id: `hands:${h.value}`, label: h.label, enabled: true, checked: s.hands === h.value, heading: i === 0 ? "Hands" : undefined, separatorBefore: i === 0 })),
     { id: "tempo:-5", label: `Slower (now ${s.tempo}%)`, enabled: s.tempo > 10, heading: "Tempo", separatorBefore: true },
@@ -844,6 +973,7 @@ function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav }: { s
       onSelect={(id) => {
         const [k, v] = id.split(":");
         if (k === "nav") onNav?.();
+        else if (k === "view") view?.onDisplay(v as StageDisplay | "auto");
         else if (k === "mode") store.setMode(v as LearnMode);
         else if (k === "hands") store.setHands(v as HandsChoice);
         else if (k === "tempo") store.setTempo(v === "100" ? 100 : s.tempo + Number(v));
@@ -1148,6 +1278,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.clickOutput",
             "learn.fullscreenHelp",
             "learn.fullscreenLearnOpen",
+            "learn.fullscreenHeader",
             "learn.helpPauses",
             "learn.output",
             "learn.ladder.enabled",

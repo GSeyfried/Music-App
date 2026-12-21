@@ -773,6 +773,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.theory": boolean;
   "learn.sidebar": boolean;
   "learn.doubleClickFullscreen": boolean;
+  "learn.fullscreenHeader": boolean;
   "learn.fullscreenLearnOpen": boolean;
   "learn.fullscreenHelp": boolean;
   "learn.helpPauses": boolean;
@@ -827,6 +828,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.fundamentals.judging": FundamentalsJudging;
   "learn.fundamentals.view": "modules" | "practice";
   "learn.fundamentals.atEnd": "loop" | "next";
+  "learn.fundamentals.display": "auto" | "score" | "falling" | "both";
   "learn.fundamentals.noteNames": boolean;
   "learn.fundamentals.fingerings": boolean;
   "learn.fundamentals.conceptLabels": boolean;
@@ -1349,6 +1351,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.theory": false,
   "learn.sidebar": true,
   "learn.doubleClickFullscreen": true,
+  "learn.fullscreenHeader": true,
   "learn.fullscreenLearnOpen": false,
   "learn.fullscreenHelp": true,
   "learn.helpPauses": true,
@@ -1399,8 +1402,9 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.fundamentals.judging": "exercise",
   "learn.fundamentals.view": "modules",
   "learn.fundamentals.atEnd": "loop",
+  "learn.fundamentals.display": "auto",
   "learn.fundamentals.noteNames": true,
-  "learn.fundamentals.fingerings": false,
+  "learn.fundamentals.fingerings": true,
   "learn.fundamentals.conceptLabels": true,
   "learn.fundamentals.favorites": [],
   "learn.fundamentals.progress": {},
@@ -5947,6 +5951,9 @@ export const SETTINGS: SettingDef[] = [
     ],
   },
   {
+    id: "learn.fullscreenHeader", source: "app", kind: "bool", label: "Header in full screen", description: "A thin line on top in full screen: the exercise and key with quick controls, the chord now (name and numeral) and next, the chord you are holding, the measure, mode and tempo.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
     id: "learn.fullscreenLearnOpen", source: "app", kind: "bool", label: "Learn panel open in full screen", description: "Generated exercises show a Learn pill in full screen; on keeps its panel (the exercise, the key, what to practise and the chord you are playing) open.", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
@@ -6131,6 +6138,10 @@ export const SETTINGS: SettingDef[] = [
     id: "learn.fundamentals.holdCommonTones", source: "app", kind: "bool", label: "Hold common tones", description: "In chord progressions, a note shared by two chords in a row is held instead of played again.", category: "Falling notes", tier: "advanced", scope: "app",
   },
   {
+    id: "learn.fundamentals.display", source: "app", kind: "choice", label: "Fundamentals view", description: "Automatic: each exercise picks sheet music (easy reading), falling notes (harder material) or both (a regular glimpse of the score). Or always use one view. Right-click the notes to change it.", category: "Falling notes", tier: "daily", scope: "app",
+    options: [{ value: "auto", label: "Automatic" }, { value: "score", label: "Sheet music" }, { value: "falling", label: "Falling notes" }, { value: "both", label: "Both" }],
+  },
+  {
     id: "learn.fundamentals.atEnd", source: "app", kind: "choice", label: "At the end of an exercise", description: "Loop the exercise, or continue to the next lesson (the course order, else the next exercise in the module) and start it.", category: "Falling notes", tier: "daily", scope: "app",
     options: [{ value: "loop", label: "Loop" }, { value: "next", label: "Continue to next" }],
   },
@@ -6146,7 +6157,7 @@ export const SETTINGS: SettingDef[] = [
     id: "learn.fundamentals.noteNames", source: "app", kind: "bool", label: "Fundamentals note names", description: "Show generated key-aware note-name hints independently of the practice mode.", category: "Falling notes", tier: "daily", scope: "app",
   },
   {
-    id: "learn.fundamentals.fingerings", source: "app", kind: "bool", label: "Fundamentals fingerings", description: "Show conventional fingering next to note names where it is verified: one-octave major scales in all twelve keys. Other scales and patterns are not fingered yet.", category: "Falling notes", tier: "advanced", scope: "app",
+    id: "learn.fundamentals.fingerings", source: "app", kind: "bool", label: "Fundamentals fingerings", description: "Show conventional fingering next to note names: major and minor scales (one and two octaves) and triad, dominant 7th and diminished 7th arpeggios, from the fingering research (verified or single-source entries). Patterns without a standard fingering show none.", category: "Falling notes", tier: "advanced", scope: "app",
   },
   {
     id: "learn.fundamentals.conceptLabels", source: "app", kind: "bool", label: "Fundamentals concept labels", description: "Show the current chord, Roman numeral, scale degree or interval when the exercise supplies it.", category: "Falling notes", tier: "daily", scope: "app",
