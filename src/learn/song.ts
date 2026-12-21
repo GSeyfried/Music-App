@@ -68,6 +68,15 @@ export interface LearnSong {
   qpm: number;
   low: number | null;
   high: number | null;
+  /** Chord chart labels (generated progressions): seconds, name ("Am") and number ("vi"). */
+  chords?: SongChord[];
+}
+
+export interface SongChord {
+  time: number;
+  end: number;
+  name: string;
+  numeral: string;
 }
 
 interface Segment {

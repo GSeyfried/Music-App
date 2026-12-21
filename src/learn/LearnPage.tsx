@@ -12,7 +12,7 @@ import { useNavPage } from "../nav/NavContext";
 import { Button, Segmented } from "../components/ui/controls";
 import { ToolOptions } from "../components/ui/ToolOptions";
 import { DigitalKeyboard } from "../instruments-ui/DigitalKeyboard";
-import { FallingNotes, type FallingNote, type GridLine } from "../instruments-ui/FallingNotes";
+import { FallingNotes, type ChordLabel, type FallingNote, type GridLine } from "../instruments-ui/FallingNotes";
 import { useMidiEvents } from "../instruments-ui/heldNotes";
 import { pageKeyBlocked } from "../lib/shortcuts";
 import { usePageShortcuts } from "../lib/pageShortcuts";
@@ -490,6 +490,17 @@ function Stage({ store, onToggleFull, full }: { store: LearnStore; onToggleFull:
   // Seconds of song visible: a constant fall speed in real time unless it should follow the tempo.
   const visible = followsTempo ? lookahead : lookahead * (tempo / 100);
   const fall = useRef<HTMLDivElement>(null);
+  const chordLabelMode = useAppSetting("learn.chordLabels");
+  // Chord chart labels: name and / or number, falling with the chord (its highest shown note).
+  const chordLabels = useMemo<ChordLabel[]>(() => {
+    if (!song?.chords?.length || chordLabelMode === "off") return [];
+    return song.chords.map((c) => {
+      const inChord = song.notes.filter((n) => n.start >= c.time - 1e-3 && n.start < c.end - 1e-3 && n.start <= c.time + 1e-3);
+      const high = inChord.length ? Math.max(...inChord.map((n) => n.midi)) : range[1];
+      const text = chordLabelMode === "name" ? c.name : chordLabelMode === "numeral" ? c.numeral || c.name : c.numeral ? `${c.name} · ${c.numeral}` : c.name;
+      return { time: c.time, text, high };
+    });
+  }, [song, chordLabelMode, range]);
   const scrollSkip = useAppSetting("learn.scrollSkip");
   const arrows = useAppSetting("learn.fullscreenArrows");
   const lineGrab = useAppSetting("learn.loopLineGrabPx");
@@ -550,6 +561,7 @@ function Stage({ store, onToggleFull, full }: { store: LearnStore; onToggleFull:
         {menu && <FullscreenMenu store={store} at={menu} onClose={() => setMenu(null)} onExitFull={onToggleFull} />}
         {song ? (
           <FallingNotes
+            chordLabels={chordLabels}
             notes={notes}
             sorted
             fill
@@ -993,6 +1005,7 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.outOfRange",
             "learn.otherHandBars",
             "learn.nextAction",
+            "learn.chordLabels",
             "learn.scrollSkip",
             "learn.fullscreenArrows",
             "learn.loopLineGrabPx",

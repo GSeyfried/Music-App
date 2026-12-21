@@ -241,6 +241,13 @@ Library remains unchanged. The generators fit C2–C7 by default.
 PENDING: standard fingering hints and thumb-crossing diagnostics from the
 research exercise model are not part of this generated `LearnSong` format yet.
 
+Chord charts carry `LearnSong.chords` (time, name, number). Each chord's
+label ("Am · vi") falls with it, just right of its top note
+(`learn.chordLabels`: name and number, name, number, off). The number is the
+progression's own Roman numeral, else worked out in the key (`harmonyOf`).
+Library songs do not get these labels yet (PENDING: from MusicXML chord
+symbols, or inferred).
+
 ## Hardware checks (need the keyboard)
 
 - [ ] Hot-plug: unplug and replug the CT-S1 while the app runs. It should

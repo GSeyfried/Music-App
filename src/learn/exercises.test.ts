@@ -55,3 +55,18 @@ describe("falling-notes exercise generators", () => {
     expect(song.markers.map((marker) => marker.name)).toEqual(["E♭", "B♭"]);
   });
 });
+
+describe("chord chart labels", () => {
+  it("each chord carries its name and number, at its measure", () => {
+    const song = generateProgressionExercise({ tonic: 0, progression: "I-V-vi-IV", leftHand: "root" });
+    expect(song.chords?.map((c) => [c.name, c.numeral])).toEqual([
+      ["C", "I"],
+      ["G", "V"],
+      ["Am", "vi"],
+      ["F", "IV"],
+    ]);
+    expect(song.chords?.[1].time).toBeCloseTo(song.measures[1].start);
+    const blues = generateProgressionExercise({ tonic: 7, progression: "12-bar-blues", leftHand: "root" });
+    expect(blues.chords?.[4].numeral).toBe("IV7");
+  });
+});

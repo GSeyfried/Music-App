@@ -44,6 +44,15 @@ export interface GridLine {
   rightLabel?: string;
 }
 
+/** A label that falls with a chord (e.g. "Am · vi"). */
+export interface ChordLabel {
+  /** Clock seconds the chord starts. */
+  time: number;
+  text: string;
+  /** The chord's highest note: the label sits just right of it. */
+  high: number;
+}
+
 /** A short mark at a key and time (a wrong key, a hit flash). */
 export interface KeyMark {
   midi: number;
@@ -79,6 +88,8 @@ export interface FallingNotesProps {
   marks?: () => readonly KeyMark[];
   /** Thickness of the strike line at the keys (px). */
   strikeWidth?: number;
+  /** Text that falls with a chord: drawn right of its highest note, at its start. */
+  chordLabels?: readonly ChordLabel[];
 }
 
 /** Horizontal mapping: canvas x of geometry units (one white key = 1). */
@@ -139,6 +150,7 @@ export function FallingNotes({
   pressedColor,
   marks,
   strikeWidth = 2,
+  chordLabels,
 }: FallingNotesProps) {
   const longest = useRef<{ notes: readonly FallingNote[]; value: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -261,6 +273,24 @@ export function FallingNotes({
       }
     }
     ctx.textAlign = "start";
+    // Chord labels falling with their chords (name and/or number), right of the top note.
+    if (chordLabels?.length) {
+      ctx.font = '700 13px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textBaseline = "bottom";
+      ctx.textAlign = "left";
+      for (const c of chordLabels) {
+        const y = h - (c.time - t) * pxPerSecond;
+        if (y < -4 || y > h + 20) continue;
+        const k = keyRect(Math.min(high, Math.max(low, c.high)), low);
+        const x = Math.min(width - ctx.measureText(c.text).width - 4, axis.x0 + (k.x + k.width) * axis.unit + 6);
+        ctx.fillStyle = th.bg;
+        ctx.globalAlpha = 0.65;
+        ctx.fillRect(x - 3, y - 17, ctx.measureText(c.text).width + 6, 16);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = th.gridStrong;
+        ctx.fillText(c.text, x, y - 3);
+      }
+    }
     // The strike line where bars meet the keys.
     ctx.fillStyle = th.gridStrong;
     ctx.fillRect(0, h - strikeWidth, width, strikeWidth);

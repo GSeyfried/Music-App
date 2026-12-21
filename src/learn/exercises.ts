@@ -5,7 +5,11 @@ import { arpeggioNotes } from "../practice/arpeggio";
 import { descendingIntervals, SCALE_INTERVALS, scaleName, scaleNotes } from "../practice/scales";
 import type { ScaleKind } from "../practice/types";
 import { diatonicChords, type SetChord } from "../theory/chordSources";
-import { fitToKeyboard, type Hand, type LearnSong, type SongMeasure, type SongNote } from "./song";
+import { fitToKeyboard, type Hand, type LearnSong, type SongChord, type SongMeasure, type SongNote } from "./song";
+import { harmonyOf } from "./harmony";
+
+/** A chord label that is already a Roman numeral ("vi", "V7", "♭VII"). */
+const ROMAN_LIKE = /^[♭♯b#]?[ivIV]+(?![a-z])/;
 
 export type ExerciseHands = "right" | "left" | "both";
 export type ExerciseNoteValue = "quarter" | "eighth" | "sixteenth";
@@ -150,10 +154,16 @@ export function generateProgressionExercise(spec: ProgressionExerciseSpec, suppl
   if (!chords.length) throw new Error("No playable chords were found");
   const drafts: DraftNote[] = [];
   const markers: LearnSong["markers"] = [];
+  const minorKey = spec.progression === "i-VI-III-VII";
+  const fifths = keyFifthsOf(scaleTonicName(spec.tonic, minorKey ? "minor" : "major"), minorKey ? "minor" : "major") ?? 0;
+  const labels: SongChord[] = [];
   chords.forEach((entry, measure) => {
     const chord = renderChord(entry.ref, 4);
     if (!chord) return;
     markers.push({ measure, name: chord.symbol });
+    // The number: the progression's own Roman numeral, else worked out in the key.
+    const numeral = ROMAN_LIKE.test(entry.label) ? entry.label : (harmonyOf(chord.midis, fifths, minorKey)?.roman ?? "");
+    labels.push({ time: (measure * 4 * 60) / qpm, end: ((measure * 4 + 4) * 60) / qpm, name: chord.symbol, numeral });
     chord.tones.forEach((tone) => drafts.push({ midi: tone.midi, start: measure * 4 * 60 / qpm, end: (measure * 4 + 3.8) * 60 / qpm, hand: "right", velocity: 78, beats: 4, label: tone.label.replace(/-?\d+$/, ""), measure }));
     const rootPc = chord.tones.find((tone) => tone.degree === "1")?.midi ?? chord.midis[0];
     let bass = rootPc;
@@ -163,7 +173,7 @@ export function generateProgressionExercise(spec: ProgressionExerciseSpec, suppl
     pattern.forEach((midi, beat) => drafts.push({ midi, start: (measure * 4 + (spec.leftHand === "broken" ? beat : 0)) * 60 / qpm, end: (measure * 4 + (spec.leftHand === "broken" ? beat + 0.9 : 3.8)) * 60 / qpm, hand: "left", velocity: 74, beats: spec.leftHand === "broken" ? 1 : 4, label: formatName(spellMidi(midi)), measure }));
   });
   const title = supplied?.length ? "Song chord chart" : `${spec.progression} in ${formatName(scaleTonicName(spec.tonic, spec.progression === "i-VI-III-VII" ? "minor" : "major"))}`;
-  return finishSong(title, qpm, drafts, markers, chords.length, keyFifthsOf(scaleTonicName(spec.tonic, spec.progression === "i-VI-III-VII" ? "minor" : "major"), spec.progression === "i-VI-III-VII" ? "minor" : "major") ?? 0, spec.progression === "i-VI-III-VII");
+  return { ...finishSong(title, qpm, drafts, markers, chords.length, fifths, minorKey), chords: labels };
 }
 
 export const EXERCISE_CHORD_ROOTS: readonly ChordRoot[] = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];

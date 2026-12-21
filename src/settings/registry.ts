@@ -722,6 +722,7 @@ export interface AppSettings extends EffectParamSettings {
   "learn.loop": boolean;
   "learn.loopLine": boolean;
   "learn.nextAction": "section" | "shift";
+  "learn.chordLabels": "both" | "name" | "numeral" | "off";
   "learn.scrollSkip": boolean;
   "learn.fullscreenArrows": boolean;
   "learn.loopLineGrabPx": number;
@@ -1250,6 +1251,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.loop": true,
   "learn.loopLine": true,
   "learn.nextAction": "section",
+  "learn.chordLabels": "both",
   "learn.scrollSkip": true,
   "learn.fullscreenArrows": true,
   "learn.loopLineGrabPx": 48,
@@ -5446,6 +5448,22 @@ export const SETTINGS: SettingDef[] = [
     category: "Falling notes",
     tier: "advanced",
     scope: "app",
+  },
+  {
+    id: "learn.chordLabels",
+    source: "app",
+    kind: "choice",
+    label: "Chord labels on the falling notes",
+    description: "In chord charts (Play along: Practice progressions), each chord's name and its number in the key (Am · vi) fall with it, just right of its top note.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+    options: [
+      { value: "both", label: "Name and number" },
+      { value: "name", label: "Name (Am)" },
+      { value: "numeral", label: "Number (vi)" },
+      { value: "off", label: "Off" },
+    ],
   },
   {
     id: "learn.nextAction",
