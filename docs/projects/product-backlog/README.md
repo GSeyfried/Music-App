@@ -1,6 +1,6 @@
 # Cross-cutting product backlog
 
-Status: **mostly PENDING** — documented from user feedback 2026-12-08. The practice-tool consolidation audit is delivered as [practice-lab/CONSOLIDATION.md](../practice-lab/CONSOLIDATION.md); inbox, search, theme coverage and saved-work deletion are not built. This project
+Status: **mostly PENDING** — documented from user feedback 2026-12-08. The practice-tool consolidation audit is delivered as [practice-lab/CONSOLIDATION.md](../practice-lab/CONSOLIDATION.md); the inbox has quick capture only (below); search, theme coverage and saved-work deletion are not built. This project
 owns product capabilities that span several workspaces and would otherwise be
 lost between feature-specific project documents. Nothing below is implemented
 unless its owning project says otherwise.
@@ -10,6 +10,23 @@ unless its owning project says otherwise.
 - [2026-12-09 feature requests](REQUESTS_2026-12-09.md): gliding scoring, Scales wait mode, Play along, reading games, widget popovers, Sing/Play/Read merge.
 
 ## In-app bug and feature inbox
+
+**Quick capture BUILT (2026-12-09).** ⌘B or the top-bar bug button opens a
+note box (`src/feedback/ReportBox.tsx`). Enter sends; the report carries the
+tab, page stack and nav params, the open panel, visible headings, the focused
+control, the last few pressed control labels, engine mode, input on/off,
+project name, selected track (Play), window size and build commit. No audio,
+project content or file paths. The desktop app appends one JSON line per
+report to `feedback/reports.jsonl` in the repo (git-ignored: the repo is
+public) when built from this checkout, else `<app data>/feedback/`
+(`voiceloop_engine::feedback`, Tauri `feedback_save`). The browser preview keeps
+them in localStorage. Agents read and close them with `npm run reports`
+(`--all`, `--json`, `--resolve <id> --note "…"`, `--reopen <id>`). Settings:
+`feedback.*` in [SETTINGS_INDEX](../settings/SETTINGS_INDEX.md#bugnote-reports-exists-srcfeedback-see-product-backlog).
+
+Still PENDING from the full inbox below: kind/title/tags, in-app list with
+edit/search/delete, screenshots (needs macOS screen-recording permission),
+GitHub issue conversion, and the reference check.
 
 Build a local-first place inside VoiceLoop where the user can quickly record a
 bug, rough edge, or feature idea without leaving the app. This is an inbox for

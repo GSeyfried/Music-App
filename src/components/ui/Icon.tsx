@@ -26,7 +26,8 @@ export type IconName =
   | "back"
   | "forward"
   | "minus"
-  | "check";
+  | "check"
+  | "bug";
 
 const PATHS: Record<IconName, JSX.Element> = {
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
@@ -125,6 +126,12 @@ const PATHS: Record<IconName, JSX.Element> = {
   back: <path d="m14.5 6-6 6 6 6" />,
   forward: <path d="m9.5 6 6 6-6 6" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  bug: (
+    <>
+      <rect x="8" y="8" width="8" height="11" rx="4" />
+      <path d="M9.5 8.5a2.5 2.5 0 0 1 5 0M12 11v8M8 13H4.5M19.5 13H16M8.5 17l-3 2M15.5 17l3 2M8.5 9.5 6 7.5M15.5 9.5 18 7.5" />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />

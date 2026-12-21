@@ -33,6 +33,7 @@ import { useAppSetting } from "./settings/appSettings";
 import { ProjectProvider, useProject } from "./project/ProjectContext";
 import { ProjectPanel } from "./project/ProjectPanel";
 import { GlobalSearch } from "./nav/SearchPopover";
+import { ReportBox } from "./feedback/ReportBox";
 
 // Internal ids stay as they were (saved layouts and settings keep working);
 // only the labels changed (docs/projects/navigation/README.md). The tab text
@@ -100,6 +101,7 @@ function Shell() {
   useMicWhenNeeded(workspace, active.needs.mic, active.needs.micReason);
   useNoiseConfigSync();
   useReferenceA4Sync();
+  const showReportButton = useAppSetting("feedback.showButton");
   const { setOverlay } = ui;
   useEffect(() => onAppMenu((id) => id === "settings" && setOverlay("settings")), [setOverlay]);
   return (
@@ -139,6 +141,16 @@ function Shell() {
           <EngineBadge />
           <MidiIndicator />
           <InputCluster />
+          {showReportButton && (
+            <Button
+              variant="ghost"
+              icon="bug"
+              aria-label="Report a bug or note (saved with this page)"
+              className="hide-coarse"
+              shortcut={shortcutKeys("report")}
+              onPress={() => ui.setOverlay(ui.overlay === "report" ? null : "report")}
+            />
+          )}
           <Button
             variant="ghost"
             icon="keyboard"
@@ -176,6 +188,7 @@ function Shell() {
       <AdvancedSettings />
       <ShortcutSheet />
       <GlobalSearch />
+      <ReportBox />
       <TrackInspector />
       <ProjectPanel />
       <ExplainPanel />

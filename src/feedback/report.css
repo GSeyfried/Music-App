@@ -1,0 +1,70 @@
+/* Quick report box (src/feedback/ReportBox.tsx). */
+.report-form {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-2);
+}
+
+.report-form textarea {
+  width: 100%;
+  min-height: 5.5em;
+  resize: vertical;
+  padding: var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.report-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.report-context summary {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.report-context dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px var(--s-2);
+  margin: var(--s-1) 0 0;
+  font-size: var(--fs-xs);
+}
+
+.report-context dt {
+  color: var(--text-dim);
+}
+
+.report-context dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+}
+
+.report-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.report-hint {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}

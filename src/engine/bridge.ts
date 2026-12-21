@@ -90,6 +90,12 @@ export async function recoveryDirectory(): Promise<string | null> {
   return join(await appDataDir(), "recovery");
 }
 
+/** Append one bug/note report (src/feedback). Returns the file written, or null outside the desktop app. */
+export async function saveFeedbackReport(report: object): Promise<string | null> {
+  if (!nativeAvailable()) return null;
+  return invoke<string>("feedback_save", { report });
+}
+
 let allowNextClose = false;
 
 /** Intercept native close requests until the project UI resolves unsaved work. */
