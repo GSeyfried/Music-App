@@ -67,7 +67,34 @@ export function useLearnController(shortcutName: string) {
   useEffect(() => {
     if (!store.getSnapshot().prefs.sections) store.resetSections();
   }, [store, chunk, sectionMode, motifMax, motifMin, motifPrefer]);
-  // K = play / pause, [ ] = previous / next section, R = restart (page keys; Space stays the looper's).
+  // Space = play / pause here (Shift+Space restarts the selection), ahead of the app-wide
+  // looper Space (learn.spaceKey). Steps aside in text fields and open menus.
+  const spaceKey = useAppSetting("learn.spaceKey");
+  useEffect(() => {
+    if (!spaceKey) return;
+    const isSpace = (e: KeyboardEvent) => e.code === "Space" || e.key === " ";
+    const busy = (e: KeyboardEvent) => pageKeyBlocked(e) || !!(e.target as Element | null)?.closest?.('[role="menu"], [role="dialog"], select');
+    const onDown = (e: KeyboardEvent) => {
+      if (!isSpace(e) || busy(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (e.shiftKey) store.restart();
+      else store.togglePlay();
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (!isSpace(e) || busy(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onDown, true);
+    window.addEventListener("keyup", onUp, true);
+    return () => {
+      window.removeEventListener("keydown", onDown, true);
+      window.removeEventListener("keyup", onUp, true);
+    };
+  }, [store, spaceKey]);
+  // K = play / pause, [ ] = previous / next section, J = restart (page keys).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (pageKeyBlocked(e)) return;
@@ -83,6 +110,7 @@ export function useLearnController(shortcutName: string) {
     return () => window.removeEventListener("keydown", onKey);
   }, [store]);
   usePageShortcuts(shortcutName, [
+    ...(spaceKey ? [{ keys: ["Space"], label: playing ? "Pause" : "Play" }, { keys: ["Shift", "Space"], label: "Restart the selection" }] : []),
     { keys: ["K"], label: playing ? "Pause" : "Play" },
     { keys: ["J"], label: "Restart the selection" },
     { keys: ["["], label: "Previous section" },
@@ -108,12 +136,13 @@ export function LearnPage() {
   return <LearnSurface store={store} header={<LibraryPicker store={store} />} />;
 }
 
-export function LearnSurface({ store, header }: { store: LearnStore; header: ReactNode }) {
+/** `ownsHands`: the page header has its own Hands control, so the toolbar's is hidden. */
+export function LearnSurface({ store, header, ownsHands = false }: { store: LearnStore; header: ReactNode; ownsHands?: boolean }) {
   const sidebar = useAppSetting("learn.sidebar");
   const [full, setFull] = useFullscreen();
   const surface = (
     <div className="learn" data-sidebar={sidebar} data-full={full || undefined}>
-      {!full && <Toolbar store={store} leading={header} onFullscreen={() => setFull(true)} />}
+      {!full && <Toolbar store={store} leading={header} showHands={!ownsHands} onFullscreen={() => setFull(true)} />}
       {!full && <RangeNote store={store} />}
       {!full && <SectionBar store={store} />}
       <div className="learn-body">
@@ -173,7 +202,7 @@ function LibraryPicker({ store }: { store: LearnStore }) {
   </>;
 }
 
-function Toolbar({ store, leading, onFullscreen }: { store: LearnStore; leading: ReactNode; onFullscreen: () => void }) {
+function Toolbar({ store, leading, onFullscreen, showHands = true }: { store: LearnStore; leading: ReactNode; onFullscreen: () => void; showHands?: boolean }) {
   const mode = useLearn(store, (s) => s.mode);
   const hands = useLearn(store, (s) => s.hands);
   const tempo = useLearn(store, (s) => s.tempo);
@@ -183,7 +212,7 @@ function Toolbar({ store, leading, onFullscreen }: { store: LearnStore; leading:
     <div className="learn-toolbar">
       {leading}
       <Segmented label="Mode" value={mode} options={MODES} onChange={(m) => store.setMode(m)} />
-      <Segmented label="Hands" value={hands} options={HANDS} onChange={(h) => store.setHands(h)} />
+      {showHands && <Segmented label="Hands" value={hands} options={HANDS} onChange={(h) => store.setHands(h)} />}
       <div className="learn-tempo" role="group" aria-label="Tempo">
         <Button size="sm" variant="ghost" icon="minus" title="Slower (5%)" onPress={() => store.setTempo(tempo - 5)} />
         <input
@@ -608,6 +637,8 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
   const metronome = useAppSetting("learn.metronome");
   const accompany = useAppSetting("learn.accompany");
   const onMistake = useAppSetting("learn.wait.onMistake");
+  const changeDrill = useAppSetting("learn.play.changeDrill");
+  const grace = useAppSetting("learn.play.changeGraceMs");
   const backBeats = useAppSetting("learn.wait.backBeats");
   const backTo = useAppSetting("learn.wait.backTo");
   return (
@@ -629,6 +660,17 @@ function Controls({ store, full, onExitFull }: { store: LearnStore; full: boolea
       <Button size="sm" variant={accompany ? "solid" : "outline"} pressed={accompany} title="Play the hand you are not practising" onPress={() => setAppSetting("learn.accompany", !accompany)}>
         Other hand
       </Button>
+      {mode === "play" && (
+        <Button
+          size="sm"
+          variant={changeDrill ? "solid" : "outline"}
+          pressed={changeDrill}
+          title={`Chord change allowance: ${grace} ms after each hand move counts as on time. Drill: each good pass shrinks it.`}
+          onPress={() => setAppSetting("learn.play.changeDrill", !changeDrill)}
+        >
+          Change drill · {grace} ms
+        </Button>
+      )}
       {mode === "wait" && (
         <label className="learn-on-mistake" title="What Wait for me does when you play a wrong key">
           On a mistake
@@ -923,6 +965,8 @@ function FullscreenHelp({ store }: { store: LearnStore }) {
 }
 
 function Sidebar({ store }: { store: LearnStore }) {
+  const changeGrace = useAppSetting("learn.play.changeGraceMs");
+  const song = useLearn(store, (s) => s.song);
   const last = useLearn(store, (s) => s.lastPass);
   const diagnosis = useLearn(store, (s) => s.diagnosis);
   const sel = useLearn(store, (s) => s.selection);
@@ -964,6 +1008,11 @@ function Sidebar({ store }: { store: LearnStore }) {
             {last.noteAccuracy}% notes{last.timingAccuracy !== null ? ` · ${last.timingAccuracy}% on time` : ""}
             {last.longHolds ? ` · ${last.longHolds} held long (not wrong)` : ""}
           </p>
+          {last.changes && (
+            <p title={`Chord changes: how long after the beat your last finger landed (allowance ${changeGrace} ms counts as on time)`}>
+              Chord changes: {last.changes.meanMs} ms on average · slowest {last.changes.slowestMs} ms (m.{song?.measures[last.changes.slowestMeasure]?.label ?? last.changes.slowestMeasure + 1})
+            </p>
+          )}
           {last.nextTempo > last.tempo && <p className="learn-up">Tempo up to {last.nextTempo}%</p>}
         </section>
       )}
@@ -1005,6 +1054,10 @@ function Sidebar({ store }: { store: LearnStore }) {
             "learn.outOfRange",
             "learn.otherHandBars",
             "learn.nextAction",
+            "learn.countInEveryLoop",
+            "learn.play.changeGraceMs",
+            "learn.play.changeDrill",
+            "learn.spaceKey",
             "learn.chordLabels",
             "learn.scrollSkip",
             "learn.fullscreenArrows",

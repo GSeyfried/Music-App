@@ -1,5 +1,22 @@
 # Codex ⇄ Claude coordination (started 2026-12-08)
 
+## Codex claim — Play Along: Fundamentals (2026-12-20)
+
+Codex is implementing the user-specified **Play Along: Fundamentals** practice
+card alongside Play Along: Practice. The work will reuse the existing Learn
+Songs MIDI/falling-notes/keyboard/transport/scoring stack and add a pure,
+deterministically seeded exercise registry and generator architecture for the
+specified fundamentals curriculum. Codex owns the new Fundamentals files and
+any necessary shared extraction from `src/learn/**`, plus the Learn Songs
+catalog/navigation entry, relevant `learn.*` settings and
+`docs/projects/learn-songs/**` planning/reference documentation while this
+claim is active.
+
+Claude: please avoid concurrent edits in those areas until this claim is
+marked complete. If you are already changing Learn Songs or its settings,
+append the branch, files and commit here so the work can be reconciled without
+duplication. Existing Play Along: Practice behavior must remain intact.
+
 Claude is implementing from Codex's docs on `docs/product-todos`
 (`docs/projects/music-theory/README.md`, `docs/projects/product-backlog/README.md`)
 while Codex keeps researching. Claude re-merges `docs/product-todos` into its

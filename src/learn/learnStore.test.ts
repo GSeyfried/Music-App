@@ -214,3 +214,32 @@ describe("skipping", () => {
     store.dispose();
   });
 });
+
+describe("count-in on start only", () => {
+  it("loops keep going without a count-in unless learn.countInEveryLoop", () => {
+    const client = { kind: "mock", call: vi.fn(), subscribe: vi.fn() } as unknown as EngineClient;
+    let t = 1000;
+    const store = new LearnStore(client, () => t);
+    const song = generateScaleExercise({ tonic: 0, kind: "major", octaves: 1, direction: "up", hands: "right", noteValue: "quarter" });
+    store.openGenerated("exercise:loopcount", "Loop count", song);
+    store.setMode("listen");
+    setAppSetting("learn.countIn", true);
+    setAppSetting("learn.loop", true);
+    setAppSetting("learn.restSeconds", 0);
+    store.togglePlay();
+    expect(store.getSnapshot().countingIn).toBe(true);
+    let counted = 0;
+    let wasCounting = true;
+    for (let k = 0; k < 3000; k++) {
+      t += 20;
+      store.tick();
+      const c = store.getSnapshot().countingIn;
+      if (c && !wasCounting) counted++;
+      wasCounting = c;
+      if (store.getSnapshot().pass >= 2) break;
+    }
+    expect(store.getSnapshot().pass).toBeGreaterThanOrEqual(1);
+    expect(counted).toBe(0);
+    store.dispose();
+  });
+});

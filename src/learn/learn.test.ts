@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MeasureOccurrence, Score, ScoreEvent } from "../score/types";
 import { backTarget, beatBefore, buildSong, fitToKeyboard, measureAt, soundingAt, type LearnSong, type SongNote } from "./song";
 import { initialTransport, isHeld, pause, play, positionAt, seek, setHold, setRate } from "./transport";
-import { NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
+import { changeNotes, NoteStatus, PlayJudge, WaitJudge, waitSteps } from "./judge";
 import { chainNext, chunkSections, markerSections, mergeWithNext, recordPass, resizeSection, splitSection, stepSection, trimOrExtend, unchainLast, extendBy, shiftForward } from "./sections";
 import { harmonyOf, keyInfo, noteRoles } from "./harmony";
 import { keyAxis, barRect } from "../instruments-ui/FallingNotes";
@@ -312,5 +312,29 @@ describe("full-screen steps", () => {
     expect(shiftForward({ first: 0, last: 3 }, 10)).toEqual({ first: 4, last: 7 });
     expect(shiftForward({ first: 4, last: 7 }, 10)).toEqual({ first: 8, last: 9 });
     expect(shiftForward({ first: 8, last: 9 }, 10)).toBeNull();
+  });
+});
+
+describe("chord change allowance", () => {
+  // C major then F major chords (right hand), one per second.
+  const chord = (t: number, midis: number[], i0: number) => midis.map((m, k) => note(i0 + k, m, t, t + 0.9));
+  const notes = [...chord(1, [60, 64, 67], 0), ...chord(2, [60, 65, 69], 3), ...chord(3, [60, 65, 69], 6)];
+  it("marks notes after a hand move, not repeated chords", () => {
+    expect([...changeNotes(notes)]).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0]);
+  });
+  it("a late landing inside the allowance is on time and shows up as change speed", () => {
+    const j = new PlayJudge(notes, { earlyMs: 400, requireHeld: false, strict: false, windowMs: 180, perfectMs: 75, changeGraceMs: 150 });
+    for (const m of [60, 64, 67]) j.noteOn(m, 1, 1);
+    for (const m of [60, 65, 69]) expect(j.noteOn(m, 2.2, 1).kind).toBe("hit"); // 200 ms late: past the 180 window, on time with the allowance
+    const s = j.summary();
+    expect(s.late).toBe(0);
+    expect(s.changes).toMatchObject({ count: 1, meanMs: 200, slowestMs: 200 });
+    // 300 ms late: still a hit (180 + 150), but late (past 75 + 150).
+    const k = new PlayJudge(notes, { earlyMs: 400, requireHeld: false, strict: false, windowMs: 180, perfectMs: 75, changeGraceMs: 150 });
+    expect(k.noteOn(65, 2.3, 1)).toMatchObject({ kind: "hit", hit: { grade: "late" } });
+  });
+  it("without the allowance the same landing is a miss and a wrong key", () => {
+    const j = new PlayJudge(notes, { earlyMs: 400, requireHeld: false, strict: false, windowMs: 180, perfectMs: 75, changeGraceMs: 0 });
+    expect(j.noteOn(65, 2.2, 1).kind).not.toBe("hit");
   });
 });

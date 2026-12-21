@@ -560,6 +560,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
       requireHeld: getAppSetting("learn.wait.requireHeld"),
       strict: getAppSetting("learn.wait.strict") && getAppSetting("learn.wait.onMistake") !== "keep",
       keepGoing: getAppSetting("learn.wait.onMistake") === "keep",
+      changeGraceMs: getAppSetting("learn.play.changeGraceMs"),
       windowMs: getAppSetting("learn.play.windowMs"),
       perfectMs: getAppSetting("learn.play.perfectMs"),
     };
@@ -590,7 +591,8 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
     this.passTempo = tempo;
     // Count-in: one full bar of clicks before the selection (Listen and Play along).
     const bar = countInBar(song, selection.first);
-    const countIn = getAppSetting("learn.countIn") && mode !== "wait" && bar ? bar.seconds : 0;
+    // Only when you start, not between loop repeats (unless learn.countInEveryLoop).
+    const countIn = getAppSetting("learn.countIn") && (first || getAppSetting("learn.countInEveryLoop")) && mode !== "wait" && bar ? bar.seconds : 0;
     const pos0 = start - countIn;
     this.clickTimes = [];
     if (countIn > 0 && bar) bar.offsets.forEach((o, i) => this.clickTimes.push({ time: pos0 + o, accent: i === 0, count: i + 1 }));
@@ -678,6 +680,12 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
         Date.now(),
       );
       nextTempo = r.nextTempo;
+      // Chord change drill: a good Play along pass with chord changes tightens the allowance.
+      if (mode === "play" && summary.changes && getAppSetting("learn.play.changeDrill") && summary.noteAccuracy >= getAppSetting("learn.ladder.target")) {
+        const now = getAppSetting("learn.play.changeGraceMs");
+        const next = Math.max(getAppSetting("learn.play.changeDrillMinMs"), now - getAppSetting("learn.play.changeDrillStepMs"));
+        if (next !== now) setAppSetting("learn.play.changeGraceMs", next);
+      }
       const sessions = [{ ms: Date.now(), key, tempo: this.passTempo, accuracy: summary.noteAccuracy, timing: summary.timingAccuracy, mode }, ...prefs.sessions].slice(0, 30);
       this.savePrefs({ progress: { ...prefs.progress, [key]: r.progress }, sessions, tempo: nextTempo });
       this.set({ lastPass: { ...summary, tempo: this.passTempo, nextTempo }, tempo: nextTempo, diagnosis: this.diagnosePass(song) });

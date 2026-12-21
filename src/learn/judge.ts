@@ -32,6 +32,12 @@ export interface JudgeOptions {
   windowMs: number;
   /** Play: hits within this are "perfect", within windowMs "early"/"late". */
   perfectMs: number;
+  /**
+   * Play: extra late time (real ms) for notes right after the hand moves to a
+   * new chord or position. A hit inside it counts as on time; the time is
+   * recorded as chord-change speed instead.
+   */
+  changeGraceMs?: number;
 }
 
 export const JUDGE_DEFAULTS: JudgeOptions = { earlyMs: 400, requireHeld: true, strict: true, windowMs: 180, perfectMs: 75 };
@@ -199,6 +205,10 @@ export class PlayJudge {
   readonly extras: ExtraKey[] = [];
   private openHits = new Map<number, number>(); // midi → expected index held now
   private missCursor = 0;
+  /** Per note: 1 when the hand moves to new keys for it (a chord or position change). */
+  readonly isChange: Uint8Array;
+  /** Per note: a hit inside the change allowance (on time, but recorded as change speed). */
+  readonly inGrace: Uint8Array;
 
   constructor(
     readonly notes: readonly SongNote[],
@@ -208,10 +218,16 @@ export class PlayJudge {
     this.offsetMs = new Float64Array(notes.length).fill(NaN);
     this.playedStart = new Float64Array(notes.length).fill(NaN);
     this.playedDuration = new Float64Array(notes.length).fill(NaN);
+    this.isChange = changeNotes(notes);
+    this.inGrace = new Uint8Array(notes.length);
   }
 
   private windowSong(rate: number): number {
     return (this.opts.windowMs / 1000) * rate;
+  }
+
+  private graceSong(i: number, rate: number): number {
+    return this.isChange[i] ? ((this.opts.changeGraceMs ?? 0) / 1000) * rate : 0;
   }
 
   noteOn(midi: number, pos: number, rate: number): PlayResult {
@@ -224,7 +240,8 @@ export class PlayJudge {
       const n = this.notes[i];
       if (n.start > pos + w) break;
       const d = Math.abs(n.start - pos);
-      if (d > w) continue;
+      // Late side: the window plus the chord-change allowance for notes after a hand move.
+      if (n.start - pos > w || pos - n.start > w + this.graceSong(i, rate)) continue;
       if (this.status[i] === NoteStatus.Pending && n.midi === midi && d < bestDist) {
         best = i;
         bestDist = d;
@@ -241,7 +258,9 @@ export class PlayJudge {
       this.offsetMs[best] = offsetMs;
       this.playedStart[best] = pos;
       this.openHits.set(midi, best);
-      const grade: Grade = Math.abs(offsetMs) <= this.opts.perfectMs ? "perfect" : offsetMs < 0 ? "early" : "late";
+      const grace = this.isChange[best] ? (this.opts.changeGraceMs ?? 0) : 0;
+      if (grace > 0 && offsetMs > this.opts.perfectMs && offsetMs <= this.opts.perfectMs + grace) this.inGrace[best] = 1;
+      const grade: Grade = Math.abs(offsetMs) <= this.opts.perfectMs || this.inGrace[best] ? "perfect" : offsetMs < 0 ? "early" : "late";
       return { kind: "hit", hit: { note: n, offsetMs, grade, at: pos } };
     }
     const extra: ExtraKey = { midi, at: pos, near: near >= 0 ? this.notes[near] : undefined };
@@ -262,7 +281,7 @@ export class PlayJudge {
     const missed: SongNote[] = [];
     while (this.missCursor < this.notes.length) {
       const n = this.notes[this.missCursor];
-      if (n.start + w >= pos) break;
+      if (n.start + w + this.graceSong(this.missCursor, rate) >= pos) break;
       if (this.status[this.missCursor] === NoteStatus.Pending) {
         this.status[this.missCursor] = NoteStatus.Missed;
         missed.push(n);
@@ -292,7 +311,7 @@ export class PlayJudge {
         hits++;
         const o = this.offsetMs[i];
         absSum += Math.abs(o);
-        if (Math.abs(o) <= this.opts.perfectMs) onTime++;
+        if (Math.abs(o) <= this.opts.perfectMs || this.inGrace[i]) onTime++;
         else if (o < 0) early++;
         else late++;
         const exp = this.notes[i].end - this.notes[i].start;
@@ -311,8 +330,74 @@ export class PlayJudge {
       noteAccuracy: denom ? Math.round((100 * hits) / denom) : 100,
       timingAccuracy: hits ? Math.round((100 * onTime) / hits) : null,
       meanAbsMs: hits ? Math.round(absSum / hits) : null,
+      changes: this.changeStats(),
     };
   }
+
+  /**
+   * Chord-change speed: for each group of notes the hand moved to (same hand,
+   * same start), how late the last finger landed (ms; early counts as 0).
+   */
+  changeStats(): ChangeStats | null {
+    const groups = new Map<string, number[]>();
+    this.notes.forEach((n, i) => {
+      if (!this.isChange[i] || this.status[i] !== NoteStatus.Hit) return;
+      const key = `${n.hand}:${Math.round(n.start * 1000)}`;
+      groups.set(key, [...(groups.get(key) ?? []), i]);
+    });
+    if (groups.size === 0) return null;
+    let sum = 0;
+    let slowest = -1;
+    let slowestMeasure = 0;
+    for (const idx of groups.values()) {
+      const late = Math.max(0, ...idx.map((i) => this.offsetMs[i]));
+      sum += late;
+      if (late > slowest) {
+        slowest = late;
+        slowestMeasure = this.notes[idx[0]].measure;
+      }
+    }
+    return { count: groups.size, meanMs: Math.round(sum / groups.size), slowestMs: Math.round(slowest), slowestMeasure };
+  }
+}
+
+export interface ChangeStats {
+  /** Chord / position changes that were played. */
+  count: number;
+  /** Average time the last finger landed after the beat (ms). */
+  meanMs: number;
+  slowestMs: number;
+  /** Measure order of the slowest change. */
+  slowestMeasure: number;
+}
+
+/**
+ * Notes the hand must move for: per hand, a group of notes starting together
+ * whose keys differ from that hand's previous group (the first group of each
+ * hand needs no move). Repeated chords are not changes.
+ */
+/** A single-note leap this wide (semitones) counts as a hand move. */
+export const LEAP_SEMITONES = 7;
+
+export function changeNotes(notes: readonly SongNote[], eps = 0.02): Uint8Array {
+  const out = new Uint8Array(notes.length);
+  for (const hand of ["left", "right"] as const) {
+    const idx = notes.map((_, i) => i).filter((i) => notes[i].hand === hand).sort((a, b) => notes[a].start - notes[b].start);
+    let prev: Set<number> | null = null;
+    for (let k = 0; k < idx.length; ) {
+      const t = notes[idx[k]].start;
+      const group: number[] = [];
+      while (k < idx.length && notes[idx[k]].start - t <= eps) group.push(idx[k++]);
+      const keys = new Set(group.map((i) => notes[i].midi));
+      const before: Set<number> | null = prev;
+      const moved = before !== null && [...keys].some((m) => !before.has(m));
+      // A chord to or from a chord, or a single note leaping a 5th or more: the hand moves.
+      const leap = before !== null && group.length === 1 && before.size === 1 && Math.abs([...keys][0] - [...before][0]) >= LEAP_SEMITONES;
+      if (moved && (group.length > 1 || (before?.size ?? 0) > 1 || leap)) for (const i of group) out[i] = 1;
+      prev = keys;
+    }
+  }
+  return out;
 }
 
 export interface PassSummary {
@@ -326,6 +411,8 @@ export interface PassSummary {
   noteAccuracy: number;
   timingAccuracy: number | null;
   meanAbsMs: number | null;
+  /** Play along: chord-change speed (null when there were no changes). */
+  changes?: ChangeStats | null;
 }
 
 /** Wait-mode summary of a pass. */

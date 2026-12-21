@@ -90,7 +90,7 @@ export function LearnPracticePage() {
     <div className="learn-practice-page">
       <ExerciseHeader store={store} title={generated?.title ?? null} works={works} workId={workId} onWork={setWorkId} />
       {songError && <div className="learn-banner is-error">{songError}</div>}
-      <LearnSurface store={store} header={<strong className="learn-exercise-title">{generated?.title ?? "Choose a song with chords"}</strong>} />
+      <LearnSurface store={store} ownsHands header={<strong className="learn-exercise-title">{generated?.title ?? "Choose a song with chords"}</strong>} />
     </div>
   );
 }
@@ -121,7 +121,6 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
   const scaleKind = useAppSetting("learn.exercise.scaleKind");
   const octaves = useAppSetting("learn.exercise.octaves");
   const exHands = useAppSetting("learn.exercise.hands");
-  const progressionHands = useAppSetting("learn.exercise.progressionHands");
   const noteValue = useAppSetting("learn.exercise.noteValue");
   const direction = useAppSetting("learn.exercise.direction");
   const chordRoot = useAppSetting("learn.exercise.chordRoot");
@@ -132,8 +131,11 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
   const leftHand = useAppSetting("learn.exercise.leftHand");
   const qpm = useAppSetting("learn.exercise.qpm");
   const tempo = useLearn(store, (s) => s.tempo);
+  const playing = useLearn(store, (s) => s.hands);
   const chords = type === "progression" || type === "song";
-  const hands = chords ? progressionHands : exHands;
+  // Chord charts: the hand you play (the store's, which the full-screen menu can change too).
+  // Scales / arpeggios: the hands the exercise is written for.
+  const hands = chords ? playing : exHands;
   const parsed = type === "progression" && progression === "custom" ? parseProgression(custom, tonic) : null;
   const keyLabel = parsed?.minor || (type === "progression" && progression === "i-VI-III-VII") ? `${TONIC_NAMES[tonic]} minor` : `${TONIC_NAMES[tonic]} major`;
   const what =
@@ -251,7 +253,11 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
           <select
             aria-label="Exercise hands"
             value={hands}
-            onChange={(e) => setAppSetting(chords ? "learn.exercise.progressionHands" : "learn.exercise.hands", e.target.value as ExerciseHands)}
+            onChange={(e) => {
+              const h = e.target.value as ExerciseHands;
+              setAppSetting(chords ? "learn.exercise.progressionHands" : "learn.exercise.hands", h);
+              store.setHands(h);
+            }}
             title={chords ? "Which hand you play (the other is shown and can be played for you with Other hand)" : "Which hands the exercise is written for"}
           >
             {chords ? (

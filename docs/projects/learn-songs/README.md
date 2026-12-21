@@ -90,6 +90,17 @@ hand. `learn.guideVelocity` optionally plays your own hand quietly as a guide.
     once you have played as many keys as the step has notes (counted as
     mistakes). For a running clock regardless of you, use Play along.
 
+**Chord change allowance (Play along).** Notes right after the hand moves
+(a chord to a different chord, or a single-note leap of a 5th or more;
+`changeNotes` in judge.ts) get `learn.play.changeGraceMs` (150 ms) extra late
+time: on time up to perfect + allowance, a hit up to window + allowance, so
+the key turns green instead of the note being missed and the press counted
+wrong. How late the last finger landed is reported per pass as chord-change
+speed (average, slowest, measure). **Change drill** (`learn.play.changeDrill`)
+shrinks the allowance by a step (25 ms, floor 0) after each pass at the target
+accuracy. Count-in plays only when you start (`learn.countInEveryLoop`).
+Space plays / pauses on the Play along pages (`learn.spaceKey`).
+
 ## Sections and progress
 
 **Motif sections (default, `src/learn/phrases.ts`).** Instead of equal

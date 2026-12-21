@@ -722,6 +722,12 @@ export interface AppSettings extends EffectParamSettings {
   "learn.loop": boolean;
   "learn.loopLine": boolean;
   "learn.nextAction": "section" | "shift";
+  "learn.countInEveryLoop": boolean;
+  "learn.play.changeGraceMs": number;
+  "learn.play.changeDrill": boolean;
+  "learn.play.changeDrillStepMs": number;
+  "learn.play.changeDrillMinMs": number;
+  "learn.spaceKey": boolean;
   "learn.chordLabels": "both" | "name" | "numeral" | "off";
   "learn.scrollSkip": boolean;
   "learn.fullscreenArrows": boolean;
@@ -1253,6 +1259,12 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.loop": true,
   "learn.loopLine": true,
   "learn.nextAction": "section",
+  "learn.countInEveryLoop": false,
+  "learn.play.changeGraceMs": 150,
+  "learn.play.changeDrill": false,
+  "learn.play.changeDrillStepMs": 25,
+  "learn.play.changeDrillMinMs": 0,
+  "learn.spaceKey": true,
   "learn.chordLabels": "both",
   "learn.scrollSkip": true,
   "learn.fullscreenArrows": true,
@@ -5468,6 +5480,75 @@ export const SETTINGS: SettingDef[] = [
       { value: "numeral", label: "Number (vi)" },
       { value: "off", label: "Off" },
     ],
+  },
+  {
+    id: "learn.spaceKey",
+    source: "app",
+    kind: "bool",
+    label: "Space plays and pauses",
+    description: "On the Play along pages, Space plays / pauses and Shift+Space restarts the selection (instead of the looper's play / stop). Off: Space keeps its app-wide meaning; K still plays / pauses.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.countInEveryLoop",
+    source: "app",
+    kind: "bool",
+    label: "Count in before every loop",
+    description: "Off: the count-in plays only when you start; looping keeps going without one. On: it counts in before every repeat.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.play.changeGraceMs",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 500,
+    step: 10,
+    label: "Play along: chord change allowance (ms)",
+    description: "Extra late time for notes right after your hand moves to a new chord or position (or leaps a 5th or more). Landing inside it counts as on time; how long you took is shown as chord-change speed. 150 ms suits an advanced player; raise it while learning the changes.",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.play.changeDrill",
+    source: "app",
+    kind: "bool",
+    label: "Chord change drill",
+    description: "Each Play along pass at or above the target accuracy shrinks the chord change allowance by a step, so the changes have to get quicker (alongside the tempo ladder).",
+    category: "Falling notes",
+    tier: "daily",
+    scope: "app",
+  },
+  {
+    id: "learn.play.changeDrillStepMs",
+    source: "app",
+    kind: "number",
+    min: 5,
+    max: 100,
+    step: 5,
+    label: "Chord change drill step (ms)",
+    description: "How much the chord change drill shrinks the allowance after a good pass.",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
+  },
+  {
+    id: "learn.play.changeDrillMinMs",
+    source: "app",
+    kind: "number",
+    min: 0,
+    max: 300,
+    step: 10,
+    label: "Chord change drill floor (ms)",
+    description: "The chord change drill never shrinks the allowance below this.",
+    category: "Falling notes",
+    tier: "advanced",
+    scope: "app",
   },
   {
     id: "learn.nextAction",
