@@ -3,6 +3,7 @@
 // Fundamentals has no playback engine of its own.
 
 import { fitToKeyboard, type Hand, type LearnSong, type SongChord, type SongMeasure } from "../song";
+import { groupOffsets, meterDefinition, type FundamentalsMeter } from "./meter";
 
 export interface PlannedNote {
   midi: number;
@@ -22,13 +23,22 @@ export class SongBuilder {
   readonly notes: PlannedNote[] = [];
   readonly labels: { beat: number; beats: number; name: string; numeral: string }[] = [];
   readonly markers: { measure: number; name: string }[] = [];
+  readonly measureMeters = new Map<number, FundamentalsMeter>();
   constructor(
     readonly title: string,
     readonly qpm: number,
     readonly keyFifths: number,
     readonly minor: boolean,
-    readonly beatsPerMeasure = 4,
+    readonly meter: FundamentalsMeter = "4/4",
   ) {}
+
+  get beatsPerMeasure(): number {
+    return meterDefinition(this.meter).beats;
+  }
+
+  setMeasureMeter(measure: number, meter: FundamentalsMeter): void {
+    this.measureMeters.set(measure, meter);
+  }
 
   add(note: PlannedNote): void {
     if (!Number.isFinite(note.midi) || !(note.duration > 0) || note.midi < 0 || note.midi > 127) return;
@@ -79,18 +89,27 @@ export class SongBuilder {
 
   finish(minMeasures = 1): LearnSong {
     const unit = 60 / this.qpm;
-    const bpm = this.beatsPerMeasure;
-    const count = Math.max(minMeasures, Math.ceil(this.endBeat / bpm - 1e-9), 1);
+    const defaultMeter = meterDefinition(this.meter);
+    const variable = this.measureMeters.size > 0;
+    const count = variable
+      ? Math.max(minMeasures, Math.max(0, ...this.measureMeters.keys()) + 1)
+      : Math.max(minMeasures, Math.ceil(this.endBeat / defaultMeter.beats - 1e-9), 1);
+    let cursor = 0;
+    const measureStarts: number[] = [];
     const measures: SongMeasure[] = Array.from({ length: count }, (_, order) => {
-      const start = order * bpm * unit;
+      const meter = meterDefinition(this.measureMeters.get(order) ?? this.meter);
+      const startBeat = cursor;
+      measureStarts.push(startBeat);
+      cursor += meter.beats;
+      const start = startBeat * unit;
       return {
         order,
         measure: order,
         label: String(order + 1),
         start,
-        end: start + bpm * unit,
-        beats: Array.from({ length: bpm }, (__, b) => start + b * unit),
-        time: { beats: bpm, beatType: 4 },
+        end: start + meter.beats * unit,
+        beats: groupOffsets(meter).map((beat) => start + beat * unit),
+        time: { beats: meter.numerator, beatType: meter.denominator },
         keyFifths: this.keyFifths,
         keyMinor: this.minor,
       };
@@ -104,7 +123,9 @@ export class SongBuilder {
         end: (n.beat + n.duration * NOTE_GATE) * unit,
         hand: n.hand,
         velocity: n.velocity ?? 80,
-        measure: Math.min(count - 1, Math.floor(n.beat / bpm + 1e-9)),
+        measure: variable
+          ? Math.min(count - 1, measureForBeat(measureStarts, n.beat))
+          : Math.min(count - 1, Math.floor(n.beat / defaultMeter.beats + 1e-9)),
         beats: n.duration,
         ...(n.label ? { label: n.label } : {}),
       }));
@@ -126,4 +147,10 @@ export class SongBuilder {
     };
     return fitToKeyboard(song, GENERATED_RANGE[0], GENERATED_RANGE[1], "shift").song;
   }
+}
+
+function measureForBeat(starts: readonly number[], beat: number): number {
+  let measure = 0;
+  for (let i = 1; i < starts.length && starts[i] <= beat + 1e-9; i++) measure = i;
+  return measure;
 }

@@ -12,6 +12,7 @@ export * from "./registry";
 export * from "./theory";
 export * from "./progress";
 export * from "./course";
+export * from "./meter";
 export { learnContent, tensionText } from "./learnContent";
 
 export const DEFAULT_FUNDAMENTALS_CONFIG: FundamentalsConfig = {
@@ -21,6 +22,7 @@ export const DEFAULT_FUNDAMENTALS_CONFIG: FundamentalsConfig = {
   difficulty: 1,
   hands: "right",
   tempo: 60,
+  meter: "4/4",
   octaves: 1,
   direction: "both",
   chordQualities: ["major", "minor"],

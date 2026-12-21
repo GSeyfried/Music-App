@@ -1,6 +1,6 @@
 # Play Along: Fundamentals
 
-**Status (2026-12-20): built.** 206 exercise presets across 19 modules, all
+**Status (2026-12-20): built.** 217 exercise presets across 20 modules, all
 generated in every key (tested across all 12 tonics), opened on the shared
 falling-notes player. Physical-keyboard checks are listed under PENDING.
 
@@ -13,7 +13,7 @@ generator. It must not add a second playback or scheduling path.
 ## Product contract
 
 - A new **Play Along: Fundamentals** card appears beside Play Along: Practice.
-- A registry of 19 modules exposes Learn, Drill, Test and Integrate exercises.
+- A registry of 20 modules exposes Learn, Drill, Test and Integrate exercises.
   Stages recommend an order but never lock an exercise.
 - Module, exercise, tonic, scale, variation, hands, tempo and Regenerate are
   compact primary controls. Only relevant advanced controls are shown.
@@ -118,7 +118,8 @@ Pure modules under `src/learn/fundamentals/` (no React):
 | `types.ts` | Config, one spec type per generator family, definitions, generated output |
 | `theory.ts` | Keys and spelled scales (over `SCALE_INTERVALS` + `music/spelling`), diatonic chords by stacking scale degrees, chord quality lookup in the shared catalog, Roman-numeral parser (figures 6/64/65/43/42, ♭/♯, secondary `V7/x`), interval names |
 | `voicing.ts` | Placed inversions, closest voicing (common tones held, minimal motion, optional top-voice direction), split / shell / rootless / no-fifth two-hand voicings within a ninth per hand |
-| `rhythm.ts` | Named measure-aware rhythm cells (pulses, swing, dotted, rests, offbeats, ties/syncopation, & of 1 and 3, comping) |
+| `meter.ts` | Written meter, quarter-note measure length and main-beat grouping (including compound and asymmetric meters) |
+| `rhythm.ts` | Named meter-aware rhythm cells (pulses, swing, dotted, rests, syncopation, compound cells, hemiola and grouped odd-meter pulses) |
 | `parts.ts` | Composable parts: progression realization in every texture, melody over a harmony, motif/question-answer phrases, walking bass, chromatic passing and approach notes |
 | `generators.ts` | One generator per spec kind (interval, scale, chords, arpeggio, progression, diatonic, melody, dyad, independence, rhythm, tendency, creative) |
 | `builders.ts` | `SongBuilder`: beats → `LearnSong`, concept labels on the chord track, held common tones, one key per hand per instant |
@@ -165,8 +166,8 @@ The registry covers these modules and preset families from the product brief:
     held/moving voice combinations.
 11. Two-hand independence: the 14 progressive bass/chord/melody/rhythm
     combinations, with either part available for accompaniment.
-12. Rhythm and groove: reusable 4/4 rhythm cells from whole notes through
-    ties, syncopation, triplets and swing; other meters remain extensible.
+12. Rhythm and groove: reusable meter-aware rhythm cells from whole notes through
+    ties, syncopation, triplets, swing, compound-meter and asymmetric groupings.
 13. Minor tonality: relative/parallel comparisons, natural/harmonic systems,
     raised seventh, dominant-to-tonic and minor applications.
 14. Seventh chords: catalog-backed qualities, transformations, diatonic sets,
@@ -180,6 +181,8 @@ The registry covers these modules and preset families from the product brief:
 18. Secondary dominants: V/V, V/vi, V/ii, V/IV and applied-dominant chains.
 19. Creative integration: constrained improvisation, motifs, approaches,
     call/response and accompaniment loops.
+20. Meters and time signatures: 2/4, 3/4, compound 6/8, 9/8 and 12/8,
+    hemiola, 5/4 grouped 3+2 and 7/8 grouped 2+2+3.
 
 Preset definitions compose shared generators. They must not contain manually
 authored MIDI note arrays except when an interval/rhythm formula itself is the
@@ -242,7 +245,7 @@ first build does not silently choose a curriculum for the user.
 
 1. **Foundation:** types, seeded RNG, builder, rhythm and voicing primitives;
    adapters to chord/theory/knowledge sources; all-tonic tests.
-2. **Registry and core curriculum:** all 19 modules registered with functional
+2. **Registry and core curriculum:** all 20 modules registered with functional
    presets; generators compose shared pitch/rhythm/voicing plans.
 3. **Page:** card/routing, compact relevant controls, advanced panel, explicit
    Generate/Regenerate, Learn panel and shared `LearnSurface`.
@@ -300,8 +303,6 @@ empirical chord-spread thresholds.
   FINGERING_RESEARCH.md › PENDING.
 - Sheet music shows held notes under moving notes in one hand as a second
   voice; more than two simultaneous lengths in one hand share voice 2.
-- Meters other than 4/4: rhythm cells and the builder take beats per measure,
-  but no preset uses 3/4 or 6/8 yet.
 - Add style-specific phrase grammars after the core generated phrases have
   been assessed musically.
 - Define favorite export/share semantics without weakening local-first use.

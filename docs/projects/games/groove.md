@@ -58,6 +58,14 @@ or threshold-gated microphone attacks. A microphone cannot distinguish
 simultaneous kit voices reliably, so its scoring view collapses layered events
 at the same instant and scores timing only.
 
+External piano/MIDI controllers use the same explicit three-lane mapping in
+every GROOVE mode: `groove.midiKickNote`, `groove.midiSnareNote` and
+`groove.midiHatNote` default to General MIDI notes 36, 38 and 42. They are
+editable in the GROOVE options, so a pianist can assign any three keys; note-on
+events are reduced to kick/snare/hi-hat by the shared `useDrumInput` adapter.
+Unmapped notes are ignored, and no second keyboard or game-specific MIDI map is
+maintained.
+
 ## Implemented: Beat Lab (2026-12-08)
 
 Graded practice of **named beat types**. Code: `src/games/BeatLab.tsx`, curriculum and

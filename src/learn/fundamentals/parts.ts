@@ -124,8 +124,8 @@ export function realize(ctx: Ctx, chords: readonly KeyChord[], start: number, op
       case "lhChordsRhMelody":
       case "offbeatLh": {
         const lh = closest(chord.ref, state.rh ? down(state.rh) : null, { low: LH[0] + 7, high: LH[1] + 4, inversion: opts.voicing === "prescribed" ? chord.ref.inversion : undefined });
-        if (opts.texture === "offbeatLh") for (const cell of onsets(measureCells("andOneThree", 0))) {
-          for (let m = 0; m < per; m += 4) b.chord(lh.midis, beat + m + cell.offset, cell.duration, "left", lh.names);
+        if (opts.texture === "offbeatLh") for (const cell of onsets(measureCells("andOneThree", 0, ctx.c.subdivision, Math.min(ctx.beats, per)))) {
+          for (let m = 0; m < per; m += ctx.beats) b.chord(lh.midis, beat + m + cell.offset, Math.min(cell.duration, per - m - cell.offset), "left", lh.names);
         }
         else b.chord(lh.midis, beat, per, "left", lh.names);
         rh.midis = lh.midis.map((m) => m + 12);
@@ -152,14 +152,14 @@ export function realize(ctx: Ctx, chords: readonly KeyChord[], start: number, op
       }
       case "comp": {
         const v = split(chord.ref, render(chord.ref).midis.length >= 4 ? "rootless" : "root", state.rh, bassPc);
-        for (let m = 0; m < per; m += 4) for (const cell of onsets(measureCells("comp", (beat + m) / 4))) b.chord(v.right, beat + m + cell.offset, Math.min(cell.duration, per - m - cell.offset), "right", v.rightNames);
+        for (let m = 0; m < per; m += ctx.beats) for (const cell of onsets(measureCells("comp", (beat + m) / ctx.beats, ctx.c.subdivision, Math.min(ctx.beats, per - m)))) b.chord(v.right, beat + m + cell.offset, Math.min(cell.duration, per - m - cell.offset), "right", v.rightNames);
         lhRoot(per);
         rh.midis = v.right;
         break;
       }
       case "walking": {
         const v = split(chord.ref, render(chord.ref).midis.length >= 4 ? "rootless" : "root", state.rh, bassPc);
-        for (let m = 0; m < per; m += 4) for (const cell of onsets(measureCells("comp", 1))) b.chord(v.right, beat + m + cell.offset, cell.duration, "right", v.rightNames);
+        for (let m = 0; m < per; m += ctx.beats) for (const cell of onsets(measureCells("comp", 1, ctx.c.subdivision, Math.min(ctx.beats, per - m)))) b.chord(v.right, beat + m + cell.offset, Math.min(cell.duration, per - m - cell.offset), "right", v.rightNames);
         walkingBass(ctx, chord, next, bass, beat, per, key);
         rh.midis = v.right;
         break;
@@ -216,21 +216,20 @@ function writeFigure(ctx: Ctx, v: Voiced, order: number[], beat: number, per: nu
 
 /** Even cells through `beats` beats in a subdivision. */
 export function cellsFor(subdivision: FundamentalsSubdivision, beats: number): RhythmCell[] {
-  const out: RhythmCell[] = [];
-  for (let m = 0; m < beats; m += 4) for (const cell of pulse(subdivision, Math.min(4, beats - m))) out.push({ ...cell, offset: cell.offset + m });
-  return out;
+  return pulse(subdivision, beats);
 }
 
 /** Walking bass: root, chord tone, chord/scale tone, chromatic approach to the next root. */
 export function walkingBass(ctx: Ctx, chord: KeyChord, next: KeyChord | null, root: number, beat: number, per: number, key: Key) {
   const tones = render({ ...chord.ref, inversion: 0 }).midis.map(pc);
   const target = next ? bassNear(pc(render({ ...next.ref, inversion: 0 }).midis[0]), root) : root;
-  for (let m = 0; m < per; m += 4) {
+  for (let m = 0; m < per; m += ctx.beats) {
     const third = root + ((tones[1] - pc(root) + 12) % 12);
     const fifth = root + ((tones[2] - pc(root) + 12) % 12);
     const line = [root, ctx.rng.next() < 0.5 ? third : fifth, ctx.rng.next() < 0.5 ? fifth : third + (third > root + 2 ? 0 : 12)];
-    const last = m + 4 >= per ? target + (target > line[2] ? -1 : 1) : fifth;
-    [...line, last].forEach((midi, k) => ctx.b.add({ midi, beat: beat + m + k, duration: 1, hand: "left", label: nameIn(key, midi), velocity: k === 0 ? 86 : 74 }));
+    const count = Math.max(1, Math.ceil(Math.min(ctx.beats, per - m)));
+    const last = m + ctx.beats >= per ? target + (target > line[2] ? -1 : 1) : fifth;
+    [...line, last].slice(0, count).forEach((midi, k) => ctx.b.add({ midi, beat: beat + m + k, duration: Math.min(1, per - m - k), hand: "left", label: nameIn(key, midi), velocity: k === 0 ? 86 : 74 }));
   }
 }
 
@@ -273,9 +272,9 @@ export function melodyOver(ctx: Ctx, chords: readonly KeyChord[], start: number,
   chords.forEach((chord, ci) => {
     const pcs = new Set(render({ ...chord.ref, inversion: 0 }).midis.map(pc));
     const chordPool = [...pcs].flatMap((p) => range(low, high).filter((m) => pc(m) === p));
-    for (let m = 0; m < per; m += 4) {
-      const cells = onsets(measureCells(rhythm, ci + m / 4));
-      const lastMeasure = ci === total - 1 && m + 4 >= per;
+    for (let m = 0; m < per; m += ctx.beats) {
+      const cells = onsets(measureCells(rhythm, ci + m / ctx.beats, ctx.c.subdivision, Math.min(ctx.beats, per - m)));
+      const lastMeasure = ci === total - 1 && m + ctx.beats >= per;
       // Contour: rise through the first half, fall through the second.
       const progress = (ci + m / per) / Math.max(1, total);
       const goal = low + (high - low) * (progress < 0.5 ? 0.35 + progress : 1.35 - progress) * 0.8;
@@ -304,7 +303,7 @@ export function melodyOver(ctx: Ctx, chords: readonly KeyChord[], start: number,
       return low + (high - low) * (progress < 0.5 ? 0.35 + progress : 1.35 - progress) * 0.8;
     }
   });
-  if (opts.approach) applyApproach(out, key);
+  if (opts.approach) applyApproach(out, key, ctx.beats);
   if (opts.chromaticPassing) applyChromaticPassing(out, key);
   return out;
 }
@@ -319,9 +318,9 @@ export function scaleHas(key: Key, kind: ScaleKind, midi: number): boolean {
 }
 
 /** Notes before a strong beat become a half step below (or a scale step above) the target. */
-export function applyApproach(notes: MelodyNote[], key: Key) {
+export function applyApproach(notes: MelodyNote[], key: Key, beatsPerMeasure = 4) {
   for (let i = 1; i < notes.length; i++) {
-    const strong = Math.abs((notes[i].beat % 4) % 2) < 1e-9;
+    const strong = Math.abs((notes[i].beat % beatsPerMeasure) % 2) < 1e-9;
     if (!strong || notes[i - 1].duration > 1) continue;
     const t = notes[i].midi;
     const from = i % 2 === 0 ? t - 1 : t + 1;
