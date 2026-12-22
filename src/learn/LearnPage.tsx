@@ -106,6 +106,8 @@ export function useLearnController(shortcutName: string) {
       else if (e.key === "[") store.stepSection(-1);
       else if (e.key === "]") store.stepSection(1);
       else if (k === "j") store.restart();
+      else if ((e.key === "-" || e.key === "_") && !e.metaKey && !e.ctrlKey) store.setTempo(store.getSnapshot().tempo - 5);
+      else if ((e.key === "=" || e.key === "+") && !e.metaKey && !e.ctrlKey) store.setTempo(store.getSnapshot().tempo + 5);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         // ⌘ = previous / next step; ⇧ = start / last measure; ⌥ = measure start / next measure.
         const dir = e.key === "ArrowRight" ? 1 : -1;
@@ -135,6 +137,8 @@ export function useLearnController(shortcutName: string) {
     { keys: ["⇧", "→"], label: "To the last measure" },
     { keys: ["⌥", "←"], label: "Start of the measure (again: previous measure)" },
     { keys: ["⌥", "→"], label: "Next measure" },
+    { keys: ["−"], label: "Slower (5%)" },
+    { keys: ["="], label: "Faster (5%)" },
     { keys: ["["], label: "Previous section" },
     { keys: ["]"], label: "Next section" },
   ]);
@@ -278,6 +282,7 @@ function LibraryPicker({ store }: { store: LearnStore }) {
 function Toolbar({ store, leading, onFullscreen, showHands = true }: { store: LearnStore; leading: ReactNode; onFullscreen: () => void; showHands?: boolean }) {
   const mode = useLearn(store, (s) => s.mode);
   const hands = useLearn(store, (s) => s.hands);
+  const tempoMax = useAppSetting("learn.tempoMax");
   const tempo = useLearn(store, (s) => s.tempo);
   const midiPorts = useEngineState((s) => s.midiPorts);
   const midiIn = midiPorts.filter((p) => p.open).map((p) => p.name);
@@ -291,7 +296,7 @@ function Toolbar({ store, leading, onFullscreen, showHands = true }: { store: Le
         <input
           type="range"
           min={20}
-          max={120}
+          max={tempoMax}
           step={5}
           value={tempo}
           aria-label="Tempo percent"
@@ -895,6 +900,22 @@ function ScoreCursor({ store, score, large }: { store: LearnStore; score: SongSc
   );
 }
 
+/** Full screen's tempo: − / value / + (5% steps; click the value for 100%). Keys − and =. */
+function TempoStepper({ store }: { store: LearnStore }) {
+  const tempo = useLearn(store, (s) => s.tempo);
+  const song = useLearn(store, (s) => s.song);
+  const bpm = song ? Math.round((song.qpm * tempo) / 100) : null;
+  return (
+    <span className="learn-tempo-step" role="group" aria-label="Tempo">
+      <button type="button" onClick={() => store.setTempo(tempo - 5)} title="Slower 5% (−)" aria-label="Slower">−</button>
+      <button type="button" className="learn-tempo-step-value" onClick={() => store.setTempo(100)} title="Back to 100%">
+        {tempo}%{bpm ? <small> {bpm} bpm</small> : null}
+      </button>
+      <button type="button" onClick={() => store.setTempo(tempo + 5)} title="Faster 5% (=)" aria-label="Faster">+</button>
+    </span>
+  );
+}
+
 // ---- controls ------------------------------------------------------------------------------
 
 function Controls({ store, full, onExitFull, extra }: { store: LearnStore; full: boolean; onExitFull: () => void; extra?: ReactNode }) {
@@ -920,6 +941,7 @@ function Controls({ store, full, onExitFull, extra }: { store: LearnStore; full:
       </Button>
       <Button icon="restart" variant="outline" disabled={!song} title="Restart the selection (J)" onPress={() => store.restart()} />
       <span className="learn-selection">{song ? rangeName(song, sel.first, sel.last) : ""}</span>
+      {full && <TempoStepper store={store} />}
       <Button size="sm" variant={loop ? "solid" : "outline"} pressed={loop} onPress={() => setAppSetting("learn.loop", !loop)}>
         Loop
       </Button>
@@ -1066,7 +1088,7 @@ function FullscreenMenu({ store, at, onClose, onExitFull, navLabel, onNav, view,
     ...MODES.map((m, i) => ({ id: `mode:${m.value}`, label: m.label, enabled: true, checked: s.mode === m.value, heading: i === 0 ? "Mode" : undefined, separatorBefore: i === 0 && !!navLabel })),
     ...HANDS.map((h, i) => ({ id: `hands:${h.value}`, label: h.label, enabled: true, checked: s.hands === h.value, heading: i === 0 ? "Hands" : undefined, separatorBefore: i === 0 })),
     { id: "tempo:-5", label: `Slower (now ${s.tempo}%)`, enabled: s.tempo > 10, heading: "Tempo", separatorBefore: true },
-    { id: "tempo:+5", label: "Faster", enabled: s.tempo < 150 },
+    { id: "tempo:+5", label: "Faster", enabled: s.tempo < getAppSetting("learn.tempoMax") },
     { id: "tempo:100", label: "Back to 100%", enabled: s.tempo !== 100 },
     { id: "restart", label: "Restart the selection", enabled: !!song, heading: "Selection", separatorBefore: true, shortcut: ["J"] },
     { id: "prev", label: "Previous section", enabled: !!song, shortcut: ["["] },

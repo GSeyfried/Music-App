@@ -2,6 +2,9 @@
 // Lessons… navigator) and the coach card shown on the stage during a step.
 
 import { useEffect, useRef, useState } from "react";
+import { ContextMenu } from "../components/ui/ContextMenu";
+import { HelpTip } from "../components/ui/controls";
+import { setAppSetting } from "../settings/appSettings";
 import type { CoachAction, CoachVerdict } from "./fundamentals/coachRules";
 import { ALL_TRAININGS, firstOpenGuided, GUIDED, guidedKey, stepAt, trainingBySlug, type GuidedAt } from "./fundamentals/lessons";
 
@@ -14,6 +17,32 @@ export function GuidedLessons({ done, current, onOpen }: { done: readonly string
     list.current?.querySelector<HTMLElement>("[data-here]")?.scrollIntoView?.({ block: "center" });
   }, []);
   const resumeAt = current ?? next;
+  const [menu, setMenu] = useState<{ x: number; y: number; slug: string } | null>(null);
+  const keysOf = (slug: string) => {
+    const t = trainingBySlug(slug);
+    return t ? t.steps.map((_, i) => guidedKey({ training: slug, step: i })) : [];
+  };
+  const save = (keys: Set<string>) => setAppSetting("learn.fundamentals.guidedDone", [...keys]);
+  const markTraining = (slug: string, on: boolean) => {
+    const keys = new Set(doneSet);
+    for (const k of keysOf(slug)) on ? keys.add(k) : keys.delete(k);
+    save(keys);
+  };
+  /** Everything before this training done; this one and later untouched. */
+  const startHere = (slug: string) => {
+    const keys = new Set(doneSet);
+    for (const t of ALL_TRAININGS) {
+      if (t.slug === slug) break;
+      for (const k of keysOf(t.slug)) keys.add(k);
+    }
+    save(keys);
+  };
+  const markModule = (slug: string, on: boolean) => {
+    const mod = trainingBySlug(slug)?.module;
+    const keys = new Set(doneSet);
+    for (const t of mod?.trainings ?? []) for (const k of keysOf(t.slug)) on ? keys.add(k) : keys.delete(k);
+    save(keys);
+  };
   return (
     <div className="guided" ref={list}>
       <header className="guided-head">
@@ -21,6 +50,7 @@ export function GuidedLessons({ done, current, onOpen }: { done: readonly string
           <h3>Lessons</h3>
           <p className="hint">
             {doneSet.size} of {total} steps done · every step changes a little each time you open it
+            <HelpTip label="Skipping ahead" text="Already know some of it? Hover a training and press ✓ to mark it done, or right-click it › Start here to mark everything before it done. Continue then picks up from there." />
           </p>
         </div>
         {resumeAt && (
@@ -42,7 +72,17 @@ export function GuidedLessons({ done, current, onOpen }: { done: readonly string
               const firstOpen = t.steps.findIndex((_, i) => !doneSet.has(guidedKey({ training: t.slug, step: i })));
               const here = current?.training === t.slug || (!current && next?.training === t.slug);
               return (
-                <li key={t.slug} data-here={here || undefined}>
+                <li key={t.slug} data-here={here || undefined} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, slug: t.slug }); }}>
+                  <button
+                    type="button"
+                    className="guided-check"
+                    aria-label={passed === t.steps.length ? `Mark ${t.title} not done` : `Mark ${t.title} done`}
+                    aria-pressed={passed === t.steps.length}
+                    title={passed === t.steps.length ? "Done: click to mark not done" : "Mark done (skip it)"}
+                    onClick={() => markTraining(t.slug, passed !== t.steps.length)}
+                  >
+                    ✓
+                  </button>
                   <button type="button" onClick={() => onOpen({ training: t.slug, step: Math.max(0, firstOpen) })} title={t.intro}>
                     <span className="guided-letter">{t.letter}</span>
                     <span className="guided-title">{t.title}</span>
@@ -58,6 +98,33 @@ export function GuidedLessons({ done, current, onOpen }: { done: readonly string
           </ol>
         </section>
       ))}
+      {menu && (
+        <ContextMenu
+          label="Training"
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { id: "open", label: "Open", enabled: true },
+            { id: "start", label: "Start here (mark everything before as done)", enabled: true, separatorBefore: true },
+            { id: "done", label: "Mark this training done", enabled: true },
+            { id: "undone", label: "Mark this training not done", enabled: true },
+            { id: "module", label: `Mark Module ${trainingBySlug(menu.slug)?.module.number} done`, enabled: true },
+            { id: "moduleUndo", label: `Mark Module ${trainingBySlug(menu.slug)?.module.number} not done`, enabled: true },
+            { id: "clear", label: "Clear all lesson progress…", enabled: doneSet.size > 0, separatorBefore: true },
+          ]}
+          onSelect={(id) => {
+            const slug = menu.slug;
+            if (id === "open") onOpen({ training: slug, step: 0 });
+            else if (id === "start") startHere(slug);
+            else if (id === "done") markTraining(slug, true);
+            else if (id === "undone") markTraining(slug, false);
+            else if (id === "module") markModule(slug, true);
+            else if (id === "moduleUndo") markModule(slug, false);
+            else if (id === "clear" && window.confirm("Clear every lesson tick? Your practice history stays.")) save(new Set());
+          }}
+        />
+      )}
     </div>
   );
 }

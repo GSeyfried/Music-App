@@ -788,6 +788,8 @@ export interface AppSettings extends EffectParamSettings {
   /** Show the feedback card after passes outside guided lessons. */
   "learn.coach.feedback": boolean;
   "learn.fullscreenHeader": boolean;
+  /** Fastest the play-along tempo goes (% of the written tempo). */
+  "learn.tempoMax": number;
   /** Largest note-name size on the falling bars (px); names shrink to fit narrow bars. */
   "learn.noteLabelMaxPx": number;
   /** The keyboard under sheet music: hidden, only what you play (the right key shows after a mistake), or lit like falling notes. */
@@ -1395,6 +1397,7 @@ export const APP_DEFAULTS: AppSettings = {
   "learn.coach.hideSeconds": 5,
   "learn.coach.feedback": true,
   "learn.fullscreenHeader": true,
+  "learn.tempoMax": 200,
   "learn.noteLabelMaxPx": 18,
   "learn.scoreKeyboard": "played",
   "learn.fullscreenLearnOpen": false,
@@ -6039,6 +6042,9 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     id: "learn.noteLabelMaxPx", source: "app", kind: "number", min: 10, max: 32, step: 1, label: "Note name size on falling notes", description: "The largest size for note names on the falling bars; names shrink to fit narrow bars. Fingers show in a round badge above the name.", category: "Falling notes", tier: "daily", scope: "app",
+  },
+  {
+    id: "learn.tempoMax", source: "app", kind: "number", min: 110, max: 400, step: 10, label: "Fastest tempo (%)", description: "How far above the written tempo the play-along tempo can go (slider, − / = keys, the full-screen stepper and the coach).", category: "Falling notes", tier: "advanced", scope: "app",
   },
   {
     id: "learn.fullscreenHeader", source: "app", kind: "bool", label: "Header in full screen", description: "A thin line on top in full screen: the exercise and key with quick controls, the chord now (name and numeral) and next, the chord you are holding, the measure, mode and tempo.", category: "Falling notes", tier: "daily", scope: "app",

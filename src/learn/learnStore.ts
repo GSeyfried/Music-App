@@ -379,7 +379,7 @@ export class LearnStore extends SnapshotStore<LearnSnapshot> {
   }
 
   setTempo(percent: number): void {
-    const tempo = Math.max(10, Math.min(150, Math.round(percent)));
+    const tempo = Math.max(10, Math.min(getAppSetting("learn.tempoMax"), Math.round(percent)));
     this.set({ tempo });
     this.savePrefs({ tempo });
     if (this.snapshot.playing) {

@@ -27,6 +27,19 @@ function renderApp() {
 const crumbs = () => within(screen.getByRole("navigation", { name: "Breadcrumb" })).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("Practice hub", () => {
+  it("Fundamentals lessons: mark a training done, or Start here to skip everything before it", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("tab", { name: "Practice" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play along: Fundamentals/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark Half steps done" }));
+    expect(getAppSetting("learn.fundamentals.guidedDone")).toEqual(["m1-half-steps#0", "m1-half-steps#1", "m1-half-steps#2"]);
+    expect(await screen.findByRole("button", { name: /^Continue: Whole steps/ })).toBeTruthy();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Mark The inversion cycle through the keys done" }).closest("li")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Start here/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Continue: The inversion cycle/ })).toBeTruthy());
+    expect(getAppSetting("learn.fundamentals.guidedDone")).toContain("m2-play#1");
+  });
+
   it("Fundamentals guided lessons: Start opens step 1 with the coach card; Next step walks the training", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("tab", { name: "Practice" }));

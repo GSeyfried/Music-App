@@ -280,3 +280,10 @@
 .fundamentals-views { margin: 0 16px 10px; display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); width: fit-content; }
 .fundamentals-views button { height: 30px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .fundamentals-views button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* Full-screen tempo stepper in the bottom bar. */
+.learn-tempo-step { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); overflow: hidden; }
+.learn-tempo-step button { height: 32px; min-width: 32px; padding: 0 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.learn-tempo-step button:hover { background: var(--surface-2); }
+.learn-tempo-step-value { font-size: 13px !important; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--border) !important; }
+.learn-tempo-step-value small { color: var(--text-muted); font-weight: 600; }

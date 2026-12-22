@@ -384,7 +384,7 @@ function ExerciseHeader({ store, title, works, workId, onWork }: { store: LearnS
         <label>
           Tempo
           <span className="learn-exercise-tempo">
-            <input aria-label="Exercise tempo" type="number" min={30} max={180} step={5} value={qpm} onChange={(e) => setAppSetting("learn.exercise.qpm", Number(e.target.value))} /> bpm
+            <input aria-label="Exercise tempo" type="number" min={30} max={300} step={5} value={qpm} onChange={(e) => setAppSetting("learn.exercise.qpm", Number(e.target.value))} /> bpm
             {tempo !== 100 && (
               <span className="hint" title="The tempo slider in the bar below plays it slower or faster">
                 {" "}

@@ -253,3 +253,9 @@
 .fx-more { display: flex; gap: 8px; margin: 0 16px 24px; }
 .fx-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .fx-inline select { height: 28px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12px; }
+.guided-trainings li { position: relative; display: flex; align-items: stretch; gap: 4px; }
+.guided-trainings li > button:last-child { flex: 1; }
+.guided-trainings .guided-check { flex: none; width: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: transparent; font-weight: 800; cursor: pointer; transition: color 120ms, border-color 120ms, background 120ms; }
+.guided-trainings li:hover .guided-check { color: var(--text-muted); }
+.guided-trainings .guided-check:hover { border-color: var(--accent); color: var(--accent-text) !important; }
+.guided-trainings .guided-check[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) !important; }
