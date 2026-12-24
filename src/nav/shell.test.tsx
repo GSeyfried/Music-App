@@ -75,7 +75,7 @@ describe("last activity", () => {
 describe("shell", () => {
   it("groups the tabs with decorative separators and marks the group and density", () => {
     const { container } = render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Play", "Produce", "Practice", "Library"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Play", "Produce", "Practice", "Study", "Library"]);
     expect(container.querySelectorAll(".tab-sep[aria-hidden='true']")).toHaveLength(2);
     const main = container.querySelector("main")!;
     expect(main.dataset.group).toBe("make");

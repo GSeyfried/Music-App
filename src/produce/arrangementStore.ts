@@ -288,6 +288,20 @@ export class ArrangementStore extends SnapshotStore<ArrangementState> {
 
   // ---- Engine commands -------------------------------------------------------------
 
+  /** Study appends one rendered region. Keep the import on the same undo stack as other edits. */
+  acceptStudyRegion(doc: ArrangementDoc): void {
+    const after = doc.arrangement;
+    const track = after.tracks[after.tracks.length - 1];
+    const selection = { trackId: track.id, regionIds: track.regions.map(r => r.id) };
+    const before = { ...after, tracks: after.tracks.slice(0, -1) };
+    if (!sameJson(before, this.snapshot.doc.arrangement)) this.undoStack = [];
+    this.undoStack.push({ label: "Add Study piano", before, after, selectionBefore: this.snapshot.selection, selectionAfter: selection });
+    this.redoStack = [];
+    this.version += 1;
+    this.set({ doc, selection, dirty: false });
+    this.updateLabels();
+  }
+
   async captureFromLooper(args: CaptureFromLooperArgs): Promise<boolean> {
     await this.flush();
     const before = this.snapshot.doc.arrangement;

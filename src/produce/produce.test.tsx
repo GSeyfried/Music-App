@@ -37,10 +37,10 @@ describe("PRODUCE workspace", () => {
     setAppSetting("produce.syncDebounceMs", 0);
   });
 
-  it("names the tabs PLAY, PRODUCE, PRACTICE, LIBRARY (drawn in capitals; Pocket is the iOS app)", () => {
+  it("names the tabs PLAY, PRODUCE, PRACTICE, STUDY, LIBRARY (drawn in capitals; Pocket is the iOS app)", () => {
     render(<App client={createEngine(new MockEngine({ realtime: false }))} />);
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Play", "Produce", "Practice", "Library"]);
+    expect(tabs).toEqual(["Play", "Produce", "Practice", "Study", "Library"]);
     fireEvent.click(screen.getByRole("tab", { name: "Produce" }));
     expect(screen.getByRole("toolbar", { name: "Arrangement" })).toBeTruthy();
     expect(screen.getByText(/No lanes yet/)).toBeTruthy();

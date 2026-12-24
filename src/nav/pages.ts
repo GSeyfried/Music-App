@@ -107,6 +107,7 @@ export const PAGE_NEEDS: Record<NavTab, Record<string, PageNeeds>> = {
     pulse: GROOVE,
     "rhythm-assessment": GAME(NONE),
   },
+  study: { hub: NONE },
   library: {
     // Browser and item pages only preview through the instrument; nothing listens.
     hub: NONE,

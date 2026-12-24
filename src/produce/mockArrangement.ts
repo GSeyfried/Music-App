@@ -80,6 +80,18 @@ export class MockArrangement {
 
   invoke(command: string, args: Record<string, unknown>): unknown {
     switch (command) {
+      case "arrangement_study": {
+        const frames = Math.round(Number(args.seconds) * this.host.sampleRate());
+        if (!(frames > 0 && Number(args.seconds) <= 120)) throw invalid("Invalid Study length");
+        const asset = this.addAsset("Study piano", frames, [0]);
+        const lane = newTrack(asset.name);
+        lane.regions.push({
+          id: `region-m${this.nextRegion++}`, name: asset.name, assetId: asset.id, startFrame: 0,
+          sourceOffsetFrames: 0, lengthFrames: frames, repeat: false, gain: 1, fadeInFrames: 0,
+          fadeOutFrames: 0, muted: false, origin: null,
+        });
+        return this.set({ ...this.arrangement, tracks: [...this.arrangement.tracks, lane] });
+      }
       case "arrangement_get":
         return this.doc();
       case "arrangement_set":

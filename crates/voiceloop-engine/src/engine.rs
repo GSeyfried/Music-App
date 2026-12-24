@@ -930,7 +930,7 @@ impl ControlLoop {
                 let answer = Box::new(move |r| {
                     let _ = reply.send(r);
                 });
-                self.project.arrangement_request(request, self.playback.as_mut(), answer);
+                self.project.arrangement_request(request, self.playback.as_mut(), self.preview_bank.clone(), answer);
             }
             Command::SetInputNeeds(needs, reply) => {
                 self.mic.set_needs(&needs);

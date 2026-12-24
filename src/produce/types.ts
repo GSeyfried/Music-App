@@ -97,6 +97,7 @@ export interface ArrangementPosition {
 }
 
 export interface ArrangementCommands {
+  arrangement_study: { args: { request: import("../engine/protocol").PreviewRequest; seconds: number }; result: ArrangementDoc };
   arrangement_get: { args: undefined; result: ArrangementDoc };
   /** Validated; marks the project unsaved. */
   arrangement_set: { args: { arrangement: Arrangement }; result: ArrangementDoc };

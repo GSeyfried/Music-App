@@ -56,6 +56,7 @@ export function useLiveShortcuts(scope: "live" | "app" = "live"): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const chord = resolveShortcut(e);
+      if (chord?.id === "search" && nav.getSnapshot().active === "study") return;
       if (chord?.id === "search" || chord?.id === "report") {
         e.preventDefault();
         ui.setOverlay(ui.overlay === chord.id ? null : chord.id);

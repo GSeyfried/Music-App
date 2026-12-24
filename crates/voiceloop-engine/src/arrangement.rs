@@ -94,6 +94,7 @@ pub struct ArrangementPosition {
 pub enum ArrangementRequest {
     Get,
     Set { arrangement: ArrangementDoc },
+    Study { request: crate::preview::PreviewRequest, seconds: f64 },
     CaptureFromLooper { tracks: Vec<u32>, per_layer: bool, repeats: u32, start_frame: u64 },
     SendToLooper { region_id: String, looper_track: Option<u32> },
     Play { from_frame: u64 },

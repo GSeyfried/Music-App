@@ -409,6 +409,15 @@ async fn arrangement_set(
     arrangement_view(&engine, ArrangementRequest::Set { arrangement }).await
 }
 
+#[tauri::command]
+async fn arrangement_study(
+    engine: State<'_, Engine>,
+    request: PreviewRequest,
+    seconds: f64,
+) -> Result<ArrangementView, EngineError> {
+    arrangement_view(&engine, ArrangementRequest::Study { request, seconds }).await
+}
+
 /// Render looper tracks to assets and append a lane per track (or per layer).
 #[tauri::command]
 async fn arrangement_capture_from_looper(
@@ -801,6 +810,7 @@ pub fn run() {
             set_input_needs,
             arrangement_get,
             arrangement_set,
+            arrangement_study,
             arrangement_capture_from_looper,
             arrangement_send_to_looper,
             arrangement_play,

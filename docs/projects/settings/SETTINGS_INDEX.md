@@ -1088,3 +1088,13 @@ of being listed here.
 | `ui.settingsShortcut` | D opens | What the D key opens: the full settings window or the quick sheet. | Full settings | app | `src/components/Shortcuts.tsx` | exists |
 | `MIDI_OUT_POLL`, `TEST_NOTE_SECONDS` | MIDI output hot-plug poll, test note | Output port re-scan interval (2 s) and test-note length (0.6 s). | 2 s, 0.6 s | app | `crates/voiceloop-engine/src/midi_out.rs` | exists (engine) |
 | `GRID_SIXTEENTH`, `GRID_TRIPLET`, `HAND_SPAN`, `IDLE_HAND_SPREAD`, `MAX_VOICES_PER_STAFF` | MIDI import quantize and hands | Quantize grid (16ths when ≥ 90 % of onsets sit on it, else 1/12 quarter), hand span 14 semitones, split wide one-hand groups above 7 semitones, 4 voices per hand. | see code | app | `crates/voiceloop-score/src/midi_import.rs` | exists (engine) |
+
+### Study
+
+| Registry entry | Purpose | Default |
+| --- | --- | --- |
+| study.records | Editable analysis and collection snapshots | Empty |
+| study.history | Recently opened interactive scenes | Empty |
+| study.resume | Continue exploring | Empty, uses STUDY |
+| STUDY | Scene defaults for pitches, key, scale, layers, layout, pattern, builder and playback | C major, chromatic, Build chord, quarter note at 90 BPM |
+| STUDY_LIMITS | Duration choices, click velocity, gate, phrase length, history, trails, rotation, ring and branch bounds | See src/settings/registry.ts |

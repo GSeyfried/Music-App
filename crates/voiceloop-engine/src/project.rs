@@ -1697,6 +1697,43 @@ impl ProjectGlue {
         Ok(())
     }
 
+    // Offline render from the user's note events. No microphone or realtime callback involved.
+    fn add_study_region(
+        &mut self,
+        request: crate::preview::PreviewRequest,
+        seconds: f64,
+        bank: Option<std::sync::Arc<crate::preview::SampleBank>>,
+    ) -> Result<ArrangementReply, EngineError> {
+        let rate = self.arr.rate();
+        if !(0.0..=120.0).contains(&seconds) || seconds == 0.0 || rate == 0 || request.notes.is_empty()
+            || request.notes.iter().any(|n| !(0.0..=127.0).contains(&n.midi)
+                || n.duration <= 0.0 || n.start + n.duration > seconds + 1e-6)
+        {
+            return Err(EngineError::Invalid("Choose notes spanning at most two minutes".into()));
+        }
+        let (mut control, mut player) = crate::preview::preview_pair(bank, rate);
+        control.play(&request)?;
+        let frames = (rate as f64 * seconds).round().max(1.0) as usize;
+        let mut samples = vec![0.0; frames];
+        player.process(&mut samples);
+        let mut next = self.arr.clone();
+        let label = "Study piano";
+        let asset_id = next.add_asset(label, samples);
+        let mut lane = ArrangementTrackDoc::new(label);
+        lane.regions.push(RegionDoc {
+            id: voiceloop_project::new_id(),
+            name: label.into(), asset_id, start_frame: 0, source_offset_frames: 0,
+            length_frames: frames as u64, repeat: false, gain: 1.0, fade_in_frames: 0,
+            fade_out_frames: (rate as u64 / 200).min(frames as u64 / 2),
+            muted: false, origin: None, extra: Default::default(),
+        });
+        next.doc.tracks.push(lane);
+        next.doc.validate(&next.assets, rate).map_err(|e| EngineError::Invalid(e.to_string()))?;
+        self.arr = next;
+        self.arrangement_changed();
+        Ok(ArrangementReply::View(self.arr.view()))
+    }
+
     fn arrangement_changed(&mut self) {
         self.arr_revision += 1;
         self.dirty = true;
@@ -1735,6 +1772,7 @@ impl ProjectGlue {
         &mut self,
         req: ArrangementRequest,
         playback: Option<&mut LooperPlayback>,
+        bank: Option<std::sync::Arc<crate::preview::SampleBank>>,
         reply: ArrangementReplyFn,
     ) {
         let rate = rate_of(playback.as_deref());
@@ -1743,7 +1781,7 @@ impl ProjectGlue {
         }
         let slow = matches!(
             req,
-            ArrangementRequest::CaptureFromLooper { .. }
+            ArrangementRequest::Study { .. } | ArrangementRequest::CaptureFromLooper { .. }
                 | ArrangementRequest::SendToLooper { .. }
                 | ArrangementRequest::Bounce { .. }
         );
@@ -1751,6 +1789,13 @@ impl ProjectGlue {
             return reply(Err(busy()));
         }
         match req {
+            ArrangementRequest::Study { request, seconds } => {
+                let result = self.add_study_region(request, seconds, bank);
+                if let Some(p) = playback {
+                    self.refresh_player(p, &|_| {});
+                }
+                reply(result)
+            }
             ArrangementRequest::Get => reply(Ok(ArrangementReply::View(self.arr.view()))),
             ArrangementRequest::Set { arrangement } => {
                 let result = self.arr.set(arrangement).map(|()| {
@@ -2330,9 +2375,30 @@ mod tests {
     /// Answer of an arrangement request, after settling its operation.
     fn ask(glue: &mut ProjectGlue, req: ArrangementRequest) -> Result<ArrangementReply, EngineError> {
         let (tx, rx) = mpsc::channel();
-        glue.arrangement_request(req, None, Box::new(move |r| tx.send(r).unwrap()));
+        glue.arrangement_request(req, None, None, Box::new(move |r| tx.send(r).unwrap()));
         settle(glue, &RefCell::new(Vec::new()));
         rx.try_recv().expect("answered")
+    }
+
+    #[test]
+    fn study_region_uses_project_rate_and_keeps_existing_lanes() {
+        use crate::preview::{PreviewNote, PreviewRequest, SampleBank};
+        let mut glue = ProjectGlue::new();
+        glue.arr = arrangement_state().0;
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/piano");
+        let bank = std::sync::Arc::new(SampleBank::load_dir(&path).unwrap());
+        let req = PreviewRequest {
+            notes: vec![PreviewNote { midi: 60.0, start: 0.25, duration: 0.5, velocity: None }],
+            gain: 0.6, tuning_a4: None, keep: false,
+        };
+        assert!(glue.add_study_region(req.clone(), 0.1, Some(bank.clone())).is_err());
+        glue.add_study_region(req, 1.0, Some(bank)).unwrap();
+        assert_eq!(glue.arr.doc.tracks.len(), 2);
+        let region = &glue.arr.doc.tracks[1].regions[0];
+        let audio = &glue.arr.audio[&region.asset_id];
+        assert_eq!(audio.len(), 8000);
+        assert!(audio[..2000].iter().all(|x| *x == 0.0));
+        assert!(audio[2000..].iter().any(|x| x.abs() > 0.001));
     }
 
     #[test]

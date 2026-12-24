@@ -20,6 +20,7 @@ and device checks are named separately because most are still open.
 | [looper-01](looper-01/README.md) | Native multitrack looper; [loop editing](looper-01/LOOP_EDITING.md) and [per-track loops](looper-01/PER_TRACK_LOOPS.md) | Built and tested; the manual hardware checklist and layer-memory sizing are open |
 | [hardware-io](hardware-io/README.md) | Devices, routing, monitoring, MIDI input, drift bridge, latency calibration, mic only when needed | Built and reachable in the UI; partly run on built-in Mac devices. H4n, cable loopback and physical MIDI keyboard deferred until the hardware is available |
 | [effects](effects/README.md) | Track effect chains ("filters"), presets, freeze, offline noise reduction; [filter guide](effects/FILTER_GUIDE.md) | Built (engine, UI, noise reduction); listening checks, stereo and in-app help are open |
+| [study](study/README.md) | Interactive harmony, MIDI, theory search, collections and piano phrases | Implemented, device checks pending |
 | [polyphonic-analysis](polyphonic-analysis/README.md) | Chord and multi-note recognition from audio | Live chord readout built (PLAY and Practice) and used by score following; offline chord timelines and instrument separation not started |
 | [audio/SOUND_DROPOUTS.md](audio/SOUND_DROPOUTS.md) | Debug notes for "the speakers go out" | Investigation open, waiting on the user |
 

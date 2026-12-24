@@ -23,6 +23,7 @@ import { shortcutKeys } from "./lib/shortcuts";
 import { PracticeLab } from "./workspaces/PracticeLab";
 import { Studio } from "./workspaces/Studio";
 import { Produce } from "./produce/Produce";
+import { Study } from "./study/Study";
 import { LibraryTab } from "./library/LibraryTab";
 import { NAV_TAB_LABELS, NavBar } from "./nav/NavBar";
 import { NavProvider, useNav } from "./nav/NavContext";
@@ -48,6 +49,7 @@ const TABS: { id: NavTab; label: string; group: TabGroup }[] = [
   { id: "studio", label: NAV_TAB_LABELS.studio, group: "make" },
   { id: "produce", label: NAV_TAB_LABELS.produce, group: "make" },
   { id: "practice", label: NAV_TAB_LABELS.practice, group: "train" },
+  { id: "study", label: NAV_TAB_LABELS.study, group: "train" },
   { id: "library", label: NAV_TAB_LABELS.library, group: "shared" },
 ];
 
@@ -180,7 +182,7 @@ function Shell() {
         ) : workspace === "practice" ? (
           <PracticeLab />
         ) : (
-          <LibraryTab />
+          workspace === "study" ? <Study /> : <LibraryTab />
         )}
       </main>
       <Toasts />
@@ -203,7 +205,7 @@ export default function App({ client, nav }: { client?: EngineClient; nav?: NavS
       <ProjectProvider>
         <UiProvider>
           <ExplainProvider>
-          <NavProvider store={nav} options={{ tabOpensTo: () => getAppSetting("nav.tabOpensTo") }}>
+          <NavProvider store={nav} options={{ initialTab: location.hash.startsWith("#study=") ? "study" : undefined, tabOpensTo: () => getAppSetting("nav.tabOpensTo") }}>
             <Shell />
           </NavProvider>
           </ExplainProvider>

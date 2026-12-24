@@ -25,8 +25,8 @@
 
 import { SnapshotStore } from "../lib/store";
 
-export type NavTab = "studio" | "produce" | "practice" | "library";
-export const NAV_TABS: readonly NavTab[] = ["studio", "produce", "practice", "library"];
+export type NavTab = "studio" | "produce" | "practice" | "library" | "study";
+export const NAV_TABS: readonly NavTab[] = ["studio", "produce", "practice", "library", "study"];
 
 /** A tab id as older code and saved data may name it ("games" = "practice"). */
 export type LegacyNavTab = NavTab | "games";
@@ -60,6 +60,7 @@ const emptyStacks = (): Record<NavTab, readonly NavPage[]> => ({
   produce: [],
   practice: [],
   library: [],
+  study: [],
 });
 
 /**

@@ -275,6 +275,9 @@ export interface AppSettings extends EffectParamSettings {
   "scores.bandFair": number;
   /** Internal data (no settings row in the UI): library item ids, most recent first. */
   "library.recent": string[];
+  "study.records": string[];
+  "study.resume": string;
+  "study.history": string[];
   /** Internal data: last opened activity page per tab, for Continue cards. */
   "nav.lastActivity": Record<string, { id: string; title: string; params?: Record<string, unknown> }>;
   /** Internal data: best score per game/trainer key, used by useBestScore(). */
@@ -965,6 +968,9 @@ export const APP_DEFAULTS: AppSettings = {
   "scores.bandGood": 65,
   "scores.bandFair": 40,
   "library.recent": [],
+  "study.records": [],
+  "study.resume": "",
+  "study.history": [],
   "nav.lastActivity": {},
   "scores.best": {},
   "library.scaleBpm": 84,
@@ -6665,3 +6671,15 @@ export const SETTINGS: SettingDef[] = [
 
 export const settingsByTier = (tier: SettingTier) => SETTINGS.filter((s) => s.tier === tier);
 export const settingById = (id: string) => SETTINGS.find((s) => s.id === id);
+
+// Study snapshots inherit these defaults when a field is added.
+export const STUDY = {
+ action:"Build chord",length:"Quarter",beats:1,steps:[] as {notes:number[],beats:number}[],
+ notes:[60,64,67], root:"C",key:"C",scale:"major",view:"Chromatic",
+ rings:1,branches:12,step:7,reverse:false,mirror:false,rotation:0,
+ links:"Outline",color:"Accent",weight:1.4,opacity:0.65,
+ seeds:"", bpm:90, play:"Block", trails:2,octaves:false,spin:false,particles:false,
+ labels:"Names",showChord:true,formula:true,relationships:true,extensions:true,keyboard:true,
+ left:true,right:true, source:""
+}
+export const STUDY_LIMITS={velocity:102,seconds:120,lengths:{Whole:4,Half:2,Quarter:1,Eighth:.5,Sixteenth:.25,"Dotted quarter":1.5,"Eighth triplet":1/3},history:12,trailCount:8,spinSeconds:90,rings:6,branches:12,gate:0.88}

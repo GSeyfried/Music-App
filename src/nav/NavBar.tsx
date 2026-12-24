@@ -13,6 +13,7 @@ export const NAV_TAB_LABELS: Record<NavTab, string> = {
   produce: "Produce",
   practice: PRACTICE_TAB_LABEL,
   library: "Library",
+  study: "Study",
 };
 
 export function NavBar({ tab: legacy, hubLabel = NAV_TAB_LABELS[toNavTab(legacy)] }: { tab: LegacyNavTab; hubLabel?: string }) {
